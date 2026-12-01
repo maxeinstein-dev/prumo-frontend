@@ -17,6 +17,7 @@ export type ScreenId =
   | 'recurring'
   | 'goals'
   | 'budgets'
+  | 'review'
   | 'reports'
   | 'settings';
 
@@ -48,6 +49,7 @@ export const MORE_ITEMS: readonly MoreItem[] = [
   { screen: 'accounts', path: '/app/accounts' },
   { screen: 'recurring', path: '/app/recurring' },
   { screen: 'budgets', path: '/app/budgets' },
+  { screen: 'review', path: '/app/review' },
   { screen: 'goals', path: '/app/goals' },
   { screen: 'people', path: '/app/people' },
   { screen: 'income', path: '/app/income' },
@@ -61,6 +63,7 @@ const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
   { prefix: '/app/transactions', screen: 'transactions' },
   { prefix: '/app/captures', screen: 'captures' },
   { prefix: '/app/budgets', screen: 'budgets' },
+  { prefix: '/app/review', screen: 'review' },
   { prefix: '/app/recurring', screen: 'recurring' },
   { prefix: '/app/accounts', screen: 'accounts' },
   { prefix: '/app/cash-flow', screen: 'cashFlow' },

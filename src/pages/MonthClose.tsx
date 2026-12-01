@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Scissors } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import { useI18n } from '../context/I18nContext';
 import { useCurrency } from '../context/CurrencyContext';
@@ -22,6 +22,8 @@ import {
   type MonthCloseConference,
 } from '../utils/monthClose';
 import { monthCloseText, type MonthCloseTextKey } from '../utils/monthCloseTexts';
+import { reviewHref } from '../utils/review';
+import { reviewText } from '../utils/reviewTexts';
 
 const CARD_CLS = 'rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 space-y-3';
 const BTN_CLS = 'min-h-[44px] rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-white disabled:opacity-50';
@@ -242,6 +244,12 @@ const MonthClose = () => {
         </button>
       </div>
       <div className="max-w-2xl">{body}</div>
+      <p className="mt-6 max-w-2xl">
+        <Link to={reviewHref(month)} className="inline-flex min-h-[44px] items-center gap-2 text-sm text-primary-600 dark:text-primary-400 hover:underline">
+          <Scissors className="h-4 w-4" aria-hidden="true" />
+          {reviewText(t, 'reviewMonthCloseLink')}
+        </Link>
+      </p>
     </div>
   );
 };

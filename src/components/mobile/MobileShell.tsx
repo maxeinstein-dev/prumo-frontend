@@ -13,6 +13,7 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { pullLabel } from '../../utils/pullToRefresh';
 import { shellNavigation } from '../../utils/backLayers';
+import { reviewText } from '../../utils/reviewTexts';
 import {
   MORE_ITEMS,
   SHELL_TABS,
@@ -73,6 +74,8 @@ function screenLabel(t: unknown, screen: ScreenId): string {
       return dict.recurring ?? 'Recorrências';
     case 'goals':
       return dict.goals ?? 'Metas';
+    case 'review':
+      return reviewText(t, 'reviewNavLabel');
     case 'budgets':
       return dict.budgets ?? 'Orçamentos';
     case 'reports':

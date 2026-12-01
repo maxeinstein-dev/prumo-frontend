@@ -22,6 +22,7 @@ import {
   TrendingUp,
   Briefcase,
   ClipboardCheck,
+  Scissors,
   Landmark,
   Coins,
 } from "lucide-react";
@@ -40,6 +41,7 @@ import { captureBadgeText } from "../utils/captureInbox";
 import { captureText } from "../utils/captureTexts";
 import { cashFlowText } from "../utils/cashFlowTexts";
 import { monthCloseText } from "../utils/monthCloseTexts";
+import { reviewText } from "../utils/reviewTexts";
 import { netWorthText } from "../utils/netWorthTexts";
 import { invText } from "../utils/investmentsTexts";
 import { incomeText } from "../utils/incomeTexts";
@@ -176,6 +178,7 @@ const Layout = () => {
     { path: "/app/accounts", label: t.accounts, icon: Wallet },
     { path: "/app/cash-flow", label: cashFlowText(t, "cashFlowNavLabel"), icon: TrendingUp },
     { path: "/app/month-close", label: monthCloseText(t, "monthCloseNavLabel"), icon: ClipboardCheck },
+    { path: "/app/review", label: reviewText(t, "reviewNavLabel"), icon: Scissors },
     { path: "/app/net-worth", label: netWorthText(t, "netWorthNavLabel"), icon: Landmark },
     { path: "/app/investments", label: invText(t, "invNavLabel"), icon: Coins },
     { path: "/app/income", label: incomeText(t, "incomeNavLabel"), icon: Briefcase },
