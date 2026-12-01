@@ -33,12 +33,12 @@ check('tabForPath: each tab route is its own tab; sub-routes keep the tab; /app/
 });
 
 check('Mais routes have no active tab, and the "Mais" items are the non-tab routes of the spec', () => {
-  for (const p of ['/app/accounts', '/app/recurring', '/app/budgets', '/app/goals', '/app/income', '/app/reports', '/app/captures', '/app/settings']) {
+  for (const p of ['/app/accounts', '/app/recurring', '/app/budgets', '/app/review', '/app/goals', '/app/income', '/app/reports', '/app/captures', '/app/settings']) {
     assert.equal(S.tabForPath(p), null, p);
   }
   assert.deepEqual(
     S.MORE_ITEMS.map((m: { screen: string }) => m.screen),
-    ['accounts', 'recurring', 'budgets', 'goals', 'people', 'income', 'reports', 'captures', 'settings'],
+    ['accounts', 'recurring', 'budgets', 'review', 'goals', 'people', 'income', 'reports', 'captures', 'settings'],
   );
 });
 
@@ -106,3 +106,8 @@ check('monthLabelPt: lowercase month name and year', () => {
   assert.equal(S.monthLabelPt('2027-03'), 'março de 2027');
 });
 
+
+check('the review page (P26) is a "Mais" item, with its own screen', () => {
+  assert.equal(S.screenForPath('/app/review'), 'review');
+  assert.equal(S.moreItemForPath('/app/review')?.path, '/app/review');
+});
