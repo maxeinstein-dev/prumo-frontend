@@ -101,7 +101,7 @@ export function suggestionDetail(s: ReviewSuggestion, text: Text, money: Money):
       return t('reviewDetailDuplicate', { amount: money(num(d.amountCents)), dates: dates.join(t('reviewDatesJoin')) });
     }
     case 'NEW':
-      return t('reviewDetailNew', { count: num(d.count) });
+      return num(d.count) === 1 ? t('reviewDetailNewOne') : t('reviewDetailNew', { count: num(d.count) });
     default:
       return '';
   }

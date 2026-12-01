@@ -34,6 +34,7 @@ export const REVIEW_TEXTS_PT = {
   reviewDetailAnt: '{count} compras somando {total} no mês',
   reviewDetailDuplicate: '{amount} em {dates}',
   reviewDetailNew: 'Primeira vez neste lugar ({count} lançamentos)',
+  reviewDetailNewOne: 'Primeira vez neste lugar',
   reviewDatesJoin: ' e ',
 
   reviewDismiss: 'Dispensar',

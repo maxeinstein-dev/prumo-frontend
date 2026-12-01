@@ -73,6 +73,7 @@ check('detail line: each kind says where the number comes from', () => {
   assert.equal(R.suggestionDetail(s({ kind: 'DUPLICATE', detail: { amountCents: 5730, dates: ['2026-11-10', '2026-11-12'] } }), t, money),
     'R$ 57.30 em 10/11 e 12/11');
   assert.equal(R.suggestionDetail(s({ kind: 'NEW', detail: { count: 2 } }), t, money), 'Primeira vez neste lugar (2 lançamentos)');
+  assert.equal(R.suggestionDetail(s({ kind: 'NEW', detail: { count: 1 } }), t, money), 'Primeira vez neste lugar');
 });
 
 check('decision status: pending, confirmed with the months, returned with the month', () => {
