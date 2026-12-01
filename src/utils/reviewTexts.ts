@@ -38,11 +38,12 @@ export const REVIEW_TEXTS_PT = {
   reviewDatesJoin: ' e ',
 
   reviewDismiss: 'Dispensar',
-  reviewDismissed: '"{name}" dispensada.',
+  reviewDismissed: 'Sugestão "{name}" dispensada.',
+  reviewUndoDismissLabel: 'Desfazer: mostrar "{name}" de novo',
   reviewUndo: 'Desfazer',
   reviewCancelled: 'Cancelei',
   reviewDecideTitle: 'Você cancelou "{name}"?',
-  reviewDecideBody: 'A partir deste mês o app confere se a cobrança sumiu e soma a economia.',
+  reviewDecideBody: 'A partir do próximo mês fechado o app confere se a cobrança sumiu e soma a economia.',
   reviewDecideEnd: 'Encerrar também a recorrência cadastrada (para de gerar o lançamento todo mês)',
   reviewDecideConfirm: 'Sim, cancelei',
   reviewDecideCancel: 'Voltar',
@@ -51,9 +52,12 @@ export const REVIEW_TEXTS_PT = {
 
   reviewDecisionsTitle: 'O que você cancelou',
   reviewStatusPending: 'Aguardando o primeiro mês fechado',
-  reviewStatusConfirmed: 'Confirmado: {months} mês(es) sem a cobrança, {amount} economizados',
+  reviewStatusConfirmed: 'Confirmado: {months} meses sem a cobrança, {amount} economizados',
+  reviewStatusConfirmedOne: 'Confirmado: 1 mês sem a cobrança, {amount} economizados',
   reviewStatusReturned: 'Voltou em {month} ({amount} economizados antes)',
+  reviewStatusReturnedNoMonth: 'Voltou ({amount} economizados antes)',
   reviewUndoDecision: 'Desfazer',
+  reviewUndoDecisionLabel: 'Desfazer o Cancelei de "{name}"',
   reviewUndoDecisionHint: 'A recorrência encerrada continua encerrada; reative em Recorrências, se precisar.',
 
   reviewMonthCloseLink: 'Revisar os gastos do mês',

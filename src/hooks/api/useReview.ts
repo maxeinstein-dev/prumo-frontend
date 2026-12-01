@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
-import type { ReviewDecision, ReviewResponse } from '../../utils/review';
+import { kindKeyQuery, type ReviewDecision, type ReviewResponse } from '../../utils/review';
 
 /** Spending review of a month (GET /review, P26). Read-only; the numbers come computed by the server, in cents. */
 export function useReview(params: { householdId?: string; month: string }) {
@@ -16,6 +16,8 @@ export function useReview(params: { householdId?: string; month: string }) {
       if (!response.data) throw new Error('Empty review response');
       return response.data;
     },
+    // Lançamentos and Recorrências do not invalidate ['review']: read it again whenever the page opens.
+    staleTime: 0,
     refetchOnWindowFocus: false,
   });
 }
@@ -26,12 +28,6 @@ interface KindKey {
   key: string;
 }
 
-/** The DELETE routes take kind and key in the query string (a key may carry '+', '#' or ':'). */
-function kindKeyQuery(input: KindKey): string {
-  const q = new URLSearchParams({ kind: input.kind, key: input.key });
-  if (input.householdId) q.set('householdId', input.householdId);
-  return q.toString();
-}
 
 function useInvalidateReview() {
   const queryClient = useQueryClient();

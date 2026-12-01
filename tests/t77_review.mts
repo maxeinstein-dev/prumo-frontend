@@ -81,7 +81,7 @@ check('decision status: pending, confirmed with the months, returned with the mo
   const money = (c: number) => `R$ ${(c / 100).toFixed(2)}`;
   assert.equal(R.decisionLine({ status: 'PENDING', confirmedMonths: 0, realizedCents: 0, returnedMonth: null }, t, money), 'Aguardando o primeiro mês fechado');
   assert.equal(R.decisionLine({ status: 'CONFIRMED', confirmedMonths: 3, realizedCents: 12000, returnedMonth: null }, t, money),
-    'Confirmado: 3 mês(es) sem a cobrança, R$ 120.00 economizados');
+    'Confirmado: 3 meses sem a cobrança, R$ 120.00 economizados');
   assert.equal(R.decisionLine({ status: 'RETURNED', confirmedMonths: 1, realizedCents: 4000, returnedMonth: '2026-10' }, t, money),
     'Voltou em 10/2026 (R$ 40.00 economizados antes)');
   assert.equal(R.decisionTone('CONFIRMED'), 'good');
@@ -107,4 +107,43 @@ check('"Cancelei" is offered only for the last 12 months (the server refuses old
 check('cents to reais for formatCurrency', () => {
   assert.equal(R.reais(47880), 478.8);
   assert.equal(R.reais(0), 0);
+});
+
+check('month buttons cross the year turn', () => {
+  assert.equal(R.shiftReviewMonth('2026-01', -1), '2025-12');
+  assert.equal(R.shiftReviewMonth('2025-12', 1), '2026-01');
+  assert.equal(R.shiftReviewMonth('2026-11', 1), '2026-12');
+});
+
+check('the 12-month window seen from January, and never a future month', () => {
+  assert.equal(R.decisionAllowed('2025-01', '2026-01-15'), true);
+  assert.equal(R.decisionAllowed('2024-12', '2026-01-15'), false);
+  assert.equal(R.decisionAllowed('2026-02', '2026-01-15'), false);
+});
+
+check('kind and key go in the query string encoded (a key may carry + # : @)', () => {
+  const q = new URLSearchParams(R.kindKeyQuery({ kind: 'DUPLICATE', key: 'a+b#c:1@2026-11', householdId: 'hh' }));
+  assert.equal(q.get('kind'), 'DUPLICATE');
+  assert.equal(q.get('key'), 'a+b#c:1@2026-11');
+  assert.equal(q.get('householdId'), 'hh');
+  assert.equal(new URLSearchParams(R.kindKeyQuery({ kind: 'NEW', key: 'x' })).has('householdId'), false);
+});
+
+check('a returned decision without the month still reads; one month is singular', () => {
+  const t = (key: string, vars?: Record<string, string | number>) => T.reviewText(null, key, vars);
+  const money = (c: number) => `R$ ${(c / 100).toFixed(2)}`;
+  assert.equal(R.decisionLine({ status: 'RETURNED', confirmedMonths: 0, realizedCents: 0, returnedMonth: null }, t, money), 'Voltou (R$ 0.00 economizados antes)');
+  assert.equal(R.decisionLine({ status: 'CONFIRMED', confirmedMonths: 1, realizedCents: 4000, returnedMonth: null }, t, money),
+    'Confirmado: 1 mês sem a cobrança, R$ 40.00 economizados');
+});
+
+check('a charge without a description shows its category, not the system name', () => {
+  const cat = (name: string) => (name === 'SUBSCRIPTIONS' ? 'Assinaturas' : name);
+  assert.equal(R.suggestionTitle(s({ kind: 'FIXED', label: 'SUBSCRIPTIONS', categoryName: 'SUBSCRIPTIONS' }), cat), 'Assinaturas');
+  assert.equal(R.decisionTitle({ label: 'SUBSCRIPTIONS', categoryName: 'SUBSCRIPTIONS' }, cat), 'Assinaturas');
+  assert.equal(R.decisionTitle({ label: 'Streaming', categoryName: 'SUBSCRIPTIONS' }, cat), 'Streaming');
+});
+
+check('the dialog says the check starts at the next closed month', () => {
+  assert.match(T.reviewText(null, 'reviewDecideBody'), /próximo mês fechado/);
 });

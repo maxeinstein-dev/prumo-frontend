@@ -62,7 +62,16 @@ export function suggestionAmount(s: ReviewSuggestion): { cents: number; period: 
 /** The title: an increase is its category; the others are the place, or the category when the place has no name. */
 export function suggestionTitle(s: ReviewSuggestion, categoryLabel: (name: string) => string): string {
   if (s.kind === 'INCREASE') return categoryLabel(s.categoryName ?? s.label);
-  return s.label || (s.categoryName ? categoryLabel(s.categoryName) : '');
+  return decisionTitle(s, categoryLabel);
+}
+
+/**
+ * The name of a charge: its place; a charge without a description carries the category's system name as its label
+ * (e.g. "SUBSCRIPTIONS"), which is shown as the category instead.
+ */
+export function decisionTitle(d: Pick<ReviewSuggestion, 'label' | 'categoryName'>, categoryLabel: (name: string) => string): string {
+  if (!d.label || (d.categoryName && d.label === d.categoryName)) return d.categoryName ? categoryLabel(d.categoryName) : d.label;
+  return d.label;
 }
 
 /** "Cancelei" is offered on what a person can stop: a fixed charge or an ant habit that costs something. */
@@ -110,8 +119,16 @@ export function suggestionDetail(s: ReviewSuggestion, text: Text, money: Money):
 /** The line of a "Cancelei" under "O que você cancelou". */
 export function decisionLine(d: Pick<ReviewDecision, 'status' | 'confirmedMonths' | 'realizedCents' | 'returnedMonth'>, text: Text, money: Money): string {
   const t = text as (key: string, vars?: Record<string, string | number>) => string;
-  if (d.status === 'CONFIRMED') return t('reviewStatusConfirmed', { months: d.confirmedMonths, amount: money(d.realizedCents) });
-  if (d.status === 'RETURNED') return t('reviewStatusReturned', { month: d.returnedMonth ? monthYear(d.returnedMonth) : '', amount: money(d.realizedCents) });
+  if (d.status === 'CONFIRMED') {
+    return d.confirmedMonths === 1
+      ? t('reviewStatusConfirmedOne', { amount: money(d.realizedCents) })
+      : t('reviewStatusConfirmed', { months: d.confirmedMonths, amount: money(d.realizedCents) });
+  }
+  if (d.status === 'RETURNED') {
+    return d.returnedMonth
+      ? t('reviewStatusReturned', { month: monthYear(d.returnedMonth), amount: money(d.realizedCents) })
+      : t('reviewStatusReturnedNoMonth', { amount: money(d.realizedCents) });
+  }
   return t('reviewStatusPending');
 }
 
@@ -144,6 +161,13 @@ export function decisionAllowed(month: string, today: string): boolean {
 }
 
 export { addMonths as shiftReviewMonth };
+
+/** Query string of the DELETE routes: kind and key encoded (a key may carry '+', '#', ':' or '@'). */
+export function kindKeyQuery(input: { householdId?: string; kind: string; key: string }): string {
+  const q = new URLSearchParams({ kind: input.kind, key: input.key });
+  if (input.householdId) q.set('householdId', input.householdId);
+  return q.toString();
+}
 
 /** formatCurrency takes reais. */
 export function reais(cents: number): number {

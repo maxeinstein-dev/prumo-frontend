@@ -15,6 +15,7 @@ import {
   canDecide,
   decisionAllowed,
   decisionLine,
+  decisionTitle,
   decisionTone,
   offersEndRecurrence,
   reais,
@@ -106,8 +107,13 @@ const Review = () => {
     if (await run(() => undismiss.mutateAsync({ householdId, kind: undo.kind, key: undo.key }))) setUndo(null);
   };
   const openDecide = (s: ReviewSuggestion, title: string) => {
+    setActionError(null);
     setEndRecurrence(true);
     setPending({ suggestion: s, title });
+  };
+  const closeDecide = () => {
+    setActionError(null);
+    setPending(null);
   };
   const onConfirmDecide = async () => {
     if (!pending) return;
@@ -154,10 +160,10 @@ const Review = () => {
         {undo && (
           <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-gray-800 p-3 text-sm text-gray-800 dark:text-gray-200">
             <span>{tx('reviewDismissed', { name: undo.title })}</span>
-            <button type="button" onClick={() => void onUndo()} disabled={busy} className={SMALL_BTN_CLS}>{tx('reviewUndo')}</button>
+            <button type="button" onClick={() => void onUndo()} disabled={busy} aria-label={tx('reviewUndoDismissLabel', { name: undo.title })} className={SMALL_BTN_CLS}>{tx('reviewUndo')}</button>
           </p>
         )}
-        {actionError && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400">{actionError}</p>}
+        {actionError && !pending && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400">{actionError}</p>}
         {!canDecideMonth && groups.some((g) => g.kind === 'FIXED' || g.kind === 'ANT') && (
           <p className={`text-xs font-light ${MUTED_CLS}`}>{tx('reviewDecideTooOld')}</p>
         )}
@@ -196,17 +202,18 @@ const Review = () => {
           <section className="space-y-3" aria-label={tx('reviewDecisionsTitle')}>
             <h2 className="text-sm font-medium text-gray-900 dark:text-white">{tx('reviewDecisionsTitle')}</h2>
             {data.decisions.map((d) => {
+              const name = decisionTitle(d, categoryLabel);
               const tone = decisionTone(d.status);
               const Icon = tone === 'good' ? CheckCircle2 : tone === 'bad' ? AlertTriangle : Clock;
               return (
-                <article key={`${d.kind}:${d.key}`} className={CARD_CLS} aria-label={d.label}>
-                  <h3 className="min-w-0 break-words text-sm font-medium text-gray-900 dark:text-white">{d.label}</h3>
+                <article key={`${d.kind}:${d.key}`} className={CARD_CLS} aria-label={name}>
+                  <h3 className="min-w-0 break-words text-sm font-medium text-gray-900 dark:text-white">{name}</h3>
                   <p className={`flex items-start gap-2 text-sm font-light ${TONE_CLS[tone]}`}>
                     <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{decisionLine(d, tx as never, money)}</span>
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button type="button" onClick={() => void onUndecide(d)} disabled={busy} className={SMALL_BTN_CLS}>{tx('reviewUndoDecision')}</button>
+                    <button type="button" onClick={() => void onUndecide(d)} disabled={busy} aria-label={tx('reviewUndoDecisionLabel', { name })} className={SMALL_BTN_CLS}>{tx('reviewUndoDecision')}</button>
                     {d.recurrenceId && <span className={`text-xs font-light ${MUTED_CLS}`}>{tx('reviewUndoDecisionHint')}</span>}
                   </div>
                 </article>
@@ -232,7 +239,7 @@ const Review = () => {
       </div>
       <div className="max-w-2xl">{body}</div>
 
-      <DialogShell open={!!pending} onClose={() => setPending(null)} canClose={!decide.isPending} titleId="review-decide-title" widthClass="max-w-lg"
+      <DialogShell open={!!pending} onClose={closeDecide} canClose={!decide.isPending} titleId="review-decide-title" widthClass="max-w-lg"
         title={pending ? tx('reviewDecideTitle', { name: pending.title }) : ''}
         icon={<Scissors className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
         {pending && (
@@ -247,7 +254,7 @@ const Review = () => {
             )}
             {actionError && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400">{actionError}</p>}
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" onClick={() => setPending(null)} disabled={decide.isPending} className={BTN_SECONDARY}>{tx('reviewDecideCancel')}</button>
+              <button type="button" onClick={closeDecide} disabled={decide.isPending} className={BTN_SECONDARY}>{tx('reviewDecideCancel')}</button>
               <button type="button" onClick={() => void onConfirmDecide()} disabled={decide.isPending} className={BTN_PRIMARY}>{tx('reviewDecideConfirm')}</button>
             </div>
           </div>
