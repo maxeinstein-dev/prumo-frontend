@@ -39,7 +39,7 @@ check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens the rev
   }
   assert.deepEqual(
     S.MORE_ITEMS.map((m: { screen: string; label?: string }) => [m.screen, m.label ?? null]),
-    [['review', 'Gastos'], ['monthClose', 'Fechamento'], ['people', null], ['settings', null]],
+    [['review', 'Gastos'], ['monthClose', 'Fechamento'], ['people', null], ['settings', 'Ajustes']],
   );
 });
 

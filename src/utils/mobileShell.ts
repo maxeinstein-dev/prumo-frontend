@@ -55,7 +55,7 @@ export const MORE_ITEMS: readonly MoreItem[] = [
   { screen: 'review', path: '/app/review', label: 'Gastos' },
   { screen: 'monthClose', path: '/app/month-close', label: 'Fechamento' },
   { screen: 'people', path: '/app/people' },
-  { screen: 'settings', path: '/app/settings' },
+  { screen: 'settings', path: '/app/settings', label: 'Ajustes' },
 ];
 
 /**
