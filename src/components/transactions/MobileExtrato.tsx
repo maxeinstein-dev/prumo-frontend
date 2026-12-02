@@ -5,6 +5,7 @@ import { SHORT_FILTERS, type ShortFilter } from '../../utils/extratoMobile';
 import { TransactionFilters, type TransactionFiltersProps } from './TransactionFilters';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { LoadFailureNotice } from '../LoadFailureNotice';
+import { BalanceNoticeStrip } from '../BankNoticeStrip';
 
 const TOUCH = 'min-h-[44px]';
 
@@ -79,6 +80,9 @@ const MobileExtrato = ({
   return (
     <div>
       <h1 className="text-2xl font-light tracking-tight text-rc-ink">Extrato</h1>
+
+      {/* P27 L8: a balance different from the bank's is the number of this screen and of the Fluxo. */}
+      <BalanceNoticeStrip className="mt-3" />
 
       {/* The 44 px rule reaches the buttons of the panels the Extrato embeds (they are sized for the desktop). */}
       <div className="[&_button]:min-h-[44px]">{dueBox}</div>

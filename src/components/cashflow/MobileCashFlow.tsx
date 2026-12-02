@@ -24,6 +24,7 @@ import type { CashFlowTextKey } from '../../utils/cashFlowTexts';
 import { EarlyDiscountNotice, PayNowButton, type usePayNow } from './EarlyDiscountBits';
 import { ReserveDoneButton, type useKeepNow } from '../goals/KeepNow';
 import { reserveText } from '../../utils/savingsGoalsPlan';
+import { BalanceNoticeStrip } from '../BankNoticeStrip';
 
 export interface MobileCashFlowProps {
   /** Still waiting for the household or the projection. */
@@ -238,6 +239,8 @@ export default function MobileCashFlow({
 
   return (
     <div className="space-y-4">
+      {/* P27 L8: a balance different from the bank's is the number of this screen and of the Extrato. */}
+      <BalanceNoticeStrip />
       <p className={MUTED}>{tx('cashFlowDescription')}</p>
 
       <div role="radiogroup" aria-label={tx('cashFlowPeriodLabel')} className="flex gap-1 rounded-xl bg-rc-card2 p-1">
