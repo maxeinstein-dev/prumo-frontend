@@ -15,6 +15,8 @@ interface BudgetListProps {
     pending?: boolean;
     /** In force since an earlier month ('MM/YYYY'). */
     since?: string;
+    /** P26 L4: the average a reduced budget started from (reais). */
+    referenceAmount?: number | null;
   }>;
   /** The realized amounts could not be loaded. */
   realizedFailed?: boolean;

@@ -61,6 +61,24 @@ export const REVIEW_TEXTS_PT = {
   reviewUndoDecisionHint: 'A recorrência encerrada continua encerrada; reative em Recorrências, se precisar.',
 
   reviewMonthCloseLink: 'Revisar os gastos do mês',
+
+  reviewReduce: 'Reduzir',
+  reviewReduceTitle: 'Reduzir "{name}"',
+  reviewReduceBody: 'Cria um orçamento para a categoria com teto abaixo da média recente. O Prumo avisa quando o gasto chegar perto.',
+  reviewReducePercentLabel: 'Quanto abaixo da média',
+  reviewReducePercentOption: '{percent}%',
+  reviewReducePercentZero: 'Na média',
+  reviewReduceLoading: 'Calculando…',
+  reviewReduceSummary: 'Teto de {limit} por mês a partir de {start}: {percent}% abaixo da média de {baseline} ({months}).',
+  reviewReduceSummaryZero: 'Teto de {limit} por mês a partir de {start}: a média de {baseline} ({months}).',
+  reviewReduceCurrent: 'Hoje o teto é {current}; passa a ser {limit}.',
+  reviewReduceHigher: 'Seu orçamento atual já é menor: {current}. Reduzir assim subiria o teto para {limit}.',
+  reviewReduceLater: 'Já existe um orçamento desta categoria a partir de {month}, que passaria a valer por cima. Ajuste aquele em Orçamentos.',
+  reviewReduceCreate: 'Criar o orçamento',
+  reviewReduceReplace: 'Trocar o teto',
+  reviewReduceRaise: 'Subir o teto mesmo assim',
+  reviewReduceDone: 'Orçamento de "{name}" com teto de {limit} a partir de {start}.',
+  reviewReduceGoBudgets: 'Ver em Orçamentos',
 } as const;
 
 export type ReviewTextKey = keyof typeof REVIEW_TEXTS_PT;
