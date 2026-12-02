@@ -14,7 +14,7 @@ import { useToastContext } from '../context/ToastContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useIsMobileShell } from '../hooks/useIsMobileShell';
 import { useToday } from '../hooks/useToday';
-import { useBudgetSummary, useIncomeBase, useSetIncomeBase } from '../hooks/api/useBudgets';
+import { useBudgetSummary, useIncomeBase } from '../hooks/api/useBudgets';
 import { useCategories } from '../hooks/api/useCategories';
 import { useHomeSummary } from '../hooks/api/useHomeSummary';
 import { useDismissSuggestion, useReview, useUndecideSuggestion, useUndismissSuggestion } from '../hooks/api/useReview';
@@ -47,9 +47,9 @@ import {
   ceilingCategories,
   comparisonView,
   hasCut,
+  incomeBaseAmount,
   incomeBaseLine,
-  incomeBaseNotice,
-  incomeBaseUpdate,
+  incomeBaseOrigin,
   noCeilingRows,
   spendingBlocks,
   spendingSections,
@@ -124,7 +124,7 @@ export default function Spending() {
   const categoryLabel = (name: string): string =>
     name === 'GENERAL' ? ((t as unknown as Record<string, string>).general ?? 'Geral') : getCategoryDisplayName(name, t as unknown as Record<string, string>, customCategories);
 
-  const baseReais = incomeBase.data?.current?.amount ?? null;
+  const baseReais = incomeBaseAmount(incomeBase.data);
   const summaryRows = useMemo(() => (summary.data?.budgets ?? []) as SummaryRow[], [summary.data]);
   const ceilings = useMemo(() => ceilingCategories(summaryRows), [summaryRows]);
   const rows = useMemo(
@@ -148,11 +148,9 @@ export default function Spending() {
   const dismiss = useDismissSuggestion();
   const undismiss = useUndismissSuggestion();
   const undecide = useUndecideSuggestion();
-  const setBase = useSetIncomeBase();
-  const busy = dismiss.isPending || undismiss.isPending || undecide.isPending || setBase.isPending;
+  const busy = dismiss.isPending || undismiss.isPending || undecide.isPending;
   const [ceilingTarget, setCeilingTarget] = useState<CeilingTarget | null>(null);
   const [baseOpen, setBaseOpen] = useState(false);
-  const [confirmingBase, setConfirmingBase] = useState(false);
   const [deciding, setDeciding] = useState<{ suggestion: ReviewSuggestion; title: string } | null>(null);
   const [reducing, setReducing] = useState<{ suggestion: ReviewSuggestion; title: string } | null>(null);
   const [reduced, setReduced] = useState<{ saved: ReductionPreview; title: string } | null>(null);
@@ -181,15 +179,6 @@ export default function Spending() {
     if (await run(() => undismiss.mutateAsync({ householdId: householdId ?? undefined, kind: undo.kind, key: undo.key }))) setUndo(null);
   };
   const onUndecide = (d: ReviewDecision) => run(() => undecide.mutateAsync({ householdId: householdId ?? undefined, kind: d.kind, key: d.key }));
-  const notice = incomeBaseNotice(editable ? incomeBase.data : null, money);
-  const confirmBaseUpdate = async () => {
-    if (!notice) return;
-    const ok = await run(() => setBase.mutateAsync(incomeBaseUpdate(notice.amount, currentMonth, householdId)));
-    if (ok) {
-      setConfirmingBase(false);
-      setSaved(`Renda-base atualizada para ${money(Math.round(notice.amount * 100))}, valendo a partir de ${monthLabelPt(currentMonth)}.`);
-    }
-  };
   const openCeiling = (row: CeilingRow) => {
     setCeilingTarget({ categoryName: row.categoryName, name: row.name, row: row.source });
   };
@@ -200,35 +189,24 @@ export default function Spending() {
         <section key={block} className={CARD} aria-labelledby="spending-cat-title" data-testid="spending-block-categories">
           <h2 id="spending-cat-title" className={BLOCK_TITLE}>Categorias contra o teto</h2>
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2" data-testid="spending-base">
-            <p className="text-sm font-medium text-rc-ink" data-testid="spending-base-line">
-              {incomeBase.isError ? 'Renda-base dos tetos: não deu para ler' : incomeBase.isPending ? 'Renda-base dos tetos: carregando…' : incomeBaseLine(incomeBase.data, money)}
-            </p>
-            {editable && !incomeBase.isPending && (
-              <button type="button" onClick={() => { setBaseOpen(true); }} className={SMALL_BTN} data-testid="spending-base-edit">
-                {incomeBase.data?.current ? 'Editar' : 'Definir'}
+          {(() => {
+            const text = incomeBase.isError ? 'Renda-base dos tetos: não deu para ler' : incomeBase.isPending ? 'Renda-base dos tetos: carregando…' : incomeBaseLine(incomeBase.data, monthKey, money);
+            const origin = incomeBase.isError || incomeBase.isPending ? null : incomeBaseOrigin(incomeBase.data);
+            const body = (
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-rc-ink" data-testid="spending-base-line">{text}</span>
+                {origin && <span className="block text-xs text-rc-ink2" data-testid="spending-base-origin">{origin}</span>}
+              </span>
+            );
+            return editable && !incomeBase.isPending && !incomeBase.isError ? (
+              <button type="button" onClick={() => setBaseOpen(true)} className={`${TOUCH} mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-rc-line px-3 py-2 text-left`} data-testid="spending-base-edit">
+                {body}
+                <span className="flex-none text-xs font-medium text-rc-ink2">{incomeBaseAmount(incomeBase.data) === null ? 'Fixar' : 'Editar'}</span>
               </button>
-            )}
-          </div>
-          {notice && (
-            <div className="mt-2 rounded-xl bg-rc-amberSoft p-3 text-sm text-rc-ink" role="status" data-testid="spending-base-notice">
-              <p>{notice.text}</p>
-              {confirmingBase ? (
-                <div className="mt-2 space-y-2">
-                  <p className="text-xs text-rc-ink2">
-                    Os percentuais passam a usar {money(Math.round(notice.amount * 100))} a partir de {monthLabelPt(currentMonth)}; os meses anteriores não mudam.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => void confirmBaseUpdate()} disabled={busy} className={PRIMARY_BTN} data-testid="spending-base-confirm">Confirmar</button>
-                    <button type="button" onClick={() => setConfirmingBase(false)} disabled={busy} className={SMALL_BTN}>Agora não</button>
-                  </div>
-                </div>
-              ) : (
-                <button type="button" onClick={() => setConfirmingBase(true)} className={`${SMALL_BTN} mt-2`} data-testid="spending-base-update">Atualizar</button>
-              )}
-            </div>
-          )}
-
+            ) : (
+              <div className="mt-2" data-testid="spending-base">{body}</div>
+            );
+          })()}
           {summary.isError ? (
             <div role="alert" className="mt-3 space-y-2" data-testid="spending-categories-error">
               <p className="text-sm text-rc-red">Não foi possível carregar os tetos.</p>
@@ -448,7 +426,7 @@ export default function Spending() {
 
       <CeilingDialog target={ceilingTarget} viewMonth={monthKey} baseReais={baseReais} householdId={householdId ?? undefined} money={money}
         onClose={() => setCeilingTarget(null)} onSaved={(message) => { setCeilingTarget(null); setSaved(message); }} />
-      <IncomeBaseDialog open={baseOpen} view={incomeBase.data} currentMonth={currentMonth} householdId={householdId ?? undefined} money={money}
+      <IncomeBaseDialog open={baseOpen} view={incomeBase.data} month={monthKey} householdId={householdId ?? undefined} money={money}
         onClose={() => setBaseOpen(false)} onSaved={(message) => { setBaseOpen(false); setSaved(message); }} />
       <ReduceCategoryDialog target={reducing} householdId={householdId ?? undefined} month={monthKey} tx={tx} money={reviewMoney}
         onClose={() => setReducing(null)}

@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../utils/api';
 import { CategoryName, CategoryType } from '../../lib/enums';
 import { useAuth } from '../../context/AuthContext';
-import type { IncomeBaseView } from '../../utils/spendingScreen';
+import { incomeBaseRevertPath, type IncomeBaseView } from '../../utils/spendingScreen';
 
 export interface Budget {
   id: string;
@@ -196,7 +196,7 @@ export function useDeleteBudget() {
 
 /**
  * P27 L6: the income base the percentage ceilings apply to (GET /budgets/income-base): the one in force in the month,
- * the suggestion from the Renda (habitual net salary, no 13th) and whether they differ.
+ * typed by hand for the month, else automatic (habitual net salary + cash benefits). The old server answers a shorter format; spendingScreen.ts reads both.
  */
 export function useIncomeBase(params: { householdId?: string; month: string }) {
   const { currentUser } = useAuth();
@@ -213,12 +213,28 @@ export function useIncomeBase(params: { householdId?: string; month: string }) {
   });
 }
 
-/** P27 L6: sets the income base from a month on (PUT /budgets/income-base); every ceiling in percent is read again. */
+/** P27 L6: types the income base of ONE month (PUT /budgets/income-base); every ceiling in percent is read again. */
 export function useSetIncomeBase() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (body: { householdId?: string; amount: number; month?: string }) => {
       const response = await apiClient.put<IncomeBaseView>('/budgets/income-base', body);
+      return response.data!;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['review'] });
+    },
+  });
+}
+
+/** P27 L6: removes the value typed for a month (DELETE /budgets/income-base): the month goes back to the automatic base. */
+export function useRevertIncomeBase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (params: { householdId?: string; month: string }) => {
+      const response = await apiClient.delete<IncomeBaseView>(incomeBaseRevertPath(params.month, params.householdId));
       return response.data!;
     },
     onSuccess: () => {

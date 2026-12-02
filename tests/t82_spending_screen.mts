@@ -232,39 +232,110 @@ check('canEditCeilings: the current and the next months; a past month is only fo
 
 // ---- renda-base ------------------------------------------------------------------------------------------
 
-const base = (o: Record<string, unknown> = {}) => ({
+// New format of the server (monthly automatic base) and the old one still in production (no effective/source/DELETE).
+const oldBase = (o: Record<string, unknown> = {}) => ({
   month: '2026-12',
   current: { amount: 5000, since: '2026-06' },
-  suggestion: { amount: 5000 },
-  differs: false,
+  suggestion: { amount: 5400 },
+  differs: true,
   history: [{ month: '2026-06', amount: 5000 }],
   ...o,
 });
+const autoBase = (o: Record<string, unknown> = {}) => ({
+  month: '2026-12',
+  effective: 5800,
+  source: 'automatic',
+  automatic: { amount: 5800, salary: 5000, benefits: [{ name: 'iFood', amount: 800, source: 'received' }] },
+  manual: null,
+  current: { amount: 5800, since: '2026-12' },
+  suggestion: { amount: 5800 },
+  differs: false,
+  history: [],
+  ...o,
+});
+const manualBase = (o: Record<string, unknown> = {}) =>
+  autoBase({ effective: 6200, source: 'manual', manual: { amount: 6200 }, current: { amount: 6200, since: '2026-12' }, history: [{ month: '2026-12', amount: 6200 }], ...o });
+const noBase = (o: Record<string, unknown> = {}) =>
+  autoBase({ effective: null, source: null, automatic: null, manual: null, current: null, suggestion: null, ...o });
 
-check('incomeBaseLine: "Renda-base dos tetos" with the value, or that it is not defined', () => {
-  assert.equal(S.incomeBaseLine(base(), money), 'Renda-base dos tetos: R$ 5000,00');
-  assert.equal(S.incomeBaseLine(base({ current: null, differs: false }), money), 'Renda-base dos tetos: não definida');
-  assert.equal(S.incomeBaseLine(null, money), 'Renda-base dos tetos: não definida');
+check('incomeBaseLine: "Renda-base de <mês>: R$ X" in both formats; without a base, "Sem renda-base neste mês"', () => {
+  assert.equal(S.incomeBaseLine(autoBase(), '2026-12', money), 'Renda-base de dezembro de 2026: R$ 5800,00');
+  assert.equal(S.incomeBaseLine(manualBase(), '2026-12', money), 'Renda-base de dezembro de 2026: R$ 6200,00');
+  assert.equal(S.incomeBaseLine(oldBase(), '2026-12', money), 'Renda-base de dezembro de 2026: R$ 5000,00');
+  assert.equal(S.incomeBaseLine(noBase(), '2026-12', money), 'Sem renda-base neste mês');
+  assert.equal(S.incomeBaseLine(oldBase({ current: null, suggestion: null, differs: false }), '2026-12', money), 'Sem renda-base neste mês');
+  assert.equal(S.incomeBaseLine(null, '2026-12', money), 'Sem renda-base neste mês');
 });
 
-check('incomeBaseNotice: "a Renda mudou, atualizar?" only when the server says the figures differ', () => {
-  assert.equal(S.incomeBaseNotice(base(), money), null);
-  const n = S.incomeBaseNotice(base({ suggestion: { amount: 5400 }, differs: true }), money);
-  assert.ok(n);
-  assert.match(n.text, /Renda mudou/);
-  assert.match(n.text, /R\$ 5400,00/);
-  assert.match(n.text, /R\$ 5000,00/);
-  assert.equal(n.amount, 5400);
+check('incomeBaseAmount: effective in the new format; current in the old one; null without a base', () => {
+  assert.equal(S.incomeBaseAmount(autoBase()), 5800);
+  assert.equal(S.incomeBaseAmount(manualBase()), 6200);
+  assert.equal(S.incomeBaseAmount(oldBase()), 5000);
+  assert.equal(S.incomeBaseAmount(noBase()), null);
+  assert.equal(S.incomeBaseAmount(null), null);
+  assert.equal(S.incomeBaseAmount(undefined), null);
 });
 
-check('incomeBaseNotice: no suggestion or no base, no notice, even if differs came true by mistake', () => {
-  assert.equal(S.incomeBaseNotice(base({ suggestion: null, differs: true }), money), null);
-  assert.equal(S.incomeBaseNotice(null, money), null);
+check('incomeBaseOrigin: "automática" or "fixada à mão neste mês"; the old format has no automatic one', () => {
+  assert.equal(S.incomeBaseOrigin(autoBase()), 'automática');
+  assert.equal(S.incomeBaseOrigin(manualBase()), 'fixada à mão neste mês');
+  assert.equal(S.incomeBaseOrigin(noBase()), null);
+  assert.equal(S.incomeBaseOrigin(oldBase()), 'definida antes');
+  assert.equal(S.incomeBaseOrigin(oldBase({ current: null })), null);
+  assert.equal(S.incomeBaseOrigin(null), null);
 });
 
-check('incomeBaseUpdate: confirming the suggestion sets the base from the current month on', () => {
+check('incomeBaseAccount: salary + benefits "recebido" or "previsto por dias úteis" = total', () => {
+  const a = S.incomeBaseAccount(autoBase(), money);
+  assert.deepEqual(a, { lines: ['Salário R$ 5000,00', 'iFood R$ 800,00 (recebido)'], total: 'R$ 5800,00' });
+  const f = S.incomeBaseAccount(autoBase({ automatic: { amount: 5640, salary: 5000, benefits: [{ name: 'iFood', amount: 640, source: 'forecast' }] } }), money);
+  assert.deepEqual(f, { lines: ['Salário R$ 5000,00', 'iFood R$ 640,00 (previsto por dias úteis)'], total: 'R$ 5640,00' });
+  const none = S.incomeBaseAccount(autoBase({ automatic: { amount: 5000, salary: 5000, benefits: [] } }), money);
+  assert.deepEqual(none, { lines: ['Salário R$ 5000,00'], total: 'R$ 5000,00' });
+});
+
+check('incomeBaseAccount: a manual month still shows the automatic account; no automatic, old format or no base: nothing', () => {
+  assert.deepEqual(S.incomeBaseAccount(manualBase(), money)?.lines, ['Salário R$ 5000,00', 'iFood R$ 800,00 (recebido)']);
+  assert.equal(S.incomeBaseAccount(noBase(), money), null);
+  assert.equal(S.incomeBaseAccount(oldBase(), money), null);
+  assert.equal(S.incomeBaseAccount(null, money), null);
+});
+
+check('incomeBaseAutomaticAmount: what "usar o automático" offers, from automatic (new) or suggestion (old)', () => {
+  assert.equal(S.incomeBaseAutomaticAmount(autoBase()), 5800);
+  assert.equal(S.incomeBaseAutomaticAmount(manualBase()), 5800);
+  assert.equal(S.incomeBaseAutomaticAmount(noBase()), null);
+  assert.equal(S.incomeBaseAutomaticAmount(oldBase()), 5400);
+  assert.equal(S.incomeBaseAutomaticAmount(oldBase({ suggestion: null })), null);
+});
+
+check('canRevertIncomeBase: "Voltar ao automático" only with a hand-typed value AND the new format', () => {
+  assert.equal(S.canRevertIncomeBase(manualBase()), true);
+  assert.equal(S.canRevertIncomeBase(autoBase()), false);
+  assert.equal(S.canRevertIncomeBase(noBase()), false);
+  assert.equal(S.canRevertIncomeBase(oldBase()), false);
+  assert.equal(S.canRevertIncomeBase(oldBase({ manual: null })), false);
+  assert.equal(S.canRevertIncomeBase(null), false);
+});
+
+check('"A Renda mudou" is gone: no notice function, and differs never produces text in any format', () => {
+  assert.equal(S.incomeBaseNotice, undefined);
+  for (const v of [oldBase(), autoBase({ differs: true }), manualBase({ differs: true })]) {
+    const text = [S.incomeBaseLine(v, '2026-12', money), S.incomeBaseOrigin(v) ?? '', ...(S.incomeBaseAccount(v, money)?.lines ?? [])].join(' ');
+    assert.ok(!/Renda mudou|Atualizar/.test(text), text);
+  }
+  const screen = readFileSync(frontSrc('pages/Spending.tsx'), 'utf-8') + readFileSync(frontSrc('components/spending/IncomeBaseDialog.tsx'), 'utf-8');
+  assert.ok(!/Renda mudou|differs|incomeBaseNotice/.test(screen));
+});
+
+check('incomeBaseUpdate: typing a value sets the base of that month only', () => {
   assert.deepEqual(S.incomeBaseUpdate(5400, '2026-12', 'house-1'), { householdId: 'house-1', amount: 5400, month: '2026-12' });
   assert.deepEqual(S.incomeBaseUpdate(5400, '2026-12', null), { amount: 5400, month: '2026-12' });
+});
+
+check('incomeBaseRevertPath: DELETE with the month and the household in the query', () => {
+  assert.equal(S.incomeBaseRevertPath('2026-12', 'house-1'), '/budgets/income-base?month=2026-12&householdId=house-1');
+  assert.equal(S.incomeBaseRevertPath('2026-12', null), '/budgets/income-base?month=2026-12');
 });
 
 check('validateIncomeBase: above zero and up to R$ 10.000.000, like the server', () => {

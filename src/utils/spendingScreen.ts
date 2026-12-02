@@ -11,6 +11,7 @@
  */
 import { watchView, type CentsFormatter, type HomeSummaryData } from './homeMobile';
 import { KIND_ORDER, type ReviewSuggestion } from './review';
+import { monthLabelPt } from './mobileShell';
 
 export const SPENDING_PATH = '/app/spending';
 export const REPORTS_PATH = '/app/reports';
@@ -307,31 +308,79 @@ export function canEditCeilings(viewMonth: string, currentMonth: string): boolea
 
 /* ---------- income base ---------- */
 
-/** GET /budgets/income-base (reais). */
+/**
+ * GET /budgets/income-base (reais). The server answers one of two formats: the new one (monthly automatic base:
+ * `effective`, `source`, `automatic`, `manual`) and the old one (only `current`, `suggestion`, `history`, no DELETE).
+ * The screen reads both; `differs` is no longer used.
+ */
 export interface IncomeBaseView {
   month: string;
+  effective?: number | null;
+  source?: 'manual' | 'automatic' | null;
+  automatic?: { amount: number; salary: number; benefits: Array<{ name: string; amount: number; source: 'received' | 'forecast' }> } | null;
+  manual?: { amount: number } | null;
   current: { amount: number; since: string } | null;
   suggestion: { amount: number } | null;
-  differs: boolean;
+  differs?: boolean;
   history: Array<{ month: string; amount: number }>;
 }
 
-export function incomeBaseLine(view: IncomeBaseView | null | undefined, money: CentsFormatter): string {
-  return view?.current ? `Renda-base dos tetos: ${money(toCents(view.current.amount))}` : 'Renda-base dos tetos: não definida';
+/** Only the new format of the server has `effective`; the old one (and its lack of DELETE) does not. */
+const isMonthlyFormat = (view: IncomeBaseView): boolean => 'effective' in view && view.effective !== undefined;
+
+/** The base in force in the month, in reais: `effective` (new format) or `current` (old format). */
+export function incomeBaseAmount(view: IncomeBaseView | null | undefined): number | null {
+  if (!view) return null;
+  if (isMonthlyFormat(view)) return view.effective ?? null;
+  return view.current?.amount ?? null;
 }
 
-/** "A Renda mudou, atualizar?": only when the server says the base and the Renda's figure differ. */
-export function incomeBaseNotice(view: IncomeBaseView | null | undefined, money: CentsFormatter): { text: string; amount: number } | null {
-  if (!view || !view.differs || !view.suggestion || !view.current) return null;
+export function incomeBaseLine(view: IncomeBaseView | null | undefined, month: string, money: CentsFormatter): string {
+  const amount = incomeBaseAmount(view);
+  return amount === null ? 'Sem renda-base neste mês' : `Renda-base de ${monthLabelPt(month)}: ${money(toCents(amount))}`;
+}
+
+/** Where the base in force comes from; the old format only knows it was set before. */
+export function incomeBaseOrigin(view: IncomeBaseView | null | undefined): string | null {
+  if (!view || incomeBaseAmount(view) === null) return null;
+  if (!isMonthlyFormat(view)) return 'definida antes';
+  return view.source === 'manual' ? 'fixada à mão neste mês' : view.source === 'automatic' ? 'automática' : null;
+}
+
+/** The automatic base as an account: salary + each benefit (received or forecast by business days) = total. */
+export function incomeBaseAccount(view: IncomeBaseView | null | undefined, money: CentsFormatter): { lines: string[]; total: string } | null {
+  if (!view || !isMonthlyFormat(view) || !view.automatic) return null;
+  const a = view.automatic;
   return {
-    text: `A Renda mudou: o líquido habitual agora é ${money(toCents(view.suggestion.amount))} e a renda-base é ${money(toCents(view.current.amount))}. Atualizar?`,
-    amount: view.suggestion.amount,
+    lines: [
+      `Salário ${money(toCents(a.salary))}`,
+      ...a.benefits.map((b) => `${b.name} ${money(toCents(b.amount))} (${b.source === 'received' ? 'recebido' : 'previsto por dias úteis'})`),
+    ],
+    total: money(toCents(a.amount)),
   };
 }
 
-/** Body of PUT /budgets/income-base: the base holds from `month` on. */
+/** What the dialog offers to type in: the automatic base (new format) or the habitual net of the Renda (old format). */
+export function incomeBaseAutomaticAmount(view: IncomeBaseView | null | undefined): number | null {
+  if (!view) return null;
+  if (isMonthlyFormat(view)) return view.automatic?.amount ?? null;
+  return view.suggestion?.amount ?? null;
+}
+
+/** "Voltar ao automático" needs a hand-typed value for the month and a server that has DELETE (the new format). */
+export function canRevertIncomeBase(view: IncomeBaseView | null | undefined): boolean {
+  return !!view && isMonthlyFormat(view) && view.manual != null;
+}
+
+/** Body of PUT /budgets/income-base: the value holds for `month` only. */
 export function incomeBaseUpdate(amount: number, month: string, householdId: string | null | undefined): { householdId?: string; amount: number; month: string } {
   return { ...(householdId ? { householdId } : {}), amount, month };
+}
+
+/** Path of DELETE /budgets/income-base: removes the value typed for the month. */
+export function incomeBaseRevertPath(month: string, householdId: string | null | undefined): string {
+  const q = new URLSearchParams({ month, ...(householdId ? { householdId } : {}) });
+  return `/budgets/income-base?${q.toString()}`;
 }
 
 export const INCOME_BASE_MAX = 10_000_000;
