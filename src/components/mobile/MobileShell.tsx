@@ -83,7 +83,7 @@ function screenLabel(t: unknown, screen: ScreenId): string {
     case 'reports':
       return dict.reports ?? 'Relatórios';
     case 'settings':
-      return dict.settings ?? 'Ajustes';
+      return 'Ajustes';
     case 'monthClose':
       return 'Fechamento';
     case 'savings':
