@@ -251,11 +251,12 @@ export function reductionBody(householdId: string | undefined, s: ReviewSuggesti
  * The budget screen: how far the limit is from the average a reduced budget started from ("10% abaixo do que era
  * (R$ 200,00)"). Amounts in reais, as the budget summary sends them; null for a budget set by hand.
  */
-export function belowReferenceText(limit: number, reference: number | null | undefined, money: Money): string | null {
+export function belowReferenceText(limit: number, reference: number | null | undefined, text: Text, money: Money): string | null {
+  const t = text as (key: string, vars?: Record<string, string | number>) => string;
   if (!reference || reference <= 0 || !Number.isFinite(limit)) return null;
   const pct = Math.round((1 - limit / reference) * 100);
-  const ref = money(Math.round(reference * 100));
-  if (pct > 0) return `${pct}% abaixo do que era (${ref})`;
-  if (pct < 0) return `${-pct}% acima do que era (${ref})`;
-  return `Na média do que era (${ref})`;
+  const amount = money(Math.round(reference * 100));
+  if (pct > 0) return t('reviewReferenceBelow', { percent: pct, amount });
+  if (pct < 0) return t('reviewReferenceAbove', { percent: -pct, amount });
+  return t('reviewReferenceSame', { amount });
 }

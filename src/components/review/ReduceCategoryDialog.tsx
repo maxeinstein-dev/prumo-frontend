@@ -67,7 +67,10 @@ export function ReduceCategoryDialog({
       setPercent(REDUCE_DEFAULT_PERCENT);
       onDone(saved, target.title);
     } catch {
+      // The budget may have changed since the preview (another tab, another person): read it again so the warning and
+      // the button follow the server, instead of repeating the same refusal.
       setError(tx('reviewActionError'));
+      void preview.refetch();
     }
   };
 
@@ -82,7 +85,7 @@ export function ReduceCategoryDialog({
             <legend className="text-sm font-medium text-gray-900 dark:text-white">{tx('reviewReducePercentLabel')}</legend>
             <div className="flex flex-wrap gap-2">
               {REDUCE_PERCENTS.map((value) => (
-                <button key={value} type="button" aria-pressed={percent === value} disabled={reduce.isPending} onClick={() => setPercent(value)}
+                <button key={value} type="button" aria-pressed={percent === value} disabled={reduce.isPending} onClick={() => { setError(null); setPercent(value); }}
                   className={`min-h-[44px] min-w-[64px] rounded-lg border px-3 text-sm disabled:opacity-50 ${percent === value
                     ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
                     : 'border-gray-200 text-gray-900 dark:border-gray-800 dark:text-white'}`}>
@@ -92,11 +95,16 @@ export function ReduceCategoryDialog({
             </div>
           </fieldset>
           <div aria-live="polite" className="space-y-2">
-            {preview.isPending && <p role="status" className={`text-sm ${MUTED_CLS}`}>{tx('reviewReduceLoading')}</p>}
-            {preview.isError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tx('reviewActionError')}</p>}
+            {preview.isPending && <p className={`text-sm ${MUTED_CLS}`}>{tx('reviewReduceLoading')}</p>}
+            {preview.isError && (
+              <p className="flex flex-wrap items-center gap-2 text-sm text-red-600 dark:text-red-400">
+                <span>{tx('reviewActionError')}</span>
+                <button type="button" onClick={() => void preview.refetch()} className="min-h-[40px] rounded-lg border border-gray-200 dark:border-gray-800 px-3 text-sm text-gray-900 dark:text-white">{tx('reviewRetry')}</button>
+              </p>
+            )}
             {p && <p className="text-sm text-gray-900 dark:text-white">{reductionSummary(p, tx as never, money)}</p>}
             {warning && (
-              <p role={warning.tone === 'note' ? undefined : 'alert'} className={`flex items-start gap-2 text-sm ${WARNING_CLS[warning.tone]}`}>
+              <p className={`flex items-start gap-2 text-sm ${WARNING_CLS[warning.tone]}`}>
                 {warning.tone !== 'note' && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}
                 <span>{warning.text}</span>
               </p>

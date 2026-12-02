@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Scissors, TrendingDown } from 'lucide-react';
 import { ReduceCategoryDialog } from '../components/review/ReduceCategoryDialog';
+import { ReductionDoneNotice } from '../components/review/ReductionDoneNotice';
 import { PageHeader } from '../components/PageHeader';
 import { BTN_PRIMARY, BTN_SECONDARY, CHECKBOX_CLS, DialogShell, MUTED_CLS } from '../components/people/ui';
 import { useI18n } from '../context/I18nContext';
@@ -170,14 +170,7 @@ const Review = () => {
             <button type="button" onClick={() => void onUndo()} disabled={busy} aria-label={tx('reviewUndoDismissLabel', { name: undo.title })} className={SMALL_BTN_CLS}>{tx('reviewUndo')}</button>
           </p>
         )}
-        {reduced && (
-          <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-gray-800 p-3 text-sm text-gray-800 dark:text-gray-200">
-            <span className="min-w-0 break-words">
-              {tx('reviewReduceDone', { name: reduced.title, limit: money(reduced.saved.limitCents), start: `${reduced.saved.startMonth.slice(5, 7)}/${reduced.saved.startMonth.slice(0, 4)}` })}
-            </span>
-            <Link to="/app/budgets" className={`${SMALL_BTN_CLS} inline-flex items-center`}>{tx('reviewReduceGoBudgets')}</Link>
-          </p>
-        )}
+        {reduced && <ReductionDoneNotice saved={reduced.saved} title={reduced.title} tx={tx} money={money} />}
         {actionError && !pending && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400">{actionError}</p>}
         {!canDecideMonth && groups.some((g) => g.kind === 'FIXED' || g.kind === 'ANT') && (
           <p className={`text-xs font-light ${MUTED_CLS}`}>{tx('reviewDecideTooOld')}</p>

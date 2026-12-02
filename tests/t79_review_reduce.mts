@@ -93,12 +93,12 @@ check('reductionConfirmLabel: raising a lower budget needs its own words; confir
 });
 
 check('belowReferenceText: how far the limit is from the average it started from; nothing without one', () => {
-  assert.equal(R.belowReferenceText(180, 200, money), '10% abaixo do que era (R$ 200,00)');
-  assert.equal(R.belowReferenceText(200, 200, money), 'Na média do que era (R$ 200,00)');
-  assert.equal(R.belowReferenceText(230, 200, money), '15% acima do que era (R$ 200,00)');
-  assert.equal(R.belowReferenceText(180, null, money), null);
-  assert.equal(R.belowReferenceText(180, undefined, money), null);
-  assert.equal(R.belowReferenceText(180, 0, money), null);
-  assert.equal(R.belowReferenceText(180, -200, money), null);
-  assert.equal(R.belowReferenceText(Number.NaN, 200, money), null);
+  assert.equal(R.belowReferenceText(180, 200, tx, money), '10% abaixo do que era (R$ 200,00)');
+  assert.equal(R.belowReferenceText(200, 200, tx, money), 'Na média do que era (R$ 200,00)');
+  assert.equal(R.belowReferenceText(230, 200, tx, money), '15% acima do que era (R$ 200,00)');
+  assert.equal(R.belowReferenceText(180, null, tx, money), null);
+  assert.equal(R.belowReferenceText(180, undefined, tx, money), null);
+  assert.equal(R.belowReferenceText(180, 0, tx, money), null);
+  assert.equal(R.belowReferenceText(180, -200, tx, money), null);
+  assert.equal(R.belowReferenceText(Number.NaN, 200, tx, money), null);
 });

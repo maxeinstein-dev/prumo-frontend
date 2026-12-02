@@ -79,6 +79,9 @@ export const REVIEW_TEXTS_PT = {
   reviewReduceRaise: 'Subir o teto mesmo assim',
   reviewReduceDone: 'Orçamento de "{name}" com teto de {limit} a partir de {start}.',
   reviewReduceGoBudgets: 'Ver em Orçamentos',
+  reviewReferenceBelow: '{percent}% abaixo do que era ({amount})',
+  reviewReferenceAbove: '{percent}% acima do que era ({amount})',
+  reviewReferenceSame: 'Na média do que era ({amount})',
 } as const;
 
 export type ReviewTextKey = keyof typeof REVIEW_TEXTS_PT;
