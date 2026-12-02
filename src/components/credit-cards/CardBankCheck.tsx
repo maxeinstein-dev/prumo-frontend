@@ -82,7 +82,7 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
                     <li key={g.key} className="flex items-start justify-between gap-3 py-2">
                       <span className="min-w-0">
                         <span className="block break-words text-rc-ink">{g.title}</span>
-                        <span className="block text-xs text-rc-red">{g.note}</span>
+                        <span className="block break-words text-xs text-rc-red">{g.note}</span>
                       </span>
                       <span className="whitespace-nowrap text-right tabular-nums text-rc-ink">
                         {money(g.amountCents)}

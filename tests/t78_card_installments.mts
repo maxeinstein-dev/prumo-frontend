@@ -65,7 +65,7 @@ check('installmentGroups: only in Prumo and only at the bank, with the invoice o
     }),
   );
   assert.deepEqual(rows(g), [
-    ['Loja Inventada', 'Parcelas 4 a 5 de 10 · só no Prumo, o banco não tem (desde a fatura de janeiro de 2027)', 5000, 'ONLY_PRUMO', 2],
+    ['Loja Inventada', 'Parcelas 4 e 5 de 10 · só no Prumo, o banco não tem (desde a fatura de janeiro de 2027)', 5000, 'ONLY_PRUMO', 2],
     ['OUTRA LOJA', 'Parcela 2/3 · só no banco, falta no Prumo (fatura de dezembro de 2026)', 7000, 'ONLY_BANK', 1],
   ]);
 });
@@ -78,6 +78,29 @@ check('installmentGroups: installments that are not consecutive are listed; diff
     g.map((x: Group) => x.note),
     ['Parcelas 2 e 7 de 10 · só no Prumo, o banco não tem (desde a fatura de janeiro de 2027)', 'Parcela 3/10 · só no Prumo, o banco não tem (fatura de fevereiro de 2027)'],
   );
+});
+
+check('installmentGroups: the bank splitting a purchase in cents (33,33 / 33,34) keeps it in one line', () => {
+  const g = C.installmentGroups(
+    card({ matched: 0, waiting: 0, divergences: [div('ONLY_PRUMO', 1, '2027-01', null, { total: 3, amountCents: 3333 }), div('ONLY_PRUMO', 2, '2027-02', null, { total: 3, amountCents: 3333 }), div('ONLY_PRUMO', 3, '2027-03', null, { total: 3, amountCents: 3334 })] }),
+  );
+  assert.deepEqual(g.map((x: Group) => [x.note, x.count]), [['Parcelas 1 a 3 de 3 · só no Prumo, o banco não tem (desde a fatura de janeiro de 2027)', 3]]);
+});
+
+check('installmentGroups: two identical purchases (same shop, amount and plan) are two lines, never "Parcelas 2 e 2"', () => {
+  const g = C.installmentGroups(
+    card({ matched: 0, waiting: 0, divergences: [div('ONLY_PRUMO', 2, '2027-01', null, { total: 3 }), div('ONLY_PRUMO', 2, '2027-01', null, { total: 3 }), div('ONLY_PRUMO', 3, '2027-02', null, { total: 3 })] }),
+  );
+  assert.deepEqual(
+    g.map((x: Group) => x.note.split(' · ')[0]),
+    ['Parcelas 2 e 3 de 3', 'Parcela 2/3'],
+  );
+});
+
+check('installmentGroups: a different month missing one side does not break the Início; it reads as one side only', () => {
+  const g = C.installmentGroups(card({ matched: 0, waiting: 0, divergences: [div('MONTH', 3, '2027-01', null), div('MONTH', 4, null, '2027-02')] }));
+  assert.deepEqual(g.map((x: Group) => x.kind), ['ONLY_PRUMO', 'ONLY_BANK']);
+  assert.doesNotThrow(() => H.warningStrips({ captures: 0, negativeDate: null, cards: [card({ matched: 0, waiting: 0, divergences: [div('MONTH', 3, '2027-01', null)] })] }));
 });
 
 check('installmentGroups / installmentSummary: no check (old server, blocked, unread) has no groups; the summary says why', () => {

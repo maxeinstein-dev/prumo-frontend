@@ -142,7 +142,7 @@ function numbersText(numbers: number[], total: number): string {
   const sorted = [...numbers].sort((a, b) => a - b);
   if (sorted.length === 1) return `Parcela ${sorted[0]}/${total}`;
   const consecutive = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
-  if (consecutive) return `Parcelas ${sorted[0]} a ${sorted[sorted.length - 1]} de ${total}`;
+  if (consecutive && sorted.length > 2) return `Parcelas ${sorted[0]} a ${sorted[sorted.length - 1]} de ${total}`;
   return `Parcelas ${sorted.slice(0, -1).join(', ')} e ${sorted[sorted.length - 1]} de ${total}`;
 }
 
@@ -151,20 +151,34 @@ function shiftText(months: number): string {
   return `no Prumo ${n === 1 ? 'um mês' : `${n} meses`} ${months > 0 ? 'depois' : 'antes'} do banco`;
 }
 
+/** The bank and Prumo already split a purchase in cents (33,33 / 33,34): installments 1 cent apart are one purchase. */
+const SAME_PURCHASE_CENTS = 1;
+
 /**
  * The differences of the card's installments, one line per purchase: the installments of the same purchase (same
- * description, plan size and amount) with the same kind of difference, and for a different month the same shift.
- * Empty when there is no check (older server, blocked connection, bank not answering).
+ * description and plan size, amounts at most 1 cent apart, each number once) with the same kind of difference, and for
+ * a different month the same shift. A repeated number starts another line (two identical purchases). A different month
+ * without one of the months reads as one side only. Empty when there is no check (older server, blocked connection,
+ * bank not answering).
  */
 export function installmentGroups(check: CardCheck): InstallmentGroup[] {
   if (check.blocked !== null || !check.installments) return [];
-  const groups = new Map<string, InstallmentDivergence[]>();
-  for (const d of check.installments.divergences) {
-    const shift = d.kind === 'MONTH' && d.prumoMonth && d.bankMonth ? monthIndex(d.prumoMonth) - monthIndex(d.bankMonth) : 0;
-    const key = `${d.kind}|${d.description}|${d.total}|${d.amountCents}|${shift}`;
-    groups.set(key, [...(groups.get(key) ?? []), d]);
+  const groups: Array<{ key: string; items: InstallmentDivergence[] }> = [];
+  for (const raw of check.installments.divergences) {
+    const d: InstallmentDivergence =
+      raw.kind === 'MONTH' && (!raw.prumoMonth || !raw.bankMonth) ? { ...raw, kind: raw.prumoMonth ? 'ONLY_PRUMO' : 'ONLY_BANK' } : raw;
+    const shift = d.kind === 'MONTH' ? monthIndex(d.prumoMonth!) - monthIndex(d.bankMonth!) : 0;
+    const base = `${d.kind}|${d.description}|${d.total}|${shift}`;
+    const group = groups.find(
+      (g) =>
+        g.key.startsWith(`${base}#`) &&
+        Math.abs(g.items[0].amountCents - d.amountCents) <= SAME_PURCHASE_CENTS &&
+        !g.items.some((i) => i.number === d.number),
+    );
+    if (group) group.items.push(d);
+    else groups.push({ key: `${base}#${groups.filter((g) => g.key.startsWith(`${base}#`)).length}`, items: [d] });
   }
-  return [...groups].map(([key, items]) => {
+  return groups.map(({ key, items }) => {
     const first = [...items].sort((a, b) => a.number - b.number)[0];
     const numbers = numbersText(items.map((d) => d.number), first.total);
     let short: string;
