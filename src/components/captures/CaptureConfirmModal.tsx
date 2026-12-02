@@ -26,6 +26,7 @@ import { DatePicker } from '../DatePicker';
 import { DialogShell, INPUT_CLS, LABEL_CLS, BTN_PRIMARY, BTN_SECONDARY, ERROR_CLS, MUTED_CLS } from '../people/ui';
 import { QuickSplitPills } from '../people/QuickSplitPills';
 import { usePeople, type Person } from '../../hooks/api/usePeople';
+import { shareFailureMessage } from '../../utils/people';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
 import { installmentHint, installmentOptions, installmentsAllowed, withInstallments } from '../../utils/captureInstallments';
 
@@ -127,7 +128,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         onDone();
         return;
       }
-      setProblem(tx('captureActionFailed'));
+      setProblem((error as { code?: string }).code === 'PERSON_IS_SELF' ? shareFailureMessage(error, tx('captureActionFailed')) : tx('captureActionFailed'));
     }
   };
 

@@ -12,7 +12,7 @@ import { formatCurrency, formatDate } from '../utils/format';
 import { parseCurrencyValue } from '../utils/currency';
 import { Plus, Info, X, Repeat } from 'lucide-react';
 import DetectRecurringDialog from '../components/DetectRecurringDialog';
-import { canWritePeople } from '../utils/people';
+import { canWritePeople, shareFailureMessage } from '../utils/people';
 import ConfirmModal from '../components/ConfirmModal';
 import { RecurringTransactionsActionsMenu } from '../components/RecurringTransactionsActionsMenu';
 import { RecurringTransaction } from '../types';
@@ -290,7 +290,7 @@ const RecurringTransactions = () => {
       setEditingRecurring(null);
       currencyMask.setValue('');
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : t.error;
+      const errorMessage = shareFailureMessage(err, t.error);
       showError(errorMessage);
     }
   };

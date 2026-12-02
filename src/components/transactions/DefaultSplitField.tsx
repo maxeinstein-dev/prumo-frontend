@@ -1,5 +1,6 @@
 import { useI18n } from '../../context/I18nContext';
 import type { Person } from '../../hooks/api/usePeople';
+import { withoutMe } from '../../utils/defaultSplit';
 import { defaultSplitSummary, type DefaultShare, type DefaultSplitDraft } from '../../utils/defaultSplit';
 
 interface DefaultSplitFieldProps {
@@ -37,7 +38,7 @@ export const DefaultSplitField = ({ value, onChange, people, stored, showError =
     );
   }
 
-  const options = people.filter((p) => p.isActive || p.id === value.personId);
+  const options = withoutMe(people).filter((p) => p.isActive || p.id === value.personId);
   const percentInvalid = showError && value.personId !== '' && value.percent.trim() !== '' && !/^\d{1,3}([.,]\d{1,2})?$/.test(value.percent.trim());
 
   return (

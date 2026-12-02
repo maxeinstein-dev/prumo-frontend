@@ -21,6 +21,8 @@ export interface Person {
   aliases: string[];
   userId: string | null;
   isActive: boolean;
+  /** The person linked to the logged user ("you"). Optional: a server that predates it does not send it. */
+  isMe?: boolean;
 }
 
 export interface PersonBalance {
@@ -291,6 +293,8 @@ export interface UpdatePersonInput {
   name?: string;
   aliases?: string[];
   isActive?: boolean;
+  /** true links the person to the logged user (and unlinks the previous one); false unlinks. */
+  isMe?: boolean;
 }
 
 export function useUpdatePerson() {

@@ -12,7 +12,8 @@ import {
   itemsOfDetected, newPersonItemCounts,
 } from '../../utils/organizeShares';
 import type { BuiltOrganize, OrganizeChoices, OrganizeOptionsDraft, PersonGroup, ResolvedReviewLine } from '../../utils/organizeShares';
-import { formatCentsInput, reaisToCents } from '../../utils/people';
+import { formatCentsInput, reaisToCents, shareFailureMessage } from '../../utils/people';
+import { withoutMe } from '../../utils/defaultSplit';
 import {
   BOX_CLS, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, CHECKBOX_CLS, Chip, DialogShell, ERROR_CLS, ERROR_TOAST_MS, H4_CLS, INPUT_CLS, INPUT_SM_CLS, LABEL_CLS,
   LINK_CLS, MUTED_CLS, NOTICE_BOX_CLS, TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS, THEAD_ROW_CLS, WARN_BOX_CLS, fmtDate, getErrorMessage,
@@ -321,7 +322,7 @@ const OrganizeSharesDialog = ({ open, onClose, householdId }: OrganizeSharesDial
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
 
   const { data: peopleData } = usePeople(householdId, true);
-  const existing = useMemo(() => peopleData ?? [], [peopleData]);
+  const existing = useMemo(() => withoutMe(peopleData ?? []), [peopleData]);
   const previewMutation = useOrganizePreview();
   const applyMutation = useOrganizeApply();
   const isPreviewing = previewMutation.isPending;
@@ -428,7 +429,7 @@ const OrganizeSharesDialog = ({ open, onClose, householdId }: OrganizeSharesDial
       success(organizeSummary(data));
       if (mountedRef.current) setResult(data);
     } catch (err: unknown) {
-      const message = organizeFailureMessage(getErrorMessage(err, 'Não foi possível aplicar as divisões.'), (err as { status?: number } | null)?.status);
+      const message = organizeFailureMessage(shareFailureMessage(err, 'Não foi possível aplicar as divisões.'), (err as { status?: number } | null)?.status);
       showToast(message, 'error', ERROR_TOAST_MS);
       if (mountedRef.current) setApplyError(message);
     } finally {

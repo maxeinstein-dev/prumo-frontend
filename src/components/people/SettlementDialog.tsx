@@ -13,8 +13,9 @@ import {
   formatCentsInput, reaisToCents, settlementAccounts, validateSettlement,
 } from '../../utils/people';
 import type { SettlementDraft, SettlementMode } from '../../utils/people';
+import { shareFailureMessage } from '../../utils/people';
 import {
-  BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LABEL_CLS, LINK_CLS, MUTED_CLS, fmtDate, getErrorMessage, todayIso,
+  BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LABEL_CLS, LINK_CLS, MUTED_CLS, fmtDate, todayIso,
 } from './ui';
 
 const MODES: Array<{ value: SettlementMode; label: (direction: SettlementDirection) => string }> = [
@@ -143,7 +144,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
       success(`Acerto registrado.${created}`);
       onClose();
     } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Não foi possível registrar o acerto.');
+      const message = shareFailureMessage(err, 'Não foi possível registrar o acerto.');
       setFormError(message);
       showError(message);
     } finally {

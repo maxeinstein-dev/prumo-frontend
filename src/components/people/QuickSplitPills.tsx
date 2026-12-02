@@ -1,5 +1,5 @@
 import type { Person } from '../../hooks/api/usePeople';
-import { quickSplitLabel, type QuickSplit } from '../../utils/defaultSplit';
+import { quickSplitLabel, withoutMe, type QuickSplit } from '../../utils/defaultSplit';
 
 interface QuickSplitPillsProps {
   value: QuickSplit;
@@ -24,7 +24,7 @@ const CHOICES: QuickSplit[] = ['mine', 'half', 'theirs'];
  */
 export const QuickSplitPills = ({ value, onChange, person, people, onPersonChange, pillClass, labelClass, selectClass, disabled = false }: QuickSplitPillsProps) => {
   if (!person) return null;
-  const active = people.filter((p) => p.isActive);
+  const active = withoutMe(people).filter((p) => p.isActive);
   return (
     <div data-testid="quick-split">
       <div className={labelClass} id="quick-split-label">Dividir</div>

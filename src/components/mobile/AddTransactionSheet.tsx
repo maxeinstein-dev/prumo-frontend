@@ -41,6 +41,7 @@ import { QuickSplitPills } from '../people/QuickSplitPills';
 import { RefundField } from '../transactions/RefundField';
 import { categoryListType } from '../../utils/refund';
 import { usePeople, usePutTransactionShares, type Person } from '../../hooks/api/usePeople';
+import { shareFailureMessage } from '../../utils/people';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
 
 /** How many category pills show before "Outra…". */
@@ -233,8 +234,8 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           if (!createdId) throw new Error('no id');
           await putShares.mutateAsync({ transactionId: createdId, input: { direction: 'THEY_OWE_ME', ...shares } });
           writeLastSplitPerson(splitPerson.id);
-        } catch {
-          showError('Lançado, mas a divisão não foi salva. Divida pelo Extrato.');
+        } catch (splitError) {
+          showError((splitError as { code?: string } | null)?.code === 'PERSON_IS_SELF' ? `Lançado. ${shareFailureMessage(splitError, '')}` : 'Lançado, mas a divisão não foi salva. Divida pelo Extrato.');
           onClose();
           return;
         }

@@ -308,6 +308,7 @@ export interface PersonLike {
   name: string;
   userId: string | null;
   isActive: boolean;
+  isMe?: boolean;
 }
 
 export interface EmploymentGroup {
@@ -315,6 +316,12 @@ export interface EmploymentGroup {
   personId: string | null;
   person: PersonLike | null;
   employments: Employment[];
+}
+
+/** Title of a group of employments: "Você" for the logged user's person, else the name (or the no-owner label). */
+export function employmentGroupLabel(group: Pick<EmploymentGroup, 'person'>, noOwnerLabel: string): string {
+  if (!group.person) return noOwnerLabel;
+  return group.person.isMe ? 'Você' : group.person.name;
 }
 
 /** The person of the logged user: the one whose userId is the user's id (null when there is none). */
