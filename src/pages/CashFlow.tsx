@@ -14,6 +14,7 @@ import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useAccounts } from '../hooks/api/useAccounts';
 import { useCashFlow } from '../hooks/api/useCashFlow';
 import { useIsMobileShell } from '../hooks/useIsMobileShell';
+import { BalanceNoticeStrip } from '../components/BankNoticeStrip';
 import { formatCurrency } from '../utils/format';
 import {
   CASH_FLOW_PERIODS,
@@ -138,6 +139,9 @@ const CashFlow = () => {
     const endLabel = tx('cashFlowEndBalance', { date: shortDate(data.period.to) });
     body = (
       <div className="space-y-6">
+        {/* P27 L9: the balance notice of L8 (an account's balance different from the bank's), also on desktop */}
+        <BalanceNoticeStrip />
+
         {/* Summary */}
         <section aria-label={tx('cashFlowTitle')} className="space-y-3">
           {negativeDate && (

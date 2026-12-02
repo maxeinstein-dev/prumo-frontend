@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Scissors, TrendingDown } from 'lucide-react';
-import MonthSelector from '../components/mobile/MonthSelector';
 import { ReduceCategoryDialog } from '../components/review/ReduceCategoryDialog';
 import { ReductionDoneNotice } from '../components/review/ReductionDoneNotice';
 import { CeilingDialog, type CeilingTarget } from '../components/spending/CeilingDialog';
@@ -13,6 +12,7 @@ import { useSelectedMonth } from '../context/SelectedMonthContext';
 import { useToastContext } from '../context/ToastContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useIsMobileShell } from '../hooks/useIsMobileShell';
+import { CLASSIC_DASHBOARD_PATH } from '../utils/desktopShell';
 import { useToday } from '../hooks/useToday';
 import { useBudgetSummary, useIncomeBase } from '../hooks/api/useBudgets';
 import { useCategories } from '../hooks/api/useCategories';
@@ -399,6 +399,11 @@ export default function Spending() {
         <Link to={REPORTS_PATH} className={`flex ${TOUCH} items-center justify-between text-sm font-semibold text-rc-accentInk`} data-testid="spending-more-reports">
           Mais relatórios<ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
+        {!isMobile && (
+          <Link to={CLASSIC_DASHBOARD_PATH} className={`flex ${TOUCH} items-center justify-between border-t border-rc-line text-xs text-rc-ink2`} data-testid="spending-classic-panel">
+            Painel clássico (os widgets de antes)<ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        )}
         <Link to={BUDGETS_PATH} className={`flex ${TOUCH} items-center justify-between border-t border-rc-line text-xs text-rc-ink2`} data-testid="spending-all-budgets">
           Todos os orçamentos<ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
@@ -410,7 +415,6 @@ export default function Spending() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4" data-testid="spending-screen">
       <h1 className="sr-only">Gastos</h1>
-      {!isMobile && <div className="flex"><MonthSelector /></div>}
 
       {undo && (
         <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rc-line p-3 text-sm text-rc-ink">

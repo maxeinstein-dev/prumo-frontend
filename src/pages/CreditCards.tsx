@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Plus,
   ClipboardCheck,
+  Upload,
 } from "lucide-react";
 import { AccountActionsMenu } from "../components/AccountActionsMenu";
 import { CreditCardCommitmentPanel, CreditCardStatementPanel } from "../components/credit-cards";
@@ -46,6 +47,8 @@ import { PageButton } from "../components/PageButton";
 import ConfirmModal from "../components/ConfirmModal";
 import InstallmentDeleteModal from "../components/InstallmentDeleteModal";
 import ImportHubDialog from "../components/ImportHubDialog";
+import CardsNoticeStrip from "../components/credit-cards/CardsNoticeStrip";
+import { DESKTOP_CARD_IMPORT_LABEL } from "../utils/desktopShell";
 import { invoiceRowCategoryLabel } from "../utils/categoryLabel";
 import CardOfxReviewDialog from "../components/CardOfxReviewDialog";
 import DivideTransactionDialog from "../components/people/DivideTransactionDialog";
@@ -1041,6 +1044,17 @@ const CreditCards = () => {
             Revisar sem comprovante
           </PageButton>
         )}
+        {selectedAccountId && (
+          <PageButton
+            onClick={() => setIsImportOpen(true)}
+            variant="secondary"
+            icon={Upload}
+            aria-label={DESKTOP_CARD_IMPORT_LABEL}
+            mobileLabel="Importar"
+          >
+            {DESKTOP_CARD_IMPORT_LABEL}
+          </PageButton>
+        )}
         <PageButton
           onClick={handleNewTransaction}
           variant="primary"
@@ -1049,6 +1063,9 @@ const CreditCards = () => {
           {t.newTransaction}
         </PageButton>
       </PageHeader>
+
+      {/* P27 L9: the strip of L8 (bill or installments different from the bank's), also on desktop */}
+      <CardsNoticeStrip selectedCardId={selectedAccountId} onOpen={(cardId) => setSelectedAccountId(cardId)} />
 
       {/* Seletor de Cartões */}
       <div className="flex overflow-x-auto pb-2 gap-4 scrollbar-hide">

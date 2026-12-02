@@ -33,6 +33,7 @@ import { useConfirmReceipt } from '../hooks/useConfirmReceipt';
 import { useToastContext } from '../context/ToastContext';
 import { updateFailureMessage } from '../utils/transactionConflict';
 import { useIsMobileShell } from '../hooks/useIsMobileShell';
+import { BalanceNoticeStrip } from '../components/BankNoticeStrip';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
 import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, type ShortFilter } from '../utils/extratoMobile';
 import MobileCaptureBox from '../components/transactions/MobileCaptureBox';
@@ -954,6 +955,9 @@ const Transactions = () => {
           </div>
         </div>
       </div>
+
+      {/* P27 L9: the balance notice of L8 (an account's balance different from the bank's), also on desktop */}
+      <BalanceNoticeStrip className="mb-6" />
 
       {/* A confirmar: previstos (ex.: vale-alimentação) que já deveriam ter caído */}
       {!loading && canSplitShares && <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} />}

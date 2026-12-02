@@ -100,10 +100,11 @@ const SITUATION_CLS: Record<BillSituationKind, string> = {
  * 2. "Paguei todas as contas?": how many are left, the first ones, and a sheet with the full list and the payment;
  * 3. "Consegui economizar?": saved against the Investimentos budget, and the accumulated;
  * 4. "Para olhar": possible mistakes and the categories over or ahead of their budget, drawn only when there is one.
+ * On desktop (P27 L9) the same component is the Início with `wide`: the blocks sit in two columns, nothing else changes.
  * The blocks come from `homeBlocks`, which keeps the ceiling. Blocks 3 and 4 come from GET /dashboard/home; the rest
  * from the same routes as before (cash flow, bills checklist, accounts, Open Finance checks).
  */
-export default function MobileHome() {
+export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const navigate = useNavigate();
   const { t } = useI18n();
   const { householdId } = useDefaultHousehold();
@@ -387,7 +388,7 @@ export default function MobileHome() {
   };
 
   return (
-    <div className="space-y-4" data-testid="mobile-home">
+    <div className={wide ? 'mx-auto w-full max-w-5xl space-y-4' : 'space-y-4'} data-testid="mobile-home">
       <h1 className="sr-only">Início</h1>
 
       {notice && (
@@ -406,7 +407,7 @@ export default function MobileHome() {
         </button>
       )}
 
-      {blocks.map(renderBlock)}
+      {wide ? <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" data-testid="home-grid">{blocks.map(renderBlock)}</div> : blocks.map(renderBlock)}
 
       <HomeSheet open={billsOpen} onClose={() => setBillsOpen(false)} title="Contas do mês" testId="home-bills-sheet">
         <BillsCard
@@ -449,13 +450,13 @@ function HomeSheet({ open, onClose, title, testId, children }: { open: boolean; 
   if (!open) return null;
   const titleId = `${testId}-title`;
   return (
-    <div className="fixed inset-0 z-[55] flex items-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-[55] flex items-end bg-black/40 md:items-center md:justify-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid={testId}
-        className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-rc-bg p-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
+        className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-rc-bg p-4 md:max-w-xl md:rounded-2xl pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between">
