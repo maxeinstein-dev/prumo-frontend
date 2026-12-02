@@ -134,6 +134,8 @@ check('the desktop Início is the phone Início (same component, same homeBlocks
   const home = read('components/home/MobileHome.tsx');
   assert.match(home, /homeBlocks\(/);
   assert.match(home, /\bwide\b/);
+  // the shared component brings no widget of the old panel either (it would show on the phone too)
+  assert.doesNotMatch(home, /from ['"](\.\.\/)+components\/(widgets|dashboard)['"]|from ['"]\.\.\/(widgets|dashboard)['"]/);
 });
 
 // ---- painel antigo: "Mais relatórios" ----------------------------------------------------------------------------
