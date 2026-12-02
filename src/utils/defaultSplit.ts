@@ -78,11 +78,18 @@ export interface QuickSplitPerson {
   id: string;
   name: string;
   isActive: boolean;
+  /** "You": never someone to split with. */
+  isMe?: boolean;
 }
 
-/** The person the pills offer: the last one used when still active, else the first active one; null when none. */
+/** The people a split can name: "you" is left out (the server refuses her with PERSON_IS_SELF). */
+export function withoutMe<P extends { isMe?: boolean }>(people: readonly P[]): P[] {
+  return people.filter((p) => !p.isMe);
+}
+
+/** The person the pills offer: the last one used when still active, else the first active one; null when none. "You" is never offered. */
 export function quickSplitPerson<P extends QuickSplitPerson>(people: readonly P[], lastPersonId: string | null | undefined): P | null {
-  const active = people.filter((p) => p.isActive);
+  const active = withoutMe(people).filter((p) => p.isActive);
   return active.find((p) => p.id === lastPersonId) ?? active[0] ?? null;
 }
 

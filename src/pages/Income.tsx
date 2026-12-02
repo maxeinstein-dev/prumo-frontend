@@ -15,6 +15,7 @@ import {
   addMonthKey,
   employmentStatus,
   findMyPersonId,
+  employmentGroupLabel,
   groupEmploymentsByPerson,
   isCoupleView,
   longDay,
@@ -72,7 +73,7 @@ const Income = () => {
   const upcoming = useMemo(() => upcomingEvents(sets.filter((s) => shown.some((e) => e.id === s.employmentId)), today).slice(0, UPCOMING_LIMIT), [sets, shown, today]);
   const employerById = useMemo(() => new Map(shown.map((e) => [e.id, e.employer])), [shown]);
   const personByEmployment = useMemo(() => {
-    const byPerson = new Map((people.data ?? []).map((p): [string, string] => [p.id, p.name]));
+    const byPerson = new Map((people.data ?? []).map((p): [string, string] => [p.id, p.isMe ? 'Você' : p.name]));
     return new Map(shown.map((e): [string, string] => [e.id, byPerson.get(e.personId ?? '') ?? '']));
   }, [people.data, shown]);
 
@@ -176,9 +177,9 @@ const Income = () => {
         {groups.map((group) => {
           const groupTotal = monthTotals(group.employments.map((e) => setById.get(e.id)).filter((s): s is PayrollEvents => !!s), month);
           return (
-            <section key={group.personId ?? 'none'} aria-label={group.person?.name ?? tx('incomeOwnerNone')} className="space-y-3">
+            <section key={group.personId ?? 'none'} aria-label={employmentGroupLabel(group, tx('incomeOwnerNone'))} className="space-y-3">
               <header className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-gray-200 dark:border-gray-800 pb-1">
-                <h2 className={SECTION_TITLE_CLS}>{group.person?.name ?? tx('incomeOwnerNone')}</h2>
+                <h2 className={SECTION_TITLE_CLS}>{employmentGroupLabel(group, tx('incomeOwnerNone'))}</h2>
                 {coupleView && <p className={`text-xs ${MUTED}`}>{money(groupTotal.totalCents)}</p>}
               </header>
               <ul className="space-y-3">

@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { Pencil, Trash2, HandCoins } from 'lucide-react';
-import { useDeletePerson, useDeleteSettlement, usePersonLedger } from '../../hooks/api/usePeople';
+import { Pencil, Trash2, HandCoins, UserCheck } from 'lucide-react';
+import { useDeletePerson, useDeleteSettlement, usePersonLedger, useUpdatePerson } from '../../hooks/api/usePeople';
 import type { LedgerEntry, Person, PersonBalance } from '../../hooks/api/usePeople';
 import { useToastContext } from '../../context/ToastContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
-import { balanceSentence, balanceStatus, ledgerKindLabel, reaisToCents, signedMoneyText } from '../../utils/people';
+import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
 import {
   BOX_CLS, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, Chip, ERROR_CLS, H4_CLS, LINK_CLS, MUTED_CLS, TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS,
   THEAD_ROW_CLS, fmtDate, getErrorMessage,
@@ -34,6 +34,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const ledger = usePersonLedger(householdId, person.id);
   const deletePerson = useDeletePerson();
   const deleteSettlement = useDeleteSettlement();
+  const updatePerson = useUpdatePerson();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoId, setUndoId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,23 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const total = ledger.data?.pages[ledger.data.pages.length - 1]?.pagination.total;
   const balanceValue = balance?.balance ?? 0;
   const status = balanceStatus(balanceValue);
+
+  // "Este sou eu": links this person to the logged user. She leaves the list (she is "you" now), so the page stops showing her.
+  const handleThisIsMe = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await updatePerson.mutateAsync({ id: person.id, isMe: true });
+      success('Pronto: esta pessoa agora é você e não aparece mais nas divisões.');
+      onDeleted();
+    } catch (err: unknown) {
+      showError(personMeFailureMessage(err));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
 
   const handleDelete = async () => {
     if (busyRef.current) return;
@@ -101,6 +119,10 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
             <button type="button" onClick={() => onEdit(person)} disabled={busy} className={BTN_SECONDARY}>
               <Pencil className="h-4 w-4 mr-2" aria-hidden="true" />
               Editar
+            </button>
+            <button type="button" onClick={() => void handleThisIsMe()} disabled={busy} className={BTN_SECONDARY}>
+              <UserCheck className="h-4 w-4 mr-2" aria-hidden="true" />
+              Este sou eu
             </button>
             <button type="button" onClick={() => setConfirmingDelete(true)} disabled={busy} className={BTN_SECONDARY}>
               <Trash2 className="h-4 w-4 mr-2" aria-hidden="true" />

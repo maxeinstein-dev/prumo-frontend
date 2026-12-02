@@ -3,17 +3,18 @@ import { ListChecks, Plus, Users } from 'lucide-react';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
-import { usePeople, usePeopleBalances } from '../hooks/api/usePeople';
+import { usePeople, usePeopleBalances, useUpdatePerson } from '../hooks/api/usePeople';
 import type { Person } from '../hooks/api/usePeople';
 import { formatCurrency } from '../utils/format';
-import { balanceSentence, balanceStatus, canWritePeople, mergePeopleRows, summarizeBalances } from '../utils/people';
+import { balanceSentence, balanceStatus, canWritePeople, mergePeopleRows, myPerson, personMeFailureMessage, summarizeBalances } from '../utils/people';
+import { useToastContext } from '../context/ToastContext';
 import { PageHeader } from '../components/PageHeader';
 import { PageButton } from '../components/PageButton';
 import PersonFormDialog from '../components/people/PersonFormDialog';
 import PersonDetail from '../components/people/PersonDetail';
 import SettlementDialog from '../components/people/SettlementDialog';
 import OrganizeSharesDialog from '../components/people/OrganizeSharesDialog';
-import { CHECKBOX_CLS, Chip, ERROR_CLS, MUTED_CLS, getErrorMessage } from '../components/people/ui';
+import { CHECKBOX_CLS, Chip, ERROR_CLS, LINK_CLS, MUTED_CLS, getErrorMessage } from '../components/people/ui';
 
 const TONE = {
   'owes-me': 'text-green-600 dark:text-green-400',
@@ -38,6 +39,19 @@ const People = () => {
   const [editing, setEditing] = useState<Person | null>(null);
   const [settling, setSettling] = useState<Person | null>(null);
   const [organizeOpen, setOrganizeOpen] = useState(false);
+  const { success, error: showError } = useToastContext();
+  const updatePerson = useUpdatePerson();
+  // "You" is not in the list (nobody splits with herself); this line is where she is seen and unlinked.
+  const me = useMemo(() => myPerson(peopleQuery.data), [peopleQuery.data]);
+  const handleNotMe = async () => {
+    if (!me) return;
+    try {
+      await updatePerson.mutateAsync({ id: me.id, isMe: false });
+      success('Pronto: esta pessoa deixou de ser você e volta para a lista.');
+    } catch (err: unknown) {
+      showError(personMeFailureMessage(err));
+    }
+  };
 
   const balances = useMemo(() => balancesQuery.data ?? [], [balancesQuery.data]);
   const rows = useMemo(() => mergePeopleRows(balances, peopleQuery.data ?? [], showInactive), [balances, peopleQuery.data, showInactive]);
@@ -71,6 +85,17 @@ const People = () => {
           </PageButton>
         )}
       </PageHeader>
+
+      {me && (
+        <p data-testid="people-me" className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${MUTED_CLS}`}>
+          <span>Você: <span className="text-gray-900 dark:text-white">{me.name}</span></span>
+          {canEdit && (
+            <button type="button" onClick={() => void handleNotMe()} disabled={updatePerson.isPending} className={LINK_CLS}>
+              Não sou eu
+            </button>
+          )}
+        </p>
+      )}
 
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8" aria-label="Resumo dos saldos">
         <div className="p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-md">

@@ -468,9 +468,10 @@ export interface PersonRow {
  */
 export function mergePeopleRows(balances: readonly PersonBalance[], people: readonly Person[], showInactive: boolean): PersonRow[] {
   const rows = new Map<string, PersonRow>();
-  for (const b of balances) rows.set(b.person.id, { person: b.person, balance: b, balanceCents: reaisToCents(b.balance) });
+  // "You" is not someone to split with: she has no row (the server already leaves her out of the balances)
+  for (const b of balances) if (!b.person.isMe) rows.set(b.person.id, { person: b.person, balance: b, balanceCents: reaisToCents(b.balance) });
   for (const p of people) {
-    if (rows.has(p.id)) continue;
+    if (p.isMe || rows.has(p.id)) continue;
     if (!p.isActive && !showInactive) continue;
     rows.set(p.id, { person: p, balance: null, balanceCents: 0 });
   }
@@ -668,6 +669,23 @@ export function validatePersonForm(name: string, aliases: readonly string[], oth
     if (clash) return { ok: false, conflict: `"${clash}" já é o nome ou apelido de ${other.name}.` };
   }
   return { ok: true };
+}
+
+/** The person who is "you" in a list of people (undefined when none, or when the server does not send isMe). */
+export function myPerson<P extends { isMe?: boolean }>(people: readonly P[] | undefined): P | undefined {
+  return people?.find((p) => p.isMe);
+}
+
+/** Message for a failed split, preview or settlement: PERSON_IS_SELF is told in plain words, the rest keeps the server's text. */
+export function shareFailureMessage(error: unknown, fallback: string): string {
+  if ((error as { code?: string } | null)?.code === 'PERSON_IS_SELF') return 'Você não pode dividir um gasto com você mesmo.';
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/** Message for a failed "Este sou eu" / "Não sou eu": the 409 says the person already belongs to another user. */
+export function personMeFailureMessage(error: unknown): string {
+  if ((error as { status?: number } | null)?.status === 409) return 'Esta pessoa já está ligada a outro usuário.';
+  return error instanceof Error && error.message ? error.message : 'Não foi possível atualizar a pessoa.';
 }
 
 /** Message for a failed save: the server's 409 says the name or alias is taken. */

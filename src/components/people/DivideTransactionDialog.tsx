@@ -11,6 +11,8 @@ import {
   savedSharesMessage,
 } from '../../utils/people';
 import type { ShareDraft, ShareDraftRow } from '../../utils/people';
+import { shareFailureMessage } from '../../utils/people';
+import { withoutMe } from '../../utils/defaultSplit';
 import PersonFormDialog from './PersonFormDialog';
 import {
   BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, DialogShell, ERROR_CLS, INPUT_SM_CLS, LABEL_CLS, LINK_CLS, MUTED_CLS, NOTICE_BOX_CLS,
@@ -112,7 +114,7 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
   const otherDirection = draft ? existing.filter((s) => s.direction !== draft.direction) : [];
 
   const activePeople = useMemo(() => {
-    const list = [...(people ?? [])];
+    const list = withoutMe(people ?? []);
     for (const created of createdPeople) if (!list.some((p) => p.id === created.id)) list.push(created);
     return list;
   }, [people, createdPeople]);
@@ -166,7 +168,7 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
       setServerCheck({ inputKey, result, error: null });
     } catch (err: unknown) {
       if (!mountedRef.current || run !== checkSeqRef.current) return;
-      setServerCheck({ inputKey, result: null, error: getErrorMessage(err, 'Não foi possível conferir no servidor.') });
+      setServerCheck({ inputKey, result: null, error: shareFailureMessage(err, 'Não foi possível conferir no servidor.') });
     } finally {
       if (mountedRef.current && run === checkSeqRef.current) setChecking(false);
     }
@@ -181,7 +183,7 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
       success(putInput.entries.length === 0 ? 'Divisão removida.' : savedSharesMessage(putInput.direction, result));
       onClose();
     } catch (err: unknown) {
-      showError(getErrorMessage(err, 'Não foi possível salvar a divisão.'));
+      showError(shareFailureMessage(err, 'Não foi possível salvar a divisão.'));
     } finally {
       savingRef.current = false;
       if (mountedRef.current) setSaving(false);
