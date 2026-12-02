@@ -38,8 +38,12 @@ import { TransactionType } from '../../lib/enums';
 import { TransactionActionsMenu } from '../TransactionActionsMenu';
 import { CreditCardStatementPanel } from './CreditCardStatementPanel';
 import CardBankCheck from './CardBankCheck';
+import CardsNoticeStrip from './CardsNoticeStrip';
 import { CreditCardsSummary } from '../CreditCardsSummary';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
+import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
+import { cardOptionsSections } from '../../utils/cardsScreen';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
@@ -98,9 +102,11 @@ const BTN_GHOST =
 const CARD_BLOCK = 'rounded-2xl bg-rc-card p-4';
 
 /**
- * The Cartões screen below 768 px: a carousel of cards (one at a time, snapping), the statement of the card selected,
- * its purchases, the next invoices, and a "Mais" sheet with the card actions. Only presents; the numbers come from the
- * page, which takes them from the same hooks and calculations as the desktop page.
+ * The Cartões screen below 768 px (P27 L8, four blocks): a carousel of cards (one at a time, snapping), the statement of
+ * the card selected, its purchases and the next invoices. Limit and dates, the check with the bank and the list of all
+ * the cards live in "Opções do cartão" (the three-dot sheet, with the card actions). A difference from the bank shows as
+ * one strip per card above the carousel. Only presents; the numbers come from the page, which takes them from the same
+ * hooks and calculations as the desktop page.
  */
 export default function MobileCreditCards(props: MobileCreditCardsProps) {
   const {
@@ -164,6 +170,16 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
   };
 
   const limits = selectedAccount ? limitsOf(selectedAccount.id!) : null;
+  // The strip names a card: bring it to the middle of the carousel, select it and open its options (the check is there).
+  const openNoticeCard = (cardId: string) => {
+    const at = cards.findIndex((card) => card.id === cardId);
+    if (at >= 0 && cards[at].id !== selectedAccount?.id) {
+      (scrollerRef.current?.children[at] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      setIndex(at);
+      onSelectCard(cardId);
+    }
+    setMoreOpen(true);
+  };
   const situation = statementView
     ? cardSituation({ state: statementView.state, dueLabel: statementView.dueLabel, closingLabel: statementView.closingLabel })
     : null;
@@ -184,8 +200,12 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
         </button>
       </div>
 
+      {/* Aviso do banco: uma faixa para os cartões que divergem (fatura e parcelas juntas); sem divergência, nada. */}
+      <CardsNoticeStrip selectedCardId={selectedAccount?.id ?? null} onOpen={openNoticeCard} />
+
       {/* Carrossel: um cartão por vez, com o próximo na borda. Rola por dentro; a página não rola na horizontal. */}
       <div
+        data-block="carousel"
         ref={scrollerRef}
         onScroll={onScroll}
         role="group"
@@ -271,7 +291,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
       {selectedAccount && (
         <div className="space-y-4">
           {/* Fatura: estado da fatura do cartão escolhido, no mês do cabeçalho. */}
-          <section aria-label={`Fatura de ${monthName}`} className={CARD_BLOCK}>
+          <section aria-label={`Fatura de ${monthName}`} data-block="invoice" className={CARD_BLOCK}>
             {invoiceLoading ? (
               <p role="status" className="text-sm text-rc-ink2">Carregando a fatura…</p>
             ) : invoiceError ? (
@@ -305,46 +325,14 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                 purchasesCount={purchasesCount}
               />
             )}
+            {/* Detalhe da fatura: o painel que a página já tem (datas, dívida, previsão de recorrências). */}
+            {statementView && !invoiceLoading && !invoiceError && (
+              <CreditCardStatementPanel view={statementView} monthName={monthName} baseCurrency={baseCurrency} className="mt-4" />
+            )}
           </section>
 
-          {/* Detalhe da fatura: o painel que a página já tem (datas, dívida, previsão de recorrências). */}
-          {statementView && !invoiceLoading && !invoiceError && (
-            <CreditCardStatementPanel view={statementView} monthName={monthName} baseCurrency={baseCurrency} />
-          )}
-
-          {/* Limite e datas do cartão escolhido. */}
-          {limits && (
-            <section aria-label="Limite e datas" className={CARD_BLOCK}>
-              <dl className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <dt className="text-xs text-rc-ink2">Vencimento</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{selectedAccount.dueDay ? `dia ${selectedAccount.dueDay}` : 'Não informado'}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-rc-ink2">Fechamento</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{effectiveClosing ? `dia ${effectiveClosing}` : 'Não informado'}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-rc-ink2">Limite total</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{money(limits.limit, baseCurrency)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-rc-ink2">Uso do limite</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{percentPt(limits.usagePercent)}</dd>
-                </div>
-                <div className="col-span-2">
-                  <dt className="text-xs text-rc-ink2">Melhor dia para comprar</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{bestDayToBuyText(effectiveClosing) ?? 'Não informado'}</dd>
-                </div>
-              </dl>
-            </section>
-          )}
-
-          {/* Conferência com o banco (Open Finance): só aparece para cartão vinculado. */}
-          {selectedAccount?.id && <CardBankCheck accountId={selectedAccount.id} />}
-
           {/* Compras da fatura: a mesma lista e as mesmas ações do computador. */}
-          <section aria-label="Compras da fatura" className={CARD_BLOCK}>
+          <section aria-label="Compras da fatura" data-block="purchases" className={CARD_BLOCK}>
             <button
               type="button"
               onClick={() => setPurchasesOpen((open) => !open)}
@@ -380,14 +368,14 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
         </div>
       )}
 
-      <section aria-label="Todos os cartões" className="pt-2">
-        <CreditCardsSummary />
-      </section>
-
       {moreOpen && (
-        <MoreSheet
+        <OptionsSheet
           onClose={() => setMoreOpen(false)}
           hasSelected={!!selectedAccount}
+          selectedAccount={selectedAccount}
+          limits={limits}
+          effectiveClosing={effectiveClosing}
+          baseCurrency={baseCurrency}
           onNewCard={() => {
             setMoreOpen(false);
             props.onNewCard();
@@ -552,7 +540,7 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
   const badgeText = (badge: CommitmentBadge) => tx(badge === 'paid' ? 'cardCommitPaid' : 'cardCommitClosed');
 
   return (
-    <section aria-label="Próximas faturas" className={CARD_BLOCK}>
+    <section aria-label="Próximas faturas" data-block="nextInvoices" className={CARD_BLOCK}>
       <h2 className="text-base font-semibold text-rc-ink">Próximas faturas</h2>
       <p className="text-xs text-rc-ink2">Quanto as próximas faturas já comprometem.</p>
 
@@ -687,9 +675,13 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
-function MoreSheet({
+function OptionsSheet({
   onClose,
   hasSelected,
+  selectedAccount,
+  limits,
+  effectiveClosing,
+  baseCurrency,
   onNewCard,
   onEditCard,
   onDeleteCard,
@@ -699,6 +691,10 @@ function MoreSheet({
 }: {
   onClose: () => void;
   hasSelected: boolean;
+  selectedAccount: Account | undefined;
+  limits: CardLimitFigures | null;
+  effectiveClosing: number | null;
+  baseCurrency: string;
   onNewCard: () => void;
   onEditCard: () => void;
   onDeleteCard: () => void;
@@ -707,6 +703,10 @@ function MoreSheet({
   onReview?: () => void;
 }) {
   const titleId = useId();
+  const { householdId } = useDefaultHousehold();
+  const checks = useOpenFinanceCards(householdId ?? undefined);
+  const hasBankLink = !!selectedAccount?.id && (checks.data ?? []).some((c) => c.prumoAccountId === selectedAccount.id);
+  const sections = cardOptionsSections({ hasSelected, hasLimits: !!limits, hasBankLink });
   const items: { label: string; onClick: () => void; show: boolean; danger?: boolean }[] = [
     { label: 'Nova compra neste cartão', onClick: onNewPurchase, show: hasSelected },
     { label: 'Importar a fatura deste cartão', onClick: onImport, show: hasSelected },
@@ -721,7 +721,7 @@ function MoreSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full rounded-t-2xl bg-rc-card p-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
+        className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-rc-card p-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between">
@@ -730,23 +730,65 @@ function MoreSheet({
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <ul className="space-y-1">
-          {items
-            .filter((item) => item.show)
-            .map((item) => (
-              <li key={item.label}>
-                <button
-                  type="button"
-                  onClick={item.onClick}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-md px-3 text-left text-sm ${item.danger ? 'text-rc-red' : 'text-rc-ink'}`}
-                >
-                  {item.label}
-                </button>
-              </li>
-            ))}
-        </ul>
+        {sections.includes('actions') && (
+          <ul className="space-y-1">
+            {items
+              .filter((item) => item.show)
+              .map((item) => (
+                <li key={item.label}>
+                  <button
+                    type="button"
+                    onClick={item.onClick}
+                    className={`flex min-h-[44px] w-full items-center gap-3 rounded-md px-3 text-left text-sm ${item.danger ? 'text-rc-red' : 'text-rc-ink'}`}
+                  >
+                    {item.label}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        )}
+
+        <div className="mt-4 space-y-4">
+          {/* Limite e datas do cartão escolhido. */}
+          {sections.includes('limitDates') && limits && selectedAccount && (
+            <section aria-label="Limite e datas" className="rounded-2xl bg-rc-card2 p-4">
+              <h3 className="mb-3 text-sm font-semibold text-rc-ink">Limite e datas</h3>
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-xs text-rc-ink2">Vencimento</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{selectedAccount.dueDay ? `dia ${selectedAccount.dueDay}` : 'Não informado'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-rc-ink2">Fechamento</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{effectiveClosing ? `dia ${effectiveClosing}` : 'Não informado'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-rc-ink2">Limite total</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{money(limits.limit, baseCurrency)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-rc-ink2">Uso do limite</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{percentPt(limits.usagePercent)}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-xs text-rc-ink2">Melhor dia para comprar</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{bestDayToBuyText(effectiveClosing) ?? 'Não informado'}</dd>
+                </div>
+              </dl>
+            </section>
+          )}
+
+          {/* Conferência com o banco (Open Finance): só para cartão vinculado, com ou sem diferença. */}
+          {sections.includes('bankCheck') && selectedAccount?.id && <CardBankCheck accountId={selectedAccount.id} />}
+
+          {/* Todos os cartões: o carrossel cobre a tela; o resumo geral fica aqui. */}
+          {sections.includes('allCards') && (
+            <section aria-label="Todos os cartões">
+              <CreditCardsSummary />
+            </section>
+          )}
+        </div>
       </div>
     </div>
   );
 }
-
