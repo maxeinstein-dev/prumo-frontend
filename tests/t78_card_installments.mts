@@ -88,8 +88,8 @@ check('installmentGroups / installmentSummary: no check (old server, blocked, un
   assert.equal(C.installmentSummary(card(null)), 'O banco não respondeu sobre as parcelas agora; as faturas acima seguem conferidas.');
   assert.equal(C.installmentSummary(card({ matched: 1, waiting: 0, divergences: [] })), '1 parcela igual ao banco.');
   assert.equal(
-    C.installmentSummary(card({ matched: 59, waiting: 3, divergences: [div('ONLY_BANK', 2, null, '2026-12')] })),
-    '59 parcelas iguais ao banco · 3 aguardando o OFX da fatura aberta · 1 compra diferente.',
+    C.installmentSummary(card({ matched: 41, waiting: 2, divergences: [div('ONLY_BANK', 2, null, '2026-12')] })),
+    '41 parcelas iguais ao banco · 2 aguardando o OFX da fatura aberta · 1 compra diferente.',
   );
   assert.equal(C.installmentSummary(card({ matched: 0, waiting: 0, divergences: [] })), 'Nenhuma parcela no período conferido.');
 });
