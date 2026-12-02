@@ -10,6 +10,8 @@ data class CaptureNotice(
     val kind: String,
     val amountCents: Long,
     val merchant: String?,
+    /** P27 L3: one tap can confirm it (the server's suggestion is complete); false when the server did not say. */
+    val complete: Boolean = false,
 )
 
 /** The words of the local notice. Pure, so the JVM unit tests cover it. */
@@ -17,11 +19,11 @@ object CaptureNoticeText {
     private const val MERCHANT_MAX = 80
 
     /** A notice is shown only with a key and a positive value; anything else from the server is dropped. */
-    fun of(key: String?, kind: String?, amountCents: Long?, merchant: String?): CaptureNotice? {
+    fun of(key: String?, kind: String?, amountCents: Long?, merchant: String?, complete: Boolean = false): CaptureNotice? {
         if (key.isNullOrBlank()) return null
         if (amountCents == null || amountCents <= 0) return null
         val cleanMerchant = merchant?.trim()?.takeIf { it.isNotEmpty() }?.take(MERCHANT_MAX)
-        return CaptureNotice(key = key, kind = kind.orEmpty(), amountCents = amountCents, merchant = cleanMerchant)
+        return CaptureNotice(key = key, kind = kind.orEmpty(), amountCents = amountCents, merchant = cleanMerchant, complete = complete)
     }
 
     /** "R$ 1.234,56", from integer cents (no floating point). */
