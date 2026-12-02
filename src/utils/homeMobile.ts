@@ -10,7 +10,7 @@ import { addDays, isDayKey, monthLabel, shortDate, toCents, type CashFlowEvent }
 import type { Bill } from './billsChecklist';
 import { reserveText } from './savingsGoalsPlan';
 import { mismatchText, portfolioMismatches, type PortfolioCheck } from './openFinancePortfolio';
-import { billDiffText, billLabel, cardMismatches, type CardCheck } from './openFinanceCards';
+import { billDiffText, billLabel, cardMismatches, installmentGroups, type CardCheck } from './openFinanceCards';
 
 /** Formats an amount given in whole cents (the screen passes its own currency formatter). */
 export type CentsFormatter = (cents: number) => string;
@@ -316,7 +316,7 @@ function brl(cents: number): string {
 }
 
 export interface WarningStrip {
-  id: 'captures' | 'negative' | `balance:${string}` | `portfolio:${string}` | `card:${string}`;
+  id: 'captures' | 'negative' | `balance:${string}` | `portfolio:${string}` | `card:${string}` | `installments:${string}`;
   title: string;
   subtitle: string;
   /** Route the strip opens. */
@@ -373,6 +373,17 @@ export function warningStrips(input: {
       title: `${check.accountName}: fatura diferente do banco`,
       subtitle: `${billLabel(first)}: ${billDiffText(first.diffCents!)}` + (mismatches.length > 1 ? ` · e mais ${mismatches.length - 1}` : ''),
       to: `/app/credit-cards?card=${encodeURIComponent(check.prumoAccountId)}${first.month ? `&month=${first.month}` : ''}`,
+    });
+  }
+  // P25 L7: installments of the card at the bank different from Prumo's (month, or on one side only).
+  for (const check of input.cards ?? []) {
+    const groups = installmentGroups(check);
+    if (groups.length === 0) continue;
+    strips.push({
+      id: `installments:${check.prumoAccountId}`,
+      title: `${check.accountName}: parcelas diferentes do banco`,
+      subtitle: `${groups[0].title}: ${groups[0].short}` + (groups.length > 1 ? ` · e mais ${groups.length - 1}` : ''),
+      to: `/app/credit-cards?card=${encodeURIComponent(check.prumoAccountId)}`,
     });
   }
   if (isDayKey(input.negativeDate)) {

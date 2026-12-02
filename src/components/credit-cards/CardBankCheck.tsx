@@ -2,7 +2,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { formatCurrency } from '../../utils/format';
-import { cardBillRows, cardLimitInfo, cardMismatches } from '../../utils/openFinanceCards';
+import { cardBillRows, cardLimitInfo, cardMismatches, installmentGroups, installmentSummary } from '../../utils/openFinanceCards';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 
@@ -20,6 +20,8 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
   const money = (cents: number | null) => (cents === null ? '—' : formatCurrency(cents / 100, baseCurrency));
   const mismatches = cardMismatches(check);
   const limit = cardLimitInfo(check);
+  const groups = installmentGroups(check);
+  const summary = installmentSummary(check);
 
   return (
     <section className={`${CARD} space-y-3 ${className}`} aria-labelledby={`card-bank-check-${accountId}`}>
@@ -64,6 +66,33 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
               No banco: limite {money(limit.limitCents)}
               {limit.availableCents !== null && <>, disponível {money(limit.availableCents)}</>}. O banco muda o limite com o tempo; fica só como informação.
             </p>
+          )}
+          {summary && (
+            <div className="space-y-2 border-t border-rc-line pt-3">
+              <h3 className="text-sm font-semibold text-rc-ink">Parcelas</h3>
+              <p className="text-xs text-rc-ink3">
+                Cada parcela do Prumo ao lado da mesma parcela no banco, da última fatura fechada em diante. Diferença é parcela em outro mês, cancelada no banco ou que falta no Prumo.
+              </p>
+              <p className={`text-sm ${groups.length > 0 ? 'text-rc-red' : 'text-rc-ink'}`} {...(groups.length > 0 ? { role: 'alert' } : {})}>
+                {summary}
+              </p>
+              {groups.length > 0 && (
+                <ul className="divide-y divide-rc-line text-sm">
+                  {groups.map((g) => (
+                    <li key={g.key} className="flex items-start justify-between gap-3 py-2">
+                      <span className="min-w-0">
+                        <span className="block break-words text-rc-ink">{g.title}</span>
+                        <span className="block break-words text-xs text-rc-red">{g.note}</span>
+                      </span>
+                      <span className="whitespace-nowrap text-right tabular-nums text-rc-ink">
+                        {money(g.amountCents)}
+                        {g.count > 1 && <span className="block text-xs text-rc-ink3">cada</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </>
       )}
