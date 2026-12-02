@@ -394,6 +394,12 @@ check('summaryLimit: the summary of the server keeps null in the limit and in wh
   assert.equal(r.remaining, null);
 });
 
+check('TransactionsContext reads the ceiling with limitFromApi, never Number(monthlyLimit) (Number(null) is 0)', () => {
+  const src = readFileSync(frontSrc('context/TransactionsContext.tsx'), 'utf-8');
+  assert.ok(src.includes('limitFromApi(b.monthlyLimit)'));
+  assert.ok(!src.includes('Number(b.monthlyLimit)'));
+});
+
 // ---- merge de categorias ---------------------------------------------------------------------------------
 
 check('merge: the two new refusals of the server have a readable message, never the raw code', () => {
