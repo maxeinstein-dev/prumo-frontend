@@ -1,0 +1,163 @@
+import { useState } from 'react';
+import { Target } from 'lucide-react';
+import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
+import { useCreateBudget, useUpdateBudget } from '../../hooks/api/useBudgets';
+import { CategoryType } from '../../lib/enums';
+import { monthLabelPt } from '../../utils/mobileShell';
+import {
+  ceilingFromForm,
+  ceilingNow,
+  ceilingPreview,
+  ceilingReais,
+  ceilingSavePlan,
+  equivalentText,
+  parseDecimal,
+  percentText,
+  type LimitForm,
+  type SummaryRow,
+} from '../../utils/spendingScreen';
+
+export interface CeilingTarget {
+  categoryName: string;
+  name: string;
+  /** The budget in force in the month, when the category has one. */
+  row: SummaryRow | null;
+}
+
+const FORMS: ReadonlyArray<{ id: LimitForm; label: string }> = [
+  { id: 'share', label: '% da renda-base' },
+  { id: 'fixed', label: 'Valor fixo' },
+];
+
+/** What the field starts with: the budget's own form and number, or empty for a new ceiling. */
+function initialForm(target: CeilingTarget, baseReais: number | null): { form: LimitForm; text: string } {
+  const row = target.row;
+  if (row?.limitForm === 'share' && typeof row.incomeSharePercent === 'number') return { form: 'share', text: percentText(row.incomeSharePercent) };
+  if (row && typeof row.monthlyLimit === 'number') return { form: 'fixed', text: row.monthlyLimit.toFixed(2).replace('.', ',') };
+  return { form: baseReais === null ? 'fixed' : 'share', text: '' };
+}
+
+/**
+ * Defines or edits the ceiling of a category (P27 L6): a percentage of the income base or a fixed amount. It always shows
+ * the ceiling in reais and which form is in force today; the percentage shows its account (12,5% de R$ 5.000,00 =
+ * R$ 625,00). The same validation as the server runs before anything is sent.
+ */
+export function CeilingDialog({
+  target,
+  viewMonth,
+  baseReais,
+  householdId,
+  money,
+  onClose,
+  onSaved,
+}: {
+  target: CeilingTarget | null;
+  viewMonth: string;
+  baseReais: number | null;
+  householdId: string | undefined;
+  money: (cents: number) => string;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  return (
+    <DialogShell open={!!target} onClose={onClose} canClose titleId="spending-ceiling-title" widthClass="max-w-lg"
+      title={target ? (target.row ? `Teto de ${target.name}` : `Definir teto de ${target.name}`) : ''}
+      icon={<Target className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
+      {target && (
+        <CeilingForm key={`${target.categoryName}:${target.row?.budgetId ?? 'new'}`} target={target} viewMonth={viewMonth} baseReais={baseReais}
+          householdId={householdId} money={money} onClose={onClose} onSaved={onSaved} />
+      )}
+    </DialogShell>
+  );
+}
+
+function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose, onSaved }: {
+  target: CeilingTarget;
+  viewMonth: string;
+  baseReais: number | null;
+  householdId: string | undefined;
+  money: (cents: number) => string;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const start = initialForm(target, baseReais);
+  const [form, setForm] = useState<LimitForm>(start.form);
+  const [text, setText] = useState(start.text);
+  const [error, setError] = useState<string | null>(null);
+  const create = useCreateBudget();
+  const update = useUpdateBudget();
+  const busy = create.isPending || update.isPending;
+  const preview = ceilingPreview({ form, text }, baseReais, money);
+  const percentTooHigh = form === 'share' && (parseDecimal(text) ?? 0) > 100;
+
+  const choose = (next: LimitForm) => {
+    if (next === form) return;
+    // The same ceiling written the other way, so switching does not start from zero
+    setText(equivalentText(next, ceilingReais({ form, text }, baseReais), baseReais));
+    setForm(next);
+    setError(null);
+  };
+
+  const save = async () => {
+    const check = ceilingFromForm({ form, text });
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    setError(null);
+    const plan = ceilingSavePlan(target.row, viewMonth);
+    try {
+      if (plan.kind === 'update') {
+        await update.mutateAsync({ id: plan.budgetId, ...check.body });
+      } else {
+        await create.mutateAsync({
+          ...(householdId ? { householdId } : {}),
+          categoryName: target.categoryName as never,
+          month: plan.month,
+          type: CategoryType.EXPENSE,
+          ...check.body,
+        });
+      }
+      onSaved(`Teto de ${target.name} salvo, valendo a partir de ${monthLabelPt(viewMonth)}.`);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Não foi possível salvar o teto. Tente de novo.'));
+    }
+  };
+
+  const fieldId = 'spending-ceiling-field';
+  return (
+    <div className="space-y-4">
+      <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-now">{ceilingNow(target.row, baseReais, money)}</p>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-gray-900 dark:text-white">Forma do teto</legend>
+        <div className="flex flex-wrap gap-2">
+          {FORMS.map((f) => (
+            <button key={f.id} type="button" aria-pressed={form === f.id} disabled={busy} onClick={() => choose(f.id)} data-testid={`ceiling-form-${f.id}`}
+              className={`min-h-[44px] flex-1 rounded-lg border px-3 text-sm disabled:opacity-50 ${form === f.id
+                ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
+                : 'border-gray-200 text-gray-900 dark:border-gray-800 dark:text-white'}`}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <div>
+        <label htmlFor={fieldId} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
+          {form === 'share' ? 'Percentual da renda-base (%)' : 'Valor do teto por mês (R$)'}
+        </label>
+        <input id={fieldId} type="text" inputMode="decimal" autoComplete="off" value={text} disabled={busy}
+          onChange={(e) => { setText(e.target.value); setError(null); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
+          aria-invalid={percentTooHigh || undefined}
+          placeholder={form === 'share' ? 'Ex.: 12,5' : 'Ex.: 600,00'} className={INPUT_CLS} data-testid="ceiling-field" />
+      </div>
+      <p aria-live="polite" className="min-h-[1.25rem] text-sm font-medium text-gray-900 dark:text-white" data-testid="ceiling-preview">{preview}</p>
+      <p className={`text-xs ${MUTED_CLS}`}>Vale a partir de {monthLabelPt(viewMonth)}; os meses anteriores mantêm o teto que tinham.</p>
+      {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="ceiling-error">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>Cancelar</button>
+        <button type="button" onClick={() => void save()} disabled={busy} className={BTN_PRIMARY} data-testid="ceiling-save">{busy ? 'Salvando…' : 'Salvar teto'}</button>
+      </div>
+    </div>
+  );
+}

@@ -61,7 +61,11 @@ export interface Budget {
   userId?: string;
   category: string;
   categoryName?: string; // Enum or "CUSTOM:uuid" for API and forms.
-  amount: number;
+  /** The ceiling in reais for the month; null = a percentage of an income base that is not defined (never zero). */
+  amount: number | null;
+  /** P27 L6: `fixed` (an amount typed) or `share` (a percentage of the income base), and that percentage. */
+  limitForm?: 'fixed' | 'share';
+  incomeSharePercent?: number | null;
   month: Date;
   type: TransactionType;
   /** How the budget is measured: the full spending (WHOLE, kept together) or the own share (OWN_SHARE, kept separately). */

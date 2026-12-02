@@ -1,6 +1,7 @@
 import { useForm } from 'react-hook-form';
 import { useCurrencyMask } from '../../../hooks/useCurrencyMask';
 import { useI18n } from '../../../context/I18nContext';
+import { NO_CEILING_TEXT } from '../../../utils/spendingScreen';
 import { formatCurrency } from '../../../utils/format';
 import { parseCurrencyValue } from '../../../utils/currency';
 import SelectCombobox from '../../SelectCombobox';
@@ -57,7 +58,7 @@ export const OnboardingStep7Budgets = ({
                 <div key={budget.id} className="flex items-center justify-between text-sm text-blue-800 dark:text-blue-200">
                   <span className="font-medium">{budget.category}</span>
                   <span className="text-blue-600 dark:text-blue-300">
-                    {formatCurrency(budget.amount, baseCurrency)}
+                    {budget.amount === null ? NO_CEILING_TEXT : formatCurrency(budget.amount, baseCurrency)}
                   </span>
                 </div>
               ))}

@@ -94,6 +94,8 @@ function screenLabel(t: unknown, screen: ScreenId): string {
       return 'Patrimônio';
     case 'investments':
       return 'Investimentos';
+    case 'spending':
+      return 'Gastos';
   }
 }
 

@@ -1,4 +1,5 @@
 import { Budget } from '../../types';
+import { NO_CEILING_TEXT, percentText } from '../../utils/spendingScreen';
 import { formatCurrency } from '../../utils/format';
 import { BudgetActionsMenu } from '../BudgetActionsMenu';
 import { isGeneralBudget } from '../../utils/categories';
@@ -18,6 +19,8 @@ interface BudgetItemProps {
     ownSpent?: number;
     /** The API has not answered the realized amount of this budget. */
     pending?: boolean;
+    /** A percentage of an income base that is not defined: there is no ceiling to show (never R$ 0,00). */
+    noLimit?: boolean;
     /** In force since an earlier month ('MM/YYYY'). */
     since?: string;
     /** P26 L4: the average a reduced budget started from (reais). */
@@ -46,7 +49,7 @@ export const BudgetItem = ({
           {budget.since && (
             <p className="-mt-3 mb-4 text-xs font-light text-gray-500 dark:text-gray-400">{t.budgetSince.replace('{month}', budget.since)}</p>
           )}
-          {budget.type === TransactionType.EXPENSE && <BudgetReferenceNote limit={budget.amount} referenceAmount={budget.referenceAmount} className="-mt-3 mb-4" />}
+          {budget.type === TransactionType.EXPENSE && budget.amount !== null && <BudgetReferenceNote limit={budget.amount} referenceAmount={budget.referenceAmount} className="-mt-3 mb-4" />}
           {budget.type === TransactionType.EXPENSE && (
             <p className="-mt-3 mb-4 text-xs font-light text-gray-500 dark:text-gray-400">
               {budget.measure === 'OWN_SHARE' ? t.budgetMeasuredOwn : t.budgetMeasuredWhole}
@@ -59,8 +62,11 @@ export const BudgetItem = ({
                   {t.budgetAmount}
                 </div>
                 <div className="text-base font-light text-gray-900 dark:text-white">
-                  {formatCurrency(budget.amount, baseCurrency)}
+                  {budget.amount === null ? NO_CEILING_TEXT : formatCurrency(budget.amount, baseCurrency)}
                 </div>
+                {budget.limitForm === 'share' && typeof budget.incomeSharePercent === 'number' && (
+                  <div className="mt-0.5 text-xs font-light text-gray-500 dark:text-gray-400">{percentText(budget.incomeSharePercent)}% da renda-base</div>
+                )}
               </div>
               <div>
                 <div className="text-xs font-medium text-gray-500 dark:text-gray-300 mb-1">
@@ -74,10 +80,10 @@ export const BudgetItem = ({
             {budget.ownSpent !== undefined && (
               <p className="text-xs font-light text-gray-500 dark:text-gray-400">
                 {t.budgetOwnShare}: <span className="text-gray-900 dark:text-white">{formatCurrency(budget.ownSpent, baseCurrency)}</span>
-                {budget.amount > 0 && <> ({ownSharePercentage(budget.ownSpent, budget.amount).toFixed(1)}% {t.budgetOwnShareOfLimit})</>}
+                {budget.amount !== null && budget.amount > 0 && <> ({ownSharePercentage(budget.ownSpent, budget.amount).toFixed(1)}% {t.budgetOwnShareOfLimit})</>}
               </p>
             )}
-            {!budget.pending && (
+            {!budget.pending && !budget.noLimit && (
             <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-300">

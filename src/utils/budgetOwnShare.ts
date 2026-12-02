@@ -83,8 +83,9 @@ export function summaryRowsByBudget(rows: readonly OwnShareSummaryRow[] | undefi
  * the mode of the budget; never one computed here): above the limit is exceeded, exactly the limit is reached, 80% or
  * more a warning (budgetStatus.ts).
  */
-export function budgetRealized(limit: number, row: OwnShareSummaryRow | undefined, isExpense: boolean): BudgetRealized | null {
-  if (!row || typeof row.spending !== 'number' || !Number.isFinite(row.spending) || !Number.isFinite(limit)) return null;
+export function budgetRealized(limit: number | null, row: OwnShareSummaryRow | undefined, isExpense: boolean): BudgetRealized | null {
+  // A null ceiling (a percentage with no income base) is not zero: there is nothing to measure against
+  if (limit === null || !row || typeof row.spending !== 'number' || !Number.isFinite(row.spending) || !Number.isFinite(limit)) return null;
   const spentCents = Math.max(0, cents(row.spending));
   const limitCents = cents(limit);
   // Only an expense budget can be measured separately, and only with the amount the API measured

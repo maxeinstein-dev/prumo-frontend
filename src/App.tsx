@@ -40,6 +40,7 @@ const CashFlow = lazy(() => import('./pages/CashFlow'));
 const MonthClose = lazy(() => import('./pages/MonthClose'));
 const Review = lazy(() => import('./pages/Review'));
 const Savings = lazy(() => import('./pages/Savings'));
+const Spending = lazy(() => import('./pages/Spending'));
 const NetWorth = lazy(() => import('./pages/NetWorth'));
 const Investments = lazy(() => import('./pages/Investments'));
 const Income = lazy(() => import('./pages/Income'));
@@ -236,6 +237,7 @@ function AppRoutes() {
             <Route path="month-close" element={<MonthClose />} />
             <Route path="review" element={<Review />} />
             <Route path="savings" element={<Savings />} />
+            <Route path="spending" element={<Spending />} />
             <Route path="net-worth" element={<NetWorth />} />
             <Route path="investments" element={<Investments />} />
             <Route path="investments/:accountId" element={<Investments />} />

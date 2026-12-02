@@ -23,7 +23,8 @@ export type ScreenId =
   | 'monthClose'
   | 'savings'
   | 'netWorth'
-  | 'investments';
+  | 'investments'
+  | 'spending';
 
 export type TabId = 'home' | 'cashFlow' | 'creditCards' | 'transactions' | 'savings';
 
@@ -53,9 +54,9 @@ export interface MoreItem {
   label?: string;
 }
 
-/** The "Mais" sheet (P27 L4): at most four items; Gastos opens the review until its own screen exists (P27 L6). */
+/** The "Mais" sheet (P27 L4): at most four items; Gastos has its own screen since P27 L6. */
 export const MORE_ITEMS: readonly MoreItem[] = [
-  { screen: 'review', path: '/app/review', label: 'Gastos' },
+  { screen: 'spending', path: '/app/spending', label: 'Gastos' },
   { screen: 'monthClose', path: '/app/month-close', label: 'Fechamento' },
   { screen: 'people', path: '/app/people' },
   { screen: 'settings', path: '/app/settings', label: 'Ajustes' },
@@ -63,14 +64,12 @@ export const MORE_ITEMS: readonly MoreItem[] = [
 
 /**
  * The screens the redesign has not absorbed yet, in a second, smaller group of the Mais, so none loses its way from the
- * shell. Each leaves this list in the lote that gives it a home (budgets and reports in Gastos, accounts, recurring and
- * captures in Ajustes). Income left in L5: it lives in the Economias tab.
+ * shell. Each leaves this list in the lote that gives it a home (accounts, recurring and captures in Ajustes). Income
+ * left in L5 (Economias tab); budgets and reports left in L6: they belong to Gastos (SPENDING_SCREENS).
  */
 export const MORE_OTHER_ITEMS: readonly MoreItem[] = [
   { screen: 'accounts', path: '/app/accounts' },
   { screen: 'recurring', path: '/app/recurring' },
-  { screen: 'budgets', path: '/app/budgets' },
-  { screen: 'reports', path: '/app/reports' },
   { screen: 'captures', path: '/app/captures' },
 ];
 
@@ -93,6 +92,7 @@ const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
   { prefix: '/app/savings', screen: 'savings' },
   { prefix: '/app/net-worth', screen: 'netWorth' },
   { prefix: '/app/investments', screen: 'investments' },
+  { prefix: '/app/spending', screen: 'spending' },
 ];
 
 function startsWithPath(pathname: string, prefix: string): boolean {
@@ -118,10 +118,17 @@ export function tabForPath(pathname: string): TabId | null {
   return null;
 }
 
+/**
+ * The screens that belong to the Gastos item of the Mais (P27 L6): the review, the budgets and the reports keep their
+ * routes (nothing is deleted), but the shell shows Gastos as the open item.
+ */
+const SPENDING_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['spending', 'review', 'budgets', 'reports']);
+
 /** The "Mais" item that is open for a route (either group), or null. */
 export function moreItemForPath(pathname: string): MoreItem | null {
   const screen = screenForPath(pathname);
-  return [...MORE_ITEMS, ...MORE_OTHER_ITEMS].find((item) => item.screen === screen) ?? null;
+  const owner: ScreenId | null = screen !== null && SPENDING_SCREENS.has(screen) ? 'spending' : screen;
+  return [...MORE_ITEMS, ...MORE_OTHER_ITEMS].find((item) => item.screen === owner) ?? null;
 }
 
 /** The avatar that opens the Mais carries a dot when something waits there (today: an invite to a household). */
@@ -132,7 +139,7 @@ export function avatarHasPending(pending: { invites: number }): boolean {
 /**
  * Screens whose header shows the month selector. The Extrato declares it from lote R1, the Cartões from R3 and the Início from R5; the other lotes add theirs.
  */
-export const MONTH_SELECTOR_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['home', 'transactions', 'creditCards']);
+export const MONTH_SELECTOR_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['home', 'transactions', 'creditCards', 'spending']);
 
 export function usesMonthSelector(screen: ScreenId | null): boolean {
   return screen !== null && MONTH_SELECTOR_SCREENS.has(screen);

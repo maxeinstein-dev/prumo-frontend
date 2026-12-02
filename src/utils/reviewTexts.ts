@@ -78,7 +78,7 @@ export const REVIEW_TEXTS_PT = {
   reviewReduceReplace: 'Trocar o teto',
   reviewReduceRaise: 'Subir o teto mesmo assim',
   reviewReduceDone: 'Orçamento de "{name}" com teto de {limit} a partir de {start}.',
-  reviewReduceGoBudgets: 'Ver em Orçamentos',
+  reviewReduceGoBudgets: 'Ver em Gastos',
   reviewReferenceBelow: '{percent}% abaixo do que era ({amount})',
   reviewReferenceAbove: '{percent}% acima do que era ({amount})',
   reviewReferenceSame: 'Na média do que era ({amount})',

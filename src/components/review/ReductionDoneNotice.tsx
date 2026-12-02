@@ -18,7 +18,7 @@ export function ReductionDoneNotice({ saved, title, tx, money }: { saved: Reduct
   return (
     <p ref={ref} tabIndex={-1} role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 dark:border-gray-800 p-3 text-sm text-gray-800 dark:text-gray-200 outline-none">
       <span className="min-w-0 break-words">{tx('reviewReduceDone', { name: title, limit: money(saved.limitCents), start })}</span>
-      <Link to="/app/budgets" className="min-h-[40px] rounded-lg border border-gray-200 dark:border-gray-800 px-3 text-sm text-gray-900 dark:text-white inline-flex items-center">
+      <Link to="/app/spending" className="min-h-[40px] rounded-lg border border-gray-200 dark:border-gray-800 px-3 text-sm text-gray-900 dark:text-white inline-flex items-center">
         {tx('reviewReduceGoBudgets')}
       </Link>
     </p>

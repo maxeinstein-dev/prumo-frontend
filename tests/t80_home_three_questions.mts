@@ -165,9 +165,9 @@ check('watchView: ahead says its paid share against the month gone', () => {
   assert.equal(v.categories[0].tone, 'ahead');
 });
 
-check('watchTarget: entries to look at open the review; only categories open the budgets, which explain them', () => {
+check('watchTarget: the Início sends "Para olhar" to Gastos, which explains entries and categories (P27 L6)', () => {
   const item = { kind: 'NEW', key: 'n', label: 'Lugar', cents: 100 };
   const over = cat({ paidCents: 2, forecastCents: 2, limitCents: 1 });
-  assert.equal(H.watchTarget({ items: [item], categories: [over] }), '/app/review');
-  assert.equal(H.watchTarget({ items: [], categories: [over] }), '/app/budgets');
+  assert.equal(H.watchTarget({ items: [item], categories: [over] }), '/app/spending');
+  assert.equal(H.watchTarget({ items: [], categories: [over] }), '/app/spending');
 });

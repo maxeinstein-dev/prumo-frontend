@@ -13,6 +13,8 @@ interface BudgetListProps {
     ownSpent?: number;
     /** The API has not answered the realized amount of this budget. */
     pending?: boolean;
+    /** A percentage of an income base that is not defined: there is no ceiling to show (never R$ 0,00). */
+    noLimit?: boolean;
     /** In force since an earlier month ('MM/YYYY'). */
     since?: string;
     /** P26 L4: the average a reduced budget started from (reais). */

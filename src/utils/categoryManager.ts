@@ -201,6 +201,10 @@ export function categoryFailureMessage(error: unknown, fallback = 'Não foi poss
       return 'Escolha outra categoria: não dá para unir uma categoria com ela mesma.';
     case 'CATEGORY_MERGE_TYPE_MISMATCH':
       return 'Só é possível unir categorias do mesmo tipo (receita com receita, despesa com despesa).';
+    case 'CATEGORY_MERGE_BUDGET_UNRESOLVABLE':
+      return 'Não dá para somar os orçamentos: um deles é um percentual da renda-base e a renda-base ainda não foi definida nesse mês. Defina a renda-base em Gastos e tente de novo.';
+    case 'CATEGORY_MERGE_SHARE_OVER_LIMIT':
+      return 'Não dá para unir: os percentuais dos dois orçamentos somariam mais de 100% da renda-base. Reduza um deles em Gastos e tente de novo.';
     case 'CATEGORY_MERGE_TARGET_INVALID':
       return 'Esta categoria não pode ser o destino de uma união.';
     default:
