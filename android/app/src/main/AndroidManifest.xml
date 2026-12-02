@@ -24,6 +24,12 @@
 
         </activity>
 
+        <!-- P27 L3: the buttons of the capture notice (Confirmar, Descartar, Desfazer). Not exported: only this app's own
+             PendingIntents reach it. -->
+        <receiver
+            android:name=".capture.CaptureActionReceiver"
+            android:exported="false" />
+
         <!-- Reads the notifications of the allowed bank apps (AllowedPackages.kt). The system binds it once the user grants
              "Notification access"; nothing else in the app can reach it. -->
         <service
