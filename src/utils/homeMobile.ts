@@ -391,3 +391,139 @@ export function warningStrips(input: {
   }
   return strips;
 }
+
+/* ---------- P27 L2: three questions in at most four blocks (specs/redesign-enxuto.md) ---------- */
+
+/** The Início may have at most four blocks; a new one comes in only by taking one out (rule 1 and 2 of the spec). */
+export const HOME_MAX_BLOCKS = 4;
+
+export type HomeBlock = 'leftover' | 'bills' | 'savings' | 'watch';
+
+/** The blocks of the Início, in order; "what to look at" is drawn only when there is something. */
+export function homeBlocks(input: { hasWatch: boolean }): HomeBlock[] {
+  const blocks: HomeBlock[] = ['leftover', 'bills', 'savings'];
+  if (input.hasWatch) blocks.push('watch');
+  return blocks.slice(0, HOME_MAX_BLOCKS);
+}
+
+/** "Faltam 2" + "de 9" while something is unpaid; one line when everything is paid or there is nothing. */
+export function billsHeadline(progress: { paid: number; total: number }): { done: boolean; title: string; of: string } {
+  const total = Math.max(0, Math.floor(progress.total));
+  const paid = Math.min(total, Math.max(0, Math.floor(progress.paid)));
+  if (total === 0) return { done: true, title: 'Nenhuma conta neste mês', of: '' };
+  if (paid === total) return { done: true, title: `Tudo pago, ${paid} de ${total}`, of: '' };
+  return { done: false, title: `Faltam ${total - paid}`, of: `de ${total}` };
+}
+
+/**
+ * The line of the leftover block about captures still waiting: they are not in the balances nor in the leftover yet
+ * (the balance check of P25 keeps them apart too). The sum of the expenses shows only when every capture was read and
+ * has an amount; otherwise only the count, never a smaller number.
+ */
+export function capturesLine(count: number, items: ReadonlyArray<{ type: string | null; amount: number | null }>, money: CentsFormatter): string | null {
+  const n = Number.isFinite(count) ? Math.floor(count) : 0;
+  if (n <= 0) return null;
+  const head = `${n} ${n === 1 ? 'captura' : 'capturas'} a confirmar`;
+  if (items.length !== n || items.some((i) => i.amount === null || !Number.isFinite(i.amount))) return head;
+  const out = items.filter((i) => i.type === 'EXPENSE').reduce((sum, i) => sum + toCents(i.amount as number), 0);
+  return out > 0 ? `${head} · ${money(out)} em saídas` : head;
+}
+
+/** One line for the notices of the Início: itself when only one, the count when several (the list opens). */
+export interface HomeNotice {
+  title: string;
+  subtitle: string;
+  /** Route of the only notice; null when several (the screen opens the list). */
+  to: string | null;
+  items: WarningStrip[];
+}
+
+const BANK_STRIP = /^(balance|portfolio|card|installments):/;
+
+export function homeNotice(strips: readonly WarningStrip[]): HomeNotice | null {
+  const items = strips.filter((s) => s.id !== 'captures');
+  if (items.length === 0) return null;
+  if (items.length === 1) return { title: items[0].title, subtitle: items[0].subtitle, to: items[0].to, items };
+  const allBank = items.every((s) => BANK_STRIP.test(s.id));
+  return {
+    title: `${items.length} ${allBank ? 'diferenças com o banco' : 'avisos'}`,
+    subtitle: `${items[0].title} · e mais ${items.length - 1}`,
+    to: null,
+    items,
+  };
+}
+
+/** GET /dashboard/home (P27 L2). */
+export interface HomeSummaryData {
+  month: string;
+  elapsedPercent: number;
+  savings: { savedCents: number; goalCents: number | null; accumulatedCents: number; estimated: boolean };
+  watch: {
+    items: Array<{ kind: string; key: string; label: string; cents: number }>;
+    /** Today is what was paid; `forecastCents` adds the planned entries (decision of 02/12/2026). */
+    categories: Array<{ categoryName: string; state: 'over' | 'forecast' | 'ahead'; paidCents: number; forecastCents: number; limitCents: number; pacePercent: number | null }>;
+  };
+}
+
+/** "Consegui economizar?": saved against the Investimentos budget, and the accumulated. */
+export function savingsView(s: HomeSummaryData['savings'], money: CentsFormatter): {
+  /** Null without a goal: nothing is measured as saved then, so no big number. */
+  amount: string | null;
+  line: string;
+  percent: number | null;
+  done: boolean;
+  accumulated: string;
+} {
+  const accumulated = `Acumulado ${s.estimated ? '≈ ' : ''}${money(s.accumulatedCents)}`;
+  if (s.goalCents === null || s.goalCents <= 0) {
+    return { amount: null, line: 'Sem meta: o teto do orçamento Investimentos vira a meta do mês', percent: null, done: false, accumulated };
+  }
+  const done = s.savedCents >= s.goalCents;
+  return {
+    amount: money(s.savedCents),
+    line: done ? 'Meta do mês batida' : `guardados de ${money(s.goalCents)} planejados`,
+    percent: Math.min(100, Math.max(0, Math.round((s.savedCents / s.goalCents) * 100))),
+    done,
+    accumulated,
+  };
+}
+
+const WATCH_ITEMS_SHOWN = 3;
+const WHY: Record<string, string> = { DUPLICATE: 'Possível cobrança em dobro', NEW: 'Lugar novo' };
+
+/** "Para olhar": up to three entries with the reason, then the categories over or ahead of their budget. */
+export function watchView(
+  s: Pick<HomeSummaryData, 'elapsedPercent' | 'watch'>,
+  categoryLabel: (name: string) => string,
+  money: CentsFormatter,
+): {
+  itemsTitle: string | null;
+  items: Array<{ key: string; title: string; why: string; amount: string }>;
+  moreItems: number;
+  categories: Array<{ key: string; name: string; text: string; tone: 'over' | 'forecast' | 'ahead'; percent: number; amounts: string }>;
+} {
+  const all = s.watch.items;
+  return {
+    itemsTitle: all.length === 0 ? null : `${all.length} ${all.length === 1 ? 'lançamento' : 'lançamentos'}`,
+    items: all.slice(0, WATCH_ITEMS_SHOWN).map((i) => ({ key: `${i.kind}:${i.key}`, title: i.label, why: WHY[i.kind] ?? '', amount: money(i.cents) })),
+    moreItems: Math.max(0, all.length - WATCH_ITEMS_SHOWN),
+    categories: s.watch.categories.map((c) => {
+      const pct = c.limitCents > 0 ? Math.round((c.paidCents / c.limitCents) * 100) : 0;
+      const forecastPast = c.forecastCents - c.limitCents;
+      const text =
+        c.state === 'over'
+          ? `Passou ${money(c.paidCents - c.limitCents)}` + (c.forecastCents > c.paidCents ? ` · com as previsões, passa ${money(forecastPast)}` : '')
+          : c.state === 'forecast'
+            ? `Vai passar ${money(forecastPast)} com as previsões`
+            : c.pacePercent !== null && c.pacePercent !== pct
+              ? `${c.pacePercent}% do teto sem as fixas com ${s.elapsedPercent}% do mês`
+              : `${pct}% do teto com ${s.elapsedPercent}% do mês`;
+      return { key: c.categoryName, name: categoryLabel(c.categoryName), text, tone: c.state, percent: Math.min(100, pct), amounts: `Hoje ${money(c.paidCents)} de ${money(c.limitCents)}` };
+    }),
+  };
+}
+
+/** Where "Para olhar" opens: the review explains its entries; the budgets explain a category over or ahead. */
+export function watchTarget(watch: HomeSummaryData['watch']): string {
+  return watch.items.length > 0 ? '/app/review' : '/app/budgets';
+}

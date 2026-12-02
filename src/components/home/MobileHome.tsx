@@ -1,18 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, Circle, Clock, Inbox, Loader2 } from 'lucide-react';
+import { AlertTriangle, Check, ChevronRight, Circle, Clock, Inbox, Loader2, X } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useI18n } from '../../context/I18nContext';
 import { useSelectedMonth } from '../../context/SelectedMonthContext';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
+import { useBackLayer } from '../../hooks/useBackLayer';
 import { useAccounts } from '../../hooks/api/useAccounts';
-import { useCapturesCount } from '../../hooks/api/useCaptures';
+import { useCaptures, useCapturesCount } from '../../hooks/api/useCaptures';
+import { useCategories } from '../../hooks/api/useCategories';
+import { useHomeSummary } from '../../hooks/api/useHomeSummary';
 import { useOpenFinanceBalances, useOpenFinanceCards, useOpenFinancePortfolio } from '../../hooks/api/useOpenFinance';
 import { useDashboardOverview, useTransactions } from '../../hooks/api/useTransactions';
 import { useCashFlow } from '../../hooks/api/useCashFlow';
-import SpendableCard from '../cashflow/SpendableCard';
-import { cashFlowText } from '../../utils/cashFlowTexts';
 import { useBillsCashFlow, useBillsRecurrences, usePaidMonthExpenses } from '../../hooks/api/useBillsChecklist';
 import { useBillPayments } from '../../hooks/useBillPayments';
+import { getCategoryDisplayName } from '../../lib/enums';
 import { formatCurrency } from '../../utils/format';
 import { addDays, allEvents, buildDailySeries, cashAccounts, firstNegativeDate } from '../../utils/cashFlow';
 import {
@@ -41,38 +44,45 @@ import {
   billName,
   billDetail,
   billSituation,
+  billsHeadline,
   billsHint,
+  capturesLine,
   dayPillName,
-  invoiceDueText,
   forecastPlan,
+  homeBlocks,
+  homeNotice,
   leftoverHint,
   leftoverNote,
   leftoverTitle,
   projectedLeftover,
-  nextInvoice,
   overduePillName,
   paidCounterText,
+  savingsView,
   warningStrips,
+  watchTarget,
+  watchView,
   type BillSituationKind,
+  type HomeBlock,
+  type WarningStrip,
 } from '../../utils/homeMobile';
 import { MONTH_NAMES_PT, monthLabelPt } from '../../utils/mobileShell';
-import { shortMonthLabel } from '../../utils/cardsMobile';
 import { EarlyDiscountNotice } from '../cashflow/EarlyDiscountBits';
-import MobileIncomeSplit from '../spending-groups/MobileIncomeSplit';
-import MobileCreditShare from './MobileCreditShare';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const MUTED = 'text-sm text-rc-ink2';
 const TOUCH = 'min-h-[44px]';
 const PILL = `${TOUCH} min-w-[44px] shrink-0 rounded-xl border px-3 text-sm font-medium tabular-nums transition-colors`;
+const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
+/** Pending bills shown inside the block; the sheet has all of them. */
+const BILLS_SHOWN = 3;
 
-/** 'YYYY-MM-DD' as a local Date at midnight (the transaction list formats its dates with local fields). */
 /** Today as 'YYYY-MM-DD' in local time. */
 const localDayKey = (): string => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+/** 'YYYY-MM-DD' as a local Date at midnight (the transaction list formats its dates with local fields). */
 const localDate = (day: string): Date => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
 
 /** An amount without the currency sign, for the narrow balance cells (the accessible name carries the full one). */
@@ -85,28 +95,42 @@ const SITUATION_CLS: Record<BillSituationKind, string> = {
 };
 
 /**
- * The Início tab below 768 px (lote R5), first version: the month's leftover (no income bar yet), the balances of the
- * most used accounts, the bills to pay with one badge each and one-tap payment, the next card invoice and the warning
- * strips. The month of the header drives the leftover; the rest is "today": the bills, the invoice and the negative day
- * come from the 30-day cash flow, which always reaches the end of the current month.
- * Paying a bill refreshes balances, invoice, free limit and the Fluxo through the invalidations of the payment hook.
+ * The Início tab below 768 px, P27 L2 (specs/redesign-enxuto.md): at most four blocks, one notice line above them.
+ * 1. the month's leftover with the balances and the captures still waiting (they are not in it yet);
+ * 2. "Paguei todas as contas?": how many are left, the first ones, and a sheet with the full list and the payment;
+ * 3. "Consegui economizar?": saved against the Investimentos budget, and the accumulated;
+ * 4. "Para olhar": possible mistakes and the categories over or ahead of their budget, drawn only when there is one.
+ * The blocks come from `homeBlocks`, which keeps the ceiling. Blocks 3 and 4 come from GET /dashboard/home; the rest
+ * from the same routes as before (cash flow, bills checklist, accounts, Open Finance checks).
  */
 export default function MobileHome() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const { monthKey } = useSelectedMonth();
   const payments = useBillPayments();
   const { tx, doneKeys, markedIds } = payments;
+  const [billsOpen, setBillsOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
 
   const overview = useDashboardOverview({ householdId: householdId || undefined, month: monthKey });
   const accountsQuery = useAccounts({ householdId: householdId ?? '' });
   const cashFlow = useBillsCashFlow({ householdId: householdId ?? undefined });
   const captures = useCapturesCount(householdId ?? undefined);
+  const captureList = useCaptures({ householdId: householdId ?? undefined, status: 'PENDING' });
+  const summary = useHomeSummary({ householdId: householdId ?? undefined, month: monthKey });
+  const categories = useCategories({ householdId: householdId ?? undefined });
   const data = cashFlow.data;
   const today = data?.period.from;
   const currency = data?.currency ?? baseCurrency;
   const money = (cents: number): string => formatCurrency(cents / 100, currency);
+
+  const customCategories = useMemo(
+    () => (categories.data ?? []).filter((c) => !c.isSystem).map((c) => ({ id: c.id, name: c.name })),
+    [categories.data],
+  );
+  const categoryLabel = (name: string) => getCategoryDisplayName(name, t as unknown as Record<string, string>, customCategories);
 
   // The 30 days of transactions that rank the accounts by use (first page of 100: a ranking, not a ledger)
   const usageQuery = useTransactions({
@@ -128,18 +152,24 @@ export default function MobileHome() {
 
   const events = useMemo(() => (data ? allEvents(data) : []), [data]);
   const bills = useMemo(() => (data && today ? buildBills(events, today, doneKeys) : []), [data, today, events, doneKeys]);
-  const invoice = useMemo(() => (today ? nextInvoice(events, today) : null), [events, today]);
   const negativeDate = useMemo(() => (data ? firstNegativeDate(buildDailySeries(data)) : null), [data]);
   const balances = useOpenFinanceBalances(householdId ?? undefined);
   const portfolios = useOpenFinancePortfolio(householdId ?? undefined);
   const cardChecks = useOpenFinanceCards(householdId ?? undefined);
-  const strips = warningStrips({
-    captures: captures.data ?? 0,
-    negativeDate,
-    balances: balances.data ?? [],
-    portfolios: portfolios.data ?? [],
-    cards: cardChecks.data ?? [],
-  });
+  const notice = homeNotice(
+    warningStrips({
+      captures: 0,
+      negativeDate,
+      balances: balances.data ?? [],
+      portfolios: portfolios.data ?? [],
+      cards: cardChecks.data ?? [],
+    }),
+  );
+  const waiting = capturesLine(
+    captures.data ?? 0,
+    (captureList.data?.pages ?? []).flatMap((p) => p.data).map((c) => ({ type: c.suggestion?.type ?? null, amount: c.suggestion?.amount ?? null })),
+    money,
+  );
 
   // The leftover is a forecast: what is posted in the month plus what the cash flow still projects for it (recurrences,
   // payroll, invoices). The current month reuses the 30-day answer above; a future month asks the shortest period that
@@ -167,130 +197,295 @@ export default function MobileHome() {
       ? leftoverNote(projected.reach, monthName, projected.addedIncomeCents, projected.addedExpenseCents, money)
       : null;
 
-  const cardName = (cardId: string, fallback: string): string => accountsQuery.data?.accounts.find((a) => a.id === cardId)?.name ?? fallback;
-  const dueFormat = (cents: number) => money(cents);
+  const paidCount = today && !paidQuery.isPending && !paidQuery.isError ? paidIds(paidQuery.data?.data ?? [], monthStart(today), monthEnd(today), markedIds, recurrenceById).size : null;
+  const watch = summary.data ? watchView(summary.data, categoryLabel, money) : null;
+  const blocks = homeBlocks({ hasWatch: !!watch && (watch.items.length > 0 || watch.categories.length > 0) });
+
+  const renderBlock = (block: HomeBlock) => {
+    if (block === 'leftover') {
+      return (
+        <section key={block} className={CARD} aria-labelledby="home-balance-title" data-testid="home-block-leftover">
+          <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{leftoverTitle(reach)}</h2>
+          <p className="sr-only">{monthLabelPt(monthKey)}</p>
+          {(overview.isPending && !overview.isError) || flowLoading ? (
+            <p role="status" className={`${MUTED} mt-2`}>Carregando…</p>
+          ) : overview.isError || !leftover ? (
+            <div role="alert" className="mt-2 space-y-2">
+              <p className="text-sm text-rc-red">Não foi possível carregar o mês.</p>
+              <button type="button" onClick={() => void overview.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
+            </div>
+          ) : (
+            <>
+              <p className={`mt-1 text-3xl font-bold tabular-nums ${leftover.tone === 'negative' ? 'text-rc-red' : leftover.tone === 'positive' ? 'text-rc-green' : 'text-rc-ink'}`} data-testid="home-leftover">
+                {money(leftover.cents)}
+              </p>
+              <p className="mt-1 text-sm text-rc-ink2">{leftoverHint(leftover, money)}</p>
+              {note && <p className="mt-1 text-xs text-rc-ink2" data-testid="home-leftover-note">{note}</p>}
+            </>
+          )}
+
+          {cells.length > 0 && (
+            <div role="group" aria-label="Saldos por conta" className="mt-4 grid grid-cols-3 gap-2" data-testid="home-balance-row">
+              {cells.map((cell) => {
+                const name = cell.kind === 'account' ? cell.name : `Mais ${cell.count} ${cell.count === 1 ? 'conta' : 'contas'}`;
+                return (
+                  <button
+                    key={cell.kind === 'account' ? cell.id : 'more'}
+                    type="button"
+                    onClick={() => navigate('/app/accounts')}
+                    aria-label={`${name}: ${money(cell.cents)}`}
+                    className={`${TOUCH} min-w-0 rounded-xl bg-rc-card2 px-2 py-2 text-left`}
+                  >
+                    <span className="block truncate text-xs text-rc-ink2">{name}</span>
+                    <span className={`block truncate text-sm font-semibold tabular-nums ${cell.cents < 0 ? 'text-rc-red' : 'text-rc-ink'}`}>{plainAmount(cell.cents)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {waiting && (
+            <button
+              type="button"
+              onClick={() => navigate('/app/transactions')}
+              data-testid="home-captures"
+              className={`mt-3 flex w-full ${TOUCH} items-center gap-2 rounded-xl bg-rc-accentSoft px-3 text-left text-sm font-medium text-rc-accentInk`}
+            >
+              <Inbox className="h-4 w-4 flex-none" aria-hidden="true" />
+              <span className="min-w-0 flex-1">{waiting}</span>
+              <span className="flex-none text-xs font-semibold">Confirmar</span>
+            </button>
+          )}
+        </section>
+      );
+    }
+
+    if (block === 'bills') {
+      const headline = paidCount === null ? null : billsHeadline(billsProgress(bills, paidCount));
+      return (
+        <button key={block} type="button" onClick={() => setBillsOpen(true)} className={`${CARD} block w-full text-left`} data-testid="home-block-bills">
+          <span className="flex items-center justify-between gap-2">
+            <span className={BLOCK_TITLE}>Paguei todas as contas?</span>
+            <span className="flex items-center text-xs font-medium text-rc-accentInk">Ver todas<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+          </span>
+          {cashFlow.isError ? (
+            <span className="mt-2 block text-sm text-rc-red">{tx('billsLoadError')}</span>
+          ) : !headline || cashFlow.isPending ? (
+            <span role="status" className={`${MUTED} mt-2 block`}>{tx('billsLoading')}</span>
+          ) : headline.done ? (
+            <span className="mt-2 flex items-center gap-2 font-semibold text-rc-ink" data-testid="home-bills-headline">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rc-greenSoft text-rc-green"><Check className="h-4 w-4" aria-hidden="true" /></span>
+              {headline.title}
+            </span>
+          ) : (
+            <>
+              <span className="mt-1 block text-3xl font-bold text-rc-ink" data-testid="home-bills-headline">
+                {headline.title} <span className="text-base font-medium text-rc-ink2">{headline.of}</span>
+              </span>
+              <span className="block text-sm tabular-nums text-rc-ink2">{money(billsTotalCents(bills))} a pagar</span>
+              <span className="mt-2 block divide-y divide-rc-line">
+                {bills.slice(0, BILLS_SHOWN).map((bill) => (
+                  <span key={bill.key} className="flex items-center justify-between gap-3 py-2" data-testid="home-bill">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-rc-ink">{billName(bill)}</span>
+                      <span className={`block truncate text-xs ${bill.overdue ? 'text-rc-red' : 'text-rc-ink2'}`}>{billSituation(bill).label} · {billDetail(bill)}</span>
+                    </span>
+                    <span className={`flex-none text-sm font-semibold tabular-nums ${bill.overdue ? 'text-rc-red' : 'text-rc-ink'}`}>{billAmountText(bill, money)}</span>
+                  </span>
+                ))}
+              </span>
+              {bills.length > BILLS_SHOWN && <span className="block pt-1 text-xs text-rc-ink2">e mais {bills.length - BILLS_SHOWN}</span>}
+            </>
+          )}
+        </button>
+      );
+    }
+
+    if (block === 'savings') {
+      const view = summary.data ? savingsView(summary.data.savings, money) : null;
+      if (summary.isError) {
+        // Its own section, so the retry is not a button inside the block's button
+        return (
+          <section key={block} className={CARD} aria-labelledby="home-savings-title" data-testid="home-block-savings">
+            <h2 id="home-savings-title" className={BLOCK_TITLE}>Consegui economizar?</h2>
+            <div role="alert" className="mt-2 space-y-2">
+              <p className="text-sm text-rc-red">Não foi possível carregar as economias e o que olhar.</p>
+              <button type="button" onClick={() => void summary.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
+            </div>
+          </section>
+        );
+      }
+      return (
+        <button key={block} type="button" onClick={() => navigate('/app/goals')} className={`${CARD} block w-full text-left`} data-testid="home-block-savings">
+          <span className="flex items-center justify-between gap-2">
+            <span className={BLOCK_TITLE}>Consegui economizar?</span>
+            <span className="flex items-center text-xs font-medium text-rc-accentInk">Economias<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+          </span>
+          {!view ? (
+            <span role="status" className={`${MUTED} mt-2 block`}>Carregando…</span>
+          ) : (
+            <>
+              {view.amount !== null && (
+                <span className={`mt-1 block text-3xl font-bold tabular-nums ${view.done ? 'text-rc-green' : 'text-rc-ink'}`} data-testid="home-saved">{view.amount}</span>
+              )}
+              {view.percent !== null && (
+                <span className="mt-2 block h-2 overflow-hidden rounded-full bg-rc-card2" aria-hidden="true">
+                  <span className={`block h-full rounded-full ${view.done ? 'bg-rc-green' : 'bg-rc-accent'}`} style={{ width: `${view.percent}%` }} />
+                </span>
+              )}
+              <span className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-rc-ink2">
+                <span>{view.line}</span>
+                <span className="tabular-nums">{view.accumulated}</span>
+              </span>
+            </>
+          )}
+        </button>
+      );
+    }
+
+    // 'watch' is drawn only when it has something (homeBlocks), so `watch` is set here
+    const w = watch!;
+    return (
+      <button key={block} type="button" onClick={() => navigate(watchTarget(summary.data!.watch))} className={`${CARD} block w-full text-left`} data-testid="home-block-watch">
+        <span className="flex items-center justify-between gap-2">
+          <span className={BLOCK_TITLE}>Para olhar</span>
+          <span className="flex items-center text-xs font-medium text-rc-accentInk">{w.itemsTitle ? 'Revisão' : 'Orçamentos'}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+        </span>
+        {w.itemsTitle && <span className="mt-1 block font-semibold text-rc-ink">{w.itemsTitle}</span>}
+        {w.items.length > 0 && (
+          <span className="block divide-y divide-rc-line">
+            {w.items.map((item) => (
+              <span key={item.key} className="flex items-center justify-between gap-3 py-2" data-testid="home-watch-item">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-rc-ink">{item.title}</span>
+                  <span className="block truncate text-xs text-rc-ink2">{item.why}</span>
+                </span>
+                <span className="flex-none text-sm font-semibold tabular-nums text-rc-ink">{item.amount}</span>
+              </span>
+            ))}
+          </span>
+        )}
+        {w.moreItems > 0 && <span className="block pb-1 text-xs text-rc-ink2">e mais {w.moreItems}</span>}
+        {w.categories.length > 0 && (
+          <span className={`block space-y-3 ${w.items.length > 0 ? 'mt-2 border-t border-rc-line pt-3' : 'mt-2'}`}>
+            {w.categories.map((c) => (
+              <span key={c.key} className="block" data-testid="home-watch-category">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-sm font-semibold text-rc-ink">{c.name}</span>
+                  <span className="flex-none text-xs tabular-nums text-rc-ink2">{c.amounts}</span>
+                </span>
+                <span className="mt-1 block h-2 overflow-hidden rounded-full bg-rc-card2" aria-hidden="true">
+                  <span className={`block h-full rounded-full ${c.tone === 'over' ? 'bg-rc-red' : 'bg-rc-amber'}`} style={{ width: `${c.percent}%` }} />
+                </span>
+                <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${c.tone === 'over' ? 'bg-rc-redSoft text-rc-red' : 'bg-rc-amberSoft text-rc-amber'}`}>{c.text}</span>
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-4" data-testid="mobile-home">
       <h1 className="sr-only">Início</h1>
 
-      <section className={CARD} aria-labelledby="home-balance-title">
-        <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{leftoverTitle(reach)}</h2>
-        <p className="sr-only">{monthLabelPt(monthKey)}</p>
-        {(overview.isPending && !overview.isError) || flowLoading ? (
-          <p role="status" className={`${MUTED} mt-2`}>Carregando…</p>
-        ) : overview.isError || !leftover ? (
-          <div role="alert" className="mt-2 space-y-2">
-            <p className="text-sm text-rc-red">Não foi possível carregar o mês.</p>
-            <button type="button" onClick={() => void overview.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
-          </div>
-        ) : (
-          <>
-            <p className={`mt-1 text-3xl font-bold tabular-nums ${leftover.tone === 'negative' ? 'text-rc-red' : leftover.tone === 'positive' ? 'text-rc-green' : 'text-rc-ink'}`} data-testid="home-leftover">
-              {money(leftover.cents)}
-            </p>
-            <p className="mt-1 text-sm text-rc-ink2">{leftoverHint(leftover, money)}</p>
-            {note && <p className="mt-1 text-xs text-rc-ink2" data-testid="home-leftover-note">{note}</p>}
-          </>
-        )}
-
-        {cells.length > 0 && (
-          <div role="group" aria-label="Saldos por conta" className="mt-4 grid grid-cols-3 gap-2" data-testid="home-balance-row">
-            {cells.map((cell) => {
-              const name = cell.kind === 'account' ? cell.name : `Mais ${cell.count} ${cell.count === 1 ? 'conta' : 'contas'}`;
-              return (
-                <button
-                  key={cell.kind === 'account' ? cell.id : 'more'}
-                  type="button"
-                  onClick={() => navigate('/app/accounts')}
-                  aria-label={`${name}: ${money(cell.cents)}`}
-                  className={`${TOUCH} min-w-0 rounded-xl bg-rc-card2 px-2 py-2 text-left`}
-                >
-                  <span className="block truncate text-xs text-rc-ink2">{name}</span>
-                  <span className={`block truncate text-sm font-semibold tabular-nums ${cell.cents < 0 ? 'text-rc-red' : 'text-rc-ink'}`}>{plainAmount(cell.cents)}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* P07: its own card, apart from the big number (that one is the month's leftover) */}
-      <SpendableCard data={data} currency={currency} tx={(key, vars) => cashFlowText(null, key, vars)} variant="shell" testId="home-spendable" simulator />
-
-      {strips.map((strip) => (
+      {notice && (
         <button
-          key={strip.id}
           type="button"
-          onClick={() => navigate(strip.to)}
-          data-testid={`home-strip-${strip.id}`}
-          className={`flex w-full ${TOUCH} items-center gap-3 rounded-2xl p-3 text-left ${strip.id === 'captures' ? 'bg-rc-accentSoft' : 'bg-rc-redSoft'}`}
+          onClick={() => (notice.to ? navigate(notice.to) : setNoticesOpen(true))}
+          data-testid="home-notice"
+          className={`flex w-full ${TOUCH} items-center gap-3 rounded-2xl bg-rc-redSoft p-3 text-left`}
         >
-          {strip.id !== 'captures' ? <AlertTriangle className="h-5 w-5 flex-none text-rc-red" aria-hidden="true" /> : <Inbox className="h-5 w-5 flex-none text-rc-accentInk" aria-hidden="true" />}
+          <AlertTriangle className="h-5 w-5 flex-none text-rc-red" aria-hidden="true" />
           <span className="min-w-0 flex-1 text-sm text-rc-ink">
-            <b className="block font-semibold">{strip.title}</b>
-            <span className="block text-rc-ink2">{strip.subtitle}</span>
+            <b className="block font-semibold">{notice.title}</b>
+            <span className="block text-rc-ink2">{notice.subtitle}</span>
           </span>
           <ChevronRight className="h-4 w-4 flex-none text-rc-ink2" aria-hidden="true" />
         </button>
-      ))}
+      )}
 
-      <MobileCreditShare householdId={householdId ?? undefined} monthKey={monthKey} />
+      {blocks.map(renderBlock)}
 
-      <MobileIncomeSplit householdId={householdId ?? undefined} monthKey={monthKey} money={money} />
-
-      <BillsCard
-        loading={!householdId || cashFlow.isPending}
-        failed={cashFlow.isError || (!cashFlow.isPending && !data)}
-        onRetry={() => void cashFlow.refetch()}
-        bills={bills}
-        today={today}
-        currency={currency}
-        money={money}
-        recurrenceById={recurrenceById}
-        payments={payments}
-        paidCount={today && !paidQuery.isPending && !paidQuery.isError ? paidIds(paidQuery.data?.data ?? [], monthStart(today), monthEnd(today), markedIds, recurrenceById).size : null}
-        onInvoice={(bill) => {
-          const params = new URLSearchParams({ card: bill.sourceId });
-          if (bill.invoiceMonth) params.set('month', bill.invoiceMonth);
-          navigate(`/app/credit-cards?${params.toString()}`);
-        }}
-        tx={tx}
-      />
-
-      {invoice && today && (
-        <button
-          type="button"
-          onClick={() => {
-            const params = new URLSearchParams({ card: invoice.sourceId });
-            if (invoice.invoiceMonth) params.set('month', invoice.invoiceMonth);
+      <HomeSheet open={billsOpen} onClose={() => setBillsOpen(false)} title="Contas do mês" testId="home-bills-sheet">
+        <BillsCard
+          loading={!householdId || cashFlow.isPending}
+          failed={cashFlow.isError || (!cashFlow.isPending && !data)}
+          onRetry={() => void cashFlow.refetch()}
+          bills={bills}
+          today={today}
+          currency={currency}
+          money={money}
+          recurrenceById={recurrenceById}
+          payments={payments}
+          paidCount={paidCount}
+          onInvoice={(bill) => {
+            const params = new URLSearchParams({ card: bill.sourceId });
+            if (bill.invoiceMonth) params.set('month', bill.invoiceMonth);
             navigate(`/app/credit-cards?${params.toString()}`);
           }}
-          data-testid="home-next-invoice"
-          aria-label={`Próxima fatura: ${cardName(invoice.sourceId, invoice.description)}, ${invoiceDueText(invoice.dueDate, today)}, ${invoice.estimated ? 'valor estimado ' : ''}${dueFormat(invoice.amountCents)}`}
-          className={`${CARD} block w-full text-left`}
-        >
-          <span className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-rc-ink">Próxima fatura</span>
-            <span className="flex items-center text-xs font-medium text-rc-accentInk">Cartões<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
-          </span>
-          <span className="mt-2 flex min-h-[48px] items-center justify-between gap-3">
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-rc-ink">{cardName(invoice.sourceId, invoice.description)}</span>
-              <span className="block truncate text-xs text-rc-ink2">
-                {[invoice.invoiceMonth ? shortMonthLabel(invoice.invoiceMonth, new Date().getFullYear()) : '', invoiceDueText(invoice.dueDate, today)].filter(Boolean).join(' · ')}
-              </span>
-            </span>
-            <span className={`flex-none text-lg font-semibold tabular-nums ${invoice.overdue ? 'text-rc-red' : 'text-rc-ink'}`}>
-              {invoice.estimated ? '≈ ' : ''}
-              {dueFormat(invoice.amountCents)}
-            </span>
-          </span>
-        </button>
-      )}
+          tx={tx}
+        />
+      </HomeSheet>
+      <HomeSheet open={noticesOpen} onClose={() => setNoticesOpen(false)} title={notice?.title ?? 'Avisos'} testId="home-notices-sheet">
+        <NoticeList
+          items={notice?.items ?? []}
+          onOpen={(to) => {
+            setNoticesOpen(false);
+            navigate(to);
+          }}
+        />
+      </HomeSheet>
 
       {payments.dialog}
     </div>
+  );
+}
+
+/** A sheet from the bottom; the Android back button closes it (useBackLayer), as the other sheets of the shell. */
+function HomeSheet({ open, onClose, title, testId, children }: { open: boolean; onClose: () => void; title: string; testId: string; children: ReactNode }) {
+  useBackLayer(open, onClose);
+  if (!open) return null;
+  const titleId = `${testId}-title`;
+  return (
+    <div className="fixed inset-0 z-[55] flex items-end bg-black/40" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-testid={testId}
+        className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-rc-bg p-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <h2 id={titleId} className="text-base font-semibold text-rc-ink">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center text-rc-ink2">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** The notices behind the "N diferenças com o banco" line; each one opens the screen whose number it changes. */
+function NoticeList({ items, onOpen }: { items: readonly WarningStrip[]; onOpen: (to: string) => void }) {
+  return (
+    <ul className="divide-y divide-rc-line rounded-2xl border border-rc-line bg-rc-card">
+      {items.map((item) => (
+        <li key={item.id}>
+          <button type="button" onClick={() => onOpen(item.to)} className={`flex w-full ${TOUCH} items-center gap-3 p-3 text-left`}>
+            <span className="min-w-0 flex-1 text-sm">
+              <b className="block font-semibold text-rc-ink">{item.title}</b>
+              <span className="block text-rc-ink2">{item.subtitle}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 flex-none text-rc-ink2" aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
