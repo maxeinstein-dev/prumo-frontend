@@ -1,31 +1,7 @@
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
-import {
-  Wallet,
-  List,
-  BarChart3,
-  LogOut,
-  Menu,
-  X,
-  LucideIcon,
-  Target,
-  Repeat,
-  CreditCard,
-  PiggyBank,
-  Users,
-  User,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  Inbox,
-  TrendingUp,
-  Briefcase,
-  ClipboardCheck,
-  Scissors,
-  Landmark,
-  Coins,
-} from "lucide-react";
+import { Wallet, LogOut, Menu, X, User, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, useEffect, useCallback, useRef } from "react";
 import MobileBanner from "./MobileBanner";
 import { OnboardingModal } from "./OnboardingModal";
@@ -33,32 +9,19 @@ import { VerificationModal } from "./VerificationModal";
 import { useUser, useUpdateUserPreferences } from "../hooks/api/useUsers";
 import { useCommandMenu } from "../context/CommandMenuContext";
 import { HouseholdSelector } from "./HouseholdSelector";
-import { InvitesNotification } from "./InvitesNotification";
 import { InvitesModal } from "./InvitesModal";
 import { useDefaultHousehold } from "../hooks/useDefaultHousehold";
 import { useCapturesCount } from "../hooks/api/useCaptures";
-import { captureBadgeText } from "../utils/captureInbox";
-import { captureText } from "../utils/captureTexts";
-import { cashFlowText } from "../utils/cashFlowTexts";
-import { monthCloseText } from "../utils/monthCloseTexts";
-import { reviewText } from "../utils/reviewTexts";
-import { netWorthText } from "../utils/netWorthTexts";
-import { invText } from "../utils/investmentsTexts";
-import { incomeText } from "../utils/incomeTexts";
 import { isNativeApp } from "../native/captureReader";
 import { useNativeOpenRequests } from "../native/nativeOpen";
 import MobileShell from "./mobile/MobileShell";
+import MonthSelector from "./mobile/MonthSelector";
+import DesktopNav from "./DesktopNav";
+import { usePendingInvites } from "../hooks/api/useHouseholds";
+import { avatarHasPending, screenForPath } from "../utils/mobileShell";
+import { AVATAR_PATH, desktopUsesMonthSelector } from "../utils/desktopShell";
 import { SelectedMonthProvider } from "../context/SelectedMonthContext";
 import { useIsMobileShell } from "../hooks/useIsMobileShell";
-
-interface NavItem {
-  path: string;
-  label: string;
-  icon: LucideIcon;
-  external?: boolean;
-  /** Short text on the item (the captures waiting for a decision); empty or absent: no badge. */
-  badge?: string;
-}
 
 const Layout = () => {
   const { logout, currentUser } = useAuth();
@@ -68,7 +31,8 @@ const Layout = () => {
   const { householdId } = useDefaultHousehold();
   const { data: pendingCaptures } = useCapturesCount(householdId);
   const isMobile = useIsMobileShell();
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const showMonth = desktopUsesMonthSelector(screenForPath(pathname));
   const navigate = useNavigate();
   // P01 D3: a tap on the "compra capturada" notice opens the capture box.
   useNativeOpenRequests(navigate);
@@ -171,25 +135,21 @@ const Layout = () => {
     setShowOnboarding(false);
   };
 
-  const navItems: NavItem[] = [
-    { path: "/app", label: t.dashboard, icon: BarChart3 },
-    { path: "/app/transactions", label: t.transactions, icon: List },
-    { path: "/app/captures", label: captureText(t, "captureNavLabel"), icon: Inbox, badge: captureBadgeText(pendingCaptures ?? 0) },
-    { path: "/app/accounts", label: t.accounts, icon: Wallet },
-    { path: "/app/cash-flow", label: cashFlowText(t, "cashFlowNavLabel"), icon: TrendingUp },
-    { path: "/app/month-close", label: monthCloseText(t, "monthCloseNavLabel"), icon: ClipboardCheck },
-    { path: "/app/review", label: reviewText(t, "reviewNavLabel"), icon: Scissors },
-    { path: "/app/net-worth", label: netWorthText(t, "netWorthNavLabel"), icon: Landmark },
-    { path: "/app/investments", label: invText(t, "invNavLabel"), icon: Coins },
-    { path: "/app/income", label: incomeText(t, "incomeNavLabel"), icon: Briefcase },
-    { path: "/app/credit-cards", label: `${t.creditCards}`, icon: CreditCard },
-    { path: "/app/people", label: t.peoplePage || "Pessoas", icon: Users },
-    { path: "/app/recurring", label: t.recurring, icon: Repeat },
-    { path: "/app/goals", label: t.goals, icon: PiggyBank },
-    { path: "/app/budgets", label: t.budgets, icon: Target },
-    { path: "/app/reports", label: t.reports, icon: Wallet },
-    { path: "/app/settings", label: t.settings, icon: Settings },
-  ];
+  // The avatar opens Ajustes, where the invites are; a dot says one is waiting (same rule as the phone's avatar).
+  const invites = usePendingInvites();
+  const avatarDot = avatarHasPending({ invites: invites.data?.length ?? 0 });
+  const avatar = (
+    <Link
+      to={AVATAR_PATH}
+      aria-label={avatarDot ? "Abrir Ajustes, há um convite esperando" : "Abrir Ajustes"}
+      className="relative h-10 w-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center"
+    >
+      <User className="h-5 w-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+      {avatarDot && (
+        <span aria-hidden="true" data-testid="avatar-dot" className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-white dark:border-gray-800 bg-rc-red" />
+      )}
+    </Link>
+  );
 
   // Modals shared by the desktop layout and the mobile shell.
   const modals = (
@@ -280,69 +240,9 @@ const Layout = () => {
             </div>
           </div>
 
-          {/* Navigation */}
-          <nav className={`flex-1 py-6 space-y-1 overflow-y-auto ${sidebarCollapsed ? 'px-2' : 'px-4'}`}>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = !item.external && location.pathname === item.path;
-              const className = `
-                relative flex items-center text-sm font-light tracking-tight rounded-lg transition-opacity
-                ${sidebarCollapsed ? 'justify-center px-2 py-3' : 'px-4 py-3'}
-                ${
-                  isActive
-                    ? "text-primary-600 dark:text-primary-400 border-l border-primary-600 dark:border-primary-400"
-                    : "text-gray-600 dark:text-gray-400 hover:opacity-70"
-                }
-              `;
-              
-              if (item.external) {
-                return (
-                  <a
-                    key={item.path}
-                    href={item.path}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setSidebarOpen(false)}
-                    className={className}
-                    title={sidebarCollapsed ? item.label : undefined}
-                  >
-                    <Icon
-                      className={`h-5 w-5 ${sidebarCollapsed ? '' : 'mr-3'} text-gray-400`}
-                    />
-                    {!sidebarCollapsed && item.label}
-                  </a>
-                );
-              }
-              
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setSidebarOpen(false)}
-                  className={className}
-                  title={sidebarCollapsed ? item.label : undefined}
-                >
-                  <Icon
-                    className={`h-5 w-5 ${sidebarCollapsed ? '' : 'mr-3'} ${
-                      isActive ? "text-primary-600" : "text-gray-400"
-                    }`}
-                  />
-                  {!sidebarCollapsed && item.label}
-                  {item.badge && (
-                    <span
-                      className={
-                        sidebarCollapsed
-                          ? "absolute top-1 right-1 min-w-[1.25rem] h-5 px-1 rounded-full bg-primary-600 text-white text-[11px] leading-5 text-center"
-                          : "ml-auto min-w-[1.5rem] h-5 px-1.5 rounded-full bg-primary-600 text-white text-xs leading-5 text-center"
-                      }
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-            
+          {/* Navigation: the five destinations and the Mais, the same lists as the phone (DesktopNav) */}
+          <nav aria-label="Navegação principal" className={`flex-1 py-6 overflow-y-auto ${sidebarCollapsed ? 'px-2' : 'px-4'}`}>
+            <DesktopNav pendingCaptures={pendingCaptures ?? 0} collapsed={sidebarCollapsed} onNavigate={() => setSidebarOpen(false)} />
           </nav>
 
           {/* User Section */}
@@ -360,9 +260,7 @@ const Layout = () => {
             {!sidebarCollapsed && (
               <div className="flex items-center mb-3">
                 <div className="flex-shrink-0">
-                  <div className="h-10 w-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                    <User className="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                  </div>
+                  {avatar}
                 </div>
                 <div className="ml-3 flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
@@ -376,9 +274,7 @@ const Layout = () => {
             )}
             {sidebarCollapsed && (
               <div className="flex justify-center mb-3">
-                <div className="h-10 w-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                  <User className="h-5 w-5 text-primary-600 dark:text-primary-400" />
-                </div>
+                {avatar}
               </div>
             )}
             <button
@@ -409,7 +305,7 @@ const Layout = () => {
         <header className="bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
           <div className="flex items-center justify-between h-16 px-4 xl:px-6">
             {/* Left side - Menu button (mobile) */}
-            <div className="flex items-center space-x-4">
+            <div className="flex w-10 flex-none items-center">
               <button
                 onClick={() => setSidebarOpen(true)}
                 aria-label={t.openMenu}
@@ -420,12 +316,11 @@ const Layout = () => {
               </button>
             </div>
 
-            {/* Right side - Notifications */}
-            <div className="flex items-center">
-              <InvitesNotification 
-                onInviteClick={(inviteId) => setSelectedInviteId(inviteId)}
-              />
-            </div>
+            {/* Center - the month of the screens that read it (same rule as the phone, utils/desktopShell) */}
+            {showMonth ? <MonthSelector /> : <div className="flex-1" />}
+
+            {/* P27 L9: the bell left the header; the invites are in Ajustes and the avatar carries the dot */}
+            <div className="w-10 flex-none" aria-hidden="true" />
           </div>
         </header>
 

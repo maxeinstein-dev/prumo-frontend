@@ -26,6 +26,7 @@ import { isNativeApp } from './native/captureReader';
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ClassicDashboard = lazy(() => import('./pages/ClassicDashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
 const Reports = lazy(() => import('./pages/Reports'));
 const Budgets = lazy(() => import('./pages/Budgets'));
@@ -250,6 +251,7 @@ function AppRoutes() {
             <Route path="people" element={<People />} />
             <Route path="goals" element={<SavingsGoals />} />
             <Route path="reports" element={<Reports />} />
+            <Route path="reports/classic" element={<ClassicDashboard />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

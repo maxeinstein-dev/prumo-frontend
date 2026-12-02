@@ -33,7 +33,7 @@ import {
 } from '../../utils/mobileShell';
 
 
-const TAB_ICONS: Record<TabId, LucideIcon> = {
+export const TAB_ICONS: Record<TabId, LucideIcon> = {
   home: BarChart3,
   cashFlow: TrendingUp,
   creditCards: CreditCard,
@@ -53,7 +53,7 @@ interface MobileShellProps {
 type Dict = Record<string, string | undefined>;
 
 /** The label of a screen, in the same words the desktop menu uses. */
-function screenLabel(t: unknown, screen: ScreenId): string {
+export function screenLabel(t: unknown, screen: ScreenId): string {
   const dict = t as unknown as Dict;
   switch (screen) {
     case 'home':

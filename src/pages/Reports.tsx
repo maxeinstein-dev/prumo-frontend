@@ -21,7 +21,9 @@ import { useAllTransactions } from '../hooks/api/useTransactions';
 import { effectiveMonthOf, monthKeyOf } from '../utils/referenceMonth';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useCategories } from '../hooks/api/useCategories';
+import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/PageHeader';
+import { CLASSIC_DASHBOARD_PATH } from '../utils/desktopShell';
 import { ReportsSkeleton } from '../components/PageSkeletons';
 import { DatePicker } from '../components/DatePicker';
 import SelectCombobox from '../components/SelectCombobox';
@@ -562,6 +564,13 @@ const Reports = () => {
         title={t.reports}
         description={t.overview}
       >
+        <Link
+          to={CLASSIC_DASHBOARD_PATH}
+          className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"
+          data-testid="reports-classic-panel"
+        >
+          Painel clássico
+        </Link>
         <button
           onClick={handleExportReport}
           className="inline-flex items-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 transition-colors"

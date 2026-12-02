@@ -91,6 +91,7 @@ await import('./t81_savings_screen.mts');
 await import('./t82_spending_screen.mts');
 await import('./t83_settings_entries.mts');
 await import('./t84_cards_notices.mts');
+await import('./t85_desktop_shell.mts');
 await import('./t72_investment_contribution.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
