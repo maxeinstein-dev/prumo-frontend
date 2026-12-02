@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug build only: the trigger that simulates a bank notification (see DebugCaptureReceiver). DUMP: only adb. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".capture.DebugCaptureReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="dev.maxsueleinstein.prumo.DEBUG_CAPTURE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
