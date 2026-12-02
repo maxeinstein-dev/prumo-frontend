@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -10,7 +11,7 @@ const S: any = await import(pathToFileURL(msPath).href);
 
 console.log('\n[mobile shell] utils/mobileShell.ts');
 
-check('five tabs in order: Início, Fluxo, Cartões, Extrato, Economias (P27 L4: Economias opens Metas until its own screen)', () => {
+check('five tabs in order: Início, Fluxo, Cartões, Extrato, Economias (P27 L5: Economias has its own screen)', () => {
   assert.deepEqual(
     S.SHELL_TABS.map((t: { label: string; path: string }) => [t.label, t.path]),
     [
@@ -18,23 +19,28 @@ check('five tabs in order: Início, Fluxo, Cartões, Extrato, Economias (P27 L4:
       ['Fluxo', '/app/cash-flow'],
       ['Cartões', '/app/credit-cards'],
       ['Extrato', '/app/transactions'],
-      ['Economias', '/app/goals'],
+      ['Economias', '/app/savings'],
     ],
   );
 });
 
-check('tabForPath: each tab route is its own tab; sub-routes keep the tab; /app/goals is Economias', () => {
+check('tabForPath: each tab route is its own tab; sub-routes keep the tab; goals, net worth, investments and income live in Economias', () => {
   assert.equal(S.tabForPath('/app'), 'home');
   assert.equal(S.tabForPath('/app/cash-flow'), 'cashFlow');
   assert.equal(S.tabForPath('/app/credit-cards'), 'creditCards');
   assert.equal(S.tabForPath('/app/transactions'), 'transactions');
+  assert.equal(S.tabForPath('/app/savings'), 'savings');
   assert.equal(S.tabForPath('/app/goals'), 'savings');
+  assert.equal(S.tabForPath('/app/net-worth'), 'savings');
+  assert.equal(S.tabForPath('/app/investments'), 'savings');
+  assert.equal(S.tabForPath('/app/investments/acc-1/pos-2'), 'savings');
+  assert.equal(S.tabForPath('/app/income'), 'savings');
   assert.equal(S.tabForPath('/app/people'), null);
-  assert.equal(S.tabForPath('/app/income/abc'), null);
+  assert.equal(S.tabForPath('/app/income/abc'), 'savings');
 });
 
 check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens the review until its own screen', () => {
-  for (const p of ['/app/accounts', '/app/recurring', '/app/budgets', '/app/review', '/app/people', '/app/income', '/app/reports', '/app/captures', '/app/settings', '/app/month-close']) {
+  for (const p of ['/app/accounts', '/app/recurring', '/app/budgets', '/app/review', '/app/people', '/app/reports', '/app/captures', '/app/settings', '/app/month-close']) {
     assert.equal(S.tabForPath(p), null, p);
   }
   assert.deepEqual(
@@ -46,13 +52,16 @@ check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens the rev
 check('the screens the redesign has not absorbed yet stay in a second group of the Mais, so none loses its way', () => {
   assert.deepEqual(
     S.MORE_OTHER_ITEMS.map((m: { screen: string }) => m.screen),
-    ['accounts', 'recurring', 'budgets', 'reports', 'income', 'captures'],
+    ['accounts', 'recurring', 'budgets', 'reports', 'captures'],
   );
 });
 
-check('every screen of the app is a tab or an item of the Mais (no route loses its way from the shell)', () => {
-  const routes = ['/app', '/app/transactions', '/app/captures', '/app/budgets', '/app/review', '/app/recurring', '/app/accounts', '/app/cash-flow',
-    '/app/income', '/app/credit-cards', '/app/people', '/app/goals', '/app/reports', '/app/settings', '/app/month-close'];
+check('every screen of App.tsx is a tab or an item of the Mais (no route loses its way from the shell)', () => {
+  // Read from the router itself, so a new screen without a way from the shell fails here (the L4 list forgot two).
+  const app = readFileSync(frontSrc('App.tsx'), 'utf-8');
+  const children = [...app.matchAll(/<Route\s+path="([a-z][a-z-]*)[^"]*"/g)].map((m) => m[1]);
+  const routes = ['/app', ...new Set(children.map((c) => `/app/${c}`))];
+  assert.ok(routes.includes('/app/net-worth') && routes.includes('/app/investments') && routes.includes('/app/savings'), routes.join(' '));
   for (const p of routes) {
     assert.ok(S.screenForPath(p) !== null, `${p} has a screen`);
     assert.ok(S.tabForPath(p) !== null || S.moreItemForPath(p) !== null, `${p} is reachable`);
@@ -73,7 +82,7 @@ check('moreItemForPath: a tab route opens no "Mais" item; a Mais route opens its
   assert.equal(S.moreItemForPath('/app/transactions'), null);
   assert.equal(S.moreItemForPath('/app/accounts')?.screen, 'accounts');
   assert.equal(S.moreItemForPath('/app/month-close')?.screen, 'monthClose');
-  assert.equal(S.moreItemForPath('/app/income/simulator')?.screen, 'income');
+  assert.equal(S.moreItemForPath('/app/income/simulator'), null);
   assert.equal(S.moreItemForPath('/app/settings')?.screen, 'settings');
 });
 
