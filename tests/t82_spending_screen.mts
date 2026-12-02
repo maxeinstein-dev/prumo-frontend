@@ -400,6 +400,18 @@ check('TransactionsContext reads the ceiling with limitFromApi, never Number(mon
   assert.ok(!src.includes('Number(b.monthlyLimit)'));
 });
 
+check('useIncomeBase is enabled for a real month key (the guard regex of the hook must accept 2026-12)', () => {
+  const src = readFileSync(frontSrc('hooks/api/useBudgets.ts'), 'utf-8');
+  const hook = src.slice(src.indexOf('export function useIncomeBase'));
+  const line = hook.split(/\r?\n/).find((l) => l.includes('enabled:')) ?? '';
+  const literal = /(\/\^.*\$\/)\.test\(params\.month\)/.exec(line);
+  assert.ok(literal, 'the hook checks params.month with a regex literal');
+  // eslint-disable-next-line no-eval
+  const re = (0, eval)(literal![1]) as RegExp;
+  for (const ok of ['2026-12', '2027-01']) assert.ok(re.test(ok), ok);
+  for (const bad of ['', '2026-13', '2026-1', 'dezembro']) assert.ok(!re.test(bad), bad);
+});
+
 // ---- merge de categorias ---------------------------------------------------------------------------------
 
 check('merge: the two new refusals of the server have a readable message, never the raw code', () => {

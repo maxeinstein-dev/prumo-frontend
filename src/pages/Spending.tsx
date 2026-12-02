@@ -10,6 +10,7 @@ import { IncomeBaseDialog } from '../components/spending/IncomeBaseDialog';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
+import { useToastContext } from '../context/ToastContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useIsMobileShell } from '../hooks/useIsMobileShell';
 import { useToday } from '../hooks/useToday';
@@ -156,7 +157,9 @@ export default function Spending() {
   const [reducing, setReducing] = useState<{ suggestion: ReviewSuggestion; title: string } | null>(null);
   const [reduced, setReduced] = useState<{ saved: ReductionPreview; title: string } | null>(null);
   const [undo, setUndo] = useState<{ kind: string; key: string; title: string } | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
+  // A saved ceiling or base is told by a toast: the block may be scrolled out of view
+  const { success: toastSuccess } = useToastContext();
+  const setSaved = (message: string | null) => { if (message) toastSuccess(message); };
   const [actionError, setActionError] = useState<string | null>(null);
   const canDecideMonth = decisionAllowed(monthKey, today);
 
@@ -188,7 +191,6 @@ export default function Spending() {
     }
   };
   const openCeiling = (row: CeilingRow) => {
-    setSaved(null);
     setCeilingTarget({ categoryName: row.categoryName, name: row.name, row: row.source });
   };
 
@@ -200,10 +202,10 @@ export default function Spending() {
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2" data-testid="spending-base">
             <p className="text-sm font-medium text-rc-ink" data-testid="spending-base-line">
-              {incomeBase.isError ? 'Renda-base dos tetos: não deu para ler' : incomeBaseLine(incomeBase.data, money)}
+              {incomeBase.isError ? 'Renda-base dos tetos: não deu para ler' : incomeBase.isPending ? 'Renda-base dos tetos: carregando…' : incomeBaseLine(incomeBase.data, money)}
             </p>
-            {editable && (
-              <button type="button" onClick={() => { setSaved(null); setBaseOpen(true); }} className={SMALL_BTN} data-testid="spending-base-edit">
+            {editable && !incomeBase.isPending && (
+              <button type="button" onClick={() => { setBaseOpen(true); }} className={SMALL_BTN} data-testid="spending-base-edit">
                 {incomeBase.data?.current ? 'Editar' : 'Definir'}
               </button>
             )}
@@ -253,15 +255,12 @@ export default function Spending() {
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${row.kind === 'uncalculable' ? 'bg-rc-amberSoft text-rc-amber' : TONE_CHIP[row.tone]}`} data-testid="spending-situation">{row.situation}</span>
                     </div>
-                    <p className="mt-1 text-xs text-rc-ink2" data-testid="spending-form">{row.formText}</p>
-                    {editable && (
-                      <div className="mt-1 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => openCeiling(row)} className={SMALL_BTN} data-testid="spending-edit-ceiling">Editar teto</button>
-                        {row.kind === 'uncalculable' && row.form === 'share' && (
-                          <button type="button" onClick={() => { setSaved(null); setBaseOpen(true); }} className={SMALL_BTN}>Definir a renda-base</button>
-                        )}
-                      </div>
-                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 text-xs text-rc-ink2" data-testid="spending-form">{row.formText}</p>
+                      {editable && (
+                        <button type="button" onClick={() => openCeiling(row)} className={`${TOUCH} flex-none px-2 text-sm font-semibold text-rc-accentInk`} data-testid="spending-edit-ceiling">Editar teto</button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -275,7 +274,7 @@ export default function Spending() {
                         <p className="text-xs text-rc-ink2">{n.line}</p>
                         {editable && (
                           <div className="mt-2 flex flex-wrap gap-2">
-                            <button type="button" onClick={() => { setSaved(null); setCeilingTarget({ categoryName: n.categoryName, name: n.name, row: null }); }} className={PRIMARY_BTN} data-testid="spending-define-ceiling">Definir teto</button>
+                            <button type="button" onClick={() => { setCeilingTarget({ categoryName: n.categoryName, name: n.name, row: null }); }} className={PRIMARY_BTN} data-testid="spending-define-ceiling">Definir teto</button>
                             {canReduce(n.suggestion) && (
                               <button type="button" onClick={() => { setReduced(null); setReducing({ suggestion: n.suggestion, title: n.name }); }} disabled={busy} className={`${SMALL_BTN} inline-flex items-center gap-1.5`}>
                                 <TrendingDown className="h-4 w-4" aria-hidden="true" />{tx('reviewReduce')}
@@ -435,7 +434,6 @@ export default function Spending() {
       <h1 className="sr-only">Gastos</h1>
       {!isMobile && <div className="flex"><MonthSelector /></div>}
 
-      {saved && <p role="status" className="rounded-xl border border-rc-line p-3 text-sm text-rc-ink" data-testid="spending-saved">{saved}</p>}
       {undo && (
         <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rc-line p-3 text-sm text-rc-ink">
           <span>{tx('reviewDismissed', { name: undo.title })}</span>

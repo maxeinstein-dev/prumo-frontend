@@ -83,7 +83,8 @@ const Budgets = () => {
       const noLimit = budget.amount === null;
       return {
         ...budget,
-        spent: realized?.spent ?? 0,
+        // With no ceiling to compare with, the spending of the month is still the summary's own number
+        spent: realized?.spent ?? (noLimit ? Math.max(0, summaryRows.get(budget.id ?? '')?.spending ?? 0) : 0),
         // A ceiling that is not calculable has no remainder: `noLimit` hides it (never R$ 0,00)
         remaining: realized?.remaining ?? budget.amount ?? 0,
         noLimit,

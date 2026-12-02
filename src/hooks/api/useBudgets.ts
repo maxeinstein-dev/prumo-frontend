@@ -202,7 +202,7 @@ export function useIncomeBase(params: { householdId?: string; month: string }) {
   const { currentUser } = useAuth();
   return useQuery({
     queryKey: ['budgets', 'income-base', params.householdId ?? null, params.month],
-    enabled: !!currentUser && !!params.householdId && /^d{4}-(0[1-9]|1[0-2])$/.test(params.month),
+    enabled: !!currentUser && !!params.householdId && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month),
     queryFn: async (): Promise<IncomeBaseView> => {
       const response = await apiClient.get<IncomeBaseView>('/budgets/income-base', { householdId: params.householdId, month: params.month });
       if (!response.data) throw new Error('Empty income base response');
