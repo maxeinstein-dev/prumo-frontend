@@ -318,6 +318,19 @@ check('canRevertIncomeBase: "Voltar ao automático" only with a hand-typed value
   assert.equal(S.canRevertIncomeBase(null), false);
 });
 
+check('incomeBaseScope: a typed value holds only that month on the new server, from that month on on the old one', () => {
+  // The old server (still live until the monthly base ships) saves the value for the month and the ones after it:
+  // the dialog must not promise "só em dezembro" there.
+  assert.equal(S.incomeBaseScope(manualBase(), '2026-12'), 'só em dezembro de 2026');
+  assert.equal(S.incomeBaseScope(autoBase(), '2026-12'), 'só em dezembro de 2026');
+  assert.equal(S.incomeBaseScope(noBase(), '2026-12'), 'só em dezembro de 2026');
+  assert.equal(S.incomeBaseScope(oldBase(), '2026-12'), 'de dezembro de 2026 em diante');
+  assert.equal(S.incomeBaseScope(null, '2026-12'), 'de dezembro de 2026 em diante');
+  const dialog = readFileSync(frontSrc('components/spending/IncomeBaseDialog.tsx'), 'utf-8');
+  assert.ok(dialog.includes('incomeBaseScope('), 'the dialog says the scope through incomeBaseScope');
+  assert.ok(!/vale só para|só neste mês|só em \{/.test(dialog), 'no fixed "só neste mês" text left in the dialog');
+});
+
 check('"A Renda mudou" is gone: no notice function, and differs never produces text in any format', () => {
   assert.equal(S.incomeBaseNotice, undefined);
   for (const v of [oldBase(), autoBase({ differs: true }), manualBase({ differs: true })]) {

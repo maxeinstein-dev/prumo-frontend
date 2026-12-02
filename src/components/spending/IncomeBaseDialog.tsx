@@ -10,6 +10,7 @@ import {
   incomeBaseAutomaticAmount,
   incomeBaseLine,
   incomeBaseOrigin,
+  incomeBaseScope,
   incomeBaseUpdate,
   validateIncomeBase,
   type IncomeBaseView,
@@ -73,7 +74,7 @@ function BaseForm({ view, month, householdId, money, onClose, onSaved }: {
     setError(null);
     try {
       await set.mutateAsync(incomeBaseUpdate(check.amount, month, householdId));
-      onSaved(`Renda-base de ${monthLabelPt(month)} fixada em ${money(Math.round(check.amount * 100))}, só neste mês.`);
+      onSaved(`Renda-base de ${monthLabelPt(month)} fixada em ${money(Math.round(check.amount * 100))}, ${incomeBaseScope(view, month)}.`);
     } catch (err) {
       setError(getErrorMessage(err, 'Não foi possível salvar a renda-base. Tente de novo.'));
     }
@@ -108,7 +109,7 @@ function BaseForm({ view, month, householdId, money, onClose, onSaved }: {
         <p className={`text-sm ${MUTED_CLS}`} data-testid="base-no-automatic">Ainda não há como calcular a renda-base automática deste mês. Você pode fixar um valor.</p>
       )}
       <div>
-        <label htmlFor="spending-base-field" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">Fixar outro valor só em {monthLabelPt(month)} (R$)</label>
+        <label htmlFor="spending-base-field" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">Fixar outro valor {incomeBaseScope(view, month)} (R$)</label>
         <input id="spending-base-field" type="text" inputMode="decimal" autoComplete="off" value={text} disabled={pending}
           onChange={(e) => { setText(e.target.value); setError(null); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
@@ -120,7 +121,7 @@ function BaseForm({ view, month, householdId, money, onClose, onSaved }: {
           Usar o líquido habitual da Renda ({money(Math.round(automatic * 100))})
         </button>
       )}
-      <p className={`text-xs ${MUTED_CLS}`}>O valor fixado vale só para {monthLabelPt(month)} e vence o automático; os outros meses não mudam.</p>
+      <p className={`text-xs ${MUTED_CLS}`}>O valor fixado vale {incomeBaseScope(view, month)} e vence o automático.</p>
       {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="base-error">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {canRevertIncomeBase(view) && (

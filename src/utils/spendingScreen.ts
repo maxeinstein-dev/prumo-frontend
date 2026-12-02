@@ -335,6 +335,15 @@ export function incomeBaseAmount(view: IncomeBaseView | null | undefined): numbe
   return view.current?.amount ?? null;
 }
 
+/**
+ * How long a typed value holds, in the words of the dialog: only that month on the new server; from that month on on
+ * the old one (still live until the monthly base ships), which saves the value for the month and the ones after it.
+ * Without an answer yet, the safer (wider) wording.
+ */
+export function incomeBaseScope(view: IncomeBaseView | null | undefined, month: string): string {
+  return view && isMonthlyFormat(view) ? `só em ${monthLabelPt(month)}` : `de ${monthLabelPt(month)} em diante`;
+}
+
 export function incomeBaseLine(view: IncomeBaseView | null | undefined, month: string, money: CentsFormatter): string {
   const amount = incomeBaseAmount(view);
   return amount === null ? 'Sem renda-base neste mês' : `Renda-base de ${monthLabelPt(month)}: ${money(toCents(amount))}`;
