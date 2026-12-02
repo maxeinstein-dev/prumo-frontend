@@ -709,7 +709,7 @@ function MoreSheet({
   const titleId = useId();
   const items: { label: string; onClick: () => void; show: boolean; danger?: boolean }[] = [
     { label: 'Nova compra neste cartão', onClick: onNewPurchase, show: hasSelected },
-    { label: 'Importar faturas e extratos', onClick: onImport, show: true },
+    { label: 'Importar a fatura deste cartão', onClick: onImport, show: hasSelected },
     { label: 'Revisar lançamentos sem comprovante', onClick: onReview ?? (() => {}), show: !!onReview && hasSelected },
     { label: 'Editar cartão', onClick: onEditCard, show: hasSelected },
     { label: 'Novo cartão', onClick: onNewCard, show: true },

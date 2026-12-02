@@ -17,10 +17,9 @@ import {
   Wallet, Briefcase, TrendingUp, ShoppingBag, Home, DollarSign,
   UtensilsCrossed, Car, House, Heart, GraduationCap, Film, Shirt,
   Zap, CreditCard, ShoppingCart, ShoppingBasket, Utensils, Droplet, Pill, MoreHorizontal, Circle,
-  ArrowLeftRight, Upload
+  ArrowLeftRight
 } from 'lucide-react';
 import TransactionModal from '../components/TransactionModal';
-import ImportHubDialog from '../components/ImportHubDialog';
 import DivideTransactionDialog from '../components/people/DivideTransactionDialog';
 import { canWritePeople } from '../utils/people';
 import { isLoadFailure } from '../utils/loadFailure';
@@ -71,7 +70,6 @@ const Transactions = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const confirmReceipt = useConfirmReceipt();
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [isImportOpen, setImportOpen] = useState<boolean>(false);
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [viewingTransaction, setViewingTransaction] = useState<Transaction | null>(null);
   const [sharingTransaction, setSharingTransaction] = useState<Transaction | null>(null);
@@ -744,13 +742,6 @@ const Transactions = () => {
         variant="danger"
       />
 
-      {isImportOpen && (
-        <ImportHubDialog
-          open={isImportOpen}
-          onClose={() => setImportOpen(false)}
-          householdId={householdId ?? undefined}
-        />
-      )}
       {confirmReceipt.dialog}
       {sharingTransaction?.id && (
         <DivideTransactionDialog
@@ -903,7 +894,6 @@ const Transactions = () => {
           onLoadMore={handleLoadMore}
           onOpen={setRowMenu}
           onExport={exportToCSV}
-          onImport={() => setImportOpen(true)}
           filters={sharedFilterProps}
         />
         {dialogs}
@@ -933,14 +923,6 @@ const Transactions = () => {
             CSV
           </PageButton>
           <PageButton
-            onClick={() => setImportOpen(true)}
-            variant="secondary"
-            icon={Upload}
-            aria-label="Importar arquivos"
-          >
-            Importar
-          </PageButton>
-          <PageButton
             onClick={handleAdd}
             variant="primary"
             icon={Plus}
@@ -968,15 +950,6 @@ const Transactions = () => {
               className="flex-1"
             >
               CSV
-            </PageButton>
-            <PageButton
-              onClick={() => setImportOpen(true)}
-              variant="secondary"
-              icon={Upload}
-              aria-label="Importar arquivos"
-              className="flex-1"
-            >
-              Importar
             </PageButton>
           </div>
         </div>
