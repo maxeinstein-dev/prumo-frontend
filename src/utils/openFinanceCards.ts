@@ -32,7 +32,30 @@ export type CardCheck =
         dueDate: string | null;
       };
       bills: CardBillLine[];
+      /** P25 L7. Missing on an older server; null when the bank did not answer about the installments. */
+      installments?: InstallmentCheck | null;
     };
+
+export type InstallmentKind = 'MONTH' | 'ONLY_PRUMO' | 'ONLY_BANK';
+
+export interface InstallmentDivergence {
+  kind: InstallmentKind;
+  description: string;
+  number: number;
+  total: number;
+  amountCents: number;
+  /** Month the invoice is due ('YYYY-MM'). */
+  prumoMonth: string | null;
+  bankMonth: string | null;
+  transactionId: string | null;
+}
+
+export interface InstallmentCheck {
+  matched: number;
+  /** Installments of purchases still in the open invoice: Prumo gets them with that invoice's OFX. */
+  waiting: number;
+  divergences: InstallmentDivergence[];
+}
 
 /** Differences up to R$ 1 are rounding of the bank, not a missing purchase. */
 export const CARD_TOLERANCE_CENTS = 100;
@@ -93,4 +116,88 @@ export function cardBillRows(check: CardCheck): CardBillRow[] {
 export function cardLimitInfo(check: CardCheck): { limitCents: number; availableCents: number | null } | null {
   if (check.blocked !== null || !check.card || check.card.bankLimitCents === null || check.card.bankLimitCents === undefined) return null;
   return { limitCents: check.card.bankLimitCents, availableCents: check.card.bankAvailableCents ?? null };
+}
+
+// ---------------------------------------------------------------------------
+// P25 L7: installments at the bank against Prumo's
+// ---------------------------------------------------------------------------
+
+export interface InstallmentGroup {
+  key: string;
+  kind: InstallmentKind;
+  /** The purchase (Prumo's description, or the bank's when Prumo has none). */
+  title: string;
+  /** "Parcelas 5 a 10 de 10 · no Prumo um mês depois do banco (fatura de ... no Prumo, ... no banco)" */
+  note: string;
+  /** What happened, without the installments: the text of the Início strip. */
+  short: string;
+  amountCents: number;
+  count: number;
+}
+
+const monthName = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym} de ${ym.slice(0, 4)}`;
+const monthIndex = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
+
+function numbersText(numbers: number[], total: number): string {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  if (sorted.length === 1) return `Parcela ${sorted[0]}/${total}`;
+  const consecutive = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
+  if (consecutive) return `Parcelas ${sorted[0]} a ${sorted[sorted.length - 1]} de ${total}`;
+  return `Parcelas ${sorted.slice(0, -1).join(', ')} e ${sorted[sorted.length - 1]} de ${total}`;
+}
+
+function shiftText(months: number): string {
+  const n = Math.abs(months);
+  return `no Prumo ${n === 1 ? 'um mês' : `${n} meses`} ${months > 0 ? 'depois' : 'antes'} do banco`;
+}
+
+/**
+ * The differences of the card's installments, one line per purchase: the installments of the same purchase (same
+ * description, plan size and amount) with the same kind of difference, and for a different month the same shift.
+ * Empty when there is no check (older server, blocked connection, bank not answering).
+ */
+export function installmentGroups(check: CardCheck): InstallmentGroup[] {
+  if (check.blocked !== null || !check.installments) return [];
+  const groups = new Map<string, InstallmentDivergence[]>();
+  for (const d of check.installments.divergences) {
+    const shift = d.kind === 'MONTH' && d.prumoMonth && d.bankMonth ? monthIndex(d.prumoMonth) - monthIndex(d.bankMonth) : 0;
+    const key = `${d.kind}|${d.description}|${d.total}|${d.amountCents}|${shift}`;
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
+  return [...groups].map(([key, items]) => {
+    const first = [...items].sort((a, b) => a.number - b.number)[0];
+    const numbers = numbersText(items.map((d) => d.number), first.total);
+    let short: string;
+    let where: string;
+    if (first.kind === 'MONTH') {
+      short = shiftText(monthIndex(first.prumoMonth!) - monthIndex(first.bankMonth!));
+      where = `(fatura de ${monthName(first.prumoMonth!)} no Prumo, ${monthName(first.bankMonth!)} no banco)`;
+    } else {
+      short = first.kind === 'ONLY_PRUMO' ? 'só no Prumo, o banco não tem' : 'só no banco, falta no Prumo';
+      const month = (first.kind === 'ONLY_PRUMO' ? first.prumoMonth : first.bankMonth) ?? '';
+      where = month ? `(${items.length > 1 ? 'desde a fatura' : 'fatura'} de ${monthName(month)})` : '';
+    }
+    return {
+      key,
+      kind: first.kind,
+      title: first.description || 'Compra sem descrição',
+      note: `${numbers} · ${short}${where ? ` ${where}` : ''}`,
+      short,
+      amountCents: first.amountCents,
+      count: items.length,
+    };
+  });
+}
+
+/** One line over the installments of the card; null when there is no check to talk about. */
+export function installmentSummary(check: CardCheck): string | null {
+  if (check.blocked !== null || check.installments === undefined) return null;
+  if (check.installments === null) return 'O banco não respondeu sobre as parcelas agora; as faturas acima seguem conferidas.';
+  const { matched, waiting } = check.installments;
+  const groups = installmentGroups(check).length;
+  const parts: string[] = [];
+  if (matched > 0) parts.push(`${matched} ${matched === 1 ? 'parcela igual' : 'parcelas iguais'} ao banco`);
+  if (waiting > 0) parts.push(`${waiting} aguardando o OFX da fatura aberta`);
+  if (groups > 0) parts.push(`${groups} ${groups === 1 ? 'compra diferente' : 'compras diferentes'}`);
+  return parts.length ? `${parts.join(' · ')}.` : 'Nenhuma parcela no período conferido.';
 }
