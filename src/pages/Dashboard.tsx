@@ -1,4 +1,5 @@
 import MobileHome from '../components/home/MobileHome';
+import StartupNotices from '../components/home/StartupNotices';
 import { useIsMobileShell } from '../hooks/useIsMobileShell';
 
 /**
@@ -7,7 +8,13 @@ import { useIsMobileShell } from '../hooks/useIsMobileShell';
  */
 const Dashboard = () => {
   const isMobileShell = useIsMobileShell();
-  return <MobileHome wide={!isMobileShell} />;
+  return (
+    <>
+      <MobileHome wide={!isMobileShell} />
+      {/* The news and the monthly recap open on desktop, as they did on the old Início. */}
+      {!isMobileShell && <StartupNotices />}
+    </>
+  );
 };
 
 export default Dashboard;

@@ -1,10 +1,7 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useTransactions } from '../context/TransactionsContext';
 import { useI18n } from '../context/I18nContext';
 import { useNavigate } from 'react-router-dom';
-import { WhatsNewModal, WHATS_NEW_DISMISSED_KEY } from '../components/WhatsNewModal';
-import { useAuth } from '../context/AuthContext';
-import { useUser } from '../hooks/api/useUsers';
 
 import { DashboardWidgetConfig } from '../components/DashboardWidgetConfig';
 import { useDashboardPreferences } from '../hooks/useDashboardPreferences';
@@ -35,9 +32,6 @@ import {
   useBalanceEvolution,
 } from '../hooks/useDashboardData';
 import { useBudgetAlerts } from '../hooks/useBudgetAlerts';
-import { MonthlyRecapModal, useMonthlyRecapCheck } from '../components/MonthlyRecap';
-import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
-import { useCommandMenu } from '../context/CommandMenuContext';
 
 /**
  * The panel of widgets that was the Início on desktop. Since P27 L9 the Início is the four blocks of the phone; this panel
@@ -48,96 +42,10 @@ const ClassicDashboard = () => {
   const { t } = useI18n();
   const navigate = useNavigate();
   const { isBlurred } = useDemoBlur();
-  const { currentUser } = useAuth();
-  const { data: user } = useUser();
   const {
     preferences,
     loading: preferencesLoading,
   } = useDashboardPreferences();
-  const [showWhatsNewModal, setShowWhatsNewModal] = useState(false);
-  const { householdId } = useDefaultHousehold();
-  const { shouldShow: shouldShowRecap, markAsSeen: markRecapAsSeen } = useMonthlyRecapCheck();
-  const [showRecapModal, setShowRecapModal] = useState(false);
-
-  // Verificar se deve mostrar o modal de novidades (uma vez por release)
-  useEffect(() => {
-    const checkShouldShowWhatsNewModal = () => {
-      if (!currentUser) {
-        setShowWhatsNewModal(false);
-        return;
-      }
-
-      // Verificar se já foi dispensado nesta versão
-      const dismissed = localStorage.getItem(WHATS_NEW_DISMISSED_KEY);
-      if (dismissed === 'true') {
-        setShowWhatsNewModal(false);
-        return;
-      }
-
-      // Só mostrar após o onboarding
-      if (user?.onboardingCompleted === true) {
-        setTimeout(() => {
-          setShowWhatsNewModal(true);
-        }, 1000);
-      }
-    };
-
-    const timer = setTimeout(() => {
-      checkShouldShowWhatsNewModal();
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [currentUser, user]);
-
-  // Verificar se deve mostrar o Monthly Recap
-  useEffect(() => {
-    if (shouldShowRecap && householdId) {
-      // Pequeno delay para não aparecer imediatamente
-      setTimeout(() => {
-        setShowRecapModal(true);
-      }, 2000);
-    }
-  }, [shouldShowRecap, householdId]);
-
-  const handleCloseRecap = () => {
-    setShowRecapModal(false);
-    markRecapAsSeen();
-  };
-
-  // Registrar handler para o CommandMenu
-  const { registerHandler, unregisterHandler } = useCommandMenu();
-
-  // Função para abrir o modal manualmente (para desenvolvimento/teste)
-  const handleOpenRecap = useCallback(() => {
-    if (householdId) {
-      setShowRecapModal(true);
-      // Track analytics
-      import('../utils/analytics').then(({ analyticsHelpers }) => {
-        analyticsHelpers.logMonthlyRecapViewed();
-      });
-    }
-  }, [householdId]);
-  
-  useEffect(() => {
-    registerHandler('showMonthlyRecap', handleOpenRecap);
-    return () => {
-      unregisterHandler('showMonthlyRecap');
-    };
-  }, [registerHandler, unregisterHandler, handleOpenRecap]);
-
-  // Expor função globalmente para poder chamar do console do navegador
-  useEffect(() => {
-    (window as any).openMonthlyRecap = handleOpenRecap;
-    // Também adicionar função para limpar o localStorage
-    (window as any).resetMonthlyRecap = () => {
-      localStorage.removeItem('monthlyRecapLastShown');
-      handleOpenRecap();
-    };
-    return () => {
-      delete (window as any).openMonthlyRecap;
-      delete (window as any).resetMonthlyRecap;
-    };
-  }, [handleOpenRecap]);
 
   // Persistência do mês selecionado
   const currentMonth = startOfMonth(new Date());
@@ -390,18 +298,6 @@ const ClassicDashboard = () => {
         onClose={() => setIsConfigOpen(false)}
       />
 
-      <WhatsNewModal
-        isOpen={showWhatsNewModal}
-        onClose={() => setShowWhatsNewModal(false)}
-      />
-
-      {householdId && (
-        <MonthlyRecapModal
-          isOpen={showRecapModal}
-          onClose={handleCloseRecap}
-          householdId={householdId}
-        />
-      )}
     </div>
   );
 };
