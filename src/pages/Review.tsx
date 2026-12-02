@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Scissors } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Scissors, TrendingDown } from 'lucide-react';
+import { ReduceCategoryDialog } from '../components/review/ReduceCategoryDialog';
+import { ReductionDoneNotice } from '../components/review/ReductionDoneNotice';
 import { PageHeader } from '../components/PageHeader';
 import { BTN_PRIMARY, BTN_SECONDARY, CHECKBOX_CLS, DialogShell, MUTED_CLS } from '../components/people/ui';
 import { useI18n } from '../context/I18nContext';
@@ -13,6 +15,7 @@ import { formatCurrency } from '../utils/format';
 import { monthLabel } from '../utils/cashFlow';
 import {
   canDecide,
+  canReduce,
   decisionAllowed,
   decisionLine,
   decisionTitle,
@@ -25,6 +28,7 @@ import {
   suggestionAmount,
   suggestionDetail,
   suggestionTitle,
+  type ReductionPreview,
   type ReviewDecision,
   type ReviewSuggestion,
 } from '../utils/review';
@@ -66,6 +70,7 @@ const Review = () => {
   const setMonth = (next: string) => {
     setSearchParams({ month: next }, { replace: true });
     setUndo(null);
+    setReduced(null);
     setActionError(null);
   };
 
@@ -87,6 +92,8 @@ const Review = () => {
   const [pending, setPending] = useState<Pending | null>(null);
   const [endRecurrence, setEndRecurrence] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [reducing, setReducing] = useState<Pending | null>(null);
+  const [reduced, setReduced] = useState<{ saved: ReductionPreview; title: string } | null>(null);
 
   const run = async (action: () => Promise<unknown>) => {
     setActionError(null);
@@ -163,6 +170,7 @@ const Review = () => {
             <button type="button" onClick={() => void onUndo()} disabled={busy} aria-label={tx('reviewUndoDismissLabel', { name: undo.title })} className={SMALL_BTN_CLS}>{tx('reviewUndo')}</button>
           </p>
         )}
+        {reduced && <ReductionDoneNotice saved={reduced.saved} title={reduced.title} tx={tx} money={money} />}
         {actionError && !pending && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400">{actionError}</p>}
         {!canDecideMonth && groups.some((g) => g.kind === 'FIXED' || g.kind === 'ANT') && (
           <p className={`text-xs font-light ${MUTED_CLS}`}>{tx('reviewDecideTooOld')}</p>
@@ -184,6 +192,12 @@ const Review = () => {
                   </header>
                   <p className={`text-sm font-light ${MUTED_CLS}`}>{suggestionDetail(s, tx as never, money)}</p>
                   <div className="flex flex-wrap gap-2 pt-1">
+                    {canReduce(s) && canDecideMonth && (
+                      <button type="button" onClick={() => { setReduced(null); setReducing({ suggestion: s, title }); }} disabled={busy} className={`${SMALL_BTN_CLS} inline-flex items-center gap-1.5`}>
+                        <TrendingDown className="h-4 w-4" aria-hidden="true" />
+                        {tx('reviewReduce')}
+                      </button>
+                    )}
                     {canDecide(s) && canDecideMonth && (
                       <button type="button" onClick={() => openDecide(s, title)} disabled={busy} className={`${SMALL_BTN_CLS} inline-flex items-center gap-1.5`}>
                         <Scissors className="h-4 w-4" aria-hidden="true" />
@@ -238,6 +252,10 @@ const Review = () => {
         </button>
       </div>
       <div className="max-w-2xl">{body}</div>
+
+      <ReduceCategoryDialog target={reducing} householdId={householdId} month={month} tx={tx} money={money}
+        onClose={() => setReducing(null)}
+        onDone={(saved, title) => { setReducing(null); setReduced({ saved, title }); }} />
 
       <DialogShell open={!!pending} onClose={closeDecide} canClose={!decide.isPending} titleId="review-decide-title" widthClass="max-w-lg"
         title={pending ? tx('reviewDecideTitle', { name: pending.title }) : ''}

@@ -89,6 +89,8 @@ const Budgets = () => {
         pending: realized === null,
         // In force since an earlier month: shown as "since MM/YYYY"
         since: isInherited(summaryRows.get(budget.id ?? '')?.month, selectedKey) ? monthLabel(summaryRows.get(budget.id ?? '')!.month!) : undefined,
+        // P26 L4: the average a reduced budget started from
+        referenceAmount: summaryRows.get(budget.id ?? '')?.referenceAmount ?? null,
       };
     });
   }, [monthBudgets, summaryRows, selectedKey]);

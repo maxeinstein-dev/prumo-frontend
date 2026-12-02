@@ -6,6 +6,7 @@ import { budgetBarWidth } from '../../utils/refund';
 import { ownSharePercentage } from '../../utils/budgetOwnShare';
 import { TransactionType } from '../../lib/enums';
 import type { BudgetStatusName } from '../../utils/budgetStatus';
+import { BudgetReferenceNote } from '../review/BudgetReferenceNote';
 
 interface BudgetItemProps {
   budget: Budget & {
@@ -19,6 +20,8 @@ interface BudgetItemProps {
     pending?: boolean;
     /** In force since an earlier month ('MM/YYYY'). */
     since?: string;
+    /** P26 L4: the average a reduced budget started from (reais). */
+    referenceAmount?: number | null;
   };
   baseCurrency: string;
   onEdit: (budget: Budget) => void;
@@ -43,6 +46,7 @@ export const BudgetItem = ({
           {budget.since && (
             <p className="-mt-3 mb-4 text-xs font-light text-gray-500 dark:text-gray-400">{t.budgetSince.replace('{month}', budget.since)}</p>
           )}
+          {budget.type === TransactionType.EXPENSE && <BudgetReferenceNote limit={budget.amount} referenceAmount={budget.referenceAmount} className="-mt-3 mb-4" />}
           {budget.type === TransactionType.EXPENSE && (
             <p className="-mt-3 mb-4 text-xs font-light text-gray-500 dark:text-gray-400">
               {budget.measure === 'OWN_SHARE' ? t.budgetMeasuredOwn : t.budgetMeasuredWhole}

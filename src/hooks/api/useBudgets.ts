@@ -29,6 +29,8 @@ export interface BudgetSummary {
     /** How the budget is measured, and the amount the limit is compared with. */
     measure?: 'WHOLE' | 'OWN_SHARE';
     measured?: number;
+    /** P26 L4: the average a reduced budget started from (reais); null for one set by hand, absent on an older API. */
+    referenceAmount?: number | null;
     /** First month in force and last one ('YYYY-MM'; null = no end). Absent on an older API. */
     month?: string;
     endMonth?: string | null;

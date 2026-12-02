@@ -173,3 +173,90 @@ export function kindKeyQuery(input: { householdId?: string; kind: string; key: s
 export function reais(cents: number): number {
   return cents / 100;
 }
+
+// ---------------------------------------------------------------------------
+// P26 L4: reduce a category through its budget
+// ---------------------------------------------------------------------------
+
+/** Preview (GET /review/reductions) and answer (POST) of a reduction, in cents. */
+export interface ReductionPreview {
+  categoryName: string;
+  percent: number;
+  baselineCents: number;
+  baselineMonths: string[];
+  limitCents: number;
+  /** First month the budget holds ('YYYY-MM'). */
+  startMonth: string;
+  /** Limit of the budget in force now; null when there is none. */
+  currentLimitCents: number | null;
+  /** The new limit is above the one in force. */
+  higherThanCurrent: boolean;
+  /** A budget of the category already set for a later month ('YYYY-MM'): it would take over, so saving is refused. */
+  laterBudgetMonth?: string | null;
+  budgetId: string | null;
+}
+
+export const REDUCE_PERCENTS: readonly number[] = [0, 10, 20, 30];
+export const REDUCE_DEFAULT_PERCENT = 10;
+
+/** Only a category above its normal offers "Reduzir". */
+export function canReduce(s: ReviewSuggestion): boolean {
+  return s.kind === 'INCREASE' && !!s.categoryName;
+}
+
+function monthsText(months: readonly string[]): string {
+  if (months.length === 0) return '';
+  if (months.length === 1) return monthYear(months[0]);
+  return `${monthYear(months[0])} a ${monthYear(months[months.length - 1])}`;
+}
+
+/** "Teto de R$ 180,00 por mês a partir de 12/2026: 10% abaixo da média de R$ 200,00 (08/2026 a 10/2026)." */
+export function reductionSummary(p: ReductionPreview, text: Text, money: Money): string {
+  const t = text as (key: string, vars?: Record<string, string | number>) => string;
+  const vars = { limit: money(p.limitCents), start: monthYear(p.startMonth), percent: p.percent, baseline: money(p.baselineCents), months: monthsText(p.baselineMonths) };
+  return t(p.percent === 0 ? 'reviewReduceSummaryZero' : 'reviewReduceSummary', vars);
+}
+
+/** A later budget blocks the reduction (the server refuses it too). */
+export function reductionBlocked(p: ReductionPreview): boolean {
+  return !!p.laterBudgetMonth;
+}
+
+/**
+ * What the dialog says about the budget already there, before saving: a later budget blocks; a lower limit in force is
+ * a warning (saving would RAISE it); a higher one is a note. Nothing when the category has no budget.
+ */
+export function reductionWarning(p: ReductionPreview, text: Text, money: Money): { tone: 'blocked' | 'warning' | 'note'; text: string } | null {
+  const t = text as (key: string, vars?: Record<string, string | number>) => string;
+  if (p.laterBudgetMonth) return { tone: 'blocked', text: t('reviewReduceLater', { month: monthYear(p.laterBudgetMonth) }) };
+  if (p.currentLimitCents === null) return null;
+  const vars = { current: money(p.currentLimitCents), limit: money(p.limitCents) };
+  if (p.higherThanCurrent) return { tone: 'warning', text: t('reviewReduceHigher', vars) };
+  return { tone: 'note', text: t('reviewReduceCurrent', vars) };
+}
+
+/** The confirm button: create, replace, or raise (only after the warning). */
+export function reductionConfirmLabel(p: ReductionPreview, text: Text): string {
+  const t = text as (key: string) => string;
+  if (p.higherThanCurrent) return t('reviewReduceRaise');
+  return t(p.currentLimitCents === null ? 'reviewReduceCreate' : 'reviewReduceReplace');
+}
+
+/** Body of POST /review/reductions: confirmHigher only when the preview warned that the limit goes up. */
+export function reductionBody(householdId: string | undefined, s: ReviewSuggestion, month: string, percent: number, p: ReductionPreview) {
+  return { ...(householdId ? { householdId } : {}), categoryName: s.categoryName as string, month, percent, confirmHigher: p.higherThanCurrent };
+}
+
+/**
+ * The budget screen: how far the limit is from the average a reduced budget started from ("10% abaixo do que era
+ * (R$ 200,00)"). Amounts in reais, as the budget summary sends them; null for a budget set by hand.
+ */
+export function belowReferenceText(limit: number, reference: number | null | undefined, text: Text, money: Money): string | null {
+  const t = text as (key: string, vars?: Record<string, string | number>) => string;
+  if (!reference || reference <= 0 || !Number.isFinite(limit)) return null;
+  const pct = Math.round((1 - limit / reference) * 100);
+  const amount = money(Math.round(reference * 100));
+  if (pct > 0) return t('reviewReferenceBelow', { percent: pct, amount });
+  if (pct < 0) return t('reviewReferenceAbove', { percent: -pct, amount });
+  return t('reviewReferenceSame', { amount });
+}

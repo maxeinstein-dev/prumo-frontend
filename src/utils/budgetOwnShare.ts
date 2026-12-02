@@ -17,6 +17,8 @@ export interface OwnShareSummaryRow {
   measured?: number;
   /** First month in force ('YYYY-MM'): the budget repeats from it on. */
   month?: string;
+  /** P26 L4: the average a reduced budget started from (reais); null for one set by hand. */
+  referenceAmount?: number | null;
 }
 
 export interface OwnShare {
