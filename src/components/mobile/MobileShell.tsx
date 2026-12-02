@@ -88,6 +88,12 @@ function screenLabel(t: unknown, screen: ScreenId): string {
       return dict.settings ?? 'Ajustes';
     case 'monthClose':
       return 'Fechamento';
+    case 'savings':
+      return 'Economias';
+    case 'netWorth':
+      return 'Patrimônio';
+    case 'investments':
+      return 'Investimentos';
   }
 }
 

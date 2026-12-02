@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { check, frontSrc } from './harness.mts';
+
+// P27 L5 (specs/redesign-enxuto.md): the Economias screen, at most five blocks, each answering "consegui economizar?".
+// Invented values only. SAVINGS_SCREEN_MODULE points to a changed copy of utils/savingsScreen.ts (bite-checks).
+const modPath = process.env.SAVINGS_SCREEN_MODULE || frontSrc('utils/savingsScreen.ts');
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const S: any = await import(pathToFileURL(modPath).href);
+
+console.log('\n[economias] utils/savingsScreen.ts');
+
+const money = (cents: number): string => `${cents < 0 ? '-' : ''}R$ ${(Math.abs(cents) / 100).toFixed(2).replace('.', ',')}`;
+
+const acc = (over: Record<string, unknown> = {}) => ({
+  totalCents: 1_500_000,
+  goals: { cents: 400_000, count: 3 },
+  investments: { cents: 1_100_000, estimated: false },
+  otherAssets: { cents: 120_000, estimated: true },
+  debt: { cents: 325_000, installmentInvoices: 13, lastMonth: '2027-12' },
+  ...over,
+});
+
+const divergent = {
+  prumoAccountId: 'inv-1',
+  accountName: 'Corretora teste',
+  blocked: null,
+  stocks: [{ ticker: 'AAAA11', bankQuantity: 10, prumoQuantity: 8, bankCents: null, prumoCents: null, status: 'quantity' }],
+};
+const aligned = { ...divergent, stocks: [{ ...divergent.stocks[0], status: 'same' }] };
+
+// ---- os blocos -----------------------------------------------------------------------------------------
+
+check('savingsBlocks: guardado, acumulado, renda and the confirmed savings, in this order', () => {
+  assert.deepEqual(S.savingsBlocks({ hasConfirmed: true }), ['saved', 'accumulated', 'income', 'confirmed']);
+});
+
+check('savingsBlocks: with nothing confirmed, the block is not drawn', () => {
+  assert.deepEqual(S.savingsBlocks({ hasConfirmed: false }), ['saved', 'accumulated', 'income']);
+});
+
+check('savingsBlocks: never more than five blocks (specs/redesign-enxuto.md, rule 1)', () => {
+  assert.equal(S.SAVINGS_MAX_BLOCKS, 5);
+  for (const hasConfirmed of [true, false]) assert.ok(S.savingsBlocks({ hasConfirmed }).length <= S.SAVINGS_MAX_BLOCKS);
+});
+
+// ---- guardado no mês -------------------------------------------------------------------------------------
+
+check('savedBlock: saved against the goal, with the bar, and the tap goes to Investimentos (where the savings come from)', () => {
+  const v = S.savedBlock({ savedCents: 25_000, goalCents: 100_000, accumulatedCents: 1_500_000, estimated: false }, money);
+  assert.equal(v.amount, 'R$ 250,00');
+  assert.equal(v.percent, 25);
+  assert.equal(v.done, false);
+  assert.match(v.line, /R\$ 1000,00/);
+  assert.equal(v.to, '/app/investments');
+});
+
+check('savedBlock: goal reached is done (green)', () => {
+  const v = S.savedBlock({ savedCents: 100_000, goalCents: 100_000, accumulatedCents: 0, estimated: false }, money);
+  assert.equal(v.done, true);
+  assert.equal(v.percent, 100);
+});
+
+check('savedBlock: no goal says so, with no big number', () => {
+  const v = S.savedBlock({ savedCents: 0, goalCents: null, accumulatedCents: 0, estimated: false }, money);
+  assert.equal(v.amount, null);
+  assert.equal(v.percent, null);
+  assert.match(v.line, /Sem meta/);
+});
+
+// ---- acumulado -------------------------------------------------------------------------------------------
+
+check('accumulatedBlock: the big number is the server total, the same one the Início shows', () => {
+  const v = S.accumulatedBlock(acc(), money, []);
+  assert.equal(v.total, 'R$ 15000,00');
+  assert.match(v.note, /Outros bens e débito/);
+});
+
+check('accumulatedBlock: four rows in order, each going to the screen that already exists', () => {
+  const rows = S.accumulatedBlock(acc(), money, []).rows;
+  assert.deepEqual(rows.map((r: { id: string }) => r.id), ['goals', 'investments', 'otherAssets', 'debt']);
+  assert.deepEqual(rows.map((r: { to: string }) => r.to), ['/app/goals', '/app/investments', '/app/net-worth', '/app/credit-cards']);
+  assert.equal(rows[0].detail, '3 metas');
+  assert.equal(rows[0].amount, 'R$ 4000,00');
+  assert.equal(rows[1].amount, 'R$ 11000,00');
+});
+
+check('accumulatedBlock: the debt is negative and says how many installments are left', () => {
+  const debt = S.accumulatedBlock(acc(), money, []).rows[3];
+  assert.equal(debt.amount, '-R$ 3250,00');
+  assert.equal(debt.negative, true);
+  assert.equal(debt.detail, 'Faltam 13 parcelas');
+});
+
+check('accumulatedBlock: one installment is singular; none leaves only the value', () => {
+  const one = S.accumulatedBlock(acc({ debt: { cents: 5_000, installmentInvoices: 1, lastMonth: '2026-12' } }), money, []).rows[3];
+  assert.equal(one.detail, 'Falta 1 parcela');
+  const none = S.accumulatedBlock(acc({ debt: { cents: 5_000, installmentInvoices: 0, lastMonth: null } }), money, []).rows[3];
+  assert.equal(none.detail, null);
+  assert.equal(none.amount, '-R$ 50,00');
+});
+
+check('accumulatedBlock: a zero debt is not drawn as "-R$ 0,00"', () => {
+  const row = S.accumulatedBlock(acc({ debt: { cents: 0, installmentInvoices: 0, lastMonth: null } }), money, []).rows[3];
+  assert.equal(row.amount, 'R$ 0,00');
+  assert.equal(row.negative, false);
+});
+
+check('accumulatedBlock: a debt the server could not read has no number, never zero', () => {
+  const row = S.accumulatedBlock(acc({ debt: null }), money, []).rows[3];
+  assert.equal(row.amount, null);
+  assert.equal(row.negative, false);
+  assert.equal(row.detail, 'Não deu para calcular');
+});
+
+check('accumulatedBlock: estimated values carry the mark', () => {
+  const rows = S.accumulatedBlock(acc({ investments: { cents: 1_100_000, estimated: true } }), money, []).rows;
+  assert.equal(rows[1].amount, '≈ R$ 11000,00');
+  assert.equal(rows[2].amount, '≈ R$ 1200,00');
+});
+
+check('accumulatedBlock: the portfolio warning shows only on the Investimentos row', () => {
+  const rows = S.accumulatedBlock(acc(), money, [divergent]).rows;
+  assert.equal(rows[1].warning, 'Carteira diferente do banco');
+  for (const i of [0, 2, 3]) assert.equal(rows[i].warning, null);
+});
+
+check('accumulatedBlock: a portfolio that matches, or could not be read, raises no warning', () => {
+  assert.equal(S.accumulatedBlock(acc(), money, [aligned]).rows[1].warning, null);
+  assert.equal(S.accumulatedBlock(acc(), money, [{ ...divergent, blocked: 'expired' }]).rows[1].warning, null);
+  assert.equal(S.accumulatedBlock(acc(), money, []).rows[1].warning, null);
+});
+
+// ---- renda do mês ----------------------------------------------------------------------------------------
+
+check('incomeBlock: received of expected, with the three entries', () => {
+  const v = S.incomeBlock({ receivedCents: 300_000, expectedCents: 520_000 }, money);
+  assert.equal(v.received, 'R$ 3000,00');
+  assert.equal(v.expected, 'de R$ 5200,00 previstos');
+  assert.deepEqual(v.links.map((l: { label: string; to: string }) => [l.label, l.to]), [
+    ['Vínculos', '/app/income'],
+    ['Simulador', '/app/income/simulator'],
+    ['Calendário', '/app/income/calendar'],
+  ]);
+});
+
+check('incomeBlock: without an expectation, only what was received', () => {
+  const v = S.incomeBlock({ receivedCents: 300_000, expectedCents: null }, money);
+  assert.equal(v.received, 'R$ 3000,00');
+  assert.equal(v.expected, null);
+});
+
+check('incomeBlock: nothing about the budget base income (that is the Gastos screen)', () => {
+  assert.ok(!JSON.stringify(S.incomeBlock({ receivedCents: 1, expectedCents: 2 }, money)).toLowerCase().includes('renda-base'));
+});
+
+// ---- economia confirmada ---------------------------------------------------------------------------------
+
+const item = (n: number, over: Record<string, unknown> = {}) => ({
+  key: `k${n}`,
+  label: `Assinatura ${n}`,
+  realizedCents: 1_000 * n,
+  confirmedMonths: 2,
+  decidedMonth: '2026-10',
+  ...over,
+});
+
+check('confirmedBlock: total and the items, "Cancelado em outubro, 2 meses sem cobrança"', () => {
+  const v = S.confirmedBlock({ realizedCents: 3_000, count: 2, items: [item(1), item(2)] }, money);
+  assert.equal(v.total, 'R$ 30,00');
+  assert.equal(v.items.length, 2);
+  assert.equal(v.items[0].title, 'Assinatura 1');
+  assert.equal(v.items[0].detail, 'Cancelado em outubro, 2 meses sem cobrança');
+  assert.equal(v.items[0].amount, 'R$ 10,00');
+  assert.equal(v.more, null);
+  assert.equal(v.to, '/app/review');
+});
+
+check('confirmedBlock: one month is singular, and a missing month leaves only "Cancelado"', () => {
+  const v = S.confirmedBlock({ realizedCents: 1, count: 2, items: [item(1, { confirmedMonths: 1 }), item(2, { decidedMonth: null, confirmedMonths: 0 })] }, money);
+  assert.equal(v.items[0].detail, 'Cancelado em outubro, 1 mês sem cobrança');
+  assert.equal(v.items[1].detail, 'Cancelado');
+});
+
+check('confirmedBlock: at most three items, then "e mais N"', () => {
+  const v = S.confirmedBlock({ realizedCents: 10_000, count: 5, items: [item(1), item(2), item(3), item(4)] }, money);
+  assert.equal(S.CONFIRMED_ITEMS_SHOWN, 3);
+  assert.equal(v.items.length, 3);
+  assert.equal(v.more, 'e mais 2');
+});
+
+check('confirmedBlock: a read that failed has no number, never zero', () => {
+  const v = S.confirmedBlock(null, money);
+  assert.equal(v.unavailable, true);
+  assert.equal(v.total, null);
+  assert.deepEqual(v.items, []);
+});
+
+check('hasConfirmed: drawn when there is one, or when the read failed; hidden when there is none', () => {
+  assert.equal(S.hasConfirmed({ realizedCents: 100, count: 1, items: [item(1)] }), true);
+  assert.equal(S.hasConfirmed(null), true);
+  assert.equal(S.hasConfirmed({ realizedCents: 0, count: 0, items: [] }), false);
+});

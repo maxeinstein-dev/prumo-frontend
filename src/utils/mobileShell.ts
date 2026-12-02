@@ -20,7 +20,10 @@ export type ScreenId =
   | 'review'
   | 'reports'
   | 'settings'
-  | 'monthClose';
+  | 'monthClose'
+  | 'savings'
+  | 'netWorth'
+  | 'investments';
 
 export type TabId = 'home' | 'cashFlow' | 'creditCards' | 'transactions' | 'savings';
 
@@ -39,7 +42,7 @@ export const SHELL_TABS: readonly ShellTab[] = [
   { id: 'cashFlow', path: '/app/cash-flow', label: 'Fluxo' },
   { id: 'creditCards', path: '/app/credit-cards', label: 'Cartões' },
   { id: 'transactions', path: '/app/transactions', label: 'Extrato' },
-  { id: 'savings', path: '/app/goals', label: 'Economias' },
+  { id: 'savings', path: '/app/savings', label: 'Economias' },
 ];
 
 export interface MoreItem {
@@ -60,15 +63,14 @@ export const MORE_ITEMS: readonly MoreItem[] = [
 
 /**
  * The screens the redesign has not absorbed yet, in a second, smaller group of the Mais, so none loses its way from the
- * shell. Each leaves this list in the lote that gives it a home (budgets and reports in Gastos, income in Economias,
- * accounts, recurring and captures in Ajustes).
+ * shell. Each leaves this list in the lote that gives it a home (budgets and reports in Gastos, accounts, recurring and
+ * captures in Ajustes). Income left in L5: it lives in the Economias tab.
  */
 export const MORE_OTHER_ITEMS: readonly MoreItem[] = [
   { screen: 'accounts', path: '/app/accounts' },
   { screen: 'recurring', path: '/app/recurring' },
   { screen: 'budgets', path: '/app/budgets' },
   { screen: 'reports', path: '/app/reports' },
-  { screen: 'income', path: '/app/income' },
   { screen: 'captures', path: '/app/captures' },
 ];
 
@@ -88,6 +90,9 @@ const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
   { prefix: '/app/reports', screen: 'reports' },
   { prefix: '/app/settings', screen: 'settings' },
   { prefix: '/app/month-close', screen: 'monthClose' },
+  { prefix: '/app/savings', screen: 'savings' },
+  { prefix: '/app/net-worth', screen: 'netWorth' },
+  { prefix: '/app/investments', screen: 'investments' },
 ];
 
 function startsWithPath(pathname: string, prefix: string): boolean {
@@ -108,7 +113,8 @@ export function tabForPath(pathname: string): TabId | null {
   if (screen === 'cashFlow') return 'cashFlow';
   if (screen === 'creditCards') return 'creditCards';
   if (screen === 'transactions') return 'transactions';
-  if (screen === 'goals') return 'savings';
+  // P27 L5: the Economias tab holds its own screen and the ones its lines open.
+  if (screen === 'savings' || screen === 'goals' || screen === 'netWorth' || screen === 'investments' || screen === 'income') return 'savings';
   return null;
 }
 
