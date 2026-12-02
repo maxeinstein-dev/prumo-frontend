@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, CreditCard, List, LogOut, LucideIcon, Plus, RefreshCw, TrendingUp, User, Users, X } from 'lucide-react';
+import { BarChart3, CreditCard, List, LogOut, LucideIcon, PiggyBank, Plus, RefreshCw, TrendingUp, User, X } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { cashFlowText } from '../../utils/cashFlowTexts';
 import { incomeText } from '../../utils/incomeTexts';
@@ -10,13 +10,17 @@ import TransactionModal, { type TransactionModalPrefill } from '../TransactionMo
 import AddTransactionSheet from './AddTransactionSheet';
 import MonthSelector from './MonthSelector';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { usePendingInvites } from '../../hooks/api/useHouseholds';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { pullLabel } from '../../utils/pullToRefresh';
 import { shellNavigation } from '../../utils/backLayers';
 import { reviewText } from '../../utils/reviewTexts';
 import {
   MORE_ITEMS,
+  MORE_OTHER_ITEMS,
   SHELL_TABS,
+  avatarHasPending,
+  type MoreItem,
   ScreenId,
   TabId,
   extratoBadgeText,
@@ -34,7 +38,7 @@ const TAB_ICONS: Record<TabId, LucideIcon> = {
   cashFlow: TrendingUp,
   creditCards: CreditCard,
   transactions: List,
-  house: Users,
+  savings: PiggyBank,
 };
 
 interface MobileShellProps {
@@ -43,7 +47,7 @@ interface MobileShellProps {
   pendingCaptures: number;
   /** The household selector, shown in the "Mais" sheet. */
   householdSelector: ReactNode;
-  /** The invites bell, in the header's right corner. */
+  /** The invites (P27 L4: inside the "Mais" sheet; the avatar carries a dot while one waits). */
   invitesNotification: ReactNode;
   onLogout: () => void;
 }
@@ -82,6 +86,8 @@ function screenLabel(t: unknown, screen: ScreenId): string {
       return dict.reports ?? 'Relatórios';
     case 'settings':
       return dict.settings ?? 'Ajustes';
+    case 'monthClose':
+      return 'Fechamento';
   }
 }
 
@@ -112,6 +118,8 @@ const MobileShell = ({
   const showMonth = usesMonthSelector(screen);
   const title = headerTitleFor(pathname) ?? (screen ? screenLabel(t, screen) : 'Prumo');
   const dict = t as unknown as Dict;
+  const invites = usePendingInvites();
+  const avatarDot = avatarHasPending({ invites: invites.data?.length ?? 0 });
   // The Android back button closes the "Mais" sheet before it leaves the screen (see utils/backLayers.ts).
   useBackLayer(moreOpen, () => setMoreOpen(false));
 
@@ -137,19 +145,23 @@ const MobileShell = ({
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          aria-label="Abrir menu Mais"
+          aria-label={avatarDot ? 'Abrir menu Mais, há um convite esperando' : 'Abrir menu Mais'}
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
-          className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-rc-accent text-rc-onAccent"
+          className="relative flex h-11 w-11 flex-none items-center justify-center rounded-full bg-rc-accent text-rc-onAccent"
         >
           <User className="h-5 w-5" aria-hidden="true" />
+          {avatarDot && (
+            <span aria-hidden="true" data-testid="avatar-dot" className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-rc-card bg-rc-red" />
+          )}
         </button>
         {showMonth ? (
           <MonthSelector />
         ) : (
           <p className="min-w-0 flex-1 truncate text-center text-base font-semibold">{title}</p>
         )}
-        <div className="flex h-11 w-11 flex-none items-center justify-center [&_button]:flex [&_button]:h-11 [&_button]:w-11 [&_button]:items-center [&_button]:justify-center [&_button]:p-0">{invitesNotification}</div>
+        {/* P27 L4: the bell left the header (the invites are in the Mais); the space keeps the title centered */}
+        <div className="h-11 w-11 flex-none" aria-hidden="true" />
       </header>
 
       <main ref={mainRef} id="main-content" role="main" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -286,14 +298,28 @@ const MobileShell = ({
                         current ? 'bg-rc-accentSoft font-semibold text-rc-accentInk' : 'text-rc-ink'
                       }`}
                     >
-                      {screenLabel(t, item.screen)}
+                      {item.label ?? screenLabel(t, item.screen)}
                     </Link>
                   </li>
                 );
               })}
             </ul>
 
-            <div className="mt-3 border-t border-rc-line pt-3">{householdSelector}</div>
+            <p className="mt-4 px-3 text-xs font-semibold uppercase tracking-wide text-rc-ink3">Outras telas</p>
+            <ul className="mt-1 grid grid-cols-2 gap-1" data-testid="more-other">
+              {MORE_OTHER_ITEMS.map((item) => (
+                <li key={item.screen}>
+                  <MoreLink item={item} current={activeMore?.screen === item.screen} pathname={pathname} onDone={closeMore} small>
+                    {item.label ?? screenLabel(t, item.screen)}
+                  </MoreLink>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-3 flex items-center gap-2 border-t border-rc-line pt-3">
+              <div className="min-w-0 flex-1">{householdSelector}</div>
+              <div className="flex-none [&_button]:flex [&_button]:h-11 [&_button]:w-11 [&_button]:items-center [&_button]:justify-center [&_button]:p-0">{invitesNotification}</div>
+            </div>
 
             <button
               type="button"
@@ -312,5 +338,25 @@ const MobileShell = ({
     </div>
   );
 };
+
+/** A link of the "Mais" sheet: replaces the sheet's history entry and closes it; the current screen adds no entry. */
+function MoreLink({ item, current, pathname, onDone, small, children }: { item: MoreItem; current: boolean; pathname: string; onDone: () => void; small?: boolean; children: ReactNode }) {
+  return (
+    <Link
+      to={item.path}
+      replace
+      onClick={(e) => {
+        if (shellNavigation(pathname, item.path, true) === 'stay') e.preventDefault();
+        onDone();
+      }}
+      aria-current={current ? 'page' : undefined}
+      className={`flex items-center rounded-xl px-3 ${small ? 'min-h-[44px] text-sm' : 'min-h-[52px] text-[15px]'} ${
+        current ? 'bg-rc-accentSoft font-semibold text-rc-accentInk' : small ? 'text-rc-ink2' : 'text-rc-ink'
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
 
 export default MobileShell;

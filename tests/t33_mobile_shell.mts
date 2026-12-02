@@ -10,7 +10,7 @@ const S: any = await import(pathToFileURL(msPath).href);
 
 console.log('\n[mobile shell] utils/mobileShell.ts');
 
-check('five tabs in order: Início, Fluxo, Cartões, Extrato, Casa, with the routes of the spec', () => {
+check('five tabs in order: Início, Fluxo, Cartões, Extrato, Economias (P27 L4: Economias opens Metas until its own screen)', () => {
   assert.deepEqual(
     S.SHELL_TABS.map((t: { label: string; path: string }) => [t.label, t.path]),
     [
@@ -18,33 +18,61 @@ check('five tabs in order: Início, Fluxo, Cartões, Extrato, Casa, with the rou
       ['Fluxo', '/app/cash-flow'],
       ['Cartões', '/app/credit-cards'],
       ['Extrato', '/app/transactions'],
-      ['Casa', '/app/people'],
+      ['Economias', '/app/goals'],
     ],
   );
 });
 
-check('tabForPath: each tab route is its own tab; sub-routes keep the tab; /app/people is Casa', () => {
+check('tabForPath: each tab route is its own tab; sub-routes keep the tab; /app/goals is Economias', () => {
   assert.equal(S.tabForPath('/app'), 'home');
   assert.equal(S.tabForPath('/app/cash-flow'), 'cashFlow');
   assert.equal(S.tabForPath('/app/credit-cards'), 'creditCards');
   assert.equal(S.tabForPath('/app/transactions'), 'transactions');
-  assert.equal(S.tabForPath('/app/people'), 'house');
+  assert.equal(S.tabForPath('/app/goals'), 'savings');
+  assert.equal(S.tabForPath('/app/people'), null);
   assert.equal(S.tabForPath('/app/income/abc'), null);
 });
 
-check('Mais routes have no active tab, and the "Mais" items are the non-tab routes of the spec', () => {
-  for (const p of ['/app/accounts', '/app/recurring', '/app/budgets', '/app/review', '/app/goals', '/app/income', '/app/reports', '/app/captures', '/app/settings']) {
+check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens the review until its own screen', () => {
+  for (const p of ['/app/accounts', '/app/recurring', '/app/budgets', '/app/review', '/app/people', '/app/income', '/app/reports', '/app/captures', '/app/settings', '/app/month-close']) {
     assert.equal(S.tabForPath(p), null, p);
   }
   assert.deepEqual(
-    S.MORE_ITEMS.map((m: { screen: string }) => m.screen),
-    ['accounts', 'recurring', 'budgets', 'review', 'goals', 'people', 'income', 'reports', 'captures', 'settings'],
+    S.MORE_ITEMS.map((m: { screen: string; label?: string }) => [m.screen, m.label ?? null]),
+    [['review', 'Gastos'], ['monthClose', 'Fechamento'], ['people', null], ['settings', 'Ajustes']],
   );
+});
+
+check('the screens the redesign has not absorbed yet stay in a second group of the Mais, so none loses its way', () => {
+  assert.deepEqual(
+    S.MORE_OTHER_ITEMS.map((m: { screen: string }) => m.screen),
+    ['accounts', 'recurring', 'budgets', 'reports', 'income', 'captures'],
+  );
+});
+
+check('every screen of the app is a tab or an item of the Mais (no route loses its way from the shell)', () => {
+  const routes = ['/app', '/app/transactions', '/app/captures', '/app/budgets', '/app/review', '/app/recurring', '/app/accounts', '/app/cash-flow',
+    '/app/income', '/app/credit-cards', '/app/people', '/app/goals', '/app/reports', '/app/settings', '/app/month-close'];
+  for (const p of routes) {
+    assert.ok(S.screenForPath(p) !== null, `${p} has a screen`);
+    assert.ok(S.tabForPath(p) !== null || S.moreItemForPath(p) !== null, `${p} is reachable`);
+  }
+});
+
+check('the Mais has at most four items in its first group (rule of the spec: no menu grows back)', () => {
+  assert.ok(S.MORE_ITEMS.length <= 4);
+});
+
+check('a pending invite marks the avatar that opens the Mais (the bell left the header)', () => {
+  assert.equal(S.avatarHasPending({ invites: 0 }), false);
+  assert.equal(S.avatarHasPending({ invites: 2 }), true);
+  assert.equal(S.avatarHasPending({ invites: Number.NaN }), false);
 });
 
 check('moreItemForPath: a tab route opens no "Mais" item; a Mais route opens its own; sub-routes count', () => {
   assert.equal(S.moreItemForPath('/app/transactions'), null);
   assert.equal(S.moreItemForPath('/app/accounts')?.screen, 'accounts');
+  assert.equal(S.moreItemForPath('/app/month-close')?.screen, 'monthClose');
   assert.equal(S.moreItemForPath('/app/income/simulator')?.screen, 'income');
   assert.equal(S.moreItemForPath('/app/settings')?.screen, 'settings');
 });
@@ -60,7 +88,7 @@ check('the month selector is declared by the Extrato (lote R1) and by the Cartõ
   assert.equal(S.usesMonthSelector('transactions'), true);
   assert.equal(S.usesMonthSelector('creditCards'), true);
   assert.equal(S.usesMonthSelector('home'), true);
-  for (const s of ['people', 'cashFlow', 'accounts']) {
+  for (const s of ['people', 'cashFlow', 'accounts', 'goals', 'monthClose']) {
     assert.equal(S.usesMonthSelector(s), false, s);
   }
   assert.equal(S.usesMonthSelector(null), false);
