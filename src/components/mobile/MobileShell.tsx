@@ -47,8 +47,6 @@ interface MobileShellProps {
   pendingCaptures: number;
   /** The household selector, shown in the "Mais" sheet. */
   householdSelector: ReactNode;
-  /** The invites (P27 L4: inside the "Mais" sheet; the avatar carries a dot while one waits). */
-  invitesNotification: ReactNode;
   onLogout: () => void;
 }
 
@@ -85,7 +83,7 @@ function screenLabel(t: unknown, screen: ScreenId): string {
     case 'reports':
       return dict.reports ?? 'Relatórios';
     case 'settings':
-      return dict.settings ?? 'Ajustes';
+      return 'Ajustes';
     case 'monthClose':
       return 'Fechamento';
     case 'savings':
@@ -103,7 +101,6 @@ const MobileShell = ({
   children,
   pendingCaptures,
   householdSelector,
-  invitesNotification,
   onLogout,
 }: MobileShellProps) => {
   const { t } = useI18n();
@@ -313,20 +310,23 @@ const MobileShell = ({
               })}
             </ul>
 
-            <p className="mt-4 px-3 text-xs font-semibold uppercase tracking-wide text-rc-ink3">Outras telas</p>
-            <ul className="mt-1 grid grid-cols-2 gap-1" data-testid="more-other">
-              {MORE_OTHER_ITEMS.map((item) => (
-                <li key={item.screen}>
-                  <MoreLink item={item} current={activeMore?.screen === item.screen} pathname={pathname} onDone={closeMore} small>
-                    {item.label ?? screenLabel(t, item.screen)}
-                  </MoreLink>
-                </li>
-              ))}
-            </ul>
+            {MORE_OTHER_ITEMS.length > 0 && (
+              <>
+                <p className="mt-4 px-3 text-xs font-semibold uppercase tracking-wide text-rc-ink3">Outras telas</p>
+                <ul className="mt-1 grid grid-cols-2 gap-1" data-testid="more-other">
+                  {MORE_OTHER_ITEMS.map((item) => (
+                    <li key={item.screen}>
+                      <MoreLink item={item} current={activeMore?.screen === item.screen} pathname={pathname} onDone={closeMore} small>
+                        {item.label ?? screenLabel(t, item.screen)}
+                      </MoreLink>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
 
-            <div className="mt-3 flex items-center gap-2 border-t border-rc-line pt-3">
-              <div className="min-w-0 flex-1">{householdSelector}</div>
-              <div className="flex-none [&_button]:flex [&_button]:h-11 [&_button]:w-11 [&_button]:items-center [&_button]:justify-center [&_button]:p-0">{invitesNotification}</div>
+            <div className="mt-3 border-t border-rc-line pt-3">
+              <div className="min-w-0">{householdSelector}</div>
             </div>
 
             <button

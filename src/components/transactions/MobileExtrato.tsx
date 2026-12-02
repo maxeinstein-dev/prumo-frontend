@@ -1,5 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { ChevronDown, Download, Search, Upload } from 'lucide-react';
+import { ChevronDown, Download, Search } from 'lucide-react';
 import type { Transaction } from '../../types';
 import { SHORT_FILTERS, type ShortFilter } from '../../utils/extratoMobile';
 import { TransactionFilters, type TransactionFiltersProps } from './TransactionFilters';
@@ -47,7 +47,6 @@ export interface MobileExtratoProps {
   onLoadMore: () => void;
   onOpen: (transaction: Transaction) => void;
   onExport: () => void;
-  onImport: () => void;
   filters: Omit<TransactionFiltersProps, 'searchInput' | 'onSearchChange' | 'inSheet'>;
 }
 
@@ -71,7 +70,6 @@ const MobileExtrato = ({
   onLoadMore,
   onOpen,
   onExport,
-  onImport,
   filters,
 }: MobileExtratoProps) => {
   const [moreOpen, setMoreOpen] = useState(false);
@@ -138,10 +136,6 @@ const MobileExtrato = ({
             <button type="button" onClick={onExport} className={`${TOUCH} flex flex-1 items-center justify-center gap-2 rounded-xl border border-rc-line text-sm font-medium text-rc-ink`}>
               <Download className="h-4 w-4" aria-hidden="true" />
               Exportar CSV
-            </button>
-            <button type="button" onClick={onImport} className={`${TOUCH} flex flex-1 items-center justify-center gap-2 rounded-xl border border-rc-line text-sm font-medium text-rc-ink`}>
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              Importar arquivos
             </button>
           </div>
         </div>

@@ -49,11 +49,9 @@ check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens its own
   );
 });
 
-check('the screens the redesign has not absorbed yet stay in a second group of the Mais, so none loses its way', () => {
-  assert.deepEqual(
-    S.MORE_OTHER_ITEMS.map((m: { screen: string }) => m.screen),
-    ['accounts', 'recurring', 'captures'],
-  );
+check('no screen waits in "Outras telas" any more: accounts, recurring and captures belong to Ajustes (P27 L7)', () => {
+  assert.deepEqual(S.MORE_OTHER_ITEMS, []);
+  for (const p of ['/app/accounts', '/app/recurring', '/app/captures']) assert.equal(S.moreItemForPath(p)?.screen, 'settings', p);
 });
 
 check('every screen of App.tsx is a tab or an item of the Mais (no route loses its way from the shell)', () => {
@@ -80,7 +78,7 @@ check('a pending invite marks the avatar that opens the Mais (the bell left the 
 
 check('moreItemForPath: a tab route opens no "Mais" item; a Mais route opens its own; sub-routes count', () => {
   assert.equal(S.moreItemForPath('/app/transactions'), null);
-  assert.equal(S.moreItemForPath('/app/accounts')?.screen, 'accounts');
+  assert.equal(S.moreItemForPath('/app/accounts')?.screen, 'settings');
   assert.equal(S.moreItemForPath('/app/month-close')?.screen, 'monthClose');
   assert.equal(S.moreItemForPath('/app/income/simulator'), null);
   assert.equal(S.moreItemForPath('/app/settings')?.screen, 'settings');

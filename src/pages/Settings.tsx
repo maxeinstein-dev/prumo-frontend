@@ -28,8 +28,11 @@ import {
   Smartphone,
   Monitor,
   Trash2,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import packageJson from "../../package.json";
 import { PageHeader } from "../components/PageHeader";
 import SelectCombobox from "../components/SelectCombobox";
@@ -58,6 +61,26 @@ import CaptureDevicesCard from "../components/capture/CaptureDevicesCard";
 import OpenFinanceCard from "../components/openFinance/OpenFinanceCard";
 import { isNativeApp } from "../native/captureReader";
 import { canWritePeople } from "../utils/people";
+import ImportHubDialog from "../components/ImportHubDialog";
+import { InvitesModal } from "../components/InvitesModal";
+import { InvitesNotification } from "../components/InvitesNotification";
+import { usePendingInvites } from "../hooks/api/useHouseholds";
+import { useOpenFinanceLinks } from "../hooks/api/useOpenFinance";
+import { useIncomeBase } from "../hooks/api/useBudgets";
+import { useIsMobileShell } from "../hooks/useIsMobileShell";
+import { useReaderStatus } from "../hooks/useReaderStatus";
+import { formatCurrency } from "../utils/format";
+import { incomeBaseAmount } from "../utils/spendingScreen";
+import { monthKeyOf } from "../utils/mobileShell";
+import {
+  SETTINGS_ENTRIES,
+  entryDescription,
+  openFinanceProblems,
+  settingsPendency,
+  type SettingsBlockId,
+  type SettingsEntryId,
+  type SettingsItem,
+} from "../utils/settingsMap";
 import {
   deleteUser,
   GoogleAuthProvider,
@@ -85,6 +108,26 @@ const SettingsPage = () => {
   const [isResetAccountModalOpen, setIsResetAccountModalOpen] = useState(false);
   const currencyInfo = getCurrencyInfo();
   const { householdId, household } = useDefaultHousehold();
+  const isMobile = useIsMobileShell();
+  const [openEntry, setOpenEntry] = useState<SettingsEntryId | null>(null);
+  const [openItem, setOpenItem] = useState<string | null>(null);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isInvitesOpen, setIsInvitesOpen] = useState(false);
+  const [selectedInviteId, setSelectedInviteId] = useState<string | null>(null);
+  const pendingInvites = usePendingInvites();
+  const waitingInvites = pendingInvites.data?.filter((invite) => invite.status === "PENDING").length ?? 0;
+  const openFinanceLinks = useOpenFinanceLinks(householdId ?? undefined);
+  const readerStatus = useReaderStatus();
+  // "Tetos por categoria" shows the income base of the month once its entry is open (one cheap request).
+  const incomeBase = useIncomeBase({
+    householdId: openEntry === "recurring" ? householdId ?? undefined : undefined,
+    month: monthKeyOf(new Date()),
+  });
+  const pendency = settingsPendency({
+    invites: waitingInvites,
+    openFinanceProblems: openFinanceProblems(openFinanceLinks.data ?? []),
+    readerStatus,
+  });
 
   // Memoizar opções para performance
   const countryOptions = useMemo(
@@ -390,454 +433,609 @@ const SettingsPage = () => {
     [currentUser, resetUserAccount, showError]
   );
 
-  return (
-    <div className="px-4 sm:px-6 lg:px-8">
-      <PageHeader
-        title={
-          <span className="flex items-center">
-            <Settings className="h-6 w-6 sm:h-8 sm:w-8 mr-2 sm:mr-3" />
-            {t.settings}
-          </span>
-        }
-        description={t.preferences}
-      />
+  function renderBlock(id: SettingsBlockId): ReactNode {
+    switch (id) {
+    case 'profile':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <User className="h-5 w-5 mr-2" />
+            {t.profile}
+          </h2>
 
-      {/* Perfil - Bloqueado */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <User className="h-5 w-5 mr-2" />
-          {t.profile}
-        </h2>
-
-        <div className="space-y-4">
-          {/* Avatar */}
-          <div>
-            <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-              {t.avatar}
-            </label>
-            <div className="flex items-center gap-4">
-              <div className="flex-shrink-0">
-                <div className="h-16 w-16 rounded-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-center">
-                  <User className="h-8 w-8 text-gray-400 dark:text-gray-500" />
+          <div className="space-y-4">
+            {/* Avatar */}
+            <div>
+              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
+                {t.avatar}
+              </label>
+              <div className="flex items-center gap-4">
+                <div className="flex-shrink-0">
+                  <div className="h-16 w-16 rounded-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-center">
+                    <User className="h-8 w-8 text-gray-400 dark:text-gray-500" />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value=""
+                      disabled
+                      className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 cursor-not-allowed pr-10 font-light"
+                      placeholder={t.avatar}
+                    />
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                      <Lock className="h-4 w-4 text-gray-400 dark:text-gray-500" />
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className="flex-1">
-                <div className="relative">
+            </div>
+
+            {/* Nome */}
+            <div>
+              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
+                {t.name}
+              </label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
                   <input
                     type="text"
-                    value=""
-                    disabled
-                    className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 cursor-not-allowed pr-10 font-light"
-                    placeholder={t.avatar}
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    onBlur={handleUpdateName}
+                    onKeyDown={(e) => e.key === "Enter" && handleUpdateName()}
+                    className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 pr-10 font-light tracking-tight"
+                    placeholder={t.name}
                   />
-                  <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                    <Lock className="h-4 w-4 text-gray-400 dark:text-gray-500" />
-                  </div>
+                  {isSavingName && (
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3">
+                      <RefreshCcw className="h-4 w-4 text-primary-500 animate-spin" />
+                    </div>
+                  )}
                 </div>
+                <button
+                  onClick={handleUpdateName}
+                  disabled={isSavingName || !displayName.trim()}
+                  className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {t.save}
+                </button>
               </div>
             </div>
-          </div>
 
-          {/* Nome */}
-          <div>
-            <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-              {t.name}
-            </label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  onBlur={handleUpdateName}
-                  onKeyDown={(e) => e.key === "Enter" && handleUpdateName()}
-                  className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 pr-10 font-light tracking-tight"
-                  placeholder={t.name}
-                />
-                {isSavingName && (
-                  <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-                    <RefreshCcw className="h-4 w-4 text-primary-500 animate-spin" />
+            {/* Aviso de Privacidade */}
+            <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
+              <div className="border border-blue-200 dark:border-blue-800 p-4 rounded-lg">
+                <div className="flex items-start">
+                  <div className="flex-shrink-0">
+                    <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5" />
                   </div>
-                )}
-              </div>
-              <button
-                onClick={handleUpdateName}
-                disabled={isSavingName || !displayName.trim()}
-                className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {t.save}
-              </button>
-            </div>
-          </div>
-
-          {/* Aviso de Privacidade */}
-          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-            <div className="border border-blue-200 dark:border-blue-800 p-4 rounded-lg">
-              <div className="flex items-start">
-                <div className="flex-shrink-0">
-                  <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5" />
-                </div>
-                <div className="ml-3">
-                  <h3 className="text-sm font-medium text-blue-600 dark:text-blue-400 mb-1">
-                    {t.privacyNotice}
-                  </h3>
-                  <p className="text-sm font-light text-blue-600 dark:text-blue-400">
-                    {t.privacyNoticeDescription}
-                  </p>
+                  <div className="ml-3">
+                    <h3 className="text-sm font-medium text-blue-600 dark:text-blue-400 mb-1">
+                      {t.privacyNotice}
+                    </h3>
+                    <p className="text-sm font-light text-blue-600 dark:text-blue-400">
+                      {t.privacyNoticeDescription}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      );
+    case 'install':
+      if (isNativeApp()) return null; // browser only: in the Android app "install from the browser" does not apply
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <Download className="h-5 w-5 mr-2" />
+            {t.installApp || "Instalar App"}
+          </h2>
+          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+            {t.pwaInfoDescription ||
+              "Instale o Prumo na tela inicial do seu celular ou computador para acesso rápido e melhor experiência!"}
+          </p>
 
-      {/* Instalação do App: só no navegador. No app Android o aviso "instale pelo navegador" não se aplica. */}
-      {!isNativeApp() && (
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <Download className="h-5 w-5 mr-2" />
-          {t.installApp || "Instalar App"}
-        </h2>
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-          {t.pwaInfoDescription ||
-            "Instale o Prumo na tela inicial do seu celular ou computador para acesso rápido e melhor experiência!"}
-        </p>
-
-        {isInstalled ? (
-          <div className="border border-green-200 dark:border-green-800 rounded-lg p-4">
-            <div className="flex items-center">
-              <Check className="h-5 w-5 text-green-500 dark:text-green-400 mr-2" />
-              <p className="text-sm font-light text-green-600 dark:text-green-400">
-                {t.pwaInstalled || "App instalado com sucesso!"}
-              </p>
+          {isInstalled ? (
+            <div className="border border-green-200 dark:border-green-800 rounded-lg p-4">
+              <div className="flex items-center">
+                <Check className="h-5 w-5 text-green-500 dark:text-green-400 mr-2" />
+                <p className="text-sm font-light text-green-600 dark:text-green-400">
+                  {t.pwaInstalled || "App instalado com sucesso!"}
+                </p>
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {canInstall ? (
-              <button
-                onClick={async () => {
-                  const installed = await install();
-                  if (installed) {
-                    success(t.installApp || "App instalado com sucesso!");
-                  }
-                }}
-                className="w-full sm:w-auto px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-lg hover:opacity-80 transition-opacity flex items-center justify-center gap-2"
-              >
-                <Download className="h-5 w-5" />
-                {t.installNow || "Instalar Agora"}
-              </button>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex items-start space-x-3 p-3 border border-gray-100 dark:border-gray-800 rounded-lg">
-                  <Smartphone className="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="font-medium text-gray-900 dark:text-white text-sm mb-1">
-                      {t.pwaInfoMobileTitle || "No celular"}
-                    </h3>
-                    <p className="text-xs font-light text-gray-500 dark:text-gray-400">
-                      {t.pwaInfoMobileDescription ||
-                        'Toque no menu do navegador e selecione "Adicionar à tela inicial"'}
-                    </p>
+          ) : (
+            <div className="space-y-4">
+              {canInstall ? (
+                <button
+                  onClick={async () => {
+                    const installed = await install();
+                    if (installed) {
+                      success(t.installApp || "App instalado com sucesso!");
+                    }
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-lg hover:opacity-80 transition-opacity flex items-center justify-center gap-2"
+                >
+                  <Download className="h-5 w-5" />
+                  {t.installNow || "Instalar Agora"}
+                </button>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start space-x-3 p-3 border border-gray-100 dark:border-gray-800 rounded-lg">
+                    <Smartphone className="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <h3 className="font-medium text-gray-900 dark:text-white text-sm mb-1">
+                        {t.pwaInfoMobileTitle || "No celular"}
+                      </h3>
+                      <p className="text-xs font-light text-gray-500 dark:text-gray-400">
+                        {t.pwaInfoMobileDescription ||
+                          'Toque no menu do navegador e selecione "Adicionar à tela inicial"'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start space-x-3 p-3 border border-gray-100 dark:border-gray-800 rounded-lg">
+                    <Monitor className="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <h3 className="font-medium text-gray-900 dark:text-white text-sm mb-1">
+                        {t.pwaInfoDesktopTitle || "No computador"}
+                      </h3>
+                      <p className="text-xs font-light text-gray-500 dark:text-gray-400">
+                        {t.pwaInfoDesktopDescription ||
+                          "Clique no ícone de instalação na barra de endereços ou no menu do navegador"}
+                      </p>
+                    </div>
                   </div>
                 </div>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    case 'theme':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            {theme === "dark" ? (
+              <Moon className="h-5 w-5 mr-2" />
+            ) : (
+              <Sun className="h-5 w-5 mr-2" />
+            )}
+            {t.appearance}
+          </h2>
+          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+            {t.themeDescription}
+          </p>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium text-gray-500 dark:text-gray-300">
+                {t.theme}:
+              </span>
+              <span className="text-sm font-light text-gray-500 dark:text-gray-400">
+                {theme === "dark" ? t.darkMode : t.lightMode}
+              </span>
+            </div>
+            <button
+              onClick={toggleTheme}
+              className={`
+                relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2
+                ${theme === "dark" ? "bg-primary-600" : "bg-gray-300"}
+              `}
+              aria-label={t.theme}
+            >
+              <span
+                className={`
+                  inline-block h-4 w-4 transform rounded-full bg-white transition-transform
+                  ${theme === "dark" ? "translate-x-6" : "translate-x-1"}
+                `}
+              />
+            </button>
+          </div>
+        </div>
+      );
+    case 'captureDiagnostics':
+      return (
+        <CaptureDiagnostics />
+      );
+    case 'captureRules':
+      return (
+        <CaptureRulesCard householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
+      );
+    case 'captureReader':
+      return (
+        <CaptureReaderCard householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
+      );
+    case 'captureDevices':
+      return (
+        <CaptureDevicesCard />
+      );
+    case 'openFinance':
+      return (
+        <OpenFinanceCard householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
+      );
+    case 'categories':
+      return (
+        <CategoryManager householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
+      );
+    case 'spendingGroups':
+      return (
+        <SpendingGroupsManager householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
+      );
+    case 'baseCurrency':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <DollarSign className="h-5 w-5 mr-2" />
+            {t.baseCurrency}
+          </h2>
+          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+            {t.baseCurrencyDescription}
+          </p>
+          <SelectCombobox
+            value={baseCurrency}
+            onValueChange={handleBaseCurrencyChange}
+            options={currencyOptions}
+            placeholder={t.selectCurrency}
+            searchable={true}
+          />
+          <p className="mt-2 text-xs font-light text-gray-400 dark:text-gray-500">
+            {t.baseCurrency}:{" "}
+            <span className="font-light text-gray-900 dark:text-white">
+              {currencyInfo.symbol} {currencyInfo.name}
+            </span>
+          </p>
+        </div>
+      );
+    case 'language':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <Languages className="h-5 w-5 mr-2" />
+            {t.language}
+          </h2>
+          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+            {t.languageDescription}
+          </p>
+          <SelectCombobox
+            value={locale}
+            onValueChange={handleLocaleChange}
+            options={languageOptions}
+            placeholder={t.selectLanguage}
+            searchable={true}
+          />
+          <p className="mt-2 text-xs font-light text-gray-400 dark:text-gray-500">
+            {t.language}:{" "}
+            <span className="font-light text-gray-900 dark:text-white">
+              {LANGUAGES.find((l) => l.code === locale)?.name || "Português"}
+            </span>
+          </p>
+        </div>
+      );
+    case 'country':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <Globe className="h-5 w-5 mr-2" />
+            {t.country}
+          </h2>
+          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+            {t.onboardingStep3Description}
+          </p>
+          <SelectCombobox
+            value={selectedCountry}
+            onValueChange={handleCountryChange}
+            options={countryOptions}
+            placeholder={t.selectCountry}
+            searchable={true}
+          />
+          <p className="mt-2 text-xs font-light text-gray-400 dark:text-gray-500">
+            {t.country}:{" "}
+            <span className="font-light text-gray-900 dark:text-white">
+              {COUNTRIES.find((c) => c.code === selectedCountry)?.name || "-"}
+            </span>
+          </p>
+        </div>
+      );
+    case 'restartOnboarding':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <RefreshCcw className="h-5 w-5 mr-2 text-amber-500" />
+            {t.restartOnboarding}
+          </h2>
+          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+            {t.restartOnboardingDescription}
+          </p>
+          <button
+            onClick={handleRestartOnboarding}
+            disabled={isRestartingOnboarding}
+            className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-white bg-amber-500 dark:bg-amber-500 border border-amber-500 dark:border-amber-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isRestartingOnboarding ? (
+              <Check className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCcw className="h-4 w-4 mr-2" />
+            )}
+            {t.restartOnboardingButton}
+          </button>
+        </div>
+      );
+    case 'referrals':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <UserPlus className="h-5 w-5 mr-2" />
+            {t.referralCount}
+          </h2>
+          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+            {t.referralCountDescription}
+          </p>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
+                {t.yourInviteLink}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={getInviteLink()}
+                  readOnly
+                  className="flex-1 block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 text-sm font-light tracking-tight"
+                />
+                <button
+                  onClick={handleCopyInviteLink}
+                  className="inline-flex items-center px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity"
+                  aria-label={t.copyInviteLink}
+                >
+                  {linkCopied ? (
+                    <>
+                      <Check className="h-4 w-4 mr-2" />
+                      {t.inviteLinkCopied}
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4 mr-2" />
+                      {t.copyInviteLink}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+            <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-500 dark:text-gray-300">
+                    {t.referralCount}
+                  </p>
+                  <p className="text-xs font-light text-gray-400 dark:text-gray-500 mt-1">
+                    {referralCount === 0
+                      ? t.noReferralsYet
+                      : `${referralCount} ${referralCount === 1 ? t.person : t.people
+                      }`}
+                  </p>
+                </div>
+                <div className="text-3xl font-light tracking-tight text-primary-600 dark:text-primary-400">
+                  {referralCount}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    case 'resetAccount':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-orange-200 dark:border-orange-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <RefreshCcw className="h-5 w-5 mr-2 text-orange-500" />
+            {t.resetPrumoAccount}
+          </h2>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+                {t.resetPrumoAccountDescription}
+              </p>
+              <button
+                onClick={() => setIsResetAccountModalOpen(true)}
+                className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-white bg-orange-500 dark:bg-orange-500 border border-orange-500 dark:border-orange-500 rounded-md hover:opacity-80 transition-opacity"
+              >
+                <RefreshCcw className="h-4 w-4 mr-2" />
+                {t.resetPrumoAccount}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    case 'deleteAccount':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-red-200 dark:border-red-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <Trash2 className="h-5 w-5 mr-2 text-red-500" />
+            {t.confirmDelete}
+          </h2>
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-medium text-gray-500 dark:text-gray-300 mb-2">
+                {t.deleteUserAccount}
+              </h3>
+              <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
+                {t.deleteUserAccountWarning}
+              </p>
+              <button
+                onClick={() => setIsDeleteModalOpen(true)}
+                className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-white bg-red-500 dark:bg-red-500 border border-red-500 dark:border-red-500 rounded-md hover:opacity-80 transition-opacity"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                {t.delete}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    case 'appInfo':
+      return (
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6">
+          <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
+            <Info className="h-5 w-5 mr-2" />
+            {t.appInfo}
+          </h2>
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-light text-gray-500 dark:text-gray-400">
+                {t.appVersion}:
+              </span>
+              <span className="text-sm font-light text-gray-900 dark:text-white">
+                v{packageJson.version}
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+  }
 
-                <div className="flex items-start space-x-3 p-3 border border-gray-100 dark:border-gray-800 rounded-lg">
-                  <Monitor className="h-5 w-5 text-primary-600 dark:text-primary-400 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <h3 className="font-medium text-gray-900 dark:text-white text-sm mb-1">
-                      {t.pwaInfoDesktopTitle || "No computador"}
-                    </h3>
-                    <p className="text-xs font-light text-gray-500 dark:text-gray-400">
-                      {t.pwaInfoDesktopDescription ||
-                        "Clique no ícone de instalação na barra de endereços ou no menu do navegador"}
-                    </p>
+  const money = (reais: number): string => formatCurrency(reais, baseCurrency);
+
+  function toggleEntry(id: SettingsEntryId) {
+    setOpenEntry((current) => (current === id ? null : id));
+    setOpenItem(null);
+  }
+
+  const rowCls = "flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2 text-left text-[15px] text-rc-ink";
+
+  function itemDetail(item: SettingsItem): string | null {
+    if (item.id === "ceilings" && !incomeBase.isError && !incomeBase.isPending) {
+      const amount = incomeBaseAmount(incomeBase.data);
+      return amount === null ? "sem renda-base neste mês" : `renda-base ${money(amount)}`;
+    }
+    return null;
+  }
+
+  function renderItem(item: SettingsItem) {
+    const detail = itemDetail(item);
+    const label = (
+      <span className="min-w-0">
+        <span className="block">{item.label}</span>
+        {detail && <span className="block text-xs text-rc-ink3">{detail}</span>}
+      </span>
+    );
+    if (item.to) {
+      return (
+        <Link to={item.to} className={rowCls}>
+          {label}
+          <ChevronRight className="h-4 w-4 flex-none text-rc-ink3" aria-hidden="true" />
+        </Link>
+      );
+    }
+    if (item.action === "import") {
+      return (
+        <button type="button" onClick={() => setIsImportOpen(true)} className={rowCls}>
+          {label}
+          <ChevronRight className="h-4 w-4 flex-none text-rc-ink3" aria-hidden="true" />
+        </button>
+      );
+    }
+    const open = openItem === item.id;
+    return (
+      <>
+        <button type="button" onClick={() => setOpenItem(open ? null : item.id)} aria-expanded={open} className={rowCls}>
+          {label}
+          <ChevronDown className={`h-4 w-4 flex-none text-rc-ink3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
+        {open && (
+          <div className="px-3 pb-3 pt-1" data-testid={`settings-item-${item.id}`}>
+            {item.action === "invites" && (
+              <div className="mb-4 rounded-lg border border-gray-100 p-4 dark:border-gray-800">
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-300">
+                  {waitingInvites > 0 ? pendency.appearance : "Nenhum convite esperando"}
+                </p>
+                <div className="mt-3 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsInvitesOpen(true)}
+                    className="min-h-[44px] rounded-md border border-gray-200 px-4 text-sm font-light text-gray-900 dark:border-gray-800 dark:text-white"
+                  >
+                    Ver convites
+                  </button>
+                  <div className="flex items-center gap-2 text-xs text-rc-ink3">
+                    <span>Avisos</span>
+                    <InvitesNotification onInviteClick={(inviteId) => setSelectedInviteId(inviteId)} />
                   </div>
                 </div>
               </div>
             )}
+            {(item.blocks ?? []).map((block) => (
+              <div key={block}>{renderBlock(block)}</div>
+            ))}
           </div>
         )}
-      </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="px-4 sm:px-6 lg:px-8">
+      {!isMobile && (
+        <PageHeader
+          title={
+            <span className="flex items-center">
+              <Settings className="h-6 w-6 sm:h-8 sm:w-8 mr-2 sm:mr-3" />
+              {t.settings}
+            </span>
+          }
+          description={t.preferences}
+        />
       )}
 
-      {/* Aparência / Tema */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          {theme === "dark" ? (
-            <Moon className="h-5 w-5 mr-2" />
-          ) : (
-            <Sun className="h-5 w-5 mr-2" />
-          )}
-          {t.appearance}
-        </h2>
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-          {t.themeDescription}
-        </p>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-gray-500 dark:text-gray-300">
-              {t.theme}:
-            </span>
-            <span className="text-sm font-light text-gray-500 dark:text-gray-400">
-              {theme === "dark" ? t.darkMode : t.lightMode}
-            </span>
-          </div>
-          <button
-            onClick={toggleTheme}
-            className={`
-              relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2
-              ${theme === "dark" ? "bg-primary-600" : "bg-gray-300"}
-            `}
-            aria-label={t.theme}
-          >
-            <span
-              className={`
-                inline-block h-4 w-4 transform rounded-full bg-white transition-transform
-                ${theme === "dark" ? "translate-x-6" : "translate-x-1"}
-              `}
-            />
-          </button>
-        </div>
-      </div>
-
-      {/* Leitor de notificações do app Android (não aparece no navegador) */}
-      <CaptureDiagnostics />
-
-      {/* Capturas: a conta de cada notificação e os aparelhos vinculados */}
-      <CaptureRulesCard householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
-      <CaptureReaderCard householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
-      <CaptureDevicesCard />
-
-      {/* Open Finance (Meu Pluggy): qual conta do Prumo recebe cada conta do banco (P25 L4) */}
-      <OpenFinanceCard householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
-
-      {/* Categorias: padrão (somente leitura) e personalizadas (criar, renomear, unir, excluir) */}
-      <CategoryManager householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
-
-      {/* Grupos de gasto: acima das categorias de despesa, para a barra da renda do Início (P05) */}
-      <SpendingGroupsManager householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
-
-      {/* Moeda Base */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <DollarSign className="h-5 w-5 mr-2" />
-          {t.baseCurrency}
-        </h2>
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-          {t.baseCurrencyDescription}
-        </p>
-        <SelectCombobox
-          value={baseCurrency}
-          onValueChange={handleBaseCurrencyChange}
-          options={currencyOptions}
-          placeholder={t.selectCurrency}
-          searchable={true}
-        />
-        <p className="mt-2 text-xs font-light text-gray-400 dark:text-gray-500">
-          {t.baseCurrency}:{" "}
-          <span className="font-light text-gray-900 dark:text-white">
-            {currencyInfo.symbol} {currencyInfo.name}
-          </span>
-        </p>
-      </div>
-
-      {/* Idioma */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <Languages className="h-5 w-5 mr-2" />
-          {t.language}
-        </h2>
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-          {t.languageDescription}
-        </p>
-        <SelectCombobox
-          value={locale}
-          onValueChange={handleLocaleChange}
-          options={languageOptions}
-          placeholder={t.selectLanguage}
-          searchable={true}
-        />
-        <p className="mt-2 text-xs font-light text-gray-400 dark:text-gray-500">
-          {t.language}:{" "}
-          <span className="font-light text-gray-900 dark:text-white">
-            {LANGUAGES.find((l) => l.code === locale)?.name || "Português"}
-          </span>
-        </p>
-      </div>
-
-      {/* País */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <Globe className="h-5 w-5 mr-2" />
-          {t.country}
-        </h2>
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-          {t.onboardingStep3Description}
-        </p>
-        <SelectCombobox
-          value={selectedCountry}
-          onValueChange={handleCountryChange}
-          options={countryOptions}
-          placeholder={t.selectCountry}
-          searchable={true}
-        />
-        <p className="mt-2 text-xs font-light text-gray-400 dark:text-gray-500">
-          {t.country}:{" "}
-          <span className="font-light text-gray-900 dark:text-white">
-            {COUNTRIES.find((c) => c.code === selectedCountry)?.name || "-"}
-          </span>
-        </p>
-      </div>
-
-      {/* Reiniciar Onboarding */}
-      <div className="bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <RefreshCcw className="h-5 w-5 mr-2 text-amber-500" />
-          {t.restartOnboarding}
-        </h2>
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-          {t.restartOnboardingDescription}
-        </p>
-        <button
-          onClick={handleRestartOnboarding}
-          disabled={isRestartingOnboarding}
-          className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-white bg-amber-500 dark:bg-amber-500 border border-amber-500 dark:border-amber-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {isRestartingOnboarding ? (
-            <Check className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <RefreshCcw className="h-4 w-4 mr-2" />
-          )}
-          {t.restartOnboardingButton}
-        </button>
-      </div>
-
-      {/* Referrals / Convites */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <UserPlus className="h-5 w-5 mr-2" />
-          {t.referralCount}
-        </h2>
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-          {t.referralCountDescription}
-        </p>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-              {t.yourInviteLink}
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={getInviteLink()}
-                readOnly
-                className="flex-1 block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 text-sm font-light tracking-tight"
-              />
+      <div className="space-y-3 pb-6" data-testid="settings-entries">
+        {SETTINGS_ENTRIES.map((entry) => {
+          const open = openEntry === entry.id;
+          const reason = pendency[entry.id];
+          const panelId = `settings-entry-${entry.id}`;
+          return (
+            <section key={entry.id} className="overflow-hidden rounded-2xl border border-rc-line bg-rc-card" data-open={open}>
               <button
-                onClick={handleCopyInviteLink}
-                className="inline-flex items-center px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity"
-                aria-label={t.copyInviteLink}
+                type="button"
+                onClick={() => toggleEntry(entry.id)}
+                aria-expanded={open}
+                aria-controls={panelId}
+                className="flex min-h-[64px] w-full items-center justify-between gap-3 px-4 py-3 text-left"
               >
-                {linkCopied ? (
-                  <>
-                    <Check className="h-4 w-4 mr-2" />
-                    {t.inviteLinkCopied}
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4 mr-2" />
-                    {t.copyInviteLink}
-                  </>
-                )}
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 text-base font-semibold text-rc-ink">
+                    {entry.title}
+                    {reason && (
+                      <span role="img" aria-label="tem pendência" data-testid="entry-dot" className="h-2.5 w-2.5 flex-none rounded-full bg-rc-red" />
+                    )}
+                  </span>
+                  <span className={`block text-sm ${reason ? "font-medium text-rc-red" : "text-rc-ink3"}`}>{entryDescription(entry, reason)}</span>
+                </span>
+                <ChevronDown className={`h-5 w-5 flex-none text-rc-ink3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
               </button>
-            </div>
-          </div>
-          <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-500 dark:text-gray-300">
-                  {t.referralCount}
-                </p>
-                <p className="text-xs font-light text-gray-400 dark:text-gray-500 mt-1">
-                  {referralCount === 0
-                    ? t.noReferralsYet
-                    : `${referralCount} ${referralCount === 1 ? t.person : t.people
-                    }`}
-                </p>
-              </div>
-              <div className="text-3xl font-light tracking-tight text-primary-600 dark:text-primary-400">
-                {referralCount}
-              </div>
-            </div>
-          </div>
-        </div>
+              {open && (
+                <ul id={panelId} className="divide-y divide-rc-line border-t border-rc-line">
+                  {entry.items.map((item) => (
+                    <li key={item.id}>{renderItem(item)}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
       </div>
 
-      {/* Resetar Conta do Prumo */}
-      <div className="bg-white dark:bg-gray-900 border border-orange-200 dark:border-orange-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <RefreshCcw className="h-5 w-5 mr-2 text-orange-500" />
-          {t.resetPrumoAccount}
-        </h2>
-        <div className="space-y-4">
-          <div>
-            <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-              {t.resetPrumoAccountDescription}
-            </p>
-            <button
-              onClick={() => setIsResetAccountModalOpen(true)}
-              className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-white bg-orange-500 dark:bg-orange-500 border border-orange-500 dark:border-orange-500 rounded-md hover:opacity-80 transition-opacity"
-            >
-              <RefreshCcw className="h-4 w-4 mr-2" />
-              {t.resetPrumoAccount}
-            </button>
-          </div>
-        </div>
-      </div>
+      {isImportOpen && <ImportHubDialog open={isImportOpen} onClose={() => setIsImportOpen(false)} householdId={householdId ?? undefined} />}
 
-      {/* Zona de Perigo - Deletar Conta */}
-      <div className="bg-white dark:bg-gray-900 border border-red-200 dark:border-red-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <Trash2 className="h-5 w-5 mr-2 text-red-500" />
-          {t.confirmDelete}
-        </h2>
-        <div className="space-y-4">
-          <div>
-            <h3 className="text-sm font-medium text-gray-500 dark:text-gray-300 mb-2">
-              {t.deleteUserAccount}
-            </h3>
-            <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-              {t.deleteUserAccountWarning}
-            </p>
-            <button
-              onClick={() => setIsDeleteModalOpen(true)}
-              className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-white bg-red-500 dark:bg-red-500 border border-red-500 dark:border-red-500 rounded-md hover:opacity-80 transition-opacity"
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {t.delete}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Informações do App */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 flex items-center">
-          <Info className="h-5 w-5 mr-2" />
-          {t.appInfo}
-        </h2>
-        <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-sm font-light text-gray-500 dark:text-gray-400">
-              {t.appVersion}:
-            </span>
-            <span className="text-sm font-light text-gray-900 dark:text-white">
-              v{packageJson.version}
-            </span>
-          </div>
-        </div>
-      </div>
+      <InvitesModal
+        isOpen={isInvitesOpen || !!selectedInviteId}
+        onClose={() => {
+          setIsInvitesOpen(false);
+          setSelectedInviteId(null);
+        }}
+        selectedInviteId={selectedInviteId}
+      />
 
       {/* Modal de Resetar Conta */}
       <ResetAccountModal

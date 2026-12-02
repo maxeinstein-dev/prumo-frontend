@@ -222,9 +222,6 @@ const Layout = () => {
           pendingCaptures={pendingCaptures ?? 0}
           onLogout={handleLogout}
           householdSelector={<HouseholdSelector collapsed={false} />}
-          invitesNotification={
-            <InvitesNotification onInviteClick={(inviteId) => setSelectedInviteId(inviteId)} />
-          }
         >
           <Outlet />
         </MobileShell>

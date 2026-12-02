@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Plus,
-  Upload,
   ClipboardCheck,
 } from "lucide-react";
 import { AccountActionsMenu } from "../components/AccountActionsMenu";
@@ -1042,14 +1041,6 @@ const CreditCards = () => {
             Revisar sem comprovante
           </PageButton>
         )}
-        <PageButton
-          onClick={() => setIsImportOpen(true)}
-          variant="secondary"
-          icon={Upload}
-          aria-label="Importar arquivos"
-        >
-          Importar
-        </PageButton>
         <PageButton
           onClick={handleNewTransaction}
           variant="primary"

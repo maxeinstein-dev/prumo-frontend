@@ -63,15 +63,11 @@ export const MORE_ITEMS: readonly MoreItem[] = [
 ];
 
 /**
- * The screens the redesign has not absorbed yet, in a second, smaller group of the Mais, so none loses its way from the
- * shell. Each leaves this list in the lote that gives it a home (accounts, recurring and captures in Ajustes). Income
- * left in L5 (Economias tab); budgets and reports left in L6: they belong to Gastos (SPENDING_SCREENS).
+ * The screens the redesign has not absorbed yet, in a second, smaller group of the Mais. Empty since P27 L7: accounts,
+ * recurring and captures live in Ajustes (SETTINGS_SCREENS), income left in L5 (Economias tab), budgets and reports in
+ * L6 (Gastos). The group is drawn only when it has items, so a screen that waits here again shows it again.
  */
-export const MORE_OTHER_ITEMS: readonly MoreItem[] = [
-  { screen: 'accounts', path: '/app/accounts' },
-  { screen: 'recurring', path: '/app/recurring' },
-  { screen: 'captures', path: '/app/captures' },
-];
+export const MORE_OTHER_ITEMS: readonly MoreItem[] = [];
 
 /** Routes and the screen they show. Prefixes are matched longest first, so /app/income/... is the income screen. */
 const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
@@ -124,10 +120,17 @@ export function tabForPath(pathname: string): TabId | null {
  */
 const SPENDING_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['spending', 'review', 'budgets', 'reports']);
 
+/**
+ * The screens that belong to the Ajustes item of the Mais (P27 L7): accounts, recurring and captures keep their routes
+ * (nothing is deleted) and each Ajustes entry opens them; the shell shows Ajustes as the open item.
+ */
+const SETTINGS_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['settings', 'accounts', 'recurring', 'captures']);
+
 /** The "Mais" item that is open for a route (either group), or null. */
 export function moreItemForPath(pathname: string): MoreItem | null {
   const screen = screenForPath(pathname);
-  const owner: ScreenId | null = screen !== null && SPENDING_SCREENS.has(screen) ? 'spending' : screen;
+  const owner: ScreenId | null =
+    screen !== null && SPENDING_SCREENS.has(screen) ? 'spending' : screen !== null && SETTINGS_SCREENS.has(screen) ? 'settings' : screen;
   return [...MORE_ITEMS, ...MORE_OTHER_ITEMS].find((item) => item.screen === owner) ?? null;
 }
 
