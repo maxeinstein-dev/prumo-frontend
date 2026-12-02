@@ -23,6 +23,9 @@ export function useBudgetAlerts(selectedMonth: Date, categoryData: any[], totalE
 
     return monthBudgets
       .map((budget): BudgetAlert => {
+        // A percentage with no income base has no ceiling: nothing to alert about (never a ceiling of zero)
+        const limit = budget.amount;
+        if (limit === null) return { category: budget.category, percentage: 0, status: 'ok' };
         let spent = 0;
 
         if (isGeneralBudget(budget)) {
@@ -42,9 +45,9 @@ export function useBudgetAlerts(selectedMonth: Date, categoryData: any[], totalE
         }
 
         const percentage =
-          budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
+          limit > 0 ? (spent / limit) * 100 : 0;
 
-        const status = budgetStatusOf(spent, budget.amount);
+        const status = budgetStatusOf(spent, limit);
 
         return {
           category: budget.category,

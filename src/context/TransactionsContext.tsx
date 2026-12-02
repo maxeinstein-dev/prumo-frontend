@@ -62,6 +62,7 @@ import { useCategories } from '../hooks/api/useCategories';
 import { parseDateFromAPI, formatDateForAPI } from '../utils/format';
 import { CONFLICT_MESSAGE, isConflict } from '../utils/transactionConflict';
 import { effectiveClosingDay } from '../utils/closingDay';
+import { limitFromApi } from '../utils/spendingScreen';
 import { normalizeStrategy } from '../utils/forecastStrategy';
 
 const TransactionsContext = createContext<TransactionsContextType>({} as TransactionsContextType);
@@ -271,7 +272,10 @@ const convertBudgetFromBackend = (b: BackendBudget, translations?: Record<string
     id: b.id,
     category: displayCategory,
     categoryName,
-    amount: Number(b.monthlyLimit),
+    // null stays null: Number(null) would be a ceiling of R$ 0,00 (a percentage with no income base has no ceiling)
+    amount: limitFromApi(b.monthlyLimit),
+    limitForm: b.limitForm === 'share' ? 'share' : 'fixed',
+    incomeSharePercent: typeof b.incomeSharePercent === 'number' ? b.incomeSharePercent : null,
     month: parsedMonth,
     type: convertTypeFromBackend(b.type),
     measure: b.measure === 'OWN_SHARE' ? 'OWN_SHARE' : 'WHOLE',
@@ -661,7 +665,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     await createBudget.mutateAsync({
       ...(householdId && { householdId }), // Only include if exists
       categoryName: categoryName as CategoryName,
-      monthlyLimit: budget.amount,
+      // A budget typed in the app is always a fixed amount (a percentage is set in Gastos)
+      monthlyLimit: budget.amount ?? undefined,
       month: formatDateForAPI(monthStart),
       type: convertTypeToBackend(budget.type),
       measure: measureForSave(budget.measure, budget.type === TransactionType.EXPENSE),

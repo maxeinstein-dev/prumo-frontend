@@ -2,12 +2,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../utils/api';
 import { CategoryName, CategoryType } from '../../lib/enums';
 import { useAuth } from '../../context/AuthContext';
+import type { IncomeBaseView } from '../../utils/spendingScreen';
 
 export interface Budget {
   id: string;
   householdId: string;
   categoryName: CategoryName | 'GENERAL';
-  monthlyLimit: number;
+  /** The ceiling in reais, already resolved for the month asked; null = a percentage with no income base (never 0). */
+  monthlyLimit: number | null;
+  /** P27 L6: `fixed` (an amount typed) or `share` (a percentage of the income base), and that percentage (12.5 = 12,5%). */
+  limitForm?: 'fixed' | 'share';
+  incomeSharePercent?: number | null;
   month: string;
   type: CategoryType;
   measure?: 'WHOLE' | 'OWN_SHARE';
@@ -22,7 +27,11 @@ export interface BudgetSummary {
     budgetId: string;
     categoryName: CategoryName | 'GENERAL';
     categoryColor?: string;
-    monthlyLimit: number;
+    type?: CategoryType;
+    /** Null = a percentage with no income base in force: there is no ceiling to compare with. */
+    monthlyLimit: number | null;
+    limitForm?: 'fixed' | 'share';
+    incomeSharePercent?: number | null;
     spending: number;
     /** Spending minus what other people owe on those expenses (absent on an older API). */
     ownSpent?: number;
@@ -34,7 +43,8 @@ export interface BudgetSummary {
     /** First month in force and last one ('YYYY-MM'; null = no end). Absent on an older API. */
     month?: string;
     endMonth?: string | null;
-    remaining: number;
+    /** Null together with `monthlyLimit`. */
+    remaining: number | null;
     percentage: number;
     isOverBudget: boolean;
   }>;
@@ -122,7 +132,9 @@ export function useCreateBudget() {
     mutationFn: async (data: {
       householdId?: string; // Optional - backend will create personal household if not provided
       categoryName: CategoryName | 'GENERAL';
-      monthlyLimit: number;
+      /** Exactly one of `monthlyLimit` (above 0) and `incomeSharePercent` (above 0, at most 100). */
+      monthlyLimit?: number;
+      incomeSharePercent?: number;
       month: string;
       type: CategoryType;
       measure?: 'WHOLE' | 'OWN_SHARE';
@@ -133,6 +145,8 @@ export function useCreateBudget() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['budgets'] });
       queryClient.invalidateQueries({ queryKey: ['budgets', 'summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['review'] });
       // Invalidate auth/me to refresh household list
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
@@ -146,7 +160,8 @@ export function useUpdateBudget() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, ...data }: { id: string } & Partial<Budget>) => {
+    // At most one of `monthlyLimit` (switches to a fixed amount) and `incomeSharePercent` (switches to a percentage)
+    mutationFn: async ({ id, ...data }: { id: string } & Partial<Omit<Budget, 'monthlyLimit' | 'incomeSharePercent'>> & { monthlyLimit?: number; incomeSharePercent?: number }) => {
       const response = await apiClient.patch<Budget>(`/budgets/${id}`, data);
       return response.data!;
     },
@@ -154,6 +169,8 @@ export function useUpdateBudget() {
       queryClient.invalidateQueries({ queryKey: ['budgets'] });
       queryClient.invalidateQueries({ queryKey: ['budgets', variables.id] });
       queryClient.invalidateQueries({ queryKey: ['budgets', 'summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['review'] });
     },
   });
 }
@@ -176,3 +193,38 @@ export function useDeleteBudget() {
   });
 }
 
+
+/**
+ * P27 L6: the income base the percentage ceilings apply to (GET /budgets/income-base): the one in force in the month,
+ * the suggestion from the Renda (habitual net salary, no 13th) and whether they differ.
+ */
+export function useIncomeBase(params: { householdId?: string; month: string }) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['budgets', 'income-base', params.householdId ?? null, params.month],
+    enabled: !!currentUser && !!params.householdId && /^d{4}-(0[1-9]|1[0-2])$/.test(params.month),
+    queryFn: async (): Promise<IncomeBaseView> => {
+      const response = await apiClient.get<IncomeBaseView>('/budgets/income-base', { householdId: params.householdId, month: params.month });
+      if (!response.data) throw new Error('Empty income base response');
+      return response.data;
+    },
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** P27 L6: sets the income base from a month on (PUT /budgets/income-base); every ceiling in percent is read again. */
+export function useSetIncomeBase() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { householdId?: string; amount: number; month?: string }) => {
+      const response = await apiClient.put<IncomeBaseView>('/budgets/income-base', body);
+      return response.data!;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['review'] });
+    },
+  });
+}

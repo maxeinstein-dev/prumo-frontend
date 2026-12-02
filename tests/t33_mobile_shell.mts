@@ -39,20 +39,20 @@ check('tabForPath: each tab route is its own tab; sub-routes keep the tab; goals
   assert.equal(S.tabForPath('/app/income/abc'), 'savings');
 });
 
-check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens the review until its own screen', () => {
+check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens its own screen (P27 L6)', () => {
   for (const p of ['/app/accounts', '/app/recurring', '/app/budgets', '/app/review', '/app/people', '/app/reports', '/app/captures', '/app/settings', '/app/month-close']) {
     assert.equal(S.tabForPath(p), null, p);
   }
   assert.deepEqual(
     S.MORE_ITEMS.map((m: { screen: string; label?: string }) => [m.screen, m.label ?? null]),
-    [['review', 'Gastos'], ['monthClose', 'Fechamento'], ['people', null], ['settings', 'Ajustes']],
+    [['spending', 'Gastos'], ['monthClose', 'Fechamento'], ['people', null], ['settings', 'Ajustes']],
   );
 });
 
 check('the screens the redesign has not absorbed yet stay in a second group of the Mais, so none loses its way', () => {
   assert.deepEqual(
     S.MORE_OTHER_ITEMS.map((m: { screen: string }) => m.screen),
-    ['accounts', 'recurring', 'budgets', 'reports', 'captures'],
+    ['accounts', 'recurring', 'captures'],
   );
 });
 
@@ -97,6 +97,7 @@ check('the month selector is declared by the Extrato (lote R1) and by the Cartõ
   assert.equal(S.usesMonthSelector('transactions'), true);
   assert.equal(S.usesMonthSelector('creditCards'), true);
   assert.equal(S.usesMonthSelector('home'), true);
+  assert.equal(S.usesMonthSelector('spending'), true);
   for (const s of ['people', 'cashFlow', 'accounts', 'goals', 'monthClose']) {
     assert.equal(S.usesMonthSelector(s), false, s);
   }
@@ -144,7 +145,7 @@ check('monthLabelPt: lowercase month name and year', () => {
 });
 
 
-check('the review page (P26) is a "Mais" item, with its own screen', () => {
+check('the review page (P26) keeps its own screen and belongs to the Gastos item of the Mais (P27 L6)', () => {
   assert.equal(S.screenForPath('/app/review'), 'review');
-  assert.equal(S.moreItemForPath('/app/review')?.path, '/app/review');
+  assert.equal(S.moreItemForPath('/app/review')?.path, '/app/spending');
 });

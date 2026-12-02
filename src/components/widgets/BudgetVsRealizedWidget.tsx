@@ -48,19 +48,22 @@ export const BudgetVsRealizedWidget = ({ selectedMonth, blurNumbers = false }: B
 
     if (monthBudgets.length === 0) return [];
 
-    return monthBudgets.map((budget) => {
-      const realized = budgetRealized(budget.amount, summaryRows.get(budget.id ?? ''), budget.type === TransactionType.EXPENSE);
+    // A percentage with no income base has no ceiling to compare with: it is left out, never drawn as R$ 0,00
+    return monthBudgets.flatMap((budget) => {
+      const limit = budget.amount;
+      if (limit === null) return [];
+      const realized = budgetRealized(limit, summaryRows.get(budget.id ?? ''), budget.type === TransactionType.EXPENSE);
       const spent = realized?.spent ?? 0;
       const ownSpent = realized?.ownSpent;
       const rawPercentage = realized?.percentage ?? 0;
       // Limitar a porcentagem exibida a 1000% para evitar números extremos
       const percentage = Math.min(rawPercentage, 1000);
-      const remaining = realized?.remaining ?? budget.amount;
+      const remaining = realized?.remaining ?? limit;
       const status: BudgetStatusName = realized?.status ?? 'ok';
 
-      return {
+      return [{
         category: budget.category,
-        budget: budget.amount,
+        budget: limit,
         spent,
         ownSpent,
         measure: budget.measure,
@@ -70,7 +73,7 @@ export const BudgetVsRealizedWidget = ({ selectedMonth, blurNumbers = false }: B
         rawPercentage,
         status,
         type: budget.type,
-      };
+      }];
     }).sort((a, b) => {
       // Ordenar: exceeded primeiro, depois warning, depois ok
       const statusOrder = { exceeded: 0, reached: 1, warning: 2, ok: 3 };

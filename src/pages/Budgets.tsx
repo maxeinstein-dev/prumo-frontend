@@ -22,11 +22,13 @@ import { useUpdateBudget } from '../hooks/api/useBudgets';
 import { useToastContext } from '../context/ToastContext';
 import { LoadFailureNotice } from '../components/LoadFailureNotice';
 import { isLoadFailure } from '../utils/loadFailure';
+import { useNavigate } from 'react-router-dom';
 
 const Budgets = () => {
   const { budgets, deleteBudget, loading, loadFailed, retryLoad } = useTransactions();
   const { baseCurrency } = useCurrency();
   const { t } = useI18n();
+  const navigate = useNavigate();
   const { registerHandler, unregisterHandler } = useCommandMenu();
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
@@ -78,15 +80,18 @@ const Budgets = () => {
   const budgetStatus = useMemo(() => {
     return monthBudgets.map(budget => {
       const realized = budgetRealized(budget.amount, summaryRows.get(budget.id ?? ''), budget.type === TransactionType.EXPENSE);
+      const noLimit = budget.amount === null;
       return {
         ...budget,
         spent: realized?.spent ?? 0,
-        remaining: realized?.remaining ?? budget.amount,
+        // A ceiling that is not calculable has no remainder: `noLimit` hides it (never R$ 0,00)
+        remaining: realized?.remaining ?? budget.amount ?? 0,
+        noLimit,
         percentage: realized?.percentage ?? 0,
         status: realized?.status ?? ('ok' as const),
         ownSpent: realized?.ownSpent,
         // No answer of the API for this budget (loading or failed): the item shows that instead of a number.
-        pending: realized === null,
+        pending: realized === null && !noLimit,
         // In force since an earlier month: shown as "since MM/YYYY"
         since: isInherited(summaryRows.get(budget.id ?? '')?.month, selectedKey) ? monthLabel(summaryRows.get(budget.id ?? '')!.month!) : undefined,
         // P26 L4: the average a reduced budget started from
@@ -173,6 +178,12 @@ const Budgets = () => {
         onRetryRealized={() => void summary.refetch()}
         baseCurrency={baseCurrency}
         onEdit={(budget) => {
+          // A percentage of the income base is edited where its base is shown: this form would turn it into a fixed amount
+          if (budget.limitForm === 'share') {
+            showSuccess('Este teto é um percentual da renda-base: edite em Gastos.');
+            navigate('/app/spending');
+            return;
+          }
           // Inherited from an earlier month: the edit is a new amount from the month shown on
           setEditingBudget(editTarget(budget, summaryRows.get(budget.id ?? '')?.month, selectedMonth));
           setIsModalOpen(true);

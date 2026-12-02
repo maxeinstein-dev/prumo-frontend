@@ -1,0 +1,425 @@
+/**
+ * Presentation logic of the Gastos screen (P27 L6, specs/redesign-enxuto.md section 7). Pure: no React, so
+ * tests/t82_spending_screen.mts runs it under tsx (SPENDING_SCREEN_MODULE points it at a mutated copy).
+ *
+ * It only shapes what the server answers: GET /budgets/summary (the ceiling of each category already resolved in
+ * reais), GET /dashboard/home (the same "today and forecast" situation the Início shows), GET /review (the suggestions
+ * of the P26) and GET /budgets/income-base. A ceiling that is a percentage with no income base in force arrives as
+ * `null` and is drawn as "sem teto calculável": never as zero, never as R$ 0,00.
+ *
+ * Money: the budget endpoints speak reais, the review and the home speak cents; every text goes through `money(cents)`.
+ */
+import { watchView, type CentsFormatter, type HomeSummaryData } from './homeMobile';
+import { KIND_ORDER, type ReviewSuggestion } from './review';
+
+export const SPENDING_PATH = '/app/spending';
+export const REPORTS_PATH = '/app/reports';
+export const BUDGETS_PATH = '/app/budgets';
+
+/** The ceiling of specs/redesign-enxuto.md, rule 1: no screen has more than five blocks. */
+export const SPENDING_MAX_BLOCKS = 5;
+
+export type SpendingBlock = 'categories' | 'watch' | 'cut' | 'comparison' | 'more';
+
+/** The blocks to draw, in order. "Para olhar" and "Onde cortar" are drawn only when they have something to say. */
+export function spendingBlocks(input: { hasWatch: boolean; hasCut: boolean }): SpendingBlock[] {
+  const blocks: SpendingBlock[] = ['categories'];
+  if (input.hasWatch) blocks.push('watch');
+  if (input.hasCut) blocks.push('cut');
+  blocks.push('comparison', 'more');
+  return blocks.slice(0, SPENDING_MAX_BLOCKS);
+}
+
+const toCents = (reais: number): number => Math.round(reais * 100);
+
+/** A ceiling or a remainder from the API: a finite number, or null (null is "not calculable", never 0). */
+export function limitFromApi(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+export const NO_CEILING_TEXT = 'Sem teto calculável';
+
+/** "R$ 625,00", or "Sem teto calculável" for a ceiling that has no value. */
+export function limitText(limit: number | null, money: CentsFormatter): string {
+  return limit === null ? NO_CEILING_TEXT : money(toCents(limit));
+}
+
+/* ---------- GET /budgets/summary ---------- */
+
+export type LimitForm = 'fixed' | 'share';
+
+/** A row of GET /budgets/summary (reais). `monthlyLimit` and `remaining` are null for a percentage with no base. */
+export interface SummaryRow {
+  budgetId: string;
+  categoryName: string;
+  type?: string;
+  monthlyLimit: number | null;
+  spending: number;
+  measured?: number;
+  remaining: number | null;
+  percentage?: number;
+  isOverBudget?: boolean;
+  limitForm?: LimitForm;
+  incomeSharePercent?: number | null;
+  /** First month in force ('YYYY-MM'). */
+  month?: string;
+}
+
+/** A summary row with the amounts read the safe way (null stays null). */
+export function summaryRowView(row: Pick<SummaryRow, 'budgetId' | 'categoryName'> & Partial<SummaryRow>): {
+  budgetId: string;
+  categoryName: string;
+  limit: number | null;
+  remaining: number | null;
+  spending: number;
+} {
+  return {
+    budgetId: row.budgetId,
+    categoryName: row.categoryName,
+    limit: limitFromApi(row.monthlyLimit),
+    remaining: limitFromApi(row.remaining),
+    spending: limitFromApi(row.spending) ?? 0,
+  };
+}
+
+/** 12.5 -> "12,5", 10 -> "10" (pt-BR, up to four decimals like the server keeps). */
+export function percentText(percent: number): string {
+  return String(Math.round(percent * 10000) / 10000).replace('.', ',');
+}
+
+type FormFields = Pick<SummaryRow, 'limitForm' | 'incomeSharePercent' | 'monthlyLimit'>;
+
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
+/**
+ * Which form the ceiling has and the account behind it: "12,5% de R$ 5.000,00 = R$ 625,00" for a percentage,
+ * "Valor fixo de R$ 600,00" for a fixed one. `baseReais` is the income base in force in the month shown.
+ */
+export function ceilingFormText(row: FormFields, baseReais: number | null, money: CentsFormatter): string {
+  const limit = limitFromApi(row.monthlyLimit);
+  if (row.limitForm === 'share' && typeof row.incomeSharePercent === 'number') {
+    const pct = percentText(row.incomeSharePercent);
+    if (baseReais === null || limit === null) return `${pct}% da renda-base, que ainda não foi definida`;
+    return `${pct}% de ${money(toCents(baseReais))} = ${money(toCents(limit))}`;
+  }
+  return limit === null ? 'Valor fixo' : `Valor fixo de ${money(toCents(limit))}`;
+}
+
+export type CeilingTone = 'ok' | 'warn' | 'ahead' | 'forecast' | 'over';
+
+export interface CeilingRow {
+  key: string;
+  budgetId: string;
+  categoryName: string;
+  name: string;
+  /** `uncalculable`: a percentage of a base that is not defined; there is no ceiling to compare with. */
+  kind: 'limited' | 'uncalculable';
+  /** The ceiling in reais as text; null when it is not calculable. */
+  limit: string | null;
+  /** Bar width, 0 to 100. */
+  percent: number;
+  tone: CeilingTone;
+  /** "Hoje R$ 300,00 de R$ 600,00"; null without a ceiling. */
+  amounts: string | null;
+  situation: string;
+  form: LimitForm;
+  formText: string;
+  source: SummaryRow;
+}
+
+type HomeForRows = Pick<HomeSummaryData, 'elapsedPercent' | 'watch'>;
+
+/**
+ * The categories that have a ceiling this month, worst first: over, then the closest to the ceiling, and the ones
+ * with no calculable ceiling at the end. The situation of a category the Início flags (over, forecast over, ahead of the
+ * month) is the Início's own text.
+ */
+export function categoryRows(
+  rows: readonly SummaryRow[] | undefined,
+  home: HomeForRows | undefined,
+  categoryLabel: (name: string) => string,
+  money: CentsFormatter,
+  baseReais: number | null,
+): CeilingRow[] {
+  const flagged = new Map((home?.watch.categories ?? []).map((c) => [c.categoryName, c]));
+  const built = (rows ?? [])
+    .filter((r) => r.type === undefined || r.type === 'EXPENSE')
+    .map((r) => {
+      const limit = limitFromApi(r.monthlyLimit);
+      const form: LimitForm = r.limitForm === 'share' ? 'share' : 'fixed';
+      const base = {
+        key: r.budgetId,
+        budgetId: r.budgetId,
+        categoryName: r.categoryName,
+        name: categoryLabel(r.categoryName),
+        form,
+        formText: ceilingFormText(r, baseReais, money),
+        source: r,
+      };
+      if (limit === null) {
+        return { order: [2, 0], row: { ...base, kind: 'uncalculable' as const, limit: null, percent: 0, tone: 'ok' as const, amounts: null, situation: NO_CEILING_TEXT } };
+      }
+      const measured = limitFromApi(r.measured) ?? limitFromApi(r.spending) ?? 0;
+      const pct = limitFromApi(r.percentage) ?? (limit > 0 ? (measured / limit) * 100 : 0);
+      const over = r.isOverBudget === true || measured > limit;
+      const hit = flagged.get(r.categoryName);
+      let tone: CeilingTone = over ? 'over' : pct >= 80 ? 'warn' : 'ok';
+      let situation = over ? `Passou ${money(toCents(measured - limit))}` : `Restam ${money(toCents(limit - measured))}`;
+      if (hit && home) {
+        const view = watchView({ elapsedPercent: home.elapsedPercent, watch: { items: [], categories: [hit] } }, categoryLabel, money).categories[0];
+        tone = view.tone;
+        situation = view.text;
+      }
+      return {
+        order: [over ? 0 : 1, -pct],
+        row: {
+          ...base,
+          kind: 'limited' as const,
+          limit: money(toCents(limit)),
+          percent: Math.min(100, Math.max(0, Math.round(pct))),
+          tone,
+          amounts: `Hoje ${money(toCents(measured))} de ${money(toCents(limit))}`,
+          situation,
+        },
+      };
+    });
+  built.sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1]);
+  return built.map((b) => b.row);
+}
+
+/** The categories that have a budget in force, calculable or not: they are judged by it, never by the average. */
+export function ceilingCategories(rows: readonly SummaryRow[] | undefined): Set<string> {
+  return new Set((rows ?? []).filter((r) => r.type === undefined || r.type === 'EXPENSE').map((r) => r.categoryName));
+}
+
+/* ---------- dialog of the ceiling ---------- */
+
+/** "12,5", "1.234,56", "625", "12.5" -> number; anything else is null. */
+export function parseDecimal(text: string): number | null {
+  const t = text.trim();
+  if (!t) return null;
+  let normalized: string;
+  if (t.includes(',')) {
+    if ((t.match(/,/g) ?? []).length > 1) return null;
+    normalized = t.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) {
+    normalized = t.replace(/\./g, '');
+  } else {
+    normalized = t;
+  }
+  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
+  return Number(normalized);
+}
+
+/** The ceiling in cents for `percent` of the base, to the cent, half up (the server's own rounding). */
+export function shareCeilingCents(baseCents: number, percent: number): number {
+  const parts = Math.round(percent * 10000);
+  return Math.floor((baseCents * parts + 500000) / 1000000);
+}
+
+export type CeilingBody = { monthlyLimit: number } | { incomeSharePercent: number };
+export type CeilingCheck = { ok: true; body: CeilingBody } | { ok: false; error: string };
+
+const has = (v: number | null | undefined): v is number => v !== null && v !== undefined;
+
+/** The same rule as the server: exactly one of the amount (above 0) and the percentage (above 0, at most 100). */
+export function ceilingRequest(input: { monthlyLimit?: number | null; incomeSharePercent?: number | null }): CeilingCheck {
+  const amount = input.monthlyLimit;
+  const percent = input.incomeSharePercent;
+  if (has(amount) && has(percent)) return { ok: false, error: 'Escolha só uma forma: valor fixo ou percentual da renda-base.' };
+  if (!has(amount) && !has(percent)) return { ok: false, error: 'Digite o valor do teto ou o percentual da renda-base.' };
+  if (has(amount)) {
+    if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'O valor do teto deve ser maior que zero.' };
+    return { ok: true, body: { monthlyLimit: amount } };
+  }
+  if (!Number.isFinite(percent as number) || (percent as number) <= 0) return { ok: false, error: 'O percentual deve ser maior que 0.' };
+  if ((percent as number) > 100) return { ok: false, error: 'O percentual deve ser no máximo 100%.' };
+  return { ok: true, body: { incomeSharePercent: percent as number } };
+}
+
+export interface CeilingForm {
+  form: LimitForm;
+  text: string;
+}
+
+/** What the dialog sends: the chosen form decides which field travels; the other one never does. */
+export function ceilingFromForm(input: CeilingForm): CeilingCheck {
+  const n = parseDecimal(input.text);
+  if (n === null) {
+    return { ok: false, error: input.form === 'share' ? 'Digite o percentual, por exemplo 12,5.' : 'Digite o valor do teto, por exemplo 600,00.' };
+  }
+  return input.form === 'share' ? ceilingRequest({ incomeSharePercent: n }) : ceilingRequest({ monthlyLimit: n });
+}
+
+/** The line under the field while typing: the account of a percentage, or the fixed amount, always in reais. */
+export function ceilingPreview(input: CeilingForm, baseReais: number | null, money: CentsFormatter): string {
+  const check = ceilingFromForm(input);
+  if (!check.ok) return '';
+  if ('monthlyLimit' in check.body) return `Teto de ${money(toCents(check.body.monthlyLimit))} por mês`;
+  if (baseReais === null) return 'Defina a renda-base para calcular o teto em reais';
+  const pct = check.body.incomeSharePercent;
+  return `${percentText(pct)}% de ${money(toCents(baseReais))} = ${money(shareCeilingCents(toCents(baseReais), pct))}`;
+}
+
+/** The ceiling in reais of what is typed; null when it is not valid or a percentage has no base to apply to. */
+export function ceilingReais(input: CeilingForm, baseReais: number | null): number | null {
+  const check = ceilingFromForm(input);
+  if (!check.ok) return null;
+  if ('monthlyLimit' in check.body) return check.body.monthlyLimit;
+  return baseReais === null ? null : shareCeilingCents(toCents(baseReais), check.body.incomeSharePercent) / 100;
+}
+
+/** The text to start the other form with when the user switches: the same ceiling written the other way. */
+export function equivalentText(to: LimitForm, reais: number | null, baseReais: number | null): string {
+  if (reais === null || !Number.isFinite(reais) || reais <= 0) return '';
+  if (to === 'fixed') return reais.toFixed(2).replace('.', ',');
+  if (baseReais === null || baseReais <= 0) return '';
+  return percentText(Math.round((reais / baseReais) * 10000) / 100);
+}
+
+/** Which form is in force today, for the top of the dialog. */
+export function ceilingNow(row: FormFields | null, baseReais: number | null, money: CentsFormatter): string {
+  if (!row) return 'Hoje: sem teto';
+  return `Hoje: ${lowerFirst(ceilingFormText(row, baseReais, money))}`;
+}
+
+export type SavePlan = { kind: 'update'; budgetId: string } | { kind: 'create'; month: string };
+
+/**
+ * A budget repeats from its month on. One that starts in the month shown is edited; one from an earlier month is left
+ * alone (the past keeps its ceiling) and a new one starts in the month shown.
+ */
+export function ceilingSavePlan(row: Pick<SummaryRow, 'budgetId' | 'month'> | null, viewMonth: string): SavePlan {
+  if (row && row.month === viewMonth) return { kind: 'update', budgetId: row.budgetId };
+  return { kind: 'create', month: `${viewMonth}-01` };
+}
+
+/** A past month is for looking at: a new ceiling would rewrite history the user already lived. */
+export function canEditCeilings(viewMonth: string, currentMonth: string): boolean {
+  return viewMonth >= currentMonth;
+}
+
+/* ---------- income base ---------- */
+
+/** GET /budgets/income-base (reais). */
+export interface IncomeBaseView {
+  month: string;
+  current: { amount: number; since: string } | null;
+  suggestion: { amount: number } | null;
+  differs: boolean;
+  history: Array<{ month: string; amount: number }>;
+}
+
+export function incomeBaseLine(view: IncomeBaseView | null | undefined, money: CentsFormatter): string {
+  return view?.current ? `Renda-base dos tetos: ${money(toCents(view.current.amount))}` : 'Renda-base dos tetos: não definida';
+}
+
+/** "A Renda mudou, atualizar?": only when the server says the base and the Renda's figure differ. */
+export function incomeBaseNotice(view: IncomeBaseView | null | undefined, money: CentsFormatter): { text: string; amount: number } | null {
+  if (!view || !view.differs || !view.suggestion || !view.current) return null;
+  return {
+    text: `A Renda mudou: o líquido habitual agora é ${money(toCents(view.suggestion.amount))} e a renda-base é ${money(toCents(view.current.amount))}. Atualizar?`,
+    amount: view.suggestion.amount,
+  };
+}
+
+/** Body of PUT /budgets/income-base: the base holds from `month` on. */
+export function incomeBaseUpdate(amount: number, month: string, householdId: string | null | undefined): { householdId?: string; amount: number; month: string } {
+  return { ...(householdId ? { householdId } : {}), amount, month };
+}
+
+export const INCOME_BASE_MAX = 10_000_000;
+
+export function validateIncomeBase(text: string): { ok: true; amount: number } | { ok: false; error: string } {
+  const n = parseDecimal(text);
+  if (n === null || n <= 0) return { ok: false, error: 'Digite um valor maior que zero.' };
+  if (n > INCOME_BASE_MAX) return { ok: false, error: 'O valor é alto demais para uma renda-base.' };
+  return { ok: true, amount: n };
+}
+
+/* ---------- para olhar, onde cortar ---------- */
+
+/** Why an entry of "Para olhar" is there (the same words as the Início). */
+export const WATCH_WHY: Readonly<Record<string, string>> = { DUPLICATE: 'Possível cobrança em dobro', NEW: 'Lugar novo' };
+
+const WATCH_KINDS: readonly string[] = ['DUPLICATE', 'NEW'];
+const CUT_KINDS: readonly string[] = ['FIXED', 'ANT'];
+
+const inOrder = (list: readonly ReviewSuggestion[], kinds: readonly string[]): ReviewSuggestion[] =>
+  KIND_ORDER.filter((k) => kinds.includes(k)).flatMap((k) => list.filter((s) => s.kind === k));
+
+/**
+ * The review split in the three places of the screen: categories above their normal that have no ceiling (block 1,
+ * "Definir teto"), possible double charges and new places (para olhar) and fixed charges, subscriptions and ant
+ * spending (onde cortar). A category with a ceiling is judged by it, so its "above the normal" is left out.
+ */
+export function spendingSections(suggestions: readonly ReviewSuggestion[] | undefined, withCeiling: ReadonlySet<string>): {
+  noCeiling: ReviewSuggestion[];
+  watch: ReviewSuggestion[];
+  cut: ReviewSuggestion[];
+} {
+  const list = suggestions ?? [];
+  return {
+    noCeiling: list.filter((s) => s.kind === 'INCREASE' && !!s.categoryName && !withCeiling.has(s.categoryName)),
+    watch: inOrder(list, WATCH_KINDS),
+    cut: inOrder(list, CUT_KINDS),
+  };
+}
+
+export function hasCut(input: { cut: readonly unknown[]; decisions: readonly unknown[] }): boolean {
+  return input.cut.length > 0 || input.decisions.length > 0;
+}
+
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+export interface NoCeilingRow {
+  key: string;
+  name: string;
+  categoryName: string;
+  line: string;
+  suggestion: ReviewSuggestion;
+}
+
+/** The categories with no ceiling that are above their normal: the month so far against the average of P26. */
+export function noCeilingRows(suggestions: readonly ReviewSuggestion[], categoryLabel: (name: string) => string, money: CentsFormatter): NoCeilingRow[] {
+  return suggestions.map((s) => ({
+    key: `${s.kind}:${s.key}`,
+    name: categoryLabel(s.categoryName ?? s.label),
+    categoryName: s.categoryName as string,
+    line: `Sem teto. ${money(num(s.detail?.currentCents))} no mês, média de ${money(num(s.detail?.baselineCents))}`,
+    suggestion: s,
+  }));
+}
+
+/* ---------- comparativo ---------- */
+
+/** The last months of GET /dashboard/overview (reais). */
+export interface ComparisonItem {
+  month: string;
+  income: number;
+  expense: number;
+}
+
+export function comparisonView(items: readonly ComparisonItem[] | undefined, money: CentsFormatter): {
+  rows: Array<{ month: string; expense: string; percent: number }>;
+  change: string | null;
+} {
+  const list = (items ?? []).filter((i) => Number.isFinite(i.expense));
+  const max = Math.max(0, ...list.map((i) => i.expense));
+  if (max <= 0) return { rows: [], change: null };
+  const rows = list.map((i) => ({ month: i.month, expense: money(toCents(i.expense)), percent: Math.round((i.expense / max) * 100) }));
+  const last = list[list.length - 1];
+  const before = list[list.length - 2];
+  let change: string | null = null;
+  if (before && before.expense > 0) {
+    const diff = Math.round(((last.expense - before.expense) / before.expense) * 100);
+    change = diff === 0 ? `${last.month}: igual a ${before.month}` : `${last.month}: ${Math.abs(diff)}% ${diff < 0 ? 'a menos' : 'a mais'} que ${before.month}`;
+  }
+  return { rows, change };
+}

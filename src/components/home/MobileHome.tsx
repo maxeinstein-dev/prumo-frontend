@@ -349,7 +349,7 @@ export default function MobileHome() {
       <button key={block} type="button" onClick={() => navigate(watchTarget(summary.data!.watch))} className={`${CARD} block w-full text-left`} data-testid="home-block-watch">
         <span className="flex items-center justify-between gap-2">
           <span className={BLOCK_TITLE}>Para olhar</span>
-          <span className="flex items-center text-xs font-medium text-rc-accentInk">{w.itemsTitle ? 'Revisão' : 'Orçamentos'}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+          <span className="flex items-center text-xs font-medium text-rc-accentInk">Gastos<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
         </span>
         {w.itemsTitle && <span className="mt-1 block font-semibold text-rc-ink">{w.itemsTitle}</span>}
         {w.items.length > 0 && (

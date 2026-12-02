@@ -523,7 +523,7 @@ export function watchView(
   };
 }
 
-/** Where "Para olhar" opens: the review explains its entries; the budgets explain a category over or ahead. */
-export function watchTarget(watch: HomeSummaryData['watch']): string {
-  return watch.items.length > 0 ? '/app/review' : '/app/budgets';
+/** Where "Para olhar" opens: the Gastos screen explains both the entries and the categories (P27 L6). */
+export function watchTarget(_watch: HomeSummaryData['watch']): string {
+  return '/app/spending';
 }
