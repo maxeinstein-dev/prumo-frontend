@@ -19,9 +19,10 @@ export type ScreenId =
   | 'budgets'
   | 'review'
   | 'reports'
-  | 'settings';
+  | 'settings'
+  | 'monthClose';
 
-export type TabId = 'home' | 'cashFlow' | 'creditCards' | 'transactions' | 'house';
+export type TabId = 'home' | 'cashFlow' | 'creditCards' | 'transactions' | 'savings';
 
 export interface ShellTab {
   id: TabId;
@@ -29,33 +30,46 @@ export interface ShellTab {
   label: string;
 }
 
-/** The five tabs, in order. "Casa" points at the people page until the Casa screen exists (lote R7). */
+/**
+ * The five tabs, in order (P27 L4, specs/redesign-enxuto.md section 4). "Economias" opens the goals page until its own
+ * screen exists (P27 L5); "Casa" left the tabs and Pessoas lives in the Mais.
+ */
 export const SHELL_TABS: readonly ShellTab[] = [
   { id: 'home', path: '/app', label: 'Início' },
   { id: 'cashFlow', path: '/app/cash-flow', label: 'Fluxo' },
   { id: 'creditCards', path: '/app/credit-cards', label: 'Cartões' },
   { id: 'transactions', path: '/app/transactions', label: 'Extrato' },
-  { id: 'house', path: '/app/people', label: 'Casa' },
+  { id: 'savings', path: '/app/goals', label: 'Economias' },
 ];
 
 export interface MoreItem {
   /** The screen the item opens. */
   screen: ScreenId;
   path: string;
+  /** The item's own name in the Mais, when it is not the screen's (Gastos opens the review until its own screen). */
+  label?: string;
 }
 
-/** The "Mais" sheet: the routes that are not tabs, in the order of the sheet. */
+/** The "Mais" sheet (P27 L4): at most four items; Gastos opens the review until its own screen exists (P27 L6). */
 export const MORE_ITEMS: readonly MoreItem[] = [
+  { screen: 'review', path: '/app/review', label: 'Gastos' },
+  { screen: 'monthClose', path: '/app/month-close', label: 'Fechamento' },
+  { screen: 'people', path: '/app/people' },
+  { screen: 'settings', path: '/app/settings' },
+];
+
+/**
+ * The screens the redesign has not absorbed yet, in a second, smaller group of the Mais, so none loses its way from the
+ * shell. Each leaves this list in the lote that gives it a home (budgets and reports in Gastos, income in Economias,
+ * accounts, recurring and captures in Ajustes).
+ */
+export const MORE_OTHER_ITEMS: readonly MoreItem[] = [
   { screen: 'accounts', path: '/app/accounts' },
   { screen: 'recurring', path: '/app/recurring' },
   { screen: 'budgets', path: '/app/budgets' },
-  { screen: 'review', path: '/app/review' },
-  { screen: 'goals', path: '/app/goals' },
-  { screen: 'people', path: '/app/people' },
-  { screen: 'income', path: '/app/income' },
   { screen: 'reports', path: '/app/reports' },
+  { screen: 'income', path: '/app/income' },
   { screen: 'captures', path: '/app/captures' },
-  { screen: 'settings', path: '/app/settings' },
 ];
 
 /** Routes and the screen they show. Prefixes are matched longest first, so /app/income/... is the income screen. */
@@ -73,6 +87,7 @@ const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
   { prefix: '/app/goals', screen: 'goals' },
   { prefix: '/app/reports', screen: 'reports' },
   { prefix: '/app/settings', screen: 'settings' },
+  { prefix: '/app/month-close', screen: 'monthClose' },
 ];
 
 function startsWithPath(pathname: string, prefix: string): boolean {
@@ -93,14 +108,19 @@ export function tabForPath(pathname: string): TabId | null {
   if (screen === 'cashFlow') return 'cashFlow';
   if (screen === 'creditCards') return 'creditCards';
   if (screen === 'transactions') return 'transactions';
-  if (screen === 'people') return 'house';
+  if (screen === 'goals') return 'savings';
   return null;
 }
 
-/** The "Mais" item that is open for a route, or null. */
+/** The "Mais" item that is open for a route (either group), or null. */
 export function moreItemForPath(pathname: string): MoreItem | null {
   const screen = screenForPath(pathname);
-  return MORE_ITEMS.find((item) => item.screen === screen) ?? null;
+  return [...MORE_ITEMS, ...MORE_OTHER_ITEMS].find((item) => item.screen === screen) ?? null;
+}
+
+/** The avatar that opens the Mais carries a dot when something waits there (today: an invite to a household). */
+export function avatarHasPending(pending: { invites: number }): boolean {
+  return Number.isFinite(pending.invites) && pending.invites > 0;
 }
 
 /**
