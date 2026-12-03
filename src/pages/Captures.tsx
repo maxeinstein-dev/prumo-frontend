@@ -32,7 +32,7 @@ import {
   type CaptureStatus,
 } from '../utils/captureInbox';
 import { captureText, type CaptureTextKey } from '../utils/captureTexts';
-import { needsInvoiceCheck } from '../utils/captureInvoicePayment';
+import { needsBillCheck } from '../utils/captureBillPayment';
 import { BTN_SECONDARY } from '../components/people/ui';
 import { accountLabels, type LabelAccount } from '../utils/accountLabels';
 
@@ -132,8 +132,8 @@ const Captures = () => {
   const handleConfirm = async (item: CaptureItem) => {
     if (!householdId) return;
     const result = oneTapConfirmBody(item.suggestion, localDayKey(new Date().toISOString()) ?? '');
-    if (!result.ok || needsInvoiceCheck(item)) {
-      // Not enough to post in one tap, or it may be an invoice payment already written: open the form with what there is.
+    if (!result.ok || needsBillCheck(item)) {
+      // Not enough to post in one tap, or it may be the payment of bills: open the form with what there is.
       setEditing(item);
       return;
     }

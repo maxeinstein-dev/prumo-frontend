@@ -7,7 +7,7 @@ import { METHOD_TEXT, canConfirmInOneTap, fallbackCategory, readingOf, warningTe
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
 import { BTN_PRIMARY, BTN_SECONDARY, MUTED_CLS } from '../people/ui';
 import { duplicateNote } from '../../utils/captureTransfer';
-import { needsInvoiceCheck } from '../../utils/captureInvoicePayment';
+import { needsBillCheck } from '../../utils/captureBillPayment';
 import { investmentOf, investmentTitle } from '../../utils/captureInvestment';
 
 /** Long texts start folded: three lines, with a button that opens the rest. */
@@ -45,8 +45,8 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const { suggestion } = item;
   const reading = readingOf(item);
   const hasAnySuggestion = reading.type !== null || reading.accountId !== null || reading.amount !== null || reading.title !== null;
-  // One tap is off for an outflow that may be an invoice payment already written: the form offers to match it
-  const invoiceCheck = needsInvoiceCheck(item);
+  // One tap is off for an outflow that may be the payment of bills: the form offers to link it
+  const invoiceCheck = needsBillCheck(item);
   const complete = canConfirmInOneTap(suggestion) && !invoiceCheck;
   const dismissed = item.status === 'DISMISSED';
   const folded = item.text.length > FOLD_AFTER_CHARS;
@@ -169,7 +169,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
         {invoiceCheck && !dismissed && (
           <p role="note" className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Pode ser o pagamento de uma fatura já lançado: confira antes de confirmar.</span>
+            <span>Pode ser o pagamento de contas do mês (fatura, boletos): confira antes de confirmar.</span>
           </p>
         )}
         {repeat && <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{repeat}</p>}

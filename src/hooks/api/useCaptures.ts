@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConfirmInvestmentBody } from '../../utils/captureInvestment';
 import type { TransferBody } from '../../utils/captureTransfer';
-import type { InvoicePaymentBody, InvoicePaymentOptions } from '../../utils/captureInvoicePayment';
+import type { CapturePaymentBody, CapturePaymentOptions } from '../../utils/captureBillPayment';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
 import type { CaptureItem, CaptureStatus, ConfirmBody } from '../../utils/captureInbox';
@@ -113,38 +113,45 @@ export function useConfirmTransferPair() {
 }
 
 /**
- * GET /captures/:id/invoice-payment-options: whether the capture may be the payment of a card invoice, the payments
- * already written with its value near its day and the invoices around it, with the suggested one. Read-only.
+ * GET /captures/:id/payment-options: whether the capture may be the payment of bills (card invoices, occurrences of
+ * recurrences, rows already paid) and the combination whose values add up to it. Read-only.
  */
-export function useInvoicePaymentOptions(id: string, householdId: string | undefined, enabled: boolean) {
+export function useCapturePaymentOptions(id: string, householdId: string | undefined, enabled: boolean) {
   const { currentUser } = useAuth();
   return useQuery({
-    queryKey: ['captures', 'invoice-payment-options', householdId ?? null, id],
+    queryKey: ['captures', 'payment-options', householdId ?? null, id],
     enabled: !!currentUser && !!householdId && enabled,
     queryFn: async () => {
       const query: Record<string, unknown> = householdId ? { householdId } : {};
-      const response = await apiClient.get<InvoicePaymentOptions>(`/captures/${id}/invoice-payment-options`, query);
-      return bodyOf<InvoicePaymentOptions>(response).data ?? null;
+      const response = await apiClient.get<CapturePaymentOptions>(`/captures/${id}/payment-options`, query);
+      return bodyOf<CapturePaymentOptions>(response).data ?? null;
     },
     staleTime: 30_000,
   });
 }
 
+/** The answer of the payment route: the capture and every row it paid. */
+export interface CapturePaymentResult {
+  created: boolean;
+  capture: { id: string; status: CaptureStatus; transactionId: string };
+  transactionIds: string[];
+}
+
 /**
- * POST /captures/:id/confirm-invoice-payment: the capture becomes the payment of the invoice, or is matched to the
- * payment already written (nothing new). Idempotent on the server, so a double tap cannot create two.
+ * POST /captures/:id/confirm-payment: each chosen bill is paid (or, when the app already paid it, only linked) and the
+ * capture is linked to all of them, never an expense of its own. A retry sees what was already paid.
  */
-export function useConfirmInvoicePaymentCapture() {
+export function useConfirmCapturePayment() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; householdId?: string; body: InvoicePaymentBody }) => {
-      const response = await apiClient.post<ConfirmCaptureResult & { matched?: boolean }>(
-        withHousehold(`/captures/${input.id}/confirm-invoice-payment`, input.householdId),
-        input.body,
-      );
-      return bodyOf<ConfirmCaptureResult & { matched?: boolean }>(response).data;
+    mutationFn: async (input: { id: string; householdId?: string; body: CapturePaymentBody }) => {
+      const response = await apiClient.post<CapturePaymentResult>(withHousehold(`/captures/${input.id}/confirm-payment`, input.householdId), input.body);
+      return bodyOf<CapturePaymentResult>(response).data;
     },
-    onSettled: () => invalidateCaptureChange(queryClient),
+    onSettled: () => {
+      invalidateCaptureChange(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] });
+    },
   });
 }
 
