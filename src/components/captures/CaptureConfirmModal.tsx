@@ -27,7 +27,7 @@ import { DialogShell, INPUT_CLS, LABEL_CLS, BTN_PRIMARY, BTN_SECONDARY, ERROR_CL
 import { QuickSplitPills } from '../people/QuickSplitPills';
 import { usePeople, type Person } from '../../hooks/api/usePeople';
 import { shareFailureMessage } from '../../utils/people';
-import { quickSplitBody, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
+import { confirmExtras, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
 import { installmentHint, installmentOptions, installmentsAllowed, withInstallments } from '../../utils/captureInstallments';
 import { initialSelection, paymentBody, type PaymentAmounts, type PaymentMissing } from '../../utils/captureBillPayment';
 import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
@@ -97,6 +97,8 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const [split, setSplit] = useState<QuickSplit>('mine');
   const [chosen, setChosen] = useState<Person | null>(null);
   const splitPerson = chosen ?? quickSplitPerson(people, readLastSplitPerson());
+  // "É um acerto com <pessoa>": the money changed hands with the person (paid to them, or received from them)
+  const [isSettlement, setIsSettlement] = useState(false);
   // P22: "Parcelada em" (a card notification never says it). The amount stays the total of the purchase.
   const [installments, setInstallments] = useState('1');
   const partCurrency = useCurrencyMask('');
@@ -168,10 +170,10 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
       return;
     }
     setProblem(null);
-    const shares = quickSplitBody(split, splitPerson, result.body.type);
+    const extras = confirmExtras({ settlement: isSettlement, split, person: splitPerson, type: result.body.type, installments: installmentCount });
     try {
-      await confirm.mutateAsync({ id: item.id, householdId, body: shares ? { ...parts.body, shares } : parts.body });
-      if (shares && splitPerson) writeLastSplitPerson(splitPerson.id);
+      await confirm.mutateAsync({ id: item.id, householdId, body: { ...parts.body, ...extras } });
+      if ((extras.shares || extras.settlement) && splitPerson) writeLastSplitPerson(splitPerson.id);
       success(tx('captureConfirmedToast'));
       onDone();
     } catch (error) {
@@ -361,7 +363,40 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           />
         </div>
 
-        {draft.type === 'EXPENSE' && !asBills && (
+        {!asBills && installmentCount === 1 && (draft.type === 'EXPENSE' || draft.type === 'INCOME') && people.length > 0 && (
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm font-light text-gray-900 dark:text-white">
+              <input
+                type="checkbox"
+                checked={isSettlement}
+                disabled={saving}
+                onChange={(e) => setIsSettlement(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 dark:border-gray-600"
+                data-testid="capture-settlement"
+              />
+              {draft.type === 'INCOME' ? 'É um acerto: a pessoa me pagou' : 'É um acerto: paguei à pessoa'}
+            </label>
+            {isSettlement && (
+              <div>
+                <label htmlFor="capture-settlement-person" className={LABEL_CLS}>Acerto com</label>
+                <select
+                  id="capture-settlement-person"
+                  value={splitPerson?.id ?? ''}
+                  disabled={saving}
+                  onChange={(e) => setChosen(people.find((p) => p.id === e.target.value) ?? null)}
+                  className={`${INPUT_CLS} ${TOUCH}`}
+                >
+                  {!splitPerson && <option value="">Selecione a pessoa</option>}
+                  {people.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        )}
+
+        {draft.type === 'EXPENSE' && !asBills && !isSettlement && (
           <QuickSplitPills
             value={split}
             onChange={setSplit}

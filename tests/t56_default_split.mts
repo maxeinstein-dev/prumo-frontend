@@ -113,3 +113,17 @@ check('DS-k the last person is remembered, and a broken storage never breaks the
   assert.equal(D.readLastSplitPerson(broken), null);
   assert.doesNotThrow(() => D.writeLastSplitPerson(ANA.id, broken));
 });
+
+check('confirmExtras: "É um acerto com" sends the settlement and no split, for an expense or an income', () => {
+  const ana = { id: 'p-ana' };
+  assert.deepEqual(D.confirmExtras({ settlement: true, split: 'half', person: ana, type: 'EXPENSE', installments: 1 }), { settlement: { personId: 'p-ana' } });
+  assert.deepEqual(D.confirmExtras({ settlement: true, split: 'mine', person: ana, type: 'INCOME', installments: 1 }), { settlement: { personId: 'p-ana' } });
+});
+
+check('confirmExtras: without the settlement, the quick split as before; a purchase in installments is never a settlement', () => {
+  const ana = { id: 'p-ana' };
+  assert.deepEqual(D.confirmExtras({ settlement: false, split: 'half', person: ana, type: 'EXPENSE', installments: 1 }), { shares: { strategy: 'equal', entries: [{ personId: 'p-ana' }] } });
+  assert.deepEqual(D.confirmExtras({ settlement: false, split: 'mine', person: ana, type: 'EXPENSE', installments: 1 }), {});
+  assert.deepEqual(D.confirmExtras({ settlement: true, split: 'mine', person: ana, type: 'EXPENSE', installments: 3 }), {});
+  assert.deepEqual(D.confirmExtras({ settlement: true, split: 'mine', person: null, type: 'EXPENSE', installments: 1 }), {});
+});

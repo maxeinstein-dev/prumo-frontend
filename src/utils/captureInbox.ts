@@ -80,6 +80,8 @@ export interface ConfirmBody {
   installmentAmount?: number;
   /** P19: "Metade com" / "É de", written by the server with the transaction (only for an expense). */
   shares?: import('./defaultSplit').QuickSplitBody;
+  /** "É um acerto com <pessoa>": the server links a settlement with the person to the transaction. */
+  settlement?: { personId: string };
 }
 
 export type ConfirmBodyResult = { ok: true; body: ConfirmBody } | { ok: false; missing: CaptureDraftField[] };
