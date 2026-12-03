@@ -35,7 +35,7 @@ import { discountFields, draftFromRecurrence as discountDraftFrom, emptyDraft as
 import { earlyDiscountText } from '../utils/earlyDiscountTexts';
 import { ForecastStrategyField } from '../components/transactions/ForecastStrategyField';
 import { useConfirmReceipt } from '../hooks/useConfirmReceipt';
-import { offsetToSend, recurrenceChip } from '../utils/referenceMonth';
+import { benefitOffsetWarning, offsetToSend, recurrenceChip } from '../utils/referenceMonth';
 import { FOLLOW_LAST_BADGE, FOLLOW_LAST_HELP, FOLLOW_LAST_LABEL } from '../utils/recurringFollow';
 import {
   STRATEGY_LABEL, amountLabelFor, draftFromRecurrence, emptyForecastDraft, forecastDetailOf, forecastPayload, nextForecastText, nextReferenceMonth,
@@ -429,6 +429,11 @@ const RecurringTransactions = () => {
                           {t.pause}
                         </span>
                       )}
+                      {benefitOffsetWarning(recurring.competenceOffsetMonths, recurring.linkedBenefit) && (
+                        <span data-testid="benefit-offset-chip" title={benefitOffsetWarning(recurring.competenceOffsetMonths, recurring.linkedBenefit) ?? undefined} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400">
+                          mês de referência diferente do benefício
+                        </span>
+                      )}
                       {recurrenceChip(recurring.competenceOffsetMonths) && (
                         <span data-testid="recurrence-chip" className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400">
                           {recurrenceChip(recurring.competenceOffsetMonths)}
@@ -814,7 +819,7 @@ const RecurringTransactions = () => {
                 <EarlyDiscountField draft={discountDraft} onChange={setDiscountDraft} amount={Number(watch('amount')) || 0} showErrors={submitCount > 0} />
               )}
 
-              <ReferenceOffsetField value={competenceOffset} onChange={setCompetenceOffset} />
+              <ReferenceOffsetField value={competenceOffset} onChange={setCompetenceOffset} warning={benefitOffsetWarning(competenceOffset, editingRecurring?.linkedBenefit)} />
 
               <RecurringAliasesField value={aliases} onChange={setAliases} />
 

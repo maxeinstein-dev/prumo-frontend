@@ -92,6 +92,8 @@ export interface RecurringTransaction {
   lastOccurrenceDate?: string | null;
   /** Months between an occurrence's date and the month it refers to (1 = the following month); null/absent = same month. */
   competenceOffsetMonths?: number | null;
+  /** The employment benefit feeding this recurrence (absent on an older server). */
+  linkedBenefit?: { name: string; referenceMonthOffset: number } | null;
   /** Early-payment discount: limit day of the month (1-31), kind and value (reais or %); the three together or none. */
   earlyDiscountDay?: number | null;
   earlyDiscountType?: 'FIXED' | 'PERCENT' | null;

@@ -64,10 +64,12 @@ interface ReferenceOffsetFieldProps {
   value: number | null;
   onChange: (offset: number | null) => void;
   disabled?: boolean;
+  /** Shown under the field when the month disagrees with the benefit feeding the recurrence (benefitOffsetWarning). */
+  warning?: string | null;
 }
 
 /** "Referente a: mesmo mês / mês seguinte / em 2 meses" of a recurrence. */
-export const ReferenceOffsetField = ({ value, onChange, disabled = false }: ReferenceOffsetFieldProps) => {
+export const ReferenceOffsetField = ({ value, onChange, disabled = false, warning = null }: ReferenceOffsetFieldProps) => {
   const { t } = useI18n();
   const label = (n: number): string => {
     if (n === 0) return t.referenceSameMonth || offsetLabel(0);
@@ -92,6 +94,11 @@ export const ReferenceOffsetField = ({ value, onChange, disabled = false }: Refe
       <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">
         {t.referenceMonthHelp || 'O saldo muda na data da transação; os totais do mês usam o mês de referência.'}
       </p>
+      {warning && (
+        <p role="alert" data-testid="reference-offset-warning" className="mt-1 text-xs font-light text-amber-700 dark:text-amber-400">
+          {warning}
+        </p>
+      )}
     </div>
   );
 };
