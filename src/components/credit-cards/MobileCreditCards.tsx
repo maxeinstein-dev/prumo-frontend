@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
+import { isLoadFailure } from '../../utils/loadFailure';
 import { MoreVertical, X } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import type { Account, Transaction } from '../../types';
@@ -564,7 +565,7 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
       <div className="mt-4">
         {query.isPending ? (
           <p role="status" className="text-sm text-rc-ink2">Carregando as próximas faturas…</p>
-        ) : query.isError || !query.data ? (
+        ) : isLoadFailure(query) || !query.data ? (
           <div className="space-y-3">
             <p role="alert" className="text-sm text-rc-red">Não foi possível carregar as próximas faturas.</p>
             <button type="button" onClick={() => query.refetch()} className={BTN_GHOST}>

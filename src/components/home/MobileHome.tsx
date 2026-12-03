@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { isLoadFailure } from '../../utils/loadFailure';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronRight, Circle, Clock, Inbox, Loader2, X } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -177,8 +178,8 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   // reaches its end; a past month, or one past 90 days, shows only what was posted.
   const plan = forecastPlan(localDayKey(), monthKey);
   const monthFlow = useCashFlow({ householdId: plan.kind === 'flow' ? householdId ?? undefined : undefined, days: plan.kind === 'flow' ? plan.days : 30 });
-  const flowFailed = plan.kind === 'flow' && monthFlow.isError;
-  const flowLoading = plan.kind === 'flow' && !monthFlow.isError && (!householdId || monthFlow.isPending);
+  const flowFailed = plan.kind === 'flow' && isLoadFailure(monthFlow);
+  const flowLoading = plan.kind === 'flow' && !isLoadFailure(monthFlow) && (!householdId || monthFlow.isPending);
   const projected =
     overview.data && !flowLoading
       ? projectedLeftover({
@@ -198,7 +199,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
       ? leftoverNote(projected.reach, monthName, projected.addedIncomeCents, projected.addedExpenseCents, money)
       : null;
 
-  const paidCount = today && !paidQuery.isPending && !paidQuery.isError ? paidIds(paidQuery.data?.data ?? [], monthStart(today), monthEnd(today), markedIds, recurrenceById).size : null;
+  const paidCount = today && !paidQuery.isPending && !isLoadFailure(paidQuery) ? paidIds(paidQuery.data?.data ?? [], monthStart(today), monthEnd(today), markedIds, recurrenceById).size : null;
   const watch = summary.data ? watchView(summary.data, categoryLabel, money) : null;
   const blocks = homeBlocks({ hasWatch: !!watch && (watch.items.length > 0 || watch.categories.length > 0) });
 
@@ -208,9 +209,9 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
         <section key={block} className={CARD} aria-labelledby="home-balance-title" data-testid="home-block-leftover">
           <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{leftoverTitle(reach)}</h2>
           <p className="sr-only">{monthLabelPt(monthKey)}</p>
-          {(overview.isPending && !overview.isError) || flowLoading ? (
+          {(overview.isPending && !isLoadFailure(overview)) || flowLoading ? (
             <p role="status" className={`${MUTED} mt-2`}>Carregando…</p>
-          ) : overview.isError || !leftover ? (
+          ) : isLoadFailure(overview) || !leftover ? (
             <div role="alert" className="mt-2 space-y-2">
               <p className="text-sm text-rc-red">Não foi possível carregar o mês.</p>
               <button type="button" onClick={() => void overview.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
@@ -269,7 +270,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
             <span className={BLOCK_TITLE}>Paguei todas as contas?</span>
             <span className="flex items-center text-xs font-medium text-rc-accentInk">Ver todas<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
           </span>
-          {cashFlow.isError ? (
+          {isLoadFailure(cashFlow) ? (
             <span className="mt-2 block text-sm text-rc-red">{tx('billsLoadError')}</span>
           ) : !headline || cashFlow.isPending ? (
             <span role="status" className={`${MUTED} mt-2 block`}>{tx('billsLoading')}</span>
@@ -304,7 +305,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
 
     if (block === 'savings') {
       const view = summary.data ? savingsView(summary.data.savings, money) : null;
-      if (summary.isError) {
+      if (isLoadFailure(summary)) {
         // Its own section, so the retry is not a button inside the block's button
         return (
           <section key={block} className={CARD} aria-labelledby="home-savings-title" data-testid="home-block-savings">
@@ -412,7 +413,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
       <HomeSheet open={billsOpen} onClose={() => setBillsOpen(false)} title="Contas do mês" testId="home-bills-sheet">
         <BillsCard
           loading={!householdId || cashFlow.isPending}
-          failed={cashFlow.isError || (!cashFlow.isPending && !data)}
+          failed={isLoadFailure(cashFlow) || (!cashFlow.isPending && !data)}
           onRetry={() => void cashFlow.refetch()}
           bills={bills}
           today={today}

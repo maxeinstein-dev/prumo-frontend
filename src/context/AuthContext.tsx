@@ -14,7 +14,8 @@ import { AuthContextType } from '../types';
 import { analyticsHelpers } from '../utils/analytics';
 import { useSyncAuth } from '../hooks/api/useAuth';
 import { isNetworkError } from '../utils/api';
-import { queryClient } from '../lib/queryClient';
+import { queryClient, staleTracker } from '../lib/queryClient';
+import { clearSnapshot } from '../utils/offlineCache';
 import { clearUserFromLocalStorage } from '../hooks/api/useUsers';
 import { clearHouseholdFromLocalStorage } from '../utils/householdStorage';
 import { fetchAuthConfig, getCachedAuthMode, getRegistrationEnabled, type AuthMode } from '../config/authMode';
@@ -186,6 +187,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       queryClient.clear();
       queryClient.removeQueries();
       queryClient.resetQueries();
+      // The saved copy of the cache goes too (the next account never sees it), and writes are no longer held.
+      clearSnapshot(localStorage);
+      staleTracker.reset();
     } catch (error) {
       // Error clearing React Query cache
     }
