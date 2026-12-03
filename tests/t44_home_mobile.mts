@@ -324,7 +324,7 @@ check('projectedLeftover: a pending entry of an earlier month, still unpaid, lea
     monthKey: '2026-11',
     events: [
       PE({ source: 'pending', date: TODAY, overdue: true, originalDate: '2026-10-28', amount: -75 }),
-      PE({ source: 'pending', date: TODAY, overdue: true, originalDate: '2026-11-02', amount: -40 }), // this month: already in the summary
+      PE({ source: 'pending', date: TODAY, overdue: true, originalDate: '2026-11-02', amount: -43 }), // this month: already in the summary
     ],
   });
   assert.equal(r.addedExpenseCents, 7500);
