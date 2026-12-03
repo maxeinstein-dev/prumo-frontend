@@ -95,13 +95,30 @@ export interface ProjectedLeftover {
   addedExpenseCents: number;
 }
 
-/** Sources the month summary does not hold yet: occurrences not generated, payroll, and card invoices (cards are left out of the summary). */
+/**
+ * Sources the cash summary of the month does not hold yet: occurrences not generated, payroll, and card invoices due in
+ * the month (the invoice is what leaves the account; the card purchase itself does not).
+ */
 const FORECAST_SOURCES: ReadonlySet<string> = new Set(['recurrence', 'payroll', 'invoice']);
 
+/** Income and expense of the month to forecast from: the cash summary, or the month summary on an older backend. */
+export function leftoverBase(overview: {
+  summary?: { totalIncome?: unknown; totalExpense?: unknown } | null;
+  cashSummary?: { totalIncome?: unknown; totalExpense?: unknown } | null;
+}): { income: unknown; expense: unknown } {
+  const base = overview.cashSummary ?? overview.summary;
+  return { income: base?.totalIncome, expense: base?.totalExpense };
+}
+
+/** A pending entry of an earlier month, still unpaid: the cash flow brings it to today, so it leaves the account now. */
+const lateFromEarlierMonth = (e: CashFlowEvent, monthKey: string): boolean =>
+  e.source === 'pending' && e.overdue && isDayKey(e.originalDate ?? '') && (e.originalDate as string).slice(0, 7) < monthKey;
+
 /**
- * The month's leftover forecast: what is posted (the month summary: income and expense) plus the events the cash flow
- * projects inside that month and the summary does not hold: recurrence occurrences not generated yet, payroll and
- * invoices (a pending entry is already in the summary). Income adds, expense subtracts, by the event's own amount.
+ * The month's leftover forecast, by cash: what came into and left the cash accounts in the month (the cash summary,
+ * where the invoice paid counts and a card purchase does not) plus the events the cash flow projects inside that month
+ * and the summary does not hold: recurrence occurrences not generated yet, payroll, invoices, and pending entries of an
+ * earlier month still unpaid (a pending entry of this month is already in the summary). Income adds, expense subtracts.
  */
 export function projectedLeftover(input: { income: unknown; expense: unknown; events: readonly CashFlowEvent[]; today: string; monthKey: string }): ProjectedLeftover {
   const incomeCents = safeCents(input.income);
@@ -113,7 +130,7 @@ export function projectedLeftover(input: { income: unknown; expense: unknown; ev
   let addedIncomeCents = 0;
   let addedExpenseCents = 0;
   for (const e of input.events) {
-    if (!FORECAST_SOURCES.has(e.source) || !isDayKey(e.date) || e.date.slice(0, 7) !== input.monthKey) continue;
+    if (!(FORECAST_SOURCES.has(e.source) || lateFromEarlierMonth(e, input.monthKey)) || !isDayKey(e.date) || e.date.slice(0, 7) !== input.monthKey) continue;
     const cents = toCents(e.amount);
     if (cents > 0) addedIncomeCents += cents;
     else addedExpenseCents += -cents;
