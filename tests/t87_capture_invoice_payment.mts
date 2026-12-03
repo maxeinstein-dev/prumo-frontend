@@ -94,3 +94,10 @@ check('invoicePaymentBody: says what is missing', () => {
   // paying from a credit card is refused by the server: the screen does not offer it either
   assert.deepEqual(S.invoicePaymentBody(options(), { cardAccountId: CARD_A, month: '2026-12' }, { ...ctx, sourceAccountId: CARD_A }), { ok: false, missing: ['account'] });
 });
+
+check('needsInvoiceCheck: a capture the server marked may be an invoice payment already written: one tap opens the form', () => {
+  assert.equal(S.needsInvoiceCheck({ mayBeInvoicePayment: true }), true);
+  assert.equal(S.needsInvoiceCheck({ mayBeInvoicePayment: false }), false);
+  assert.equal(S.needsInvoiceCheck({}), false);
+  assert.equal(S.needsInvoiceCheck({ mayBeInvoicePayment: 'yes' }), false);
+});

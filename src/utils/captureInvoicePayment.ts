@@ -81,7 +81,7 @@ export function invoiceMonths(options: InvoicePaymentOptions, cardAccountId: str
   }
   for (const e of options.existing) {
     if (e.cardAccountId !== cardAccountId) continue;
-    months.set(e.month, { month: e.month, label: `${monthLabel(e.month)} · pagamento de ${money.format(e.amount)} já lançado`, transactionId: e.transactionId });
+    months.set(e.month, { month: e.month, label: `${monthLabel(e.month)} · já lançado, ${money.format(e.amount)}`, transactionId: e.transactionId });
   }
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
@@ -141,4 +141,12 @@ export function invoicePaymentBody(
       ...(description ? { description } : {}),
     },
   };
+}
+
+/**
+ * GET /captures marks an outflow with the value of an invoice payment already written near its day: confirming it in one
+ * tap would add that payment a second time as an expense, so the one-tap "Confirmar" opens the form instead.
+ */
+export function needsInvoiceCheck(item: { mayBeInvoicePayment?: unknown }): boolean {
+  return item.mayBeInvoicePayment === true;
 }

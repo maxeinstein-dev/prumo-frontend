@@ -10,6 +10,7 @@ import { useAvailableAccounts } from '../../hooks/api/useAccounts';
 import { useCaptures, useCapturesCount, useConfirmCapture, useConfirmTransferPair, useDismissCapture } from '../../hooks/api/useCaptures';
 import { appLabel, formatCaptureDateTime, localDayKey, type CaptureItem } from '../../utils/captureInbox';
 import { oneTapConfirmBody, readingOf, warningText } from '../../utils/captureReading';
+import { needsInvoiceCheck } from '../../utils/captureInvoicePayment';
 import { captureText } from '../../utils/captureTexts';
 import { captureAmountSign, captureLineMeta, captureVisibleCount } from '../../utils/extratoMobile';
 import { formatCurrency } from '../../utils/format';
@@ -130,7 +131,8 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
       return;
     }
     const result = oneTapConfirmBody(item.suggestion, localDayKey(new Date().toISOString()) ?? '');
-    if (!result.ok) {
+    // An outflow that may be an invoice payment already written opens the form (one tap would count it twice)
+    if (!result.ok || needsInvoiceCheck(item)) {
       setEditing(item);
       return;
     }
@@ -204,7 +206,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           // Reais as the server sent them; the screen only formats.
           const amount = investment ? investment.amount : reading.amount;
           const warning = warningText(reading.warning);
-          const oneTap = oneTapConfirmBody(item.suggestion, '0000-01-01').ok;
+          const oneTap = oneTapConfirmBody(item.suggestion, '0000-01-01').ok && !needsInvoiceCheck(item);
           const sign = captureAmountSign(item.suggestion.type);
           const typeLabel = investment
             ? 'Investimento'
@@ -231,6 +233,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
                 {captureLineMeta(typeLabel, accountName, formatCaptureDateTime(item.postedAt))}
               </p>
               {warning && !transferPairOf(item) && <p className="mt-1 text-[12.5px] font-medium text-rc-amber">{warning}</p>}
+              {needsInvoiceCheck(item) && <p className="mt-1 text-[12.5px] font-medium text-rc-amber">Pode ser o pagamento de uma fatura já lançado: confira antes de confirmar.</p>}
               {transferPairOf(item) ? (
                 <div className="mt-2">
                   <CaptureTransferBlock

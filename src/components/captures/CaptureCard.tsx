@@ -7,6 +7,7 @@ import { METHOD_TEXT, canConfirmInOneTap, fallbackCategory, readingOf, warningTe
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
 import { BTN_PRIMARY, BTN_SECONDARY, MUTED_CLS } from '../people/ui';
 import { duplicateNote } from '../../utils/captureTransfer';
+import { needsInvoiceCheck } from '../../utils/captureInvoicePayment';
 import { investmentOf, investmentTitle } from '../../utils/captureInvestment';
 
 /** Long texts start folded: three lines, with a button that opens the rest. */
@@ -44,7 +45,9 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const { suggestion } = item;
   const reading = readingOf(item);
   const hasAnySuggestion = reading.type !== null || reading.accountId !== null || reading.amount !== null || reading.title !== null;
-  const complete = canConfirmInOneTap(suggestion);
+  // One tap is off for an outflow that may be an invoice payment already written: the form offers to match it
+  const invoiceCheck = needsInvoiceCheck(item);
+  const complete = canConfirmInOneTap(suggestion) && !invoiceCheck;
   const dismissed = item.status === 'DISMISSED';
   const folded = item.text.length > FOLD_AFTER_CHARS;
   // The amount is the server's, in reais; the screen only formats it.
@@ -163,8 +166,14 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
             <span>{warning}. Confira antes de confirmar.</span>
           </p>
         )}
+        {invoiceCheck && !dismissed && (
+          <p role="note" className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Pode ser o pagamento de uma fatura já lançado: confira antes de confirmar.</span>
+          </p>
+        )}
         {repeat && <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{repeat}</p>}
-        {!dismissed && !transfer && !investment && hasAnySuggestion && !complete && (
+        {!dismissed && !transfer && !investment && hasAnySuggestion && !complete && !invoiceCheck && (
           <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{tx('captureIncompleteSuggestion')}</p>
         )}
       </div>
