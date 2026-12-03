@@ -144,3 +144,22 @@ export function occurrenceCompetence(date: Date | string, offset: number | null 
   const own = monthKeyOf(date);
   return sent === null || !own ? null : addMonthsKey(own, sent);
 }
+
+/** The benefit of an employment that feeds a recurrence (GET /recurring-transactions `linkedBenefit`). */
+export interface LinkedBenefit {
+  name: string;
+  /** Same meaning as the recurrence offset: 1 = each payment is for the next month. */
+  referenceMonthOffset: number;
+}
+
+/**
+ * The warning under "Referente a" when the recurrence and the benefit feeding it disagree on the month: the payroll
+ * already pays the voucher for the next month, so occurrences stamped with the payment month count in the wrong one.
+ * Null when they agree, when there is no benefit, or on an older server (no field).
+ */
+export function benefitOffsetWarning(offset: number | null | undefined, benefit: LinkedBenefit | null | undefined): string | null {
+  if (!benefit) return null;
+  const want = benefit.referenceMonthOffset || 0;
+  if ((offset || 0) === want) return null;
+  return `Esta recorrência recebe o valor de "${benefit.name}", do emprego, que é referente ao ${offsetLabel(want).toLowerCase()}. Escolha "${offsetLabel(want)}" para cada pagamento contar no mês certo.`;
+}

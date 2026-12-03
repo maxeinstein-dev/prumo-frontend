@@ -174,3 +174,15 @@ check('confirming in another month than expected pins the expected month when th
   assert.equal(C.keptReferenceMonth({ date: '2026-10-01', competenceMonth: null }, '2026-10-31'), null);
 });
 
+
+check('a recurrence fed by a benefit warns when its reference month differs from the benefit', () => {
+  const vale = { name: 'Vale alimentação', referenceMonthOffset: 1 };
+  const text = R.benefitOffsetWarning(null, vale);
+  assert.ok(typeof text === 'string' && text.includes('Vale alimentação') && text.includes('mês seguinte'), String(text));
+  assert.equal(R.benefitOffsetWarning(1, vale), null, 'same offset: no warning');
+  assert.equal(R.benefitOffsetWarning(0, { name: 'Vale', referenceMonthOffset: 0 }), null, '0 and null are the same month');
+  assert.equal(R.benefitOffsetWarning(null, { name: 'Vale', referenceMonthOffset: 0 }), null);
+  assert.ok(R.benefitOffsetWarning(1, { name: 'Vale', referenceMonthOffset: 0 })?.includes('mesmo mês'));
+  assert.equal(R.benefitOffsetWarning(null, null), null, 'no benefit: no warning');
+  assert.equal(R.benefitOffsetWarning(null, undefined), null, 'older server: no warning');
+});
