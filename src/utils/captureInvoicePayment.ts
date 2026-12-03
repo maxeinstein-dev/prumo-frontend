@@ -86,10 +86,13 @@ export function invoiceMonths(options: InvoicePaymentOptions, cardAccountId: str
   return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
-/** Where the choice starts: on, at the suggested card and month, only when the server suggested one. */
+/**
+ * Where the choice starts: always off (decided on 03/12/2026: a Pix of the same value by chance must not become a payment
+ * unnoticed), with the suggested card and month already picked, so one tap on the option uses the suggestion.
+ */
 export function initialChoice(options: InvoicePaymentOptions | undefined): InvoiceChoice & { on: boolean } {
   const s = options?.eligible ? options.suggestion : null;
-  return s ? { on: true, cardAccountId: s.cardAccountId, month: s.month } : { on: false, cardAccountId: '', month: '' };
+  return { on: false, cardAccountId: s?.cardAccountId ?? '', month: s?.month ?? '' };
 }
 
 /** The line that explains the suggestion, or null when there is none. */
@@ -98,8 +101,8 @@ export function suggestionText(options: InvoicePaymentOptions | undefined): stri
   if (!s) return null;
   const card = invoiceCards(options!).find((c) => c.id === s.cardAccountId)?.name ?? 'cartão';
   return s.kind === 'existing'
-    ? `Parece o pagamento da fatura ${card} (${monthLabel(s.month)}), já lançado: a captura fica ligada a ele e nada é lançado de novo.`
-    : `Parece o pagamento da fatura ${card} (${monthLabel(s.month)}): o valor é o que falta pagar.`;
+    ? `Parece o pagamento da fatura ${card} (${monthLabel(s.month)}), já lançado. Se for, marque acima: a captura fica ligada a ele e nada é lançado de novo.`
+    : `Parece o pagamento da fatura ${card} (${monthLabel(s.month)}): o valor é o que falta pagar. Se for, marque acima.`;
 }
 
 /**

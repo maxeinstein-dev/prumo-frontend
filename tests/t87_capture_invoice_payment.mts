@@ -55,11 +55,11 @@ check('invoiceMonths: the months of a card, a written payment marked as such', (
   assert.match(open[1].label, /falta R\$\s?543,21/);
 });
 
-check('initialChoice: the suggestion picks card and month; it starts on only when there is one', () => {
-  assert.deepEqual(S.initialChoice(options()), { on: true, cardAccountId: CARD_A, month: '2026-12' });
+check('initialChoice: the suggestion picks card and month but never turns the option on (one tap does, decided 03/12/2026)', () => {
+  assert.deepEqual(S.initialChoice(options()), { on: false, cardAccountId: CARD_A, month: '2026-12' });
   assert.deepEqual(
     S.initialChoice(options({ existing: [written], suggestion: { kind: 'existing', transactionId: 'pay-1', cardAccountId: CARD_B, month: '2026-12' } })),
-    { on: true, cardAccountId: CARD_B, month: '2026-12' },
+    { on: false, cardAccountId: CARD_B, month: '2026-12' },
   );
   assert.deepEqual(S.initialChoice(options({ suggestion: null })), { on: false, cardAccountId: '', month: '' });
   assert.deepEqual(S.initialChoice(options({ eligible: false, suggestion: null })), { on: false, cardAccountId: '', month: '' });

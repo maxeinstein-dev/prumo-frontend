@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useCurrencyMask } from '../../hooks/useCurrencyMask';
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
-import { useConfirmCapture } from '../../hooks/api/useCaptures';
+import { useConfirmCapture, useConfirmInvoicePaymentCapture, useInvoicePaymentOptions } from '../../hooks/api/useCaptures';
 import { TransactionType, getCategoriesByType, CategoryType } from '../../lib/enums';
 import { formatDateForAPI } from '../../utils/format';
 import {
@@ -29,9 +29,19 @@ import { usePeople, type Person } from '../../hooks/api/usePeople';
 import { shareFailureMessage } from '../../utils/people';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
 import { installmentHint, installmentOptions, installmentsAllowed, withInstallments } from '../../utils/captureInstallments';
+import { initialChoice, invoicePaymentBody, type InvoiceChoice, type InvoicePaymentMissing } from '../../utils/captureInvoicePayment';
+import CaptureInvoicePaymentBlock from './CaptureInvoicePaymentBlock';
 
 /** The touch target the phone needs (WCAG 2.5.5 and the Android guideline). */
 const TOUCH = 'min-h-[44px]';
+
+const INVOICE_MISSING_TEXT: Record<InvoicePaymentMissing, string> = {
+  card: 'o cartão',
+  month: 'a fatura',
+  account: 'a conta de onde saiu o pagamento (não um cartão)',
+  amount: 'o valor',
+  date: 'a data',
+};
 
 const MISSING_TEXT: Record<CaptureDraftField, CaptureTextKey> = {
   type: 'captureFormType',
@@ -58,6 +68,19 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const tx = (key: CaptureTextKey) => captureText(t, key);
   const { error: showError, success } = useToastContext();
   const confirm = useConfirmCapture();
+  const confirmInvoice = useConfirmInvoicePaymentCapture();
+  // "É o pagamento de uma fatura": the server says whether the capture may be one and suggests the invoice
+  const { data: invoiceOptions } = useInvoicePaymentOptions(item.id, householdId, item.status === 'PENDING');
+  const [invoiceOn, setInvoiceOn] = useState(false);
+  const [invoiceChoice, setInvoiceChoice] = useState<InvoiceChoice>({ cardAccountId: '', month: '' });
+  const [invoiceTouched, setInvoiceTouched] = useState(false);
+  useEffect(() => {
+    if (invoiceTouched || !invoiceOptions) return;
+    const start = initialChoice(invoiceOptions);
+    setInvoiceOn(start.on);
+    setInvoiceChoice({ cardAccountId: start.cardAccountId, month: start.month });
+  }, [invoiceOptions, invoiceTouched]);
+  const asInvoice = !!invoiceOptions?.eligible && invoiceOn;
   const { data: availableAccounts } = useAvailableAccounts(householdId, false);
   const accountOptions = captureAccountOptions(availableAccounts?.accounts ?? []);
 
@@ -66,7 +89,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   );
   const currency = useCurrencyMask(item.suggestion.amount ?? '');
   const [problem, setProblem] = useState<string | null>(null);
-  const saving = confirm.isPending;
+  const saving = confirm.isPending || confirmInvoice.isPending;
   // P19: one-tap split with the last person used
   const { data: people = [] } = usePeople(householdId);
   const [split, setSplit] = useState<QuickSplit>('mine');
@@ -99,9 +122,40 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const partValue = partCurrency.numericValue > 0 ? partCurrency.numericValue : null;
   const hint = installmentHint(amountValue, installmentCount, partValue);
 
+  const submitInvoicePayment = async () => {
+    const result = invoicePaymentBody(invoiceOptions!, invoiceChoice, {
+      sourceAccountId: draft.accountId,
+      amount: amountValue,
+      date: draft.date,
+      description: draft.description.slice(0, DESCRIPTION_MAX),
+    });
+    if (!result.ok) {
+      setProblem(`${tx('captureFormMissing')}: ${result.missing.map((m) => INVOICE_MISSING_TEXT[m]).join(', ')}.`);
+      return;
+    }
+    setProblem(null);
+    try {
+      const done = await confirmInvoice.mutateAsync({ id: item.id, householdId, body: result.body });
+      success(done?.matched ? 'Captura ligada ao pagamento da fatura já lançado.' : 'Pagamento da fatura lançado.');
+      onDone();
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      if (status === 409) {
+        showError(tx('captureChangedElsewhere'));
+        onDone();
+        return;
+      }
+      setProblem(tx('captureActionFailed'));
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
+    if (asInvoice) {
+      await submitInvoicePayment();
+      return;
+    }
     const result = buildConfirmBody({ ...draft, amount: amountValue, description: draft.description.slice(0, DESCRIPTION_MAX) });
     if (!result.ok) {
       const labels = result.missing.map((field) => tx(MISSING_TEXT[field]));
@@ -180,13 +234,31 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           </p>
         )}
 
-        <div>
+        {invoiceOptions?.eligible && (
+          <CaptureInvoicePaymentBlock
+            options={invoiceOptions}
+            on={invoiceOn}
+            choice={invoiceChoice}
+            disabled={saving}
+            onToggle={(on) => {
+              setInvoiceTouched(true);
+              setInvoiceOn(on);
+              setProblem(null);
+            }}
+            onChoice={(choice) => {
+              setInvoiceTouched(true);
+              setInvoiceChoice(choice);
+            }}
+          />
+        )}
+
+        {!asInvoice && <div>
           <span className={LABEL_CLS}>{tx('captureFormType')}</span>
           <div className="flex gap-2">
             {typeButton('INCOME', tx('captureFormIncome'))}
             {typeButton('EXPENSE', tx('captureFormExpense'))}
           </div>
-        </div>
+        </div>}
 
         <div>
           <label htmlFor="capture-amount" className={LABEL_CLS}>{tx('captureFormAmount')}</label>
@@ -214,7 +286,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         </div>
 
         <div>
-          <span className={LABEL_CLS}>{tx('captureFormAccount')}</span>
+          <span className={LABEL_CLS}>{asInvoice ? 'Conta de onde saiu o pagamento' : tx('captureFormAccount')}</span>
           <SelectCombobox
             value={draft.accountId}
             onValueChange={(value) => set('accountId', value)}
@@ -225,7 +297,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           {noAccounts && <p className={`mt-1 ${ERROR_CLS}`}>{tx('captureFormNoAccounts')}</p>}
         </div>
 
-        {canSplit && (
+        {canSplit && !asInvoice && (
           <div className="space-y-2">
             <div>
               <label htmlFor="capture-installments" className={LABEL_CLS}>Parcelada em</label>
@@ -262,7 +334,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           </div>
         )}
 
-        <div>
+        {!asInvoice && <div>
           <span className={LABEL_CLS}>{tx('captureFormCategory')}</span>
           <CategoryCombobox
             value={draft.categoryName}
@@ -273,7 +345,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
             disabled={saving}
             allowCreate={false}
           />
-        </div>
+        </div>}
 
         <div>
           <label htmlFor="capture-description" className={LABEL_CLS}>{tx('captureFormDescription')}</label>
@@ -288,7 +360,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           />
         </div>
 
-        {draft.type === 'EXPENSE' && (
+        {draft.type === 'EXPENSE' && !asInvoice && (
           <QuickSplitPills
             value={split}
             onChange={setSplit}
