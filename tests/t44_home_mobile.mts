@@ -306,6 +306,30 @@ check('projectedLeftover: pending events are not added again (they are already i
   assert.equal(r.leftover.cents, -30000);
 });
 
+check('leftoverBase: the forecast starts from the cash summary of the month (the invoice paid in it counts, a card purchase does not)', () => {
+  const overview = { summary: { totalIncome: 1000, totalExpense: 300 }, cashSummary: { totalIncome: 900, totalExpense: 1200 } };
+  assert.deepEqual(H.leftoverBase(overview), { income: 900, expense: 1200 });
+});
+
+check('leftoverBase: an older backend without the cash summary falls back to the month summary', () => {
+  assert.deepEqual(H.leftoverBase({ summary: { totalIncome: 1000, totalExpense: 300 } }), { income: 1000, expense: 300 });
+  assert.deepEqual(H.leftoverBase({}), { income: undefined, expense: undefined });
+});
+
+check('projectedLeftover: a pending entry of an earlier month, still unpaid, leaves the account this month and is added', () => {
+  const r = H.projectedLeftover({
+    income: 0,
+    expense: 0,
+    today: TODAY,
+    monthKey: '2026-11',
+    events: [
+      PE({ source: 'pending', date: TODAY, overdue: true, originalDate: '2026-10-28', amount: -75 }),
+      PE({ source: 'pending', date: TODAY, overdue: true, originalDate: '2026-11-02', amount: -43 }), // this month: already in the summary
+    ],
+  });
+  assert.equal(r.addedExpenseCents, 7500);
+});
+
 check('projectedLeftover: an event of another month is ignored', () => {
   const r = H.projectedLeftover({
     income: 0,
