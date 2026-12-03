@@ -56,6 +56,7 @@ import {
   leftoverNote,
   leftoverTitle,
   projectedLeftover,
+  leftoverBase,
   overduePillName,
   paidCounterText,
   savingsView,
@@ -173,8 +174,8 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     money,
   );
 
-  // The leftover is a forecast: what is posted in the month plus what the cash flow still projects for it (recurrences,
-  // payroll, invoices). The current month reuses the 30-day answer above; a future month asks the shortest period that
+  // The leftover is a cash forecast: what moved in the cash accounts in the month (the invoice paid counts, a card
+  // purchase does not) plus what the cash flow still projects for it (recurrences, payroll, invoices). The current month reuses the 30-day answer above; a future month asks the shortest period that
   // reaches its end; a past month, or one past 90 days, shows only what was posted.
   const plan = forecastPlan(localDayKey(), monthKey);
   const monthFlow = useCashFlow({ householdId: plan.kind === 'flow' ? householdId ?? undefined : undefined, days: plan.kind === 'flow' ? plan.days : 30 });
@@ -183,8 +184,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const projected =
     overview.data && !flowLoading
       ? projectedLeftover({
-          income: overview.data.summary?.totalIncome,
-          expense: overview.data.summary?.totalExpense,
+          ...leftoverBase(overview.data),
           events: monthFlow.data && !flowFailed ? allEvents(monthFlow.data) : [],
           today: monthFlow.data?.period.from ?? localDayKey(),
           monthKey,

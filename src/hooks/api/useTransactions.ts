@@ -1060,6 +1060,8 @@ export interface BudgetVsRealized {
 
 export interface DashboardOverviewData {
   summary: DashboardSummary;
+  /** By cash: what moved in the cash accounts in the month (absent on an older backend). The Início forecast reads it. */
+  cashSummary?: DashboardSummary;
   trend: DashboardTrend;
   forecast: DashboardForecast;
   categoryBreakdown: CategoryBreakdown[];
