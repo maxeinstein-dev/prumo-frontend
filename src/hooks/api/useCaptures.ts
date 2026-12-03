@@ -94,7 +94,7 @@ export function useConfirmCapture() {
     onSettled: (_data, _error, input) => {
       invalidateCaptureChange(queryClient);
       // P19: a split sent with the confirm changes the balances of people
-      if (input.body.shares) queryClient.invalidateQueries({ queryKey: ['people'] });
+      if (input.body.shares || input.body.settlement) queryClient.invalidateQueries({ queryKey: ['people'] });
     },
   });
 }

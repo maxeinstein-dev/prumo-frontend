@@ -72,6 +72,8 @@ export interface PutSharesInput {
   entries: ShareEntryInput[];
   /** Strategy `shares`: shares of my own part (default 1). */
   myShares?: number;
+  /** Also the later installments of the same purchase, each by its own amount. */
+  nextInstallments?: boolean;
 }
 
 export interface TransactionShare {
@@ -91,6 +93,8 @@ export interface TransactionSharesResponse {
   shares: TransactionShare[];
   /** Transaction amount minus the THEY_OWE_ME parts. */
   myPart: number;
+  /** With `nextInstallments`: how many later installments got the same split. */
+  installmentsUpdated?: number;
 }
 
 export interface SharesPreviewResponse {

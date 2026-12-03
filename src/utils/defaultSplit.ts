@@ -110,6 +110,23 @@ export function quickSplitBody(choice: QuickSplit, person: { id: string } | null
   return { strategy: 'percent', entries: [{ personId: person.id, percent: 100 }] };
 }
 
+/**
+ * What the capture confirm adds to the body: "É um acerto com <pessoa>" sends the settlement (an expense: I paid the
+ * person; an income: the person paid me) and no split; otherwise the quick split as before. A purchase in installments
+ * is never a settlement.
+ */
+export function confirmExtras(input: { settlement: boolean; split: QuickSplit; person: { id: string } | null; type: string; installments: number }): {
+  shares?: QuickSplitBody;
+  settlement?: { personId: string };
+} {
+  if (input.settlement) {
+    if (!input.person || input.installments !== 1 || (input.type !== 'EXPENSE' && input.type !== 'INCOME')) return {};
+    return { settlement: { personId: input.person.id } };
+  }
+  const shares = quickSplitBody(input.split, input.person, input.type);
+  return shares ? { shares } : {};
+}
+
 const LAST_PERSON_KEY = 'prumo.quickSplit.lastPerson';
 
 interface SmallStorage {
