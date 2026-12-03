@@ -353,6 +353,29 @@ export function buildPutSharesInput(totalCents: number, draft: ShareDraft): PutS
   return input;
 }
 
+/** How many installments of the same purchase come after this one (0 for a plain purchase or the last installment). */
+export function laterInstallments(t: { installmentNumber?: number | null; totalInstallments?: number | null }): number {
+  const n = t.installmentNumber ?? 0;
+  const total = t.totalInstallments ?? 0;
+  return n >= 1 && total > n ? total - n : 0;
+}
+
+/** The PUT body that also repeats the split on the later installments, when chosen and there are any. */
+export function withLaterInstallments(input: PutSharesInput, later: number, chosen: boolean): PutSharesInput {
+  return chosen && later > 0 ? { ...input, nextInstallments: true } : input;
+}
+
+/** The checkbox of the dialog. */
+export function laterInstallmentsLabel(later: number): string {
+  return later === 1 ? 'Aplicar também à próxima parcela' : `Aplicar também às próximas ${later} parcelas`;
+}
+
+/** Appended to the saved message when the server repeated the split. */
+export function laterInstallmentsSaved(updated: number | undefined): string {
+  if (!updated) return '';
+  return updated === 1 ? ' Também na próxima parcela.' : ` Também nas próximas ${updated} parcelas.`;
+}
+
 /** Removes every share of one direction. */
 export function clearSharesInput(direction: ShareDirection): PutSharesInput {
   return { direction, strategy: 'exact', entries: [] };

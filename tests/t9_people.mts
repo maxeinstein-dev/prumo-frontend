@@ -475,3 +475,28 @@ check('personSaveFailureMessage: 409 says the name or alias is taken', () => {
   assert.equal(P.personSaveFailureMessage(new Error('Falha de rede')), 'Falha de rede');
   assert.equal(P.personSaveFailureMessage(null), 'Não foi possível salvar a pessoa.');
 });
+
+console.log('\n[P2] the later installments of the same purchase');
+
+check('laterInstallments: how many installments come after this one; none for a plain purchase or the last installment', () => {
+  assert.equal(P.laterInstallments({ installmentNumber: 2, totalInstallments: 5 }), 3);
+  assert.equal(P.laterInstallments({ installmentNumber: 5, totalInstallments: 5 }), 0);
+  assert.equal(P.laterInstallments({}), 0);
+  assert.equal(P.laterInstallments({ installmentNumber: 3, totalInstallments: 2 }), 0);
+});
+
+check('withLaterInstallments: asks the server to repeat the split only when chosen and there are later installments', () => {
+  const input = { direction: 'THEY_OWE_ME', strategy: 'percent', entries: [{ personId: 'p', percent: 100 }] };
+  assert.deepEqual(P.withLaterInstallments(input, 3, true), { ...input, nextInstallments: true });
+  assert.deepEqual(P.withLaterInstallments(input, 3, false), input);
+  assert.deepEqual(P.withLaterInstallments(input, 0, true), input);
+});
+
+check('laterInstallmentsLabel and the saved message say how many installments follow', () => {
+  assert.equal(P.laterInstallmentsLabel(1), 'Aplicar também à próxima parcela');
+  assert.equal(P.laterInstallmentsLabel(3), 'Aplicar também às próximas 3 parcelas');
+  assert.equal(P.laterInstallmentsSaved(3), ' Também nas próximas 3 parcelas.');
+  assert.equal(P.laterInstallmentsSaved(1), ' Também na próxima parcela.');
+  assert.equal(P.laterInstallmentsSaved(0), '');
+  assert.equal(P.laterInstallmentsSaved(undefined), '');
+});

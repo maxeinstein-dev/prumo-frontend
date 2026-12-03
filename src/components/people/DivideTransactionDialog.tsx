@@ -8,14 +8,14 @@ import { formatCurrency } from '../../utils/format';
 import {
   DIRECTION_LABEL, STRATEGY_LABEL, buildPutSharesInput, clearSharesInput, compareWithServer, computeSharePreview, convertDraftStrategy,
   MAX_NOTE, MAX_SPLIT_ENTRIES, draftFromServerPreview, draftFromShares, emptyDraft, emptyRow, initialDirection, reaisToCents, restLabel,
-  savedSharesMessage,
+  savedSharesMessage, laterInstallments, laterInstallmentsLabel, laterInstallmentsSaved, withLaterInstallments,
 } from '../../utils/people';
 import type { ShareDraft, ShareDraftRow } from '../../utils/people';
 import { shareFailureMessage } from '../../utils/people';
 import { withoutMe } from '../../utils/defaultSplit';
 import PersonFormDialog from './PersonFormDialog';
 import {
-  BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, DialogShell, ERROR_CLS, INPUT_SM_CLS, LABEL_CLS, LINK_CLS, MUTED_CLS, NOTICE_BOX_CLS,
+  BTN_DANGER, BTN_PRIMARY, CHECKBOX_CLS, BTN_SECONDARY, BTN_SECONDARY_SM, DialogShell, ERROR_CLS, INPUT_SM_CLS, LABEL_CLS, LINK_CLS, MUTED_CLS, NOTICE_BOX_CLS,
   getErrorMessage,
 } from './ui';
 
@@ -28,6 +28,9 @@ export interface DivideTransactionTarget {
   description: string;
   /** Reais; the server amount takes over as soon as it arrives. */
   amount: number;
+  /** An installment of a card purchase: the split can go to the later installments too. */
+  installmentNumber?: number | null;
+  totalInstallments?: number | null;
 }
 
 interface DivideTransactionDialogProps {
@@ -64,6 +67,9 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
   const [checking, setChecking] = useState(false);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [newPersonRow, setNewPersonRow] = useState<string | null>(null);
+  // An installment: the split goes to the later installments of the purchase too, unless unchecked
+  const later = laterInstallments(transaction ?? {});
+  const [applyLater, setApplyLater] = useState(true);
   // People created from this dialog: selectable at once, before the people list refetches.
   const [createdPeople, setCreatedPeople] = useState<Person[]>([]);
   const savingRef = useRef(false);
@@ -179,8 +185,8 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
     savingRef.current = true;
     setSaving(true);
     try {
-      const result = await putMutation.mutateAsync({ transactionId, input: putInput });
-      success(putInput.entries.length === 0 ? 'Divisão removida.' : savedSharesMessage(putInput.direction, result));
+      const result = await putMutation.mutateAsync({ transactionId, input: withLaterInstallments(putInput, later, applyLater) });
+      success((putInput.entries.length === 0 ? 'Divisão removida.' : savedSharesMessage(putInput.direction, result)) + laterInstallmentsSaved(result.installmentsUpdated));
       onClose();
     } catch (err: unknown) {
       showError(shareFailureMessage(err, 'Não foi possível salvar a divisão.'));
@@ -198,7 +204,7 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
     try {
       for (const direction of DIRECTIONS) {
         if (existing.some((s) => s.direction === direction)) {
-          await putMutation.mutateAsync({ transactionId, input: clearSharesInput(direction) });
+          await putMutation.mutateAsync({ transactionId, input: withLaterInstallments(clearSharesInput(direction), later, applyLater) });
         }
       }
       success('Divisão removida.');
@@ -339,6 +345,13 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
                 </button>
               )}
               {draft.rows.length >= MAX_SPLIT_ENTRIES && <p className={`text-xs ${MUTED_CLS}`}>Uma divisão aceita no máximo {MAX_SPLIT_ENTRIES} pessoas.</p>}
+
+              {!readOnly && later > 0 && (
+                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                  <input type="checkbox" className={CHECKBOX_CLS} checked={applyLater} disabled={saving} onChange={(e) => setApplyLater(e.target.checked)} data-testid="divide-later-installments" />
+                  {laterInstallmentsLabel(later)}
+                </label>
+              )}
 
               <dl className="grid grid-cols-3 gap-3 text-sm rounded-md bg-gray-50 dark:bg-gray-800/50 px-4 py-3" aria-label="Resumo da divisão">
                 <div>

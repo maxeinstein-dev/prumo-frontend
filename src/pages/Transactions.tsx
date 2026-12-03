@@ -749,7 +749,7 @@ const Transactions = () => {
           open
           onClose={() => setSharingTransaction(null)}
           householdId={householdId ?? undefined}
-          transaction={{ id: sharingTransaction.id, description: sharingTransaction.description, amount: sharingTransaction.amount }}
+          transaction={{ id: sharingTransaction.id, description: sharingTransaction.description, amount: sharingTransaction.amount, installmentNumber: sharingTransaction.installmentNumber, totalInstallments: sharingTransaction.totalInstallments }}
         />
       )}
     </>
