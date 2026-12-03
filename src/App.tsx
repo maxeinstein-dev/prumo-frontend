@@ -11,6 +11,7 @@ import { I18nProvider } from './context/I18nContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useNativeBackBridge } from './native/nativeBack';
 import { DemoBlurProvider } from './context/DemoBlurContext';
+import { OfflineCacheBoundary, OfflineCardPrefetch } from './components/OfflineCache';
 import { queryClient } from './lib/queryClient';
 import Layout from './components/Layout';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
@@ -175,9 +176,12 @@ const LegacyRouteRedirect = ({ to }: { to: string }) => {
 // Wrapper component for private routes that need TransactionsProvider
 const PrivateRoutesWrapper = ({ children }: { children: ReactNode }) => {
   return (
-    <TransactionsProvider>
-      {children}
-    </TransactionsProvider>
+    <OfflineCacheBoundary>
+      <TransactionsProvider>
+        <OfflineCardPrefetch />
+        {children}
+      </TransactionsProvider>
+    </OfflineCacheBoundary>
   );
 };
 

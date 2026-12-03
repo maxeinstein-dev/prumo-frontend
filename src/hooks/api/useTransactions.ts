@@ -670,10 +670,10 @@ function creditCardInvoiceKey({ accountId, month, householdId, limit, cursor }: 
 /**
  * Get credit card invoice for a specific month
  */
-export function useCreditCardInvoice(params: CreditCardInvoiceParams) {
+/** Key and fetch of one invoice page: shared by the screen and the background prefetch (utils/offlinePrefetch.ts). */
+export function creditCardInvoiceQueryOptions(params: CreditCardInvoiceParams) {
   const { accountId, month, householdId, limit, cursor } = params;
-  
-  return useQuery({
+  return {
     queryKey: creditCardInvoiceKey(params),
     queryFn: async () => {
       if (!accountId) return null;
@@ -694,6 +694,14 @@ export function useCreditCardInvoice(params: CreditCardInvoiceParams) {
         },
       };
     },
+  };
+}
+
+export function useCreditCardInvoice(params: CreditCardInvoiceParams) {
+  const { accountId, month } = params;
+
+  return useQuery({
+    ...creditCardInvoiceQueryOptions(params),
     enabled: !!accountId && !!month,
   });
 }

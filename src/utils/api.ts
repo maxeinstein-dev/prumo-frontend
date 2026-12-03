@@ -3,6 +3,7 @@ import { getLocalToken } from './localToken';
 import { getCachedAuthMode } from '../config/authMode';
 import { endExpiredLocalSession, shouldEndLocalSession, tokenSourceFor } from './localSession';
 import { NETWORK_NO_RESPONSE_MESSAGE, httpErrorMessage, networkErrorMessage } from './networkMessages';
+import { notifyApiAnswer } from './apiAnswer';
 
 export { TOKEN_KEY, getLocalToken, setLocalToken, clearLocalToken } from './localToken';
 
@@ -118,6 +119,8 @@ axiosInstance.interceptors.request.use(
  */
 axiosInstance.interceptors.response.use(
   (response) => {
+    // The backend answered: the screens stop showing the saved copy (utils/offlineCache.ts).
+    notifyApiAnswer(response.status);
     // Axios already handles 204 responses correctly
     // Just return the response as-is
     return response;
@@ -164,7 +167,8 @@ axiosInstance.interceptors.response.use(
 
     // Handle different error types
     if (error.response) {
-      // Server responded with error status
+      // Server responded with error status (502/503/504 of a host waking up do not count as an answer)
+      notifyApiAnswer(error.response.status);
       if (shouldEndLocalSession(error.response.status, getCachedAuthMode(), getLocalToken())) {
         endExpiredLocalSession();
       }

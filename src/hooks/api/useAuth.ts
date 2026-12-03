@@ -83,6 +83,8 @@ export function useSyncAuth() {
   const queryClient = useQueryClient();
   
   return useMutation({
+    // Session plumbing, not a user's write: it runs while the screens still show the saved copy (utils/offlineCache.ts).
+    meta: { allowWhileStale: true },
     mutationFn: async (referralCode?: string) => {
       return retryWithBackoff(async () => {
         // apiClient.post returns ApiResponse<T> which has structure { success: boolean, data?: T }

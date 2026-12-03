@@ -15,12 +15,11 @@ export interface CardCommitmentParams {
  * What the next invoices of one card already commit (GET /transactions/credit-cards/:accountId/commitment). Read-only.
  * The key starts with 'transactions', so the invalidation that follows a change to the card's transactions refreshes it.
  */
-export function useCardCommitment(params: CardCommitmentParams) {
-  const { currentUser } = useAuth();
+/** Key and fetch of the "próximas faturas": shared by the screen and the background prefetch (utils/offlinePrefetch.ts). */
+export function cardCommitmentQueryOptions(params: CardCommitmentParams) {
   const accountId = params.accountId ?? null;
-  return useQuery({
-    queryKey: ['transactions', 'card-commitment', accountId, params.householdId ?? null, params.months],
-    enabled: !!currentUser && !!params.householdId && !!accountId,
+  return {
+    queryKey: ['transactions', 'card-commitment', accountId, params.householdId ?? null, params.months] as const,
     queryFn: async (): Promise<CardCommitmentResponse> => {
       const query: Record<string, unknown> = { months: params.months };
       if (params.householdId) query.householdId = params.householdId;
@@ -31,6 +30,14 @@ export function useCardCommitment(params: CardCommitmentParams) {
       if (!response.data) throw new Error('Empty card commitment response');
       return response.data;
     },
+  };
+}
+
+export function useCardCommitment(params: CardCommitmentParams) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    ...cardCommitmentQueryOptions(params),
+    enabled: !!currentUser && !!params.householdId && !!(params.accountId ?? null),
     refetchOnWindowFocus: false,
   });
 }
