@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
 import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData } from '../../utils/portfolio';
 import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
+import type { ComparisonData, OfferBody } from '../../utils/fixedIncomeCompare';
 
 // P29: the portfolio of a person (GET /investments/portfolio) and its evolution (GET /investments/portfolio/evolution).
 // Read only; every number comes calculated. The keys live under ['investments'] so any write on a position refreshes them.
@@ -259,5 +260,16 @@ export function useRegisterContribution(scope: Pick<PortfolioScope, 'householdId
       return response.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
+  });
+}
+
+// P29 L18: two or three fixed-income offers side by side (POST /investments/fixed-income/compare). Reads only.
+export function useCompareOffers() {
+  return useMutation({
+    mutationFn: async (body: { offers: OfferBody[] }) => {
+      const response = await apiClient.post<ComparisonData>('/investments/fixed-income/compare', body);
+      if (!response.data) throw new Error('Empty comparison response');
+      return response.data;
+    },
   });
 }

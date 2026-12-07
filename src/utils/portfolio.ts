@@ -41,6 +41,19 @@ export interface PositionTax {
   nextRate: { date: string; ratePct: number } | null;
 }
 
+/** L18: how to read the rate of a fixed-income title, at today's CDI and IPCA (an estimate). */
+export interface PositionRates {
+  /** The % of the CDI a taxed CDB would need; null when it cannot be told. */
+  equivalentCdiPct: number | null;
+  /** Not a CDI title: the equivalence depends on today's levels. */
+  estimated: boolean;
+  exempt: boolean;
+  remainingDays: number | null;
+  /** The IR of a CDB for the days left to the maturity. */
+  irRatePct: number | null;
+  maturity: { date: string; grossCents: number; taxCents: number; netCents: number } | null;
+}
+
 /** L15: a DARF still to pay, of the sales with gain of a month. */
 export interface DarfEstimate {
   month: string;
@@ -73,6 +86,8 @@ export interface PortfolioPosition extends Figures {
   tax?: PositionTax | null;
   /** L17: the sector the user chose (older answers may lack it). */
   sector?: string | null;
+  /** L18; absent on an older server. */
+  rates?: PositionRates | null;
 }
 
 export interface PortfolioClass extends Figures {
@@ -350,6 +365,21 @@ function taxLine(x: PortfolioPosition, money: CentsFormatter): string | null {
   return x.tax.estimatedCents > 0 ? `IR estimado ${money(x.tax.estimatedCents)}` : null;
 }
 
+/** L18: "115" or "108,4": a % of the CDI with at most one decimal. */
+export const cdiPctText = (pct: number): string => pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+
+/**
+ * L18: the equivalence next to the rate on the line of a title: "= CDB 115% do CDI" on an exempt one (LCA, LCI), "≈ 108,4%
+ * do CDI" on a prefixed, IPCA+ or Selic title (by today's CDI). Null on a CDI CDB (its rate already says it).
+ */
+export function rateEquivalence(x: PortfolioPosition): string | null {
+  const r = x.rates;
+  if (!r || r.equivalentCdiPct === null) return null;
+  if (r.exempt) return `= CDB ${cdiPctText(r.equivalentCdiPct)}% do CDI`;
+  if (r.estimated) return `≈ ${cdiPctText(r.equivalentCdiPct)}% do CDI`;
+  return null;
+}
+
 function positionSub(x: PortfolioPosition, money: CentsFormatter): string {
   if (x.kind === 'STOCK_EXCHANGE') {
     const price = x.lastQuote?.price ?? x.avgPrice;
@@ -385,6 +415,7 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
         returnTone: toneOf(x.returnPct),
         value: money(x.valueCents),
         tax: taxLine(x, money),
+        equivalence: rateEquivalence(x),
         share: `${pctText(x.sharePct)} da carteira`,
         estimated: x.estimated,
         noQuote: x.noQuote,
@@ -423,6 +454,7 @@ function tableRow(x: PortfolioPosition, money: CentsFormatter, asOf: string) {
     ret: toned(x.returnPct),
     value: money(x.valueCents),
     tax: taxLine(x, money),
+    equivalence: rateEquivalence(x),
     share: pctText(x.sharePct),
     estimated: x.estimated,
     noQuote: x.noQuote,
@@ -789,6 +821,36 @@ export function positionTaxRows(x: PortfolioPosition, money: CentsFormatter): Ar
   ];
   if (t.nextRate) rows.push({ label: `Alíquota a partir de ${dayText(t.nextRate.date)}`, value: rateText(t.nextRate.ratePct), tone: 'flat' });
   return rows;
+}
+
+/**
+ * L18: the rates of a title in its detail (mock "L18 Taxas"): what it equals as a CDB, the IR of the days left and, with
+ * a maturity, what it should be worth then, gross and net, if the CDI and the IPCA stay as today. Null without rates.
+ */
+export function positionRateRows(x: PortfolioPosition, money: CentsFormatter): { rows: Array<{ label: string; value: string }>; note: string } | null {
+  const r = x.rates;
+  if (!r) return null;
+  const rows: Array<{ label: string; value: string }> = [];
+  if (r.equivalentCdiPct !== null && r.exempt) rows.push({ label: 'Equivale a CDB de', value: `${cdiPctText(r.equivalentCdiPct)}% do CDI` });
+  else if (r.equivalentCdiPct !== null && r.estimated) rows.push({ label: 'Equivale a', value: `≈ ${cdiPctText(r.equivalentCdiPct)}% do CDI (estimativa)` });
+  if (r.irRatePct !== null && r.remainingDays !== null) {
+    const days = `${r.remainingDays} ${r.remainingDays === 1 ? 'dia' : 'dias'}`;
+    rows.push({ label: r.exempt ? `IR de um CDB no prazo que falta (${days})` : `IR no prazo que falta (${days})`, value: rateText(r.irRatePct) });
+  }
+  const m = r.maturity;
+  if (m) {
+    rows.push({ label: `No vencimento (${dayText(m.date)}), bruto`, value: money(m.grossCents) });
+    if (r.exempt) rows.push({ label: 'Líquido no vencimento (isenta)', value: money(m.netCents) });
+    else {
+      rows.push({ label: 'IR estimado no vencimento', value: money(-m.taxCents) });
+      rows.push({ label: 'Líquido no vencimento', value: money(m.netCents) });
+    }
+  }
+  if (rows.length === 0) return null;
+  const note = r.exempt || r.estimated
+    ? 'Se o CDI e o IPCA ficarem como hoje. "Equivale a" é a taxa que um CDB tributado precisaria ter para render o mesmo líquido no mesmo prazo.'
+    : 'Se o CDI e o IPCA ficarem como hoje.';
+  return { rows, note };
 }
 
 const darfMonth = (month: string): string => `${MONTHS_PT[Number(month.slice(5, 7)) - 1]}/${month.slice(2, 4)}`;
