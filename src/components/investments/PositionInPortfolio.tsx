@@ -1,7 +1,7 @@
 import { useCurrency } from '../../context/CurrencyContext';
 import { usePortfolio } from '../../hooks/api/usePortfolio';
 import { formatCurrency } from '../../utils/format';
-import { assetClassOptions, sectorOptions, type PositionKind } from '../../utils/investments';
+import { assetClassOptions, sectorOptions, sectorSuggestionView, type PositionKind, type SectorSuggestion } from '../../utils/investments';
 import { CLASS_LABEL, classOf, pctText, positionRateRows, positionTaxRows, statusText, toneOf, type AssetClass, type Tone } from '../../utils/portfolio';
 import { INPUT_CLS } from '../people/ui';
 
@@ -21,6 +21,8 @@ export default function PositionInPortfolio({
   onChangeClass,
   sector,
   onChooseSector,
+  sectorSuggestion,
+  onConfirmSector,
 }: {
   positionId: string;
   kind: PositionKind;
@@ -30,9 +32,13 @@ export default function PositionInPortfolio({
   /** L17: the sector of the asset; undefined while the server does not send it (the row is hidden). */
   sector?: string | null;
   onChooseSector?: () => void;
+  /** L17b: the sector public data suggests; confirmed only by the user's touch. */
+  sectorSuggestion?: SectorSuggestion | null;
+  onConfirmSector?: (sector: string) => void;
 }) {
   // Fixed income and treasury are one sector in the portfolio: nothing to choose for them.
   const hasSectors = sector !== undefined && !!onChooseSector && sectorOptions(assetClass).length > 0;
+  const suggestion = sectorSuggestionView({ sector, sectorSuggestion });
   const { baseCurrency } = useCurrency();
   const money = (cents: number) => formatCurrency(cents / 100, baseCurrency);
   // The portfolio of who looks: it carries their plan (the whole household has none).
@@ -120,6 +126,17 @@ export default function PositionInPortfolio({
           </div>
           <button type="button" disabled={busy} onClick={onChooseSector} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-rc-accentInk">
             {sector ? 'Trocar' : 'Escolher'}
+          </button>
+        </div>
+      )}
+      {hasSectors && suggestion && onConfirmSector && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-rc-card2 px-3 py-2" data-testid="position-sector-suggestion">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-rc-ink">{suggestion.text}</p>
+            <p className="text-xs text-rc-ink3">{suggestion.source}; confirme se estiver certo.</p>
+          </div>
+          <button type="button" disabled={busy} onClick={() => onConfirmSector(suggestion.body.sector)} className="inline-flex min-h-[44px] flex-none items-center text-sm font-semibold text-rc-accentInk">
+            Confirmar
           </button>
         </div>
       )}

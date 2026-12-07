@@ -195,6 +195,8 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
           onChangeClass={(assetClass) => void run(() => update.mutateAsync({ assetClass }), 'generic', 'Tipo alterado.')}
           sector={p.sector}
           onChooseSector={() => setDialog('sector')}
+          sectorSuggestion={p.sectorSuggestion}
+          onConfirmSector={(sector) => void run(() => update.mutateAsync({ sector }), 'generic', 'Setor salvo.')}
         />
       )}
 
