@@ -115,6 +115,12 @@ import PayerChoice from ${JSON.stringify(posix(path.join(srcRoot, 'components/ca
 export { PayInvoiceDialog, UndoPaymentDialog, PayingAccountField, PayerChoice };
 `));
 
+// P42 L1 (Sobre o app / atualização pelo ar): appended as its own block.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import LiveUpdateAbout from ${JSON.stringify(posix(path.join(srcRoot, 'components/liveUpdate/LiveUpdateAbout.tsx')))};
+export { LiveUpdateAbout };
+`));
+
 const stubPlugin = {
   name: 'stubs',
   setup(build) {
