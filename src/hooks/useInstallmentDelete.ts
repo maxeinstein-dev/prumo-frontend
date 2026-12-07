@@ -20,8 +20,8 @@ export interface InstallmentDeleteTarget {
  * Delete flow of an installment (P31 L4b): `ask` opens the dialog, `run(scope)` deletes. One installment goes with the
  * plain delete; the following ones and the whole purchase go in ONE call to the series route (atomic on the server).
  */
-export function useInstallmentDelete(args: { deleteOne: (id: string) => Promise<unknown> }) {
-  const { deleteOne } = args;
+export function useInstallmentDelete(args: { householdId?: string | null; deleteOne: (id: string) => Promise<unknown> }) {
+  const { householdId, deleteOne } = args;
   const { mutateAsync: deleteSeries } = useDeleteInstallmentSeries();
   const { success, error: showError } = useToastContext();
   const { t } = useI18n();
@@ -38,14 +38,14 @@ export function useInstallmentDelete(args: { deleteOne: (id: string) => Promise<
         current: { ...current, id: current.id },
         scope,
         deleteOne,
-        deleteSeries: (installmentId, fromNumber) => deleteSeries({ installmentId, fromNumber }),
+        deleteSeries: (installmentId, fromNumber) => deleteSeries({ installmentId, householdId, fromNumber }),
       });
       if (result.error) showError(result.error.message);
       else success(t.transactionDeleted);
     } catch (err) {
       showError(err instanceof Error ? err.message : t.errorDeletingTransaction);
     }
-  }, [target, deleteOne, deleteSeries, showError, success, t]);
+  }, [target, householdId, deleteOne, deleteSeries, showError, success, t]);
 
   return { target, ask, close, run };
 }

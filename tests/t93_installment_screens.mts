@@ -173,13 +173,20 @@ check('the Extrato and the card screen ask what to delete for an installment, wi
   }
 });
 
+check('installmentSeriesPath: the route of the series carries the household, and fromNumber only when asked', () => {
+  assert.equal(M.installmentSeriesPath('ofx:abc', { householdId: 'h1' }), '/transactions/installments/ofx%3Aabc?householdId=h1');
+  assert.equal(M.installmentSeriesPath('inst:z', { householdId: 'h1', fromNumber: 2 }), '/transactions/installments/inst%3Az?householdId=h1&fromNumber=2');
+  assert.equal(M.installmentSeriesPath('inst:z', { fromNumber: 3 }), '/transactions/installments/inst%3Az?fromNumber=3');
+  assert.equal(M.installmentSeriesPath('inst:z', {}), '/transactions/installments/inst%3Az');
+});
+
 check('the delete flow makes one call to the series route: no window read, no loop of deletes', () => {
   const hook = read('hooks/useInstallmentDelete.ts');
   assert.match(hook, /useDeleteInstallmentSeries\(/);
   assert.doesNotMatch(hook, /apiClient\.get|getPage|seriesWindow|deleteInstallments/, 'the hook no longer reads the rows of the card');
   const api = read('hooks/api/useTransactions.ts');
-  assert.match(api, /\/transactions\/installments\/\$\{encodeURIComponent\(installmentId\)\}/);
-  assert.match(api, /fromNumber=/);
+  assert.match(api, /installmentSeriesPath\(installmentId, \{ householdId, fromNumber \}\)/);
+  assert.match(hook, /deleteSeries\(\{ installmentId, householdId, fromNumber \}\)/, 'the hook sends the household');
   const screens = read('utils/installmentScreens.ts');
   assert.doesNotMatch(screens, /seriesWindow|seriesToDelete|deleteInstallments/, 'the helpers of the loop are gone');
 });

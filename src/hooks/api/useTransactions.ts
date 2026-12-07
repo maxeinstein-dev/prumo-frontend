@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InstallmentPurchaseBody } from '../../utils/installmentPurchase';
 import { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../utils/api';
+import { installmentSeriesPath } from '../../utils/installmentScreens';
 import { CategoryType, CategoryName } from '../../lib/enums';
 import { formatDateForAPI } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
@@ -581,9 +582,8 @@ export function useDeleteInstallmentSeries() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ installmentId, fromNumber }: { installmentId: string; fromNumber?: number }) => {
-      const query = fromNumber ? `?fromNumber=${fromNumber}` : '';
-      const response = await apiClient.delete<{ installmentId: string; deletedIds: string[] }>(`/transactions/installments/${encodeURIComponent(installmentId)}${query}`);
+    mutationFn: async ({ installmentId, householdId, fromNumber }: { installmentId: string; householdId?: string | null; fromNumber?: number }) => {
+      const response = await apiClient.delete<{ installmentId: string; deletedIds: string[] }>(installmentSeriesPath(installmentId, { householdId, fromNumber }));
       return response.data ?? { installmentId, deletedIds: [] };
     },
     onSuccess: () => {

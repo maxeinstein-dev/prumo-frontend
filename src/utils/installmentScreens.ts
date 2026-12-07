@@ -97,6 +97,12 @@ export function installmentPreview(input: {
   return { text, amounts: cents.map((c) => c / 100), firstInvoice };
 }
 
+/** The route that deletes a series: the household always goes along (only its rows are deleted); fromNumber only for "following". */
+export function installmentSeriesPath(installmentId: string, opts: { householdId?: string | null; fromNumber?: number }): string {
+  const query = [opts.householdId ? `householdId=${encodeURIComponent(opts.householdId)}` : '', opts.fromNumber ? `fromNumber=${opts.fromNumber}` : ''].filter(Boolean).join('&');
+  return `/transactions/installments/${encodeURIComponent(installmentId)}${query ? `?${query}` : ''}`;
+}
+
 export interface DeleteInstallmentsResult {
   deleted: string[];
   error: Error | null;
