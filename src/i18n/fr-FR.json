@@ -118,6 +118,10 @@
   "invoicePaymentDescription": "Paiement de Facture",
   "paymentAmountHint": "Entrez le montant payé (laissez tel quel pour un paiement complet)",
   "confirmInvoicePayment": "Confirmer le Paiement",
+
+  "invoicePaymentRecorded": "Paiement enregistré",
+
+  "cardTotalDebt": "Dette totale de la carte",
   "undoInvoicePayment": "Annuler le Paiement",
   "undoInvoicePaymentDescription": "Êtes-vous sûr de vouloir annuler le paiement de cette facture ? Les transactions de paiement seront supprimées.",
   "invoicePaymentUndone": "Paiement annulé avec succès !",

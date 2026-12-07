@@ -117,6 +117,10 @@
   "invoicePaymentDescription": "Оплата счета",
   "paymentAmountHint": "Введите оплаченную сумму (оставьте как есть для полной оплаты)",
   "confirmInvoicePayment": "Подтвердить оплату",
+
+  "invoicePaymentRecorded": "Платеж записан",
+
+  "cardTotalDebt": "Общий долг по карте",
   "undoInvoicePayment": "Отменить оплату",
   "undoInvoicePaymentDescription": "Вы уверены, что хотите отменить оплату этого счета? Транзакции оплаты будут удалены.",
   "invoicePaymentUndone": "Оплата успешно отменена!",

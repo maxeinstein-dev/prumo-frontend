@@ -116,12 +116,16 @@
   "closingDayFromDueHint": "Normalmente 7 dias antes do vencimento",
   "closingDayDerivedNotice": "Fechamento calculado: dia {day} (7 dias antes do vencimento)",
   "bestDayToBuy": "Melhor dia para compra",
-  "payInvoice": "Pagar Fatura",
+  "payInvoice": "Pagar fatura",
   "payInvoiceDescription": "Selecione a conta de onde sairá o dinheiro para pagar esta fatura de",
   "paymentAccount": "Conta de Origem",
   "invoicePaymentDescription": "Pagamento de Fatura",
   "paymentAmountHint": "Insira o valor pago (deixe como está para pagamento total)",
   "confirmInvoicePayment": "Confirmar Pagamento",
+
+  "invoicePaymentRecorded": "Pagamento registrado",
+
+  "cardTotalDebt": "Dívida total do cartão",
   "undoInvoicePayment": "Desfazer Pagamento",
   "undoInvoicePaymentDescription": "Tem certeza que deseja desfazer o pagamento desta fatura? As transações de pagamento serão excluídas.",
   "invoicePaymentUndone": "Pagamento desfeito com sucesso!",

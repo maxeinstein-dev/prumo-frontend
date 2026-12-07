@@ -147,6 +147,10 @@
   "invoicePaymentDescription": "Invoice Payment",
   "paymentAmountHint": "Enter the amount paid (leave as is for full payment)",
   "confirmInvoicePayment": "Confirm Payment",
+
+  "invoicePaymentRecorded": "Payment recorded",
+
+  "cardTotalDebt": "Total card debt",
   "undoInvoicePayment": "Undo Payment",
   "undoInvoicePaymentDescription": "Are you sure you want to undo this invoice payment? The payment transactions will be deleted.",
   "invoicePaymentUndone": "Payment undone successfully!",
