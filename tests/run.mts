@@ -107,6 +107,8 @@ await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');
 await import('./t44_home_mobile.mts');
 await import('./t48_savings_goals.mts');
+// Last: it installs a jsdom window for the real DialogShell (and removes it after).
+await import('./t92_dialog_back.mts');
 summary();
 // The coordinator saw the suite end by itself on fork/main; on the lote branches the process stayed alive for ~5 minutes after the summary:
 // 142 query-cache timers (gcTime, 300000 ms) left by a combination of modules between t50 and t98. Bisection: each half
