@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useTransactions } from "../context/TransactionsContext";
 import { useI18n } from "../context/I18nContext";
@@ -55,7 +54,9 @@ import DivideTransactionDialog from "../components/people/DivideTransactionDialo
 import { canWritePeople } from "../utils/people";
 import { AccountType, TransactionType } from "../lib/enums";
 import { TransactionActionsMenu } from "../components/TransactionActionsMenu";
-import SelectCombobox from "../components/SelectCombobox";
+import PayInvoiceDialog from "../components/credit-cards/PayInvoiceDialog";
+import UndoPaymentDialog from "../components/credit-cards/UndoPaymentDialog";
+import { invoicePaymentRows, paymentSuggestion } from "../utils/invoicePayment";
 import { MonthNavigator } from "../components/shared";
 import {
   useCreditCardInvoice,
@@ -138,9 +139,6 @@ const CreditCards = () => {
   const loadMoreInvoiceMutation = useLoadMoreCreditCardInvoice();
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [isUndoModalOpen, setIsUndoModalOpen] = useState(false);
-  const [paymentSourceAccountId, setPaymentAccountSourceId] =
-    useState<string>("");
-  const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   // "Revisar lançamentos sem comprovante" do cartão selecionado (a fila exige EDITOR ou mais).
@@ -354,6 +352,10 @@ const CreditCards = () => {
       paymentTransactions,
     };
   }, [invoiceData, convertTransaction]);
+
+  // What the "Pagar fatura" modal pays: what is left of THIS invoice (never the debt of the whole card), and its payments.
+  const paymentInfo = useMemo(() => paymentSuggestion(invoiceData), [invoiceData]);
+  const paymentRows = useMemo(() => invoicePaymentRows(invoiceData), [invoiceData]);
 
   // Statement view: invoice amount, open amount from earlier invoices, payments, debt, dates and forecast at closing
   const statementView = useMemo(() => buildInvoiceStatement(invoiceData), [invoiceData]);
@@ -632,10 +634,6 @@ const CreditCards = () => {
   };
 
   const handlePayInvoiceClick = () => {
-    // Valor padrão = Total da fatura (vem do backend)
-    const totalToPay = Math.max(0, invoiceStats.total);
-    
-    setPaymentAmount(totalToPay);
     setIsPayModalOpen(true);
   };
 
@@ -643,9 +641,8 @@ const CreditCards = () => {
   const payInFlight = useRef(false);
   const undoInFlight = useRef(false);
 
-  const handlePayInvoice = async () => {
-    if (!selectedAccount || !paymentSourceAccountId || paymentAmount <= 0)
-      return;
+  const handlePayInvoice = async ({ sourceAccountId, amount }: { sourceAccountId: string; amount: number }) => {
+    if (!selectedAccount || !sourceAccountId || amount <= 0) return;
     if (payInFlight.current || payInvoiceMutation.isPending) return;
     payInFlight.current = true;
 
@@ -658,17 +655,15 @@ const CreditCards = () => {
 
       await payInvoiceMutation.mutateAsync({
         accountId: selectedAccount.id!,
-        sourceAccountId: paymentSourceAccountId,
-        amount: paymentAmount,
+        sourceAccountId,
+        amount,
         month: selectedMonthKey,
         description,
         householdId: householdId || undefined,
       });
 
-      success(t.confirmInvoicePayment);
+      success(t.invoicePaymentRecorded);
       setIsPayModalOpen(false);
-      setPaymentAccountSourceId("");
-      setPaymentAmount(0);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t.errorPayingInvoice;
       showError(message);
@@ -677,23 +672,21 @@ const CreditCards = () => {
     }
   };
 
-  const handleUndoPayment = async () => {
+  const handleUndoPayment = async (transactionId: string) => {
     if (!selectedAccount) return;
     if (undoInFlight.current || undoPaymentMutation.isPending) return;
     undoInFlight.current = true;
 
     try {
-      // Find payment transaction for this month
-      const paymentTransaction = invoiceStats.paymentTransactions?.[0];
-      
-      if (!paymentTransaction || !paymentTransaction.id) {
+      // One payment at a time: the one the user chose (the most recent by default).
+      if (!paymentRows.some((p) => p.id === transactionId)) {
         showError(t.errorUndoingPayment || 'Não encontramos o pagamento desta fatura.');
         return;
       }
 
       await undoPaymentMutation.mutateAsync({
         accountId: selectedAccount.id!,
-        transactionId: paymentTransaction.id,
+        transactionId,
       });
 
       success(t.invoicePaymentUndone);
@@ -710,129 +703,28 @@ const CreditCards = () => {
   const dialogs = (
     <>
   {/* Modal de Pagamento de Fatura */}
-  {isPayModalOpen && createPortal(
-    <div className="fixed inset-0 z-[60] overflow-y-auto">
-      <div
-        className="fixed inset-0 bg-black/40 transition-opacity"
-        onClick={() => setIsPayModalOpen(false)}
-        aria-hidden="true"
-      />
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800">
-          <h3 className="text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 pb-4 border-b border-gray-100 dark:border-gray-800">
-            {t.payInvoice}
-          </h3>
-          <p className="text-sm font-light text-gray-600 dark:text-gray-400 mb-6">
-            {t.payInvoiceDescription}{" "}
-            <span className="font-light text-gray-900 dark:text-white">
-              {formatCurrency(invoiceStats.total, baseCurrency)}
-            </span>
-            .
-          </p>
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-                {t.paymentAccount}
-              </label>
-              <SelectCombobox
-                value={paymentSourceAccountId}
-                onValueChange={(value) => setPaymentAccountSourceId(value)}
-                options={[
-                  { value: '', label: t.selectAccount },
-                  ...accounts
-                    .filter((acc) => acc.type !== AccountType.CREDIT && acc.type !== "CREDIT")
-                    .map((acc) => ({
-                      value: acc.id || '',
-                      label: acc.name
-                    }))
-                ]}
-                placeholder={t.selectAccount}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-                {t.amount}
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={
-                    paymentAmount > 0
-                      ? formatCurrency(paymentAmount, baseCurrency)
-                          .replace(/[^\d,.-]/g, "")
-                          .trim()
-                      : ""
-                  }
-                  onChange={(e) => {
-                    const val = e.target.value.replace(/\D/g, "");
-                    setPaymentAmount(Number(val) / 100);
-                  }}
-                  placeholder={formatCurrency(
-                    invoiceStats.total,
-                    baseCurrency
-                  )}
-                  className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight"
-                />
-              </div>
-              <p className="mt-1 text-[10px] font-light text-gray-400 dark:text-gray-500">
-                {t.paymentAmountHint}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 pt-6 border-t border-gray-100 dark:border-gray-800">
-              <button
-                onClick={handlePayInvoice}
-                disabled={!paymentSourceAccountId || paymentAmount <= 0 || payInvoiceMutation.isPending}
-                className="w-full px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed order-1"
-              >
-                {t.confirmInvoicePayment}
-              </button>
-              <button
-                onClick={() => setIsPayModalOpen(false)}
-                className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity order-2"
-              >
-                {t.cancel}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body
+  {isPayModalOpen && (
+    <PayInvoiceDialog
+      monthLabel={`${format(selectedMonth, "MMMM", { locale: currentLocale })}/${format(selectedMonth, "yyyy")}`}
+      suggestedAmount={paymentInfo.amount}
+      debtTotal={paymentInfo.debtTotal}
+      accounts={accounts
+        .filter((acc) => acc.type !== AccountType.CREDIT && acc.type !== "CREDIT")
+        .map((acc) => ({ id: acc.id || "", name: acc.name }))}
+      pending={payInvoiceMutation.isPending}
+      onConfirm={handlePayInvoice}
+      onClose={() => setIsPayModalOpen(false)}
+    />
   )}
 
-  {/* Modal de Desfazer Pagamento */}
-  {isUndoModalOpen && createPortal(
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg w-full max-w-md p-6">
-        <div className="flex items-center gap-3 text-red-500 mb-6 pb-6 border-b border-gray-100 dark:border-gray-800">
-          <AlertCircle className="h-6 w-6" />
-          <h3 className="text-xl font-light tracking-tight text-gray-900 dark:text-white">{t.undoInvoicePayment}</h3>
-        </div>
-        <p className="text-sm font-light text-gray-600 dark:text-gray-400 mb-8">
-          {t.undoInvoicePaymentDescription}
-        </p>
-
-        <div className="flex flex-col gap-3">
-          <button
-            onClick={handleUndoPayment}
-            disabled={undoPaymentMutation.isPending}
-            className="w-full px-4 py-2.5 text-sm font-light tracking-tight text-white bg-red-500 dark:bg-red-500 border border-red-500 dark:border-red-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed order-1"
-          >
-            {t.undoInvoicePayment}
-          </button>
-          <button
-            onClick={() => setIsUndoModalOpen(false)}
-            className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity order-2"
-          >
-            {t.cancel}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
+  {/* Modal de Desfazer Pagamento: um pagamento por vez */}
+  {isUndoModalOpen && paymentRows.length > 0 && (
+    <UndoPaymentDialog
+      payments={paymentRows}
+      pending={undoPaymentMutation.isPending}
+      onConfirm={handleUndoPayment}
+      onClose={() => setIsUndoModalOpen(false)}
+    />
   )}
 
   {/* Modal de Transação */}
@@ -948,8 +840,9 @@ const CreditCards = () => {
           effectiveClosing={effectiveClosing ?? null}
           statementView={statementView}
           invoiceLoading={invoiceBusy}
-          invoiceTotal={invoiceStats.total}
+          invoiceTotal={paymentInfo.amount}
           isPaid={invoiceStats.isPaid}
+          hasPayments={paymentRows.length > 0}
           paidWithName={payerId ? accounts.find((a) => a.id === payerId)?.name ?? null : null}
           monthName={format(selectedMonth, "MMMM", { locale: currentLocale })}
           purchases={purchases}
@@ -1250,11 +1143,21 @@ const CreditCards = () => {
                   ) : (
                     <button
                       onClick={handlePayInvoiceClick}
-                      disabled={invoiceStats.total <= 0}
+                      disabled={paymentInfo.amount <= 0}
                       className="w-full py-2.5 px-6 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       <CheckCircle2 className="h-5 w-5" />
                       {t.payInvoice}
+                    </button>
+                  )}
+                  {/* A partial payment leaves the invoice open: it can still be undone, one payment at a time. */}
+                  {!invoiceStats.isPaid && paymentRows.length > 0 && (
+                    <button
+                      onClick={() => setIsUndoModalOpen(true)}
+                      className="mt-3 w-full py-2.5 px-6 text-sm font-light tracking-tight text-red-500 border border-red-300 dark:border-red-700 rounded-md hover:opacity-80 transition-opacity flex items-center justify-center gap-2"
+                    >
+                      <AlertCircle className="h-5 w-5" />
+                      {t.undoInvoicePayment}
                     </button>
                   )}
                 </div>

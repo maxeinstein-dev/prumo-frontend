@@ -44,6 +44,7 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
+import { mobileInvoiceAction } from '../../utils/invoicePayment';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
@@ -65,8 +66,11 @@ export interface MobileCreditCardsProps {
   /** Null while the invoice is loading or when there is no statement for the month. */
   statementView: StatementView | null;
   invoiceLoading: boolean;
+  /** What is left to pay of the invoice on screen (reais): 0 hides the "Pagar fatura" action. */
   invoiceTotal: number;
   isPaid: boolean;
+  /** The invoice has payments tied to it (a partial payment leaves it open, and it can still be undone). */
+  hasPayments?: boolean;
   /** Name of the account that paid this statement, when the backend says so. */
   paidWithName: string | null;
   monthName: string;
@@ -122,6 +126,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
     invoiceLoading,
     invoiceTotal,
     isPaid,
+    hasPayments = false,
     paidWithName,
     monthName,
     purchases,
@@ -132,6 +137,24 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
     householdId,
     baseCurrency,
   } = props;
+
+  // Under an open or a closed invoice: pay it (an open one counts as a payment of that invoice); a partial payment leaves
+  // it open, so the payments already made can still be undone.
+  const invoiceAction = mobileInvoiceAction({ state: statementView?.state ?? null, isPaid, amountToPay: invoiceTotal });
+  const payActions = (
+    <>
+      {invoiceAction.kind === 'pay' && (
+        <button type="button" onClick={props.onPay} className={BTN_PRIMARY}>
+          {invoiceAction.label}
+        </button>
+      )}
+      {hasPayments && (
+        <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
+          Desfazer pagamento
+        </button>
+      )}
+    </>
+  );
   const [index, setIndex] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [purchasesOpen, setPurchasesOpen] = useState(false);
@@ -314,16 +337,17 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
             ) : statementView.state === 'closed' ? (
               <div className="space-y-3">
                 <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(statementView.debtTotal, baseCurrency)}</p>
-                <button type="button" onClick={props.onPay} disabled={invoiceTotal <= 0} className={BTN_PRIMARY}>
-                  Marcar como paga
-                </button>
+                {payActions}
               </div>
             ) : (
-              <OpenStatement
-                view={statementView}
-                baseCurrency={baseCurrency}
-                purchasesCount={purchasesCount}
-              />
+              <div className="space-y-4">
+                <OpenStatement
+                  view={statementView}
+                  baseCurrency={baseCurrency}
+                  purchasesCount={purchasesCount}
+                />
+                {payActions}
+              </div>
             )}
             {/* Detalhe da fatura: o painel que a página já tem (datas, dívida, previsão de recorrências). */}
             {statementView && !invoiceLoading && !invoiceError && (

@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useI18n } from '../../context/I18nContext';
+import { useCurrency } from '../../context/CurrencyContext';
+import { formatCurrency } from '../../utils/format';
+import { parsePaymentField, paymentFieldText } from '../../utils/invoicePayment';
+import SelectCombobox from '../SelectCombobox';
+
+export interface PayInvoiceDialogProps {
+  /** "novembro/2026": the invoice being paid. */
+  monthLabel: string;
+  /** What is left to pay of THIS invoice (reais): the text and the field start with it. */
+  suggestedAmount: number;
+  /** The debt of the whole card, shown apart as information; null when it is the same amount. */
+  debtTotal: number | null;
+  accounts: { id: string; name: string }[];
+  pending: boolean;
+  onConfirm: (payment: { sourceAccountId: string; amount: number }) => void;
+  onClose: () => void;
+}
+
+/** "Pagar fatura". Mounted only while open, so the field starts again from the suggestion each time. */
+export default function PayInvoiceDialog({ monthLabel, suggestedAmount, debtTotal, accounts, pending, onConfirm, onClose }: PayInvoiceDialogProps) {
+  const { t } = useI18n();
+  const { baseCurrency } = useCurrency();
+  const [sourceAccountId, setSourceAccountId] = useState('');
+  const [text, setText] = useState(() => paymentFieldText(suggestedAmount));
+  const amount = parsePaymentField(text);
+  const tt = t as unknown as Record<string, string | undefined>;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60] overflow-y-auto">
+      <div className="fixed inset-0 bg-black/40 transition-opacity" onClick={onClose} aria-hidden="true" />
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Pagar fatura" className="relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800">
+          <h3 className="text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 pb-4 border-b border-gray-100 dark:border-gray-800">
+            {tt.payInvoice || 'Pagar fatura'}
+          </h3>
+          <p className="text-sm font-light text-gray-600 dark:text-gray-400 mb-2">
+            {tt.payInvoiceDescription || 'Selecione a conta de onde sairá o dinheiro para pagar esta fatura de'} {monthLabel}:{' '}
+            <span className="font-light text-gray-900 dark:text-white">{formatCurrency(suggestedAmount, baseCurrency)}</span>.
+          </p>
+          {debtTotal !== null && (
+            <p className="text-xs font-light text-gray-500 dark:text-gray-400 mb-6">
+              {tt.cardTotalDebt || 'Dívida total do cartão'} {formatCurrency(debtTotal, baseCurrency)}
+            </p>
+          )}
+
+          <div className="space-y-4 mt-4">
+            <div>
+              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">{tt.paymentAccount || 'Conta de pagamento'}</label>
+              <SelectCombobox
+                value={sourceAccountId}
+                onValueChange={setSourceAccountId}
+                options={[{ value: '', label: tt.selectAccount || 'Selecione uma conta' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+                placeholder={tt.selectAccount || 'Selecione uma conta'}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="pay-invoice-amount" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
+                {tt.amount || 'Valor'}
+              </label>
+              <input
+                id="pay-invoice-amount"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={text}
+                // Typing over the suggestion replaces it, instead of landing in the middle of "1.214,80".
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, ''))}
+                placeholder={paymentFieldText(suggestedAmount)}
+                className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight"
+              />
+              <p className="mt-1 text-[10px] font-light text-gray-400 dark:text-gray-500">
+                {tt.paymentAmountHint || 'Insira o valor pago (deixe como está para pagamento total)'}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 pt-6 border-t border-gray-100 dark:border-gray-800">
+              <button
+                type="button"
+                onClick={() => onConfirm({ sourceAccountId, amount })}
+                disabled={!sourceAccountId || amount <= 0 || pending}
+                className="w-full px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed order-1"
+              >
+                {tt.confirmInvoicePayment || 'Confirmar pagamento'}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity order-2"
+              >
+                {tt.cancel || 'Cancelar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
