@@ -151,6 +151,14 @@ check('guarda (cenário): dependência nativa nova ou removida no package.json: 
   assert.equal(r.ok, false);
   assert.match(r.message, /@capgo\/capacitor-updater/);
 });
+check('guarda (cenário): o @capgo/cli (ferramenta de build, sem código nativo) e seus pacotes auxiliares não contam como mudança nativa', () => {
+  const r = G.nativeGuard(scenario({
+    packageNow: pkg({ '@capacitor/core': '^8.6.0', '@capgo/cli': '8.123.2' }),
+    lockBefore: lock({ '@capacitor/core': '8.6.0' }),
+    lockNow: lock({ '@capacitor/core': '8.6.0', '@capgo/cli': '8.123.2', '@capgo/cli-helper-darwin-arm64': '1.0.0' }),
+  }));
+  assert.equal(r.ok, true, r.message);
+});
 check('guarda (cenário): lock ausente em um dos lados não derruba a guarda (compara só o que existe)', () => {
   assert.equal(G.nativeGuard(scenario({ lockBefore: null })).ok, true);
 });
