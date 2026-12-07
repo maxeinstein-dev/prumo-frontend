@@ -4,8 +4,10 @@
 // site's "vite build", so Cloudflare Pages publishes dist/app-update/ with the site, with no extra service:
 //   dist/app-update/<version>.zip      the app build (API https://recta-api.maxsueleinstein.dev), zipped by @capgo/cli
 //   dist/app-update/manifest.json      version, commit, builtAt, url, checksum, minNative, disabled
-// It runs under tsx because it reads the site origin and the app id from TypeScript files. It fails (and so does the
-// site build) when the build has no commit: an empty commit would make the app download again on every check.
+// It runs under tsx because it reads the site origin and the app id from TypeScript files. Only the production build of
+// Cloudflare Pages (CF_PAGES_BRANCH=main) publishes it, and there any failure fails the site build (so a broken package
+// never ships quietly, and neither does an empty commit, which would make the app download again on every check). Every
+// other build (preview, CI of a pull request, self-host, Vercel) skips it with a warning and stays green.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -14,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIVE_UPDATE_SITE } from '../src/utils/liveUpdate.ts';
 import capacitorConfig from '../capacitor.config.ts';
-import { createAppUpdate, readMinNative, resolveCommit } from './app-update-lib.mjs';
+import { createAppUpdate, publishDecision, readMinNative, resolveCommit } from './app-update-lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const APP_API = 'https://recta-api.maxsueleinstein.dev';
@@ -26,6 +28,13 @@ const gitHead = () => {
     return '';
   }
 };
+
+const decision = publishDecision(process.env);
+if (!decision.publish) {
+  console.warn(`
+> app update package: skipping (${decision.reason}).`);
+  process.exit(0);
+}
 
 const commit = resolveCommit(process.env, gitHead);
 const siteDist = join(root, 'dist');

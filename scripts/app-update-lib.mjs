@@ -9,8 +9,18 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Pinned: the CLI decides how the zip is laid out and the device rejects zips made some other way. */
-export const CAPGO_CLI_VERSION = '8.123.2';
+/**
+ * The package is published only by the production build of Cloudflare Pages (CF_PAGES_BRANCH=main). Any other build (a
+ * preview, the CI of a pull request, a self-host, Vercel) skips it with a warning and stays green: the zip step needs
+ * the CLI and Node 20+, and a package from a branch must never reach the app.
+ */
+export function publishDecision(env) {
+  if (env.CF_PAGES_BRANCH === 'main') return { publish: true };
+  return {
+    publish: false,
+    reason: `CF_PAGES_BRANCH is ${JSON.stringify(env.CF_PAGES_BRANCH ?? '')}, not "main": the app update package is published only by the production build on Cloudflare Pages`,
+  };
+}
 
 /** The commit of the build; throws when empty (an empty commit would make the app download again on every check). */
 export function requireCommit(value) {
@@ -24,12 +34,12 @@ export function resolveCommit(env, gitHead) {
   return requireCommit(env.CF_PAGES_COMMIT_SHA || env.GITHUB_SHA || gitHead());
 }
 
-/** "202612071530" (UTC, AAAAMMDDHHmm). */
+/** "20261207153045" (UTC, AAAAMMDDHHmmss; the seconds keep two builds in one minute from sharing a cached zip name). */
 export function formatBuildStamp(date) {
-  return date.toISOString().replace(/[-:T]/g, '').slice(0, 12);
+  return date.toISOString().replace(/[-:T]/g, '').slice(0, 14);
 }
 
-/** "0.5.0-b202612071530" from the package.json version ("0.5.0-beta" keeps only 0.5.0). */
+/** "0.5.0-b20261207153045" from the package.json version ("0.5.0-beta" keeps only 0.5.0). */
 export function makeVersion(packageVersion, date) {
   const m = /^(\d+\.\d+\.\d+)/.exec(String(packageVersion ?? ''));
   if (!m) throw new Error(`package.json version "${packageVersion}" is not x.y.z`);
@@ -93,31 +103,41 @@ export function listAppUpdateFiles(dir) {
   return readdirSync(dir);
 }
 
-const quote = (arg) => (/[\s"]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg);
+/**
+ * How to run the CLI: the copy pinned in devDependencies (package-lock.json), straight from node_modules with the
+ * running Node (no npx, no download at build time, no shell). The CLI sends usage statistics unless told not to; it
+ * respects CAPGO_DISABLE_TELEMETRY and CAPGO_DISABLE_POSTHOG (checked in its source, version 8.123.2), so both are set.
+ */
+export function capgoCommand({ root, args, env }) {
+  return {
+    command: process.execPath,
+    args: [join(root, 'node_modules', '@capgo', 'cli', 'dist', 'index.js'), ...args],
+    env: { ...env, CAPGO_DISABLE_TELEMETRY: '1', CAPGO_DISABLE_POSTHOG: '1' },
+  };
+}
 
-/** Runs `npx @capgo/cli bundle zip` (cwd = root: it needs capacitor.config.ts and node_modules) and returns its JSON. */
+/** Runs `capgo bundle zip` (cwd = root: it needs capacitor.config.ts and node_modules) and returns its JSON. */
 function capgoZip({ root, distDir, appId, version, zipName }) {
-  const args = [
-    '--yes',
-    `@capgo/cli@${CAPGO_CLI_VERSION}`,
-    'bundle',
-    'zip',
-    appId,
-    '--path',
-    distDir,
-    '--bundle',
-    version,
-    '--name',
-    zipName,
-    // The CLI looks for notifyAppReady() in the source; the app calls it from a module the check does not follow.
-    // The layout check it also skips (index.html at the root) is done by createAppUpdate.
-    '--no-code-check',
-    '--json',
-  ];
-  const windows = process.platform === 'win32';
-  const result = windows
-    ? spawnSync(`npx ${args.map(quote).join(' ')}`, { cwd: root, shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    : spawnSync('npx', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const { command, args, env } = capgoCommand({
+    root,
+    env: process.env,
+    args: [
+      'bundle',
+      'zip',
+      appId,
+      '--path',
+      distDir,
+      '--bundle',
+      version,
+      '--name',
+      zipName,
+      // The CLI looks for notifyAppReady() in the source; the app calls it from a module the check does not follow.
+      // The layout check it also skips (index.html at the root) is done by createAppUpdate.
+      '--no-code-check',
+      '--json',
+    ],
+  });
+  const result = spawnSync(command, args, { cwd: root, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (result.status !== 0) {
     throw new Error(`@capgo/cli bundle zip failed (${result.status}): ${(result.stderr || result.stdout || result.error?.message || '').trim()}`);
   }
