@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -104,10 +103,3 @@ check('P31 L2: a capture with no installments read (or a reading of the wrong sh
   assert.equal(P.openingInstallments(READING.readingOf(nuPayItem({ installments: '3' })).installments), '1');
 });
 
-// The dialog itself: the pure rule above is useless if the field opens with a fixed '1' again (the P31 L2 bug). The
-// repository already guards screens by their source (see the Spending and App route checks), so this does the same.
-check('P31 L2: CaptureConfirmModal opens "Parcelada em" with the reading, never with a fixed "1"', () => {
-  const src = readFileSync(frontSrc('components/captures/CaptureConfirmModal.tsx'), 'utf8');
-  assert.match(src, /useState\(\(\) => openingInstallments\(readingOf\(item\)\.installments\)\)/);
-  assert.doesNotMatch(src, /useState\('1'\)/);
-});

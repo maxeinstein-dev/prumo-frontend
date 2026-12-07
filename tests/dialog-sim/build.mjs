@@ -17,6 +17,7 @@ const posix = (p) => p.split(path.sep).join('/');
 
 const STUBS = {
   'hooks/api/useAccounts': 'useAccounts.ts',
+  'hooks/api/useCaptures': 'useCaptures.ts',
   'hooks/api/useCategories': 'useCategories.ts',
   'hooks/api/useTransactions': 'useTransactions.ts',
   'hooks/useDefaultHousehold': 'useDefaultHousehold.ts',
@@ -140,6 +141,12 @@ import InstallmentDeleteModal from ${JSON.stringify(posix(path.join(srcRoot, 'co
 import InstallmentPreviewNote from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/InstallmentPreviewNote.tsx')))};
 import { InstallmentsField } from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/InstallmentsField.tsx')))};
 export { InstallmentDeleteModal, InstallmentPreviewNote, InstallmentsField };
+`));
+
+// P31 L2: the confirmation of a captured purchase (Parcelada em opens with the installments the reading found).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import CaptureConfirmModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/captures/CaptureConfirmModal.tsx')))};
+export { CaptureConfirmModal };
 `));
 
 const stubPlugin = {

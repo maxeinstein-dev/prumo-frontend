@@ -27,3 +27,14 @@ export function useAdjustAccountBalance() {
     },
   });
 }
+
+// Same query as the real useAvailableAccounts (src/hooks/api/useAccounts.ts), minus auth: the answer is { accounts, totals }.
+export function useAvailableAccounts(householdId: string, includeInactive = false) {
+  return useQuery({
+    queryKey: ['accounts', 'available', householdId, includeInactive],
+    queryFn: async () => JSON.parse(JSON.stringify((globalThis as any).__accountsPayload)),
+    enabled: !!householdId,
+    refetchOnWindowFocus: false,
+    staleTime: 0,
+  });
+}
