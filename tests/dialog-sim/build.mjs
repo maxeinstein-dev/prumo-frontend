@@ -110,7 +110,9 @@ export { AdjustDialog, AdjustLogic };
 fs.appendFileSync(entryPath, dropMissingImports(`
 import PayInvoiceDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/credit-cards/PayInvoiceDialog.tsx')))};
 import UndoPaymentDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/credit-cards/UndoPaymentDialog.tsx')))};
-export { PayInvoiceDialog, UndoPaymentDialog };
+import PayingAccountField from ${JSON.stringify(posix(path.join(srcRoot, 'components/credit-cards/PayingAccountField.tsx')))};
+import PayerChoice from ${JSON.stringify(posix(path.join(srcRoot, 'components/cashflow/PayerChoice.tsx')))};
+export { PayInvoiceDialog, UndoPaymentDialog, PayingAccountField, PayerChoice };
 `));
 
 const stubPlugin = {

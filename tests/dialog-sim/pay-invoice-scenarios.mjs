@@ -122,4 +122,58 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
     await click(btn(/^Desfazer pagamento$/i));
     assert.deepEqual(calls, ['p-new']);
   });
+  // ---- P30 L3: the paying account ------------------------------------------------------------------------------------
+  as('PI6 the modal comes with the card paying account already selected, and confirms with it untouched', async () => {
+    const calls = [];
+    await mount(payDialog({ defaultAccountId: 'acc-2', onConfirm: (p) => calls.push(p) }));
+    assert.equal(document.querySelector('select').value, 'acc-2');
+    assert.equal(btn(/^Confirmar pagamento$/i).disabled, false);
+    await click(btn(/^Confirmar pagamento$/i));
+    assert.deepEqual(calls, [{ sourceAccountId: 'acc-2', amount: 764.9 }]);
+  });
+
+  as('PI7 without a default account nothing is selected, as before', async () => {
+    await mount(payDialog());
+    assert.equal(document.querySelector('select').value, '');
+    assert.equal(btn(/^Confirmar pagamento$/i).disabled, true);
+  });
+
+  as('PF1 the paying account field is called "Conta que paga a fatura", offers "Nenhuma" and the accounts, and reports the choice', async () => {
+    const picked = [];
+    await mount(B.createElement(B.PayingAccountField, { value: '', onChange: (id) => picked.push(id), accounts }));
+    assert.match(bodyText(), /Conta que paga a fatura/);
+    const select = document.querySelector('select');
+    assert.deepEqual([...select.options].map((o) => o.text), ['Nenhuma', 'Conta Principal', 'Reserva']);
+    await choose(select, 'acc-2');
+    assert.deepEqual(picked, ['acc-2']);
+    await choose(select, '');
+    assert.deepEqual(picked, ['acc-2', '']);
+  });
+
+  as('PC1 the Fluxo asks, for each card without a paying account, which account pays it', async () => {
+    await mount(B.createElement(B.PayerChoice, { cards: [{ id: 'c1', name: 'Cartao A' }, { id: 'c2', name: 'Cartao B' }], accounts, busyCardId: null, onChoose: () => {} }));
+    assert.match(bodyText(), /Cartao A/);
+    assert.match(bodyText(), /Cartao B/);
+    assert.equal(all('select').length, 2);
+    assert.ok(all('button').every((b) => b.disabled), 'nothing chosen yet');
+  });
+
+  as('PC2 choosing an account and confirming sends the card and the account once', async () => {
+    const calls = [];
+    await mount(B.createElement(B.PayerChoice, { cards: [{ id: 'c1', name: 'Cartao A' }], accounts, busyCardId: null, onChoose: (card, account) => calls.push([card, account]) }));
+    await choose(document.querySelector('select'), 'acc-main');
+    await click(btn(/Usar esta conta/i));
+    assert.deepEqual(calls, [['c1', 'acc-main']]);
+  });
+
+  as('PC3 while one card is being saved its button is disabled', async () => {
+    await mount(B.createElement(B.PayerChoice, { cards: [{ id: 'c1', name: 'Cartao A' }], accounts, busyCardId: 'c1', onChoose: () => {} }));
+    await choose(document.querySelector('select'), 'acc-main');
+    assert.equal(btn(/Usar esta conta|Salvando/i).disabled, true);
+  });
+
+  as('PC4 no cards, nothing is shown', async () => {
+    await mount(B.createElement(B.PayerChoice, { cards: [], accounts, busyCardId: null, onChoose: () => {} }));
+    assert.equal(all('select').length, 0);
+  });
 }
