@@ -159,6 +159,15 @@ check('guarda (cenário): o @capgo/cli (ferramenta de build, sem código nativo)
   }));
   assert.equal(r.ok, true, r.message);
 });
+check('guarda (cenário): o @capacitor/cli (ferramenta de build) não conta como mudança nativa; @capacitor/android e core contam', () => {
+  const tool = G.nativeGuard(scenario({
+    packageNow: pkg({ '@capacitor/core': '^8.6.0', '@capacitor/cli': '^8.7.0' }),
+    lockBefore: lock({ '@capacitor/core': '8.6.0', '@capacitor/cli': '8.6.0' }),
+    lockNow: lock({ '@capacitor/core': '8.6.0', '@capacitor/cli': '8.7.0' }),
+  }));
+  assert.equal(tool.ok, true, tool.message);
+  assert.equal(G.nativeGuard(scenario({ lockNow: lock({ '@capacitor/core': '8.6.0', '@capacitor/android': '8.7.0' }) })).ok, false);
+});
 check('guarda (cenário): lock ausente em um dos lados não derruba a guarda (compara só o que existe)', () => {
   assert.equal(G.nativeGuard(scenario({ lockBefore: null })).ok, true);
 });
