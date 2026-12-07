@@ -56,7 +56,7 @@ import { AccountType, TransactionType } from "../lib/enums";
 import { TransactionActionsMenu } from "../components/TransactionActionsMenu";
 import PayInvoiceDialog from "../components/credit-cards/PayInvoiceDialog";
 import UndoPaymentDialog from "../components/credit-cards/UndoPaymentDialog";
-import { invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
+import { coveredLabel, invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
 import { cardLimitFigures, OVER_LIMIT_TEXT } from "../utils/cardLimit";
 import { defaultPayingAccountId, payingAccountOptions, previousOpenMonthKey } from "../utils/cardPayer";
 import { MonthNavigator } from "../components/shared";
@@ -141,6 +141,11 @@ const CreditCards = () => {
   const loadMoreInvoiceMutation = useLoadMoreCreditCardInvoice();
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [isUndoModalOpen, setIsUndoModalOpen] = useState(false);
+  // A dialog of one invoice never stays open on another: leaving the month or the card closes the pay and undo dialogs
+  useEffect(() => {
+    setIsPayModalOpen(false);
+    setIsUndoModalOpen(false);
+  }, [selectedAccountId, selectedMonthKey]);
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   // "Revisar lançamentos sem comprovante" do cartão selecionado (a fila exige EDITOR ou mais).
@@ -360,6 +365,8 @@ const CreditCards = () => {
   // What the "Pagar fatura" modal pays: what is left of THIS invoice (never the debt of the whole card), and its payments.
   const paymentInfo = useMemo(() => paymentSuggestion(invoiceData), [invoiceData]);
   const paymentRows = useMemo(() => invoicePaymentRows(invoiceData), [invoiceData]);
+  // The months whose payment covered this invoice when it has none of its own
+  const coveredByMonths = (invoiceData as { coveredByMonths?: string[] } | undefined)?.coveredByMonths ?? [];
 
   // Statement view: invoice amount, open amount from earlier invoices, payments, debt, dates and forecast at closing
   const statementView = useMemo(() => buildInvoiceStatement(invoiceData), [invoiceData]);
@@ -817,6 +824,7 @@ const CreditCards = () => {
           isPaid={invoiceStats.isPaid}
           hasPayments={paymentRows.length > 0}
           previousOpenAmount={paymentInfo.previousOpen}
+          coveredByMonths={coveredByMonths}
           onGoToPreviousOpen={goToPreviousOpen}
           paidWithName={payerId ? accounts.find((a) => a.id === payerId)?.name ?? null : null}
           monthName={format(selectedMonth, "MMMM", { locale: currentLocale })}
@@ -1108,7 +1116,9 @@ const CreditCards = () => {
 
                 {/* Botão de Pagamento agora dentro do card */}
                 <div className="pt-6 border-t border-gray-100 dark:border-gray-800">
-                  {invoiceStats.isPaid ? (
+                  {invoiceStats.isPaid && paymentRows.length === 0 ? (
+                    <p className="text-sm font-light text-gray-500 dark:text-gray-400 text-center">{coveredLabel(coveredByMonths)}</p>
+                  ) : invoiceStats.isPaid ? (
                     <button
                       onClick={() => setIsUndoModalOpen(true)}
                       className="w-full py-2.5 px-6 text-sm font-light tracking-tight text-red-500 border border-red-300 dark:border-red-700 rounded-md hover:opacity-80 transition-opacity flex items-center justify-center gap-2"

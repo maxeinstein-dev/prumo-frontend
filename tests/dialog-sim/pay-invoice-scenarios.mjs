@@ -156,7 +156,7 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
     await typeReplacing(field(), '1500');
     await click(btn(/^Confirmar pagamento$/i));
     assert.deepEqual(calls, [], 'not sent yet');
-    assert.match(bodyText(), /R\$ 500\.00 a mais/);
+    assert.match(bodyText(), /R\$\s?500,00 a mais/);
     assert.match(bodyText(), /crédito no cartão/);
     await click(btn(/^Pagar mesmo assim$/i));
     assert.deepEqual(calls, [{ sourceAccountId: 'acc-main', amount: 1500 }]);

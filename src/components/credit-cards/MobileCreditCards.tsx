@@ -44,7 +44,7 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
-import { mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
+import { coveredLabel, mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
 import { OVER_LIMIT_TEXT } from '../../utils/cardLimit';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
@@ -75,6 +75,8 @@ export interface MobileCreditCardsProps {
   hasPayments?: boolean;
   /** What is still open of the earlier invoices (reais); 0 hides the line. */
   previousOpenAmount?: number;
+  /** Months ('YYYY-MM') of the payments of other invoices that covered this one (it has no payment of its own to undo). */
+  coveredByMonths?: string[];
   /** Tap on that line: opens the previous invoice. */
   onGoToPreviousOpen?: () => void;
   /** Name of the account that paid this statement, when the backend says so. */
@@ -134,6 +136,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
     isPaid,
     hasPayments = false,
     previousOpenAmount = 0,
+    coveredByMonths = [],
     paidWithName,
     monthName,
     purchases,
@@ -346,9 +349,13 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                   );
                 })()}
                 {paidWithName && <p className="text-sm text-rc-ink2">Paga com {paidWithName}</p>}
-                <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
-                  Desfazer pagamento
-                </button>
+                {hasPayments ? (
+                  <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
+                    Desfazer pagamento
+                  </button>
+                ) : (
+                  <p className="text-sm text-rc-ink2">{coveredLabel(coveredByMonths)}</p>
+                )}
               </div>
             ) : statementView.state === 'closed' ? (
               <div className="space-y-3">
