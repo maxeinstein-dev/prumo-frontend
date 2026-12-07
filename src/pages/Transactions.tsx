@@ -5,7 +5,7 @@ import { useCommandMenu } from '../context/CommandMenuContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
 import { useSearchParams } from 'react-router-dom';
-import { formatCurrency, formatDate, parseDateFromAPI } from '../utils/format';
+import { formatCurrency, formatDate, formatDateForAPI, parseDateFromAPI } from '../utils/format';
 import { useTransactions, useLoadMoreTransactions } from '../hooks/api/useTransactions';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useAuthUser } from '../hooks/api/useAuth';
@@ -25,6 +25,9 @@ import { canWritePeople } from '../utils/people';
 import { isLoadFailure } from '../utils/loadFailure';
 import { LoadFailureNotice } from '../components/LoadFailureNotice';
 import ConfirmModal from '../components/ConfirmModal';
+import InstallmentDeleteModal from '../components/InstallmentDeleteModal';
+import { useInstallmentDelete } from '../hooks/useInstallmentDelete';
+import { describeInstallment } from '../utils/installmentScreens';
 import { Transaction } from '../types';
 import { PageButton } from '../components/PageButton';
 import { CategoryName, getCategoryIconName, getCategoryDisplayName, TransactionType } from '../lib/enums';
@@ -592,11 +595,27 @@ const Transactions = () => {
     setIsModalOpen(true);
   };
 
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
+
   const handleDelete = (id: string): void => {
     const transaction = transactions.find(t => t.id === id);
     // Prevent deleting shared transactions when in personal household
     if (transaction && isTransactionSharedAndUserParticipated(transaction)) {
       return; // Do nothing - menu should be disabled, but add safety check
+    }
+    // A purchase in installments asks what to delete (only this, this and the following, all) and names the installment
+    if (transaction?.installmentId && (transaction.totalInstallments ?? 0) > 1) {
+      askInstallmentDelete({
+        id: transaction.id,
+        description: transaction.description,
+        amount: Number(transaction.amount) || 0,
+        date: formatDateForAPI(transaction.date),
+        accountId: transaction.accountId,
+        installmentId: transaction.installmentId,
+        installmentNumber: transaction.installmentNumber,
+        totalInstallments: transaction.totalInstallments,
+      });
+      return;
     }
     setConfirmModal({ isOpen: true, transactionId: id });
   };
@@ -711,7 +730,7 @@ const Transactions = () => {
     }
     
     // For other transactions, use the description as is, or show "Sem descrição" if empty
-    return transaction.description || t.noDescription || '';
+    return describeInstallment(transaction.description || t.noDescription || '', transaction.installmentNumber, transaction.totalInstallments);
   }, [accounts, t]);
 
   const handleAdd = (): void => {
@@ -733,6 +752,16 @@ const Transactions = () => {
           readOnly={!!viewingTransaction}
         />
       )}
+
+      <InstallmentDeleteModal
+        isOpen={installmentTarget !== null}
+        onClose={closeInstallmentDelete}
+        onDelete={(scope) => { void runInstallmentDelete(scope); }}
+        description={installmentTarget?.description ?? ''}
+        installmentNumber={installmentTarget?.installmentNumber}
+        totalInstallments={installmentTarget?.totalInstallments}
+        amount={installmentTarget?.amount ?? 0}
+      />
 
       <ConfirmModal
         isOpen={confirmModal.isOpen}

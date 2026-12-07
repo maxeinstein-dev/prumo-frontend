@@ -1,22 +1,36 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../context/I18nContext';
-import { AlertTriangle, X, Trash2, Layers } from 'lucide-react';
+import { useCurrency } from '../context/CurrencyContext';
+import { formatCurrency } from '../utils/format';
+import { deleteScopes, installmentTag, type InstallmentDeleteScope } from '../utils/installmentScreens';
+import { AlertTriangle, X, Trash2, Layers, ListEnd } from 'lucide-react';
 
 interface InstallmentDeleteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onDeleteOnly: () => void;
-  onDeleteAll: () => void;
+  /** The scope the user chose: only this installment, this and the following ones, or the whole purchase. */
+  onDelete: (scope: InstallmentDeleteScope) => void;
+  /** What the dialog is about: the installment on screen. */
+  description: string;
+  installmentNumber?: number | null;
+  totalInstallments?: number | null;
+  amount: number;
 }
 
 const InstallmentDeleteModal = ({
   isOpen,
   onClose,
-  onDeleteOnly,
-  onDeleteAll,
+  onDelete,
+  description,
+  installmentNumber,
+  totalInstallments,
+  amount,
 }: InstallmentDeleteModalProps) => {
   const { t } = useI18n();
+  const { baseCurrency } = useCurrency();
+  const tag = installmentTag(installmentNumber, totalInstallments);
+  const scopes = deleteScopes(installmentNumber, totalInstallments);
 
   // Handler para fechar com ESC e prevenir scroll do body
   useEffect(() => {
@@ -69,34 +83,61 @@ const InstallmentDeleteModal = ({
             </button>
           </div>
 
-          <div className="mb-8">
-            <p className="text-gray-600 dark:text-gray-300">
-              {t.installmentDeleteMessage}
-            </p>
+          <div className="mb-6 rounded-lg bg-gray-50 dark:bg-gray-900/40 p-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-semibold text-gray-900 dark:text-gray-100 truncate" title={description}>
+                {description}
+                {tag && <span className="ml-2 text-sm font-medium text-gray-500 dark:text-gray-400">{tag}</span>}
+              </span>
+              <span className="whitespace-nowrap font-semibold text-gray-900 dark:text-gray-100">{formatCurrency(amount, baseCurrency)}</span>
+            </div>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t.installmentDeleteMessage}</p>
           </div>
 
           <div className="space-y-3">
-            <button
-              onClick={() => {
-                onDeleteAll();
-                onClose();
-              }}
-              className="w-full flex items-center justify-between p-4 border-2 border-red-100 dark:border-red-900/20 bg-red-50/50 dark:bg-red-900/10 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 group-hover:scale-110 transition-transform">
-                  <Layers className="h-5 w-5" />
+            {scopes.includes('all') && (
+              <button
+                onClick={() => {
+                  onDelete('all');
+                  onClose();
+                }}
+                className="w-full flex items-center justify-between p-4 border-2 border-red-100 dark:border-red-900/20 bg-red-50/50 dark:bg-red-900/10 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 group-hover:scale-110 transition-transform">
+                    <Layers className="h-5 w-5" />
+                  </div>
+                  <div className="text-left">
+                    <div className="font-bold text-gray-900 dark:text-gray-100">{t.deleteAllInstallments}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{t.deleteAllInstallmentsHint}</div>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <div className="font-bold text-gray-900 dark:text-gray-100">{t.deleteAllSubsequentInstallments}</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400">{t.deleteAllSubsequentHint}</div>
+              </button>
+            )}
+
+            {scopes.includes('following') && (
+              <button
+                onClick={() => {
+                  onDelete('following');
+                  onClose();
+                }}
+                className="w-full flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-xl transition-all group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 group-hover:scale-110 transition-transform">
+                    <ListEnd className="h-5 w-5" />
+                  </div>
+                  <div className="text-left">
+                    <div className="font-bold text-gray-900 dark:text-gray-100">{t.deleteAllSubsequentInstallments}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400">{t.deleteAllSubsequentHint}</div>
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+            )}
 
             <button
               onClick={() => {
-                onDeleteOnly();
+                onDelete('one');
                 onClose();
               }}
               className="w-full flex items-center justify-between p-4 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-xl transition-all group"
