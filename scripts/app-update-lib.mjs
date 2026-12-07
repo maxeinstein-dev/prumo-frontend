@@ -1,7 +1,7 @@
 /* eslint-env node */
 
 // Pieces of the over-the-air package publication (P42 L2). The pure rules (commit, version, minNative, checksum,
-// manifest) and the zip step live here so tests/t97_app_update_bundle.mts can run them; scripts/build-app-update.mjs is
+// manifest) and the zip step live here so tests/t103_app_update_bundle.mts can run them; scripts/build-app-update.mjs is
 // the thin command that the site build calls.
 
 import { spawnSync } from 'node:child_process';
