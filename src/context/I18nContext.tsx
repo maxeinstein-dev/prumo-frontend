@@ -1,6 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo, useRef } from 'react';
-import { useAuth } from './AuthContext';
-import { useUser, useUpdateUserPreferences } from '../hooks/api/useUsers';
+import React, { createContext, useContext, ReactNode, useMemo } from 'react';
 import ptBR from '../i18n/pt-BR.json';
 import enUS from '../i18n/en-US.json';
 import esES from '../i18n/es-ES.json';
@@ -297,7 +295,6 @@ export interface Translations {
   predictedBalance: string;
   creditCards: string;
   creditCardsDescription: string;
-  totalCreditLimit: string;
   allCreditCards: string;
   invoice: string;
   invoicePeriod: string;
@@ -608,16 +605,10 @@ export interface Translations {
   nextStep: string;
   step: string;
   preferences: string;
-  baseCurrency: string;
   language: string;
-  baseCurrencyDescription: string;
-  languageDescription: string;
   
   // Onboarding
   welcome: string;
-  onboardingStep1Title: string;
-  onboardingStep1Description: string;
-  onboardingStep1Motivational: string;
   onboardingStep2ThemeTitle: string;
   onboardingStep2ThemeDescription: string;
   onboardingStep3Title: string;
@@ -630,8 +621,6 @@ export interface Translations {
   onboardingStep6Description: string;
   onboardingStep7Title: string;
   onboardingStep7Description: string;
-  onboardingStep8Title: string;
-  onboardingStep8Description: string;
   displayName: string;
   displayNameLabel: string;
   displayNameDescription: string;
@@ -640,11 +629,8 @@ export interface Translations {
   skip: string;
   finish: string;
   addMore: string;
-  inviteLinkCopied: string;
-  selectLanguage: string;
   selectTheme: string;
   selectCountry: string;
-  selectCurrency: string;
   selectAccountType: string;
   selectAccount: string;
   accountNameLabel: string;
@@ -658,16 +644,8 @@ export interface Translations {
   categoryLabel: string;
   categoryPlaceholder: string;
   budgetAmountLabel: string;
-  inviteLinkLabel: string;
-  copied: string;
-  copy: string;
   countryLabel: string;
-  currencyLabel: string;
   country: string;
-  restartOnboarding: string;
-  restartOnboardingDescription: string;
-  restartOnboardingButton: string;
-  onboardingRestarted: string;
   youAlreadyHaveAccounts: string;
   youCanAddMoreAccounts: string;
   youAlreadyHaveRecurring: string;
@@ -678,7 +656,6 @@ export interface Translations {
   youAlreadyHaveBudgets: string;
   andMoreBudgets: string;
   youCanAddMoreBudgets: string;
-  errorSavingLanguage: string;
   errorSavingTheme: string;
   errorSavingCountry: string;
   errorSavingName: string;
@@ -722,8 +699,6 @@ export interface Translations {
   processRecurringNote: string;
   processRecurringNoteText: string;
   processRecurringConfirm: string;
-  currencyChanged: string;
-  languageChanged: string;
   installmentsCreated: string;
   
   // Errors
@@ -787,15 +762,6 @@ export interface Translations {
   
   // Accounts
   accountsDescription: string;
-  accountsHelperTitle: string;
-  accountsHelper1: string;
-  accountsHelper2: string;
-  accountsHelper3: string;
-  accountsHelper4: string;
-  accountsHelper5: string;
-  accountsHelper6: string;
-  accountsHelper7: string;
-  accountsHelper8: string;
   goalsDescription: string;
   budgetsDescription: string;
   creditCardInitialDebtHint: string;
@@ -809,9 +775,6 @@ export interface Translations {
   appVersion: string;
   profile: string;
   name: string;
-  avatar: string;
-  privacyNotice: string;
-  privacyNoticeDescription: string;
   appearance: string;
   theme: string;
   lightMode: string;
@@ -830,7 +793,6 @@ export interface Translations {
   commandMenuManagementGroup: string;
   commandMenuNavigationGroup: string;
   commandMenuFunGroup: string;
-  commandMenuShowConfetti: string;
   commandMenuMonthlyRecap: string;
   commandMenuNewSavingsGoal: string;
   
@@ -920,11 +882,6 @@ export interface Translations {
   mobileBannerMessage: string;
   
   // Referrals
-  copyInviteLink: string;
-  referralCount: string;
-  referralCountDescription: string;
-  yourInviteLink: string;
-  noReferralsYet: string;
   
   // Schema validation
   nameRequired: string;
@@ -950,7 +907,6 @@ export interface Translations {
   categoryTooLong: string;
   nameTooLong: string;
   frequencyRequired: string;
-  localeRequired: string;
   installmentsMin: string;
   installmentsMax: string;
   dueDayMin: string;
@@ -966,20 +922,12 @@ export interface Translations {
   versionUpdateButton: string;
 
   // PWA Install
-  installApp: string;
   installAppDescription: string;
-  installNow: string;
   later: string;
   pwaInfoTitle: string;
-  pwaInfoDescription: string;
-  pwaInfoMobileTitle: string;
-  pwaInfoMobileDescription: string;
-  pwaInfoDesktopTitle: string;
-  pwaInfoDesktopDescription: string;
   pwaInfoBenefit: string;
   dontShowAgain: string;
   gotIt: string;
-  pwaInstalled: string;
   pwaInstallNotAvailable: string;
 
   // Verification
@@ -1029,7 +977,6 @@ export interface Translations {
   feedbackError: string;
   
   // What's New Modal
-  whatsNewTitle: string;
   whatsNewIntro: string;
   whatsNewTransactionsTitle: string;
   whatsNewTransactions1: string;
@@ -1057,18 +1004,7 @@ export interface Translations {
   whatsNewMigrationTitle: string;
   whatsNewMigrationText: string;
   whatsNewMigrationRecommendation: string;
-  whatsNewUnderstand: string;
-  whatsNewContinue: string;
   // What's New - v0.5.0
-  whatsNewV05CardsTitle: string;
-  whatsNewV05Cards1: string;
-  whatsNewV05Cards2: string;
-  whatsNewV05BudgetsTitle: string;
-  whatsNewV05Budgets1: string;
-  whatsNewV05Budgets2: string;
-  whatsNewV05Budgets3: string;
-  whatsNewV05ForecastTitle: string;
-  whatsNewV05ForecastText: string;
 
   // UI Labels
   appNameWithBeta: string;
@@ -1098,15 +1034,10 @@ export interface Translations {
   splitInsufficientBalance: string;
   youDontHavePersonalAccounts: string;
   currentPlanSupportsUpTo: string;
-  youWereAddedToHousehold: string;
-  youHaveNoUnreadNotifications: string;
-  youHaveNoPendingInvites: string;
   youCanInviteAnotherPerson: string;
   selectAccountOrCreateBeforeRecurring: string;
   notifications: string;
   markAllAsRead: string;
-  noNotifications: string;
-  noInvitesFound: string;
   planLimitReached: string;
   sharePersonalAccounts: string;
   sharePersonalAccountsDescription: string;
@@ -1116,7 +1047,6 @@ export interface Translations {
   inviteCancelled: string;
   inviteSent: string;
   memberRemoved: string;
-  inviteRejected: string;
   inviteRemoved: string;
   inviteAccepted: string;
   inviteResolved: string;
@@ -1137,8 +1067,6 @@ export interface Translations {
   errorUpdatingPermission: string;
   errorUpdatingSharedAccounts: string;
   errorCancellingInvite: string;
-  errorAcceptingInvite: string;
-  errorRejectingInvite: string;
   errorCreatingSharedHousehold: string;
   errorDeletingHousehold: string;
   formValidationError: string;
@@ -1169,7 +1097,6 @@ export interface Translations {
   creating: string;
 
   // Invites
-  myInvites: string;
   confirmCancelInvite: string;
 
   // Maintenance
@@ -1186,18 +1113,12 @@ export interface Translations {
   closeModal: string;
 
   // WhatsNew
-  pleaseScrollToEndToContinue: string;
 
   destructiveAction: string;
   dangerZone: string;
   typeEmailToConfirm: string;
   emailNotAvailable: string;
 
-  invitesPending: string;
-  invitesAccepted: string;
-  invitesRejected: string;
-  accept: string;
-  reject: string;
   noMembersFound: string;
   noBudgetForThisMonth: string;
 
@@ -1298,128 +1219,18 @@ interface I18nProviderProps {
   children: ReactNode;
 }
 
+/**
+ * The app is pt-BR only (P32 L4, decision 5): the locale of the account and the one saved in the browser are ignored.
+ * The other translations stay in this file; the selector is gone. setLocale is kept so the callers still compile.
+ */
+export const APP_LOCALE: Locale = 'pt-BR';
+
 export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
-  const { currentUser } = useAuth();
-  const { data: user, isLoading: userLoading } = useUser();
-  const updatePreferences = useUpdateUserPreferences();
-  
-  const detectInitialLocale = (): Locale => {
-    // 1. Tenta localStorage
-    const saved = localStorage.getItem('locale');
-    if (saved && Object.keys(translations).includes(saved)) {
-      return saved as Locale;
-    }
-
-    // 2. Tenta inferir pelo Fuso Horário (Localização aproximada sem pedir permissão)
-    try {
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (timezone.includes('Sao_Paulo') || timezone.includes('Brasilia') || timezone.includes('Recife') || timezone.includes('Fortaleza')) return 'pt-BR';
-      if (timezone.includes('Europe/Madrid') || timezone.includes('America/Mexico_City') || timezone.includes('America/Argentina') || timezone.includes('America/Bogota') || timezone.includes('America/Santiago')) return 'es-ES';
-      if (timezone.includes('Paris') || timezone.includes('Brussels') || timezone.includes('Montreal') || timezone.includes('Zurich')) return 'fr-FR';
-      if (timezone.includes('Tokyo')) return 'ja-JP';
-      if (timezone.includes('Moscow')) return 'ru-RU';
-      if (timezone.includes('Shanghai') || timezone.includes('Hong_Kong') || timezone.includes('Taipei')) return 'zh-CN';
-      if (timezone.includes('Riyadh') || timezone.includes('Dubai') || timezone.includes('Cairo') || timezone.includes('Casablanca')) return 'ar-SA';
-    } catch (e) {
-      // Silenciosamente falha se o navegador não suportar
-    }
-
-    // 3. Tenta as linguagens do navegador
-    if (typeof navigator !== 'undefined') {
-      const browserLanguages = navigator.languages || [navigator.language];
-      for (const lang of browserLanguages) {
-        if (lang.startsWith('pt')) return 'pt-BR';
-        if (lang.startsWith('es')) return 'es-ES';
-        if (lang.startsWith('fr')) return 'fr-FR';
-        if (lang.startsWith('ar')) return 'ar-SA';
-        if (lang.startsWith('ja')) return 'ja-JP';
-        if (lang.startsWith('ru')) return 'ru-RU';
-        if (lang.startsWith('zh')) return 'zh-CN';
-        if (lang.startsWith('en')) return 'en-US';
-      }
-    }
-
-    // 4. Fallback para pt-BR
-    return 'pt-BR';
-  };
-
-  const [locale, setLocaleState] = useState<Locale>(detectInitialLocale);
-  const [isInitialized, setIsInitialized] = useState(false);
-  const isUpdatingFromBackend = useRef(false);
-  const lastSavedLocale = useRef<Locale | null>(null);
-  const updatePreferencesRef = useRef(updatePreferences);
-  updatePreferencesRef.current = updatePreferences;
-
-  // Carregar preferências do backend quando o usuário fizer login
-  useEffect(() => {
-    if (!currentUser || userLoading) {
-      if (!currentUser) {
-        // Se não estiver logado, usa localStorage como fallback
-        const saved = localStorage.getItem('locale');
-        if (saved) {
-          setLocaleState(saved as Locale);
-        }
-        setIsInitialized(true);
-      }
-      return;
-    }
-
-    if (user?.locale) {
-      const backendLocale = user.locale as Locale;
-      // Só atualizar se for diferente do valor atual
-      if (backendLocale !== locale) {
-        // Marcar que estamos atualizando do backend para evitar loop
-        isUpdatingFromBackend.current = true;
-        lastSavedLocale.current = backendLocale;
-        setLocaleState(backendLocale);
-        localStorage.setItem('locale', backendLocale);
-        // Resetar flag após um pequeno delay
-        setTimeout(() => {
-          isUpdatingFromBackend.current = false;
-        }, 100);
-      }
-    }
-    setIsInitialized(true);
-  }, [currentUser, user, userLoading, locale]);
-
-  // Salvar no backend quando mudar (mas não durante o carregamento inicial ou quando vier do backend)
-  useEffect(() => {
-    if (!isInitialized || !currentUser || userLoading || isUpdatingFromBackend.current) return;
-    
-    // Não salvar se o valor não mudou desde a última vez que salvamos
-    if (lastSavedLocale.current === locale) return;
-
-    const timeoutId = setTimeout(() => {
-      if (!isUpdatingFromBackend.current && lastSavedLocale.current !== locale) {
-        lastSavedLocale.current = locale;
-        updatePreferencesRef.current.mutate({ locale });
-      }
-    }, 500); // Aumentar delay para evitar múltiplas chamadas
-
-    return () => clearTimeout(timeoutId);
-  }, [locale, currentUser, isInitialized, userLoading]);
-
-  // Salvar no localStorage sempre que o idioma mudar (para todos os usuários)
-  useEffect(() => {
-    if (locale) {
-      localStorage.setItem('locale', locale);
-    }
-  }, [locale]);
-
-  const setLocale = useCallback((newLocale: Locale) => {
-    setLocaleState(newLocale);
-    localStorage.setItem('locale', newLocale);
-    if (currentUser && isInitialized) {
-      lastSavedLocale.current = newLocale;
-      updatePreferencesRef.current.mutate({ locale: newLocale });
-    }
-  }, [currentUser, isInitialized]);
-
-  const value = useMemo(() => ({
-    locale,
-    setLocale,
-    t: translations[locale],
-  }), [locale, setLocale]);
+  const value = useMemo<I18nContextType>(() => ({
+    locale: APP_LOCALE,
+    setLocale: () => {},
+    t: translations[APP_LOCALE],
+  }), []);
 
   return (
     <I18nContext.Provider value={value}>

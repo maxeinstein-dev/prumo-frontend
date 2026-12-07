@@ -10,7 +10,6 @@ import { VerificationModal } from "./VerificationModal";
 import { useUser } from "../hooks/api/useUsers";
 import { useCommandMenu } from "../context/CommandMenuContext";
 import { HouseholdSelector } from "./HouseholdSelector";
-import { InvitesModal } from "./InvitesModal";
 import { useDefaultHousehold } from "../hooks/useDefaultHousehold";
 import { useCapturesCount } from "../hooks/api/useCaptures";
 import { isNativeApp } from "../native/captureReader";
@@ -18,8 +17,7 @@ import { useNativeOpenRequests } from "../native/nativeOpen";
 import MobileShell from "./mobile/MobileShell";
 import MonthSelector from "./mobile/MonthSelector";
 import DesktopNav from "./DesktopNav";
-import { usePendingInvites } from "../hooks/api/useHouseholds";
-import { avatarHasPending, screenForPath } from "../utils/mobileShell";
+import { screenForPath } from "../utils/mobileShell";
 import { AVATAR_PATH, desktopUsesMonthSelector } from "../utils/desktopShell";
 import { SelectedMonthProvider } from "../context/SelectedMonthContext";
 import { useIsMobileShell } from "../hooks/useIsMobileShell";
@@ -42,7 +40,6 @@ const Layout = () => {
   const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
   const [checkingOnboarding, setCheckingOnboarding] = useState<boolean>(true);
   const [displayName, setDisplayName] = useState<string>("");
-  const [selectedInviteId, setSelectedInviteId] = useState<string | null>(null);
 
   const handleLogout = useCallback(async (): Promise<void> => {
     await logout();
@@ -109,19 +106,13 @@ const Layout = () => {
     setShowOnboarding(false);
   };
 
-  // The avatar opens Ajustes, where the invites are; a dot says one is waiting (same rule as the phone's avatar).
-  const invites = usePendingInvites();
-  const avatarDot = avatarHasPending({ invites: invites.data?.length ?? 0 });
   const avatar = (
     <Link
       to={AVATAR_PATH}
-      aria-label={avatarDot ? "Abrir Ajustes, há um convite esperando" : "Abrir Ajustes"}
+      aria-label="Abrir Ajustes"
       className="relative h-10 w-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center"
     >
       <User className="h-5 w-5 text-primary-600 dark:text-primary-400" aria-hidden="true" />
-      {avatarDot && (
-        <span aria-hidden="true" data-testid="avatar-dot" className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-white dark:border-gray-800 bg-rc-red" />
-      )}
     </Link>
   );
 
@@ -139,12 +130,6 @@ const Layout = () => {
       {/* Verification Modal */}
       <VerificationModal />
 
-      {/* Invites Modal - Opens when clicking on a notification */}
-      <InvitesModal
-        isOpen={!!selectedInviteId}
-        onClose={() => setSelectedInviteId(null)}
-        selectedInviteId={selectedInviteId}
-      />
     </>
   );
 

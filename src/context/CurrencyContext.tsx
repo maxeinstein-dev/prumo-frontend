@@ -1,6 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo, useRef } from 'react';
-import { useAuth } from './AuthContext';
-import { useUser, useUpdateUserPreferences } from '../hooks/api/useUsers';
+import React, { createContext, useContext, ReactNode, useMemo } from 'react';
 
 // Moedas suportadas (ISO 4217)
 export type CurrencyCode = 
@@ -76,90 +74,18 @@ interface CurrencyProviderProps {
   children: ReactNode;
 }
 
+/**
+ * The app is BRL only (P32 L4, decision 5): the currency of the account and the one saved in the browser are ignored.
+ * setBaseCurrency is kept so the callers still compile, and it changes nothing.
+ */
+export const APP_CURRENCY: CurrencyCode = 'BRL';
+
 export const CurrencyProvider: React.FC<CurrencyProviderProps> = ({ children }) => {
-  const { currentUser } = useAuth();
-  
-  // Only fetch user data if authenticated - this prevents queries from running before login
-  const { data: user, isLoading: userLoading } = useUser();
-  const updatePreferences = useUpdateUserPreferences();
-  
-  const [baseCurrency, setBaseCurrencyState] = useState<CurrencyCode>(() => {
-    const saved = localStorage.getItem('baseCurrency');
-    return (saved as CurrencyCode) || DEFAULT_CURRENCY;
-  });
-  const [isInitialized, setIsInitialized] = useState(false);
-  const isUpdatingFromBackend = useRef(false);
-  const lastSavedCurrency = useRef<CurrencyCode | null>(null);
-  const updatePreferencesRef = useRef(updatePreferences);
-  updatePreferencesRef.current = updatePreferences;
-
-  // Carregar preferências do backend quando o usuário fizer login
-  useEffect(() => {
-    if (!currentUser || userLoading) {
-      if (!currentUser) {
-        // Se não estiver logado, usa localStorage como fallback
-        const saved = localStorage.getItem('baseCurrency');
-        if (saved) {
-          setBaseCurrencyState(saved as CurrencyCode);
-        }
-        setIsInitialized(true);
-      }
-      return;
-    }
-
-    if (user?.baseCurrency) {
-      const backendCurrency = user.baseCurrency as CurrencyCode;
-      // Só atualizar se for diferente do valor atual
-      if (backendCurrency !== baseCurrency) {
-        // Marcar que estamos atualizando do backend para evitar loop
-        isUpdatingFromBackend.current = true;
-        lastSavedCurrency.current = backendCurrency;
-        setBaseCurrencyState(backendCurrency);
-        localStorage.setItem('baseCurrency', backendCurrency);
-        // Resetar flag após um pequeno delay
-        setTimeout(() => {
-          isUpdatingFromBackend.current = false;
-        }, 100);
-      }
-    }
-    setIsInitialized(true);
-  }, [currentUser, user, userLoading, baseCurrency]);
-
-  // Salvar no backend quando mudar (mas não durante o carregamento inicial ou quando vier do backend)
-  useEffect(() => {
-    if (!isInitialized || !currentUser || userLoading || isUpdatingFromBackend.current) return;
-    
-    // Não salvar se o valor não mudou desde a última vez que salvamos
-    if (lastSavedCurrency.current === baseCurrency) return;
-
-    const timeoutId = setTimeout(() => {
-      if (!isUpdatingFromBackend.current && lastSavedCurrency.current !== baseCurrency) {
-        lastSavedCurrency.current = baseCurrency;
-        updatePreferencesRef.current.mutate({ baseCurrency });
-      }
-    }, 500); // Aumentar delay para evitar múltiplas chamadas
-
-    return () => clearTimeout(timeoutId);
-  }, [baseCurrency, currentUser, isInitialized, userLoading]);
-
-  const setBaseCurrency = useCallback((currency: CurrencyCode) => {
-    setBaseCurrencyState(currency);
-    localStorage.setItem('baseCurrency', currency);
-    if (currentUser && isInitialized) {
-      lastSavedCurrency.current = currency;
-      updatePreferencesRef.current.mutate({ baseCurrency: currency });
-    }
-  }, [currentUser, isInitialized]);
-
-  const getCurrencyInfo = useCallback((): CurrencyInfo => {
-    return CURRENCIES[baseCurrency] || CURRENCIES[DEFAULT_CURRENCY];
-  }, [baseCurrency]);
-
-  const value = useMemo(() => ({
-    baseCurrency,
-    setBaseCurrency,
-    getCurrencyInfo,
-  }), [baseCurrency, setBaseCurrency, getCurrencyInfo]);
+  const value = useMemo<CurrencyContextType>(() => ({
+    baseCurrency: APP_CURRENCY,
+    setBaseCurrency: () => {},
+    getCurrencyInfo: () => CURRENCIES[APP_CURRENCY],
+  }), []);
 
   return (
     <CurrencyContext.Provider value={value}>

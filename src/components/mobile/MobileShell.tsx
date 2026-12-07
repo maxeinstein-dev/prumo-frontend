@@ -10,7 +10,6 @@ import TransactionModal, { type TransactionModalPrefill } from '../TransactionMo
 import AddTransactionSheet from './AddTransactionSheet';
 import MonthSelector from './MonthSelector';
 import { useBackLayer } from '../../hooks/useBackLayer';
-import { usePendingInvites } from '../../hooks/api/useHouseholds';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { pullLabel } from '../../utils/pullToRefresh';
 import { shellNavigation } from '../../utils/backLayers';
@@ -18,7 +17,6 @@ import {
   MORE_ITEMS,
   MORE_OTHER_ITEMS,
   SHELL_TABS,
-  avatarHasPending,
   type MoreItem,
   ScreenId,
   TabId,
@@ -118,8 +116,6 @@ const MobileShell = ({
   const showMonth = usesMonthSelector(screen);
   const title = headerTitleFor(pathname) ?? (screen ? screenLabel(t, screen) : 'Prumo');
   const dict = t as unknown as Dict;
-  const invites = usePendingInvites();
-  const avatarDot = avatarHasPending({ invites: invites.data?.length ?? 0 });
   // The Android back button closes the "Mais" sheet before it leaves the screen (see utils/backLayers.ts).
   useBackLayer(moreOpen, () => setMoreOpen(false));
 
@@ -145,15 +141,12 @@ const MobileShell = ({
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          aria-label={avatarDot ? 'Abrir menu Mais, há um convite esperando' : 'Abrir menu Mais'}
+          aria-label="Abrir menu Mais"
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
           className="relative flex h-11 w-11 flex-none items-center justify-center rounded-full bg-rc-accent text-rc-onAccent"
         >
           <User className="h-5 w-5" aria-hidden="true" />
-          {avatarDot && (
-            <span aria-hidden="true" data-testid="avatar-dot" className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-rc-card bg-rc-red" />
-          )}
         </button>
         {showMonth ? (
           <MonthSelector />

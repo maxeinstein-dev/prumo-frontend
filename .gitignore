@@ -33,3 +33,6 @@ dist-ssr
 tests/dialog-sim/out/
 tests/dialog-sim/entry.*.tsx
 tests/_run_phase4.mts
+# Cursor editor files (the project does not use Cursor)
+.cursor/
+.cursorrules

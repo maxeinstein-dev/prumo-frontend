@@ -77,9 +77,9 @@ check('AccountSidebar keeps the rest of the card: balance, owner menu (edit, del
   }
 });
 
-check('Accounts.tsx keeps the selector, the adjust dialog, the sidebar, the new-transaction action and the help toggle', () => {
+check('Accounts.tsx keeps the selector, the adjust dialog, the sidebar and the new-transaction action (the help modal left in P32 L4)', () => {
   const page = read('pages/Accounts.tsx');
-  for (const kept of ['AccountSelector', 'AdjustBalanceDialog', 'AccountSidebar', 'handleNewTransaction', 'setIsHelpModalOpen']) {
+  for (const kept of ['AccountSelector', 'AdjustBalanceDialog', 'AccountSidebar', 'handleNewTransaction']) {
     assert.ok(page.includes(kept), `Accounts.tsx lost ${kept}`);
   }
 });

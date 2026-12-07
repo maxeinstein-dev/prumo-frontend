@@ -73,10 +73,8 @@ check('the Mais has at most four items in its first group (rule of the spec: no 
   assert.ok(S.MORE_ITEMS.length <= 4);
 });
 
-check('a pending invite marks the avatar that opens the Mais (the bell left the header)', () => {
-  assert.equal(S.avatarHasPending({ invites: 0 }), false);
-  assert.equal(S.avatarHasPending({ invites: 2 }), true);
-  assert.equal(S.avatarHasPending({ invites: Number.NaN }), false);
+check('the avatar carries no invite dot: the invites left the screens (P32 L4), so the rule is gone', () => {
+  assert.equal(S.avatarHasPending, undefined);
 });
 
 check('moreItemForPath: a tab route opens no "Mais" item; a Mais route opens its own; sub-routes count', () => {

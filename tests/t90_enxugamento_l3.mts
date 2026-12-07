@@ -87,10 +87,9 @@ check('analytics: no landing events and no landing helpers are left', () => {
   for (const gone of ['LANDING_', 'logLanding']) assert.ok(!analytics.includes(gone), `analytics.ts still has ${gone}`);
 });
 
-check('PWAInfoModal: its source is only the dashboard (the landing page left)', () => {
-  const modal = read('components/PWAInfoModal.tsx');
-  assert.ok(!modal.includes('landing_page'), 'PWAInfoModal still names the landing source');
+check('no source of the landing page is left in analytics; the PWA modal file is gone (P32 L4 item 1)', () => {
   assert.ok(!read('utils/analytics.ts').includes("'landing_page'"), 'analytics still types the landing source');
+  assert.equal(existsSync(frontSrc('components/PWAInfoModal.tsx')), false, 'PWAInfoModal.tsx');
 });
 
 // ---- "/" e a casca --------------------------------------------------------------------------------------------

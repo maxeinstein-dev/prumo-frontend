@@ -18,7 +18,7 @@ export function cardsBlocks(input: { hasSelected: boolean }): CardsBlock[] {
   return blocks.slice(0, CARDS_MAX_BLOCKS);
 }
 
-export type CardOptionsSection = 'actions' | 'limitDates' | 'bankCheck' | 'allCards';
+export type CardOptionsSection = 'actions' | 'limitDates' | 'bankCheck';
 
 /**
  * What "Opções do cartão" holds, in order: the actions, the card's limit and dates, the check with the bank (the card
@@ -28,6 +28,5 @@ export function cardOptionsSections(input: { hasSelected: boolean; hasLimits: bo
   const sections: CardOptionsSection[] = ['actions'];
   if (input.hasSelected && input.hasLimits) sections.push('limitDates');
   if (input.hasSelected && input.hasBankLink) sections.push('bankCheck');
-  sections.push('allCards');
   return sections;
 }

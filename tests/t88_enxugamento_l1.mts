@@ -124,8 +124,8 @@ check('Ctrl+K: "Resumo do mês" comes from the translations, not a fixed English
   assert.match(pt, /"commandMenuMonthlyRecap": "Resumo do mês"/);
 });
 
-check('Layout: no handler of the Ctrl+K for "restartOnboarding" (Ajustes has its own restart in Settings)', () => {
+check('Layout: no handler of the Ctrl+K for "restartOnboarding"; Ajustes has no restart either (P32 L4)', () => {
   const layout = read('components/Layout.tsx');
   assert.ok(!layout.includes("registerHandler('restartOnboarding'"), 'the Ctrl+K restart handler is still registered');
-  assert.ok(read('pages/Settings.tsx').includes('handleRestartOnboarding'), 'Ajustes keeps its own restart');
+  assert.ok(!read('pages/Settings.tsx').includes('handleRestartOnboarding'), 'Ajustes lost its restart with the rest of the presentation (P32 L4)');
 });

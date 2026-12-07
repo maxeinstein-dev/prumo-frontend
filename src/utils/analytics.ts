@@ -97,24 +97,12 @@ export enum AnalyticsEvent {
   ONBOARDING_COMPLETED = 'onboarding_completed',
   ONBOARDING_SKIPPED = 'onboarding_skipped',
   
-  // PWA / Instalação
-  PWA_INSTALL_PROMPT_SHOWN = 'pwa_install_prompt_shown',
-  PWA_INSTALL_ACCEPTED = 'pwa_install_accepted',
-  PWA_INSTALL_DISMISSED = 'pwa_install_dismissed',
-  PWA_INSTALL_LATER = 'pwa_install_later',
-  PWA_ALREADY_INSTALLED = 'pwa_already_installed',
-  PWA_INFO_MODAL_SHOWN = 'pwa_info_modal_shown',
-  PWA_INFO_MODAL_CLOSED = 'pwa_info_modal_closed',
-  PWA_INFO_MODAL_DONT_SHOW_AGAIN = 'pwa_info_modal_dont_show_again',
-  PWA_INSTALL_ATTEMPTED = 'pwa_install_attempted',
   
   // Version Update
   VERSION_UPDATE_DETECTED = 'version_update_detected',
   VERSION_UPDATE_RELOADED = 'version_update_reloaded',
   
   // Modais Importantes
-  WHATS_NEW_MODAL_OPENED = 'whats_new_modal_opened',
-  WHATS_NEW_MODAL_CLOSED = 'whats_new_modal_closed',
   CREDIT_CARD_CREATED = 'credit_card_created',
   CREDIT_CARD_UPDATED = 'credit_card_updated',
   DELETE_USER_ACCOUNT_MODAL_OPENED = 'delete_user_account_modal_opened',
@@ -167,9 +155,6 @@ export enum AnalyticsEvent {
   
   // Preferências
   THEME_CHANGED = 'theme_changed',
-  LANGUAGE_CHANGED = 'language_changed',
-  CURRENCY_CHANGED = 'currency_changed',
-  COUNTRY_CHANGED = 'country_changed',
   DISPLAY_NAME_UPDATED = 'display_name_updated',
 }
 
@@ -386,52 +371,6 @@ export const analyticsHelpers = {
     });
   },
 
-  // PWA / Instalação
-  logPWAInstallPromptShown: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_PROMPT_SHOWN);
-  },
-
-  logPWAInstallAccepted: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_ACCEPTED);
-  },
-
-  logPWAInstallDismissed: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_DISMISSED);
-  },
-
-  logPWAInstallLater: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_LATER);
-  },
-
-  logPWAAlreadyInstalled: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_ALREADY_INSTALLED);
-  },
-
-  logPWAInfoModalShown: (source: 'dashboard') => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_SHOWN, {
-      source,
-    });
-  },
-
-  logPWAInfoModalClosed: (source: 'dashboard') => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_CLOSED, {
-      source,
-    });
-  },
-
-  logPWAInfoModalDontShowAgain: (source: 'dashboard') => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_DONT_SHOW_AGAIN, {
-      source,
-    });
-  },
-
-  logPWAInstallAttempted: (success: boolean, method?: string) => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_ATTEMPTED, {
-      success,
-      method,
-    });
-  },
-
   // Version Update
   logVersionUpdateDetected: () => {
     logAnalyticsEvent(AnalyticsEvent.VERSION_UPDATE_DETECTED);
@@ -441,17 +380,6 @@ export const analyticsHelpers = {
     logAnalyticsEvent(AnalyticsEvent.VERSION_UPDATE_RELOADED);
   },
 
-  // Modais Importantes
-  logWhatsNewModalOpened: () => {
-    logAnalyticsEvent(AnalyticsEvent.WHATS_NEW_MODAL_OPENED);
-  },
-
-  logWhatsNewModalClosed: (hasScrolledToEnd: boolean, hasUnderstood: boolean) => {
-    logAnalyticsEvent(AnalyticsEvent.WHATS_NEW_MODAL_CLOSED, {
-      has_scrolled_to_end: hasScrolledToEnd,
-      has_understood: hasUnderstood,
-    });
-  },
 
   logCreditCardCreated: () => {
     logAnalyticsEvent(AnalyticsEvent.CREDIT_CARD_CREATED);
@@ -632,24 +560,6 @@ export const analyticsHelpers = {
   logThemeChanged: (theme: 'light' | 'dark') => {
     logAnalyticsEvent(AnalyticsEvent.THEME_CHANGED, {
       theme,
-    });
-  },
-  
-  logLanguageChanged: (language: string) => {
-    logAnalyticsEvent(AnalyticsEvent.LANGUAGE_CHANGED, {
-      language,
-    });
-  },
-  
-  logCurrencyChanged: (currency: string) => {
-    logAnalyticsEvent(AnalyticsEvent.CURRENCY_CHANGED, {
-      currency,
-    });
-  },
-  
-  logCountryChanged: (country: string) => {
-    logAnalyticsEvent(AnalyticsEvent.COUNTRY_CHANGED, {
-      country,
     });
   },
   
