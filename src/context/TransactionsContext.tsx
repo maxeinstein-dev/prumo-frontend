@@ -7,7 +7,7 @@ import {
   useCreateTransaction,
   useUpdateTransaction,
   useDeleteTransaction,
-  useBatchCreateTransactions,
+  useCreateInstallmentPurchase,
   useCreateTransfer,
   type Transaction as BackendTransaction,
 } from '../hooks/api/useTransactions';
@@ -50,7 +50,7 @@ import {
   SavingsGoal,
   TransactionsContextType 
 } from '../types';
-import { addMonths, startOfMonth, isSameMonth } from 'date-fns';
+import { startOfMonth, isSameMonth } from 'date-fns';
 import { analyticsHelpers } from '../utils/analytics';
 import { CategoryName, CategoryType, RecurrenceFrequency, getCategoryDisplayName, getCategoryNameFromDisplay, parseCategoryName, getAllCategoryNames, getCategoriesByType, TransactionType, AccountType, isCustomCategoryName, toCategoryName, CUSTOM_CATEGORY_PREFIX, CustomCategoryInfo } from '../lib/enums';
 import { useI18n } from './I18nContext';
@@ -58,10 +58,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isLoadFailure } from '../utils/loadFailure';
 import { useCategories } from '../hooks/api/useCategories';
 
+import { installmentPurchaseBody } from '../utils/installmentPurchase';
 // Import parseDateFromAPI and formatDateForAPI from utils
 import { parseDateFromAPI, formatDateForAPI } from '../utils/format';
 import { CONFLICT_MESSAGE, isConflict } from '../utils/transactionConflict';
-import { effectiveClosingDay } from '../utils/closingDay';
 import { limitFromApi } from '../utils/spendingScreen';
 import { normalizeStrategy } from '../utils/forecastStrategy';
 
@@ -429,7 +429,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
   const createTransaction = useCreateTransaction();
   const updateTransaction = useUpdateTransaction();
   const deleteTransaction = useDeleteTransaction();
-  const batchCreateTransactions = useBatchCreateTransactions();
+  const createInstallmentPurchase = useCreateInstallmentPurchase();
   const createTransferMutation = useCreateTransfer();
   
   // Categories are now ENUMs, no CRUD operations needed
@@ -994,59 +994,30 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       return;
     }
 
-    const installmentAmount = transaction.amount / installments;
-    const installmentId = Date.now().toString();
-
-    // Detect if the purchase is on a credit card — installments on a credit
-    // card always settle the limit immediately (paid = true) regardless of
-    // the purchase date, otherwise the "Atrasado" tag triggers for every
-    // historical installment.
+    // P31: the server divides the total (cents, the rest in the first installment), dates the installments from the
+    // purchase day and lets the card's invoice window decide the invoice of each one. Nothing is computed here.
     const linkedAccount = accounts.find(a => a.id === transaction.accountId);
     const isCreditCardInstallment =
       !!linkedAccount && linkedAccount.type === AccountType.CREDIT;
-
-    // For credit cards, the purchase date and the first-invoice month can
-    // differ. If the user buys on or after the closing day (the card's own, or
-    // due day - 7 when it has none), the purchase lands in
-    // the NEXT month's invoice — so the first installment must be pushed one
-    // month forward to avoid two installments falling in the same calendar
-    // month (the bug reported on Reddit).
-    const purchaseDate = new Date(transaction.date);
-    let firstInstallmentAnchor = purchaseDate;
-    const cardClosingDay = isCreditCardInstallment ? effectiveClosingDay(linkedAccount) : null;
-    if (cardClosingDay !== null && purchaseDate.getDate() >= cardClosingDay) {
-      firstInstallmentAnchor = addMonths(purchaseDate, 1);
-    }
-
-    const transactionsToCreate = [];
-    for (let i = 0; i < installments; i++) {
-      const installmentDate = addMonths(firstInstallmentAnchor, i);
-      const catName = (toCategoryName(transaction.category, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined) || CategoryName.OTHER_EXPENSES) as CategoryName;
-      const accountId = transaction.accountId || accounts[0]?.id;
-      if (!accountId) {
-        throw new Error('Conta é obrigatória para criar parcelas');
-      }
-      transactionsToCreate.push({
-        description: transaction.description,
-        amount: installmentAmount,
-        categoryName: catName,
-        accountId,
-        date: formatDateForAPI(installmentDate),
-        paid: isCreditCardInstallment
-          ? true
-          : (transaction.paid !== undefined ? transaction.paid : false),
-        installmentId,
-        installmentNumber: i + 1,
-        totalInstallments: installments,
-      });
+    const categoryName = (toCategoryName(transaction.category, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined) || CategoryName.OTHER_EXPENSES) as CategoryName;
+    const accountId = transaction.accountId || accounts[0]?.id;
+    if (!accountId) {
+      throw new Error('Conta é obrigatória para criar parcelas');
     }
 
     // householdId é opcional - backend criará household pessoal automaticamente se não fornecido
-    await batchCreateTransactions.mutateAsync({
-      ...(householdId && { householdId }), // Only include if exists
-      transactions: transactionsToCreate,
-    });
-  }, [householdId, currentUser, accounts, addTransaction, batchCreateTransactions, t, custom]);
+    await createInstallmentPurchase.mutateAsync(installmentPurchaseBody({
+      householdId,
+      accountId,
+      categoryName,
+      total: transaction.amount,
+      installments,
+      date: transaction.date,
+      description: transaction.description,
+      // On a credit card the server makes every installment paid (it takes the limit); on a bank account it follows the form
+      ...(!isCreditCardInstallment && { paid: transaction.paid !== undefined ? transaction.paid : false }),
+    }));
+  }, [householdId, currentUser, accounts, addTransaction, createInstallmentPurchase, t, custom]);
 
   // Process recurring transactions
   const processRecurringTransactions = useCallback(async (): Promise<void> => {

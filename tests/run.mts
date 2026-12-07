@@ -113,6 +113,7 @@ await import('./t98_fixed_income_rates.mts');
 await import('./t88_invoice_payment.mts');
 await import('./t89_card_payer.mts');
 await import('./t89_portfolio_income_check.mts');
+await import('./t92_installment_purchase.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');
