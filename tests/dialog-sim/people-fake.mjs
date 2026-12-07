@@ -73,6 +73,8 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
       rows.push({
         seq: s.seq, kind: 'share', id: s.id, date: tx.date, description: tx.description, direction: s.direction, amountC: s.amount,
         signedC: s.direction === 'THEY_OWE_ME' ? s.amount : -s.amount, transactionId: tx.id, transactionAmount: tx.amount, note: s.note ?? null, source: s.source,
+        // The installment of the transaction, when it is one (the ledger of the server sends it for a share of an installment)
+        installmentNumber: tx.installmentNumber ?? null, totalInstallments: tx.totalInstallments ?? null,
       });
     }
     for (const s of state.settlements.filter((x) => x.personId === person.id)) {
@@ -89,6 +91,7 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
       return {
         kind: r.kind, id: r.id, date: r.date, description: r.description, direction: r.direction, amount: reais(r.amountC), signed: reais(r.signedC),
         balanceAfter: reais(running), transactionId: r.transactionId, transactionAmount: r.transactionAmount, note: r.note, source: r.source,
+        ...(r.installmentNumber ? { installmentNumber: r.installmentNumber, totalInstallments: r.totalInstallments } : {}),
       };
     });
   }
