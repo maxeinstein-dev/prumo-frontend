@@ -5,8 +5,8 @@
  */
 export const INVESTMENTS_TEXTS_PT = {
   invNavLabel: 'Investimentos',
-  invTitle: 'Investimentos',
-  invDescription: 'O que você tem em cada aplicação, com cotação e rendimento estimado. É acompanhamento, não recomendação.',
+  invTitle: 'Carteira',
+  invDescription: 'Seus investimentos juntos. É acompanhamento, não recomendação.',
   invBack: 'Investimentos',
   invAccount: 'Conta de investimento',
   invAccountsLoading: 'Carregando as contas…',

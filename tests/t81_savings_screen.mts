@@ -85,6 +85,15 @@ check('accumulatedBlock: four rows in order, each going to the screen that alrea
   assert.equal(rows[1].amount, 'R$ 11000,00');
 });
 
+check('accumulatedBlock (P29): the Investimentos line says what the portfolio earned and how many assets it has', () => {
+  const row = S.accumulatedBlock(acc(), money, [], { profitCents: 351105, positionsCount: 7 }).rows.find((r: { id: string }) => r.id === 'investments');
+  assert.equal(row.detail, `rendeu +${money(351105)} · 7 ativos`);
+  const est = S.accumulatedBlock(acc({ investments: { cents: 1, estimated: true } }), money, [], { profitCents: -500, positionsCount: 1 }).rows.find((r: { id: string }) => r.id === 'investments');
+  assert.equal(est.detail, `Valor estimado · rendeu ${money(-500)} · 1 ativo`);
+  const noPortfolio = S.accumulatedBlock(acc(), money, [], null).rows.find((r: { id: string }) => r.id === 'investments');
+  assert.equal(noPortfolio.detail, null);
+});
+
 check('accumulatedBlock: the debt is negative and says how many installments are left', () => {
   const debt = S.accumulatedBlock(acc(), money, []).rows[3];
   assert.equal(debt.amount, '-R$ 3250,00');

@@ -1,0 +1,288 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight, Plus } from 'lucide-react';
+import { useCurrency } from '../../context/CurrencyContext';
+import { useI18n } from '../../context/I18nContext';
+import { usePortfolio, usePortfolioEvolution } from '../../hooks/api/usePortfolio';
+import { useAccountPositions } from '../../hooks/api/useInvestments';
+import { formatCurrency } from '../../utils/format';
+import { isLoadFailure } from '../../utils/loadFailure';
+import { invText } from '../../utils/investmentsTexts';
+import { investmentsPath, splitPositions, type GoalRef } from '../../utils/investments';
+import {
+  assetsBlock,
+  filterOptions,
+  headerBlock,
+  ownerOptions,
+  whereBlock,
+  type AssetClass,
+  type Filter,
+  type Tone,
+} from '../../utils/portfolio';
+import { fmtDate, BTN_PRIMARY } from '../people/ui';
+import LoadFailureNotice from '../LoadFailureNotice';
+import PortfolioCheckCard from './PortfolioCheckCard';
+import PortfolioDonut, { CLASS_FILL, SHADE_OPACITY, type DonutPart } from './PortfolioDonut';
+import { NewPositionDialog } from './InvestmentDialogs';
+
+const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
+const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
+const MUTED = 'text-sm text-rc-ink2';
+const TONE: Record<Tone, string> = { up: 'text-rc-green', down: 'text-rc-red', flat: 'text-rc-ink' };
+const CHIP = 'inline-flex min-h-[36px] flex-none items-center gap-2 rounded-full border px-3 text-sm font-medium';
+
+/**
+ * The Carteira (P29 L5, specs/investimentos-carteira.md section 6): the investment accounts of one person together, in
+ * four blocks (the screen ceiling is five). One filter at the top changes every block. The numbers come from the server.
+ */
+export default function PortfolioView({
+  householdId,
+  accountId,
+  accounts,
+  goals,
+  onAccountChange,
+}: {
+  householdId?: string;
+  /** The account the portfolio is narrowed to; undefined = every account. */
+  accountId?: string;
+  accounts: Array<{ id: string; name: string }>;
+  goals: GoalRef[];
+  onAccountChange: (accountId: string | undefined) => void;
+}) {
+  const { t } = useI18n();
+  const { baseCurrency } = useCurrency();
+  const money = (cents: number) => formatCurrency(cents / 100, baseCurrency);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [owner, setOwner] = useState<string | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const scope = { householdId, owner, accountId };
+  const query = usePortfolio(scope);
+  const evo = usePortfolioEvolution({ ...scope, assetClass: filter === 'all' ? undefined : (filter as AssetClass), period: '12m' });
+  // The only account in scope takes "Nova posição" and the closed list (the portfolio lists open positions only).
+  const single = accountId ?? (accounts.length === 1 ? accounts[0]!.id : undefined);
+  const closedQuery = useAccountPositions(single);
+  const closed = useMemo(() => splitPositions(closedQuery.data?.positions ?? []).closed, [closedQuery.data]);
+
+  if (query.isLoading) return <p role="status" className="py-8 text-center text-sm text-rc-ink2">{invText(t, 'invLoading')}</p>;
+  if (isLoadFailure({ isError: query.isError, data: query.data }) || !query.data) {
+    return <LoadFailureNotice message={invText(t, 'invLoadError')} onRetry={() => void query.refetch()} />;
+  }
+  const p = query.data;
+  const owners = ownerOptions(p);
+  const head = headerBlock(p, filter, evo.data ?? null, money);
+  const where = whereBlock(p, filter, money);
+  const assets = assetsBlock(p, filter, money);
+  const nothingAtAll = p.summary.positionsCount === 0 && p.summary.profitCents === 0;
+  const donut: DonutPart[] = where.mode === 'groups'
+    ? where.parts.map((x) => ({ ...x, assetClass: x.key as AssetClass, shade: 0 }))
+    : where.parts.map((x, i) => ({ ...x, assetClass: filter as AssetClass, shade: i }));
+
+  return (
+    <div className="space-y-3" data-testid="portfolio">
+      {(owners || accounts.length > 1) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {owners && (
+            <div role="group" aria-label="De quem é a carteira" className="inline-flex rounded-full border border-rc-line bg-rc-card2 p-0.5">
+              {owners.map((o) => {
+                const on = (owner ?? p.ownerUserId) === o.value || (o.value === 'all' && owner === 'all');
+                return (
+                  <button key={o.value} type="button" aria-pressed={on} onClick={() => setOwner(o.value)} className={`min-h-[36px] rounded-full px-3 text-sm ${on ? 'bg-rc-card font-semibold text-rc-ink shadow-sm' : 'text-rc-ink2'}`}>
+                    {o.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {accounts.length > 1 && (
+            <select aria-label={invText(t, 'invAccount')} className="min-h-[36px] rounded-full border border-rc-line bg-rc-card px-3 text-sm text-rc-ink" value={accountId ?? ''} onChange={(e) => onAccountChange(e.target.value || undefined)}>
+              <option value="">Todas as contas</option>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          )}
+        </div>
+      )}
+
+      {nothingAtAll ? (
+        <section className={`${CARD} space-y-1 text-center`}>
+          <h2 className="text-base font-medium text-rc-ink">{invText(t, 'invEmptyTitle')}</h2>
+          <p className={MUTED}>{invText(t, 'invEmpty')}</p>
+        </section>
+      ) : (
+        <>
+          <div role="group" aria-label="Tipo de ativo" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {filterOptions(p).map((o) => {
+              const on = filter === o.value;
+              return (
+                <button key={o.value} type="button" aria-pressed={on} onClick={() => setFilter(o.value)} className={`${CHIP} ${on ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink2'}`}>
+                  {o.value !== 'all' && <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[o.value as AssetClass]}`} />}
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 1. Quanto tenho */}
+          <section className={`${CARD} space-y-3`} aria-labelledby="pf-head" data-testid="portfolio-head">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="pf-head" className={BLOCK_TITLE}>{head.title}</h2>
+              {head.share && <span className="text-xs tabular-nums text-rc-ink2">{head.share}</span>}
+            </div>
+            <div>
+              <p className="text-3xl font-bold tabular-nums text-rc-ink" data-testid="portfolio-value">{head.value}</p>
+              <p className={`${MUTED} tabular-nums`}>
+                Investido {head.invested} · <span className={`font-semibold ${TONE[head.variation.tone]}`}>{head.variation.text}</span>
+                {head.count > 0 && <> · {head.count} {head.count === 1 ? 'ativo' : 'ativos'}</>}
+              </p>
+            </div>
+            {head.empty ? (
+              <p className={MUTED}>{head.empty}</p>
+            ) : (
+              <ul className="divide-y divide-rc-line">
+                {head.rows.map((r) => (
+                  <li key={r.id} className="flex min-h-[44px] items-center justify-between gap-3 py-2" data-testid={`portfolio-row-${r.id}`}>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-rc-ink">{r.title}</span>
+                      {r.detail && <span className="block text-xs tabular-nums text-rc-ink2">{r.detail}</span>}
+                    </span>
+                    <span className={`flex-none text-sm font-semibold tabular-nums ${TONE[r.tone]}`}>{r.amount}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {head.note && <p className="text-xs text-rc-ink3">{head.note}</p>}
+          </section>
+
+          {/* 2. Onde está */}
+          <section className={`${CARD} space-y-3`} aria-labelledby="pf-where" data-testid="portfolio-where">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="pf-where" className={BLOCK_TITLE}>Onde está</h2>
+              {where.mode === 'positions' && <span className="text-xs text-rc-ink2">dentro de {where.sub}</span>}
+            </div>
+            <div className="flex items-center gap-4">
+              <PortfolioDonut parts={donut} center={where.center} sub={where.sub} />
+              <p className={MUTED}>
+                {where.mode === 'groups'
+                  ? p.hasPlan ? 'A barra é o quanto você tem; o traço é o planejado. Toque num tipo para ver só ele.' : 'Toque num tipo para ver só ele.'
+                  : 'Quanto cada ativo pesa dentro do tipo.'}
+              </p>
+            </div>
+            {where.mode === 'groups' ? (
+              where.groups.map((g) => (
+                <div key={g.id} className="space-y-1">
+                  <div className="flex justify-between gap-2 rounded-lg bg-rc-card2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-rc-ink2">
+                    <span>{g.label}</span>
+                    <span className="normal-case tracking-normal tabular-nums">{g.share} · {g.value}</span>
+                  </div>
+                  {g.classes.map((c) => (
+                    <button key={c.assetClass} type="button" onClick={() => setFilter(c.assetClass)} className="block w-full space-y-1.5 border-b border-rc-line py-2.5 text-left last:border-0">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 font-semibold text-rc-ink"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[c.assetClass]}`} />{c.label}</span>
+                        <span className="text-sm font-semibold tabular-nums text-rc-ink">{c.share}</span>
+                      </span>
+                      <span className="relative block h-2 rounded-full bg-rc-card2">
+                        <span className={`block h-full rounded-full ${CLASS_FILL[c.assetClass]}`} style={{ width: `${c.barPct}%` }} />
+                        {c.markPct !== null && <span aria-hidden="true" className="absolute -bottom-0.5 -top-0.5 w-0.5 rounded bg-rc-ink" style={{ left: `calc(${Math.min(100, c.markPct)}% - 1px)` }} />}
+                      </span>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-xs tabular-nums text-rc-ink3">{c.detail}</span>
+                        {c.status && <span className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.below ? 'bg-rc-accentSoft text-rc-accentInk' : 'bg-rc-card2 text-rc-ink2'}`}>{c.status}</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ))
+            ) : where.positions.length === 0 ? (
+              <p className={MUTED}>Nada para dividir aqui ainda.</p>
+            ) : (
+              where.positions.map((x, i) => (
+                <Link key={x.id} to={x.to} className="block space-y-1.5 border-b border-rc-line py-2.5 last:border-0">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold text-rc-ink">{x.label}</span>
+                    <span className="text-sm font-semibold tabular-nums text-rc-ink">{x.share}</span>
+                  </span>
+                  <span className="block h-2 rounded-full bg-rc-card2">
+                    <span className={`block h-full rounded-full ${CLASS_FILL[filter as AssetClass]}`} style={{ width: `${x.barPct}%`, opacity: SHADE_OPACITY[Math.min(i, SHADE_OPACITY.length - 1)] }} />
+                  </span>
+                  <span className="block text-xs tabular-nums text-rc-ink3">{x.detail}</span>
+                </Link>
+              ))
+            )}
+          </section>
+
+          {/* 4. Ativos (the evolution, block 3, comes in L6) */}
+          <section className={`${CARD} space-y-1`} aria-labelledby="pf-assets" data-testid="portfolio-assets">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 id="pf-assets" className={BLOCK_TITLE}>Ativos</h2>
+              <span className="text-xs text-rc-ink3">por tipo</span>
+            </div>
+            {assets.length === 0 && <p className={MUTED}>Nenhum ativo neste tipo.</p>}
+            {assets.map((g) => (
+              <div key={g.assetClass}>
+                <div className="space-y-0.5 border-b border-rc-line pb-2 pt-3">
+                  <p className="flex items-baseline justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 font-bold text-rc-ink"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[g.assetClass]}`} />{g.title} <span className="text-xs font-normal text-rc-ink3">{g.count}</span></span>
+                    <span className="font-bold tabular-nums text-rc-ink">{g.value}</span>
+                  </p>
+                  <p className="flex justify-between gap-2 text-xs tabular-nums text-rc-ink3"><span>{g.figures}</span><span>{g.share}</span></p>
+                </div>
+                <ul>
+                  {g.positions.map((x) => (
+                    <li key={x.id}>
+                      <Link to={x.to} className="flex min-h-[44px] items-center gap-3 border-b border-rc-line py-2.5 last:border-0">
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="break-words font-semibold text-rc-ink">{x.title}</span>
+                            {x.estimated && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">estimado</span>}
+                            {x.noQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">sem cotação</span>}
+                          </span>
+                          <span className="block text-xs tabular-nums text-rc-ink3">{x.sub}</span>
+                          <span className="block text-xs tabular-nums text-rc-ink3">{x.figures}</span>
+                        </span>
+                        <span className="flex-none text-right">
+                          <span className="block text-sm font-semibold tabular-nums text-rc-ink">{x.value}</span>
+                          <span className="block text-xs tabular-nums text-rc-ink3">{x.share}</span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 flex-none text-rc-ink3" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        </>
+      )}
+
+      {single && <PortfolioCheckCard accountId={single} />}
+
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1">
+        {single ? (
+          <button type="button" className={`${BTN_PRIMARY} min-h-[44px]`} onClick={() => setCreating(true)}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            {invText(t, 'invNewPosition')}
+          </button>
+        ) : (
+          <p className="text-xs text-rc-ink3">Escolha uma conta para cadastrar uma posição.</p>
+        )}
+      </div>
+
+      {single && closed.length > 0 && (
+        <details className={CARD}>
+          <summary className="min-h-[44px] cursor-pointer py-3 text-sm font-medium text-rc-ink">{invText(t, 'invClosedTitle', { count: closed.length })}</summary>
+          <ul className="divide-y divide-rc-line">
+            {closed.map((c) => (
+              <li key={c.id}>
+                <Link to={investmentsPath(single, c.id)} className="flex min-h-[44px] items-center justify-between gap-3 py-2 text-sm text-rc-ink">
+                  <span className="min-w-0 break-words">{c.ticker ?? c.name}</span>
+                  <span className="shrink-0 text-xs text-rc-ink3">{invText(t, 'invClosedOn', { date: fmtDate(c.closedAt as string) })}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {creating && single && <NewPositionDialog accountId={single} goals={goals} onClose={() => setCreating(false)} />}
+    </div>
+  );
+}

@@ -13,6 +13,9 @@ export type ValueMark = 'MARKET' | 'NO_QUOTE' | 'ANCHOR' | 'ESTIMATED' | 'CLOSED
 export const INDEXERS: readonly Indexer[] = ['CDI', 'IPCA', 'SELIC', 'PREFIXED'];
 
 export interface Position {
+  /** P29: the class stored (null on positions created before it) and the one the portfolio groups by. */
+  assetClass?: string | null;
+  effectiveAssetClass?: string;
   id: string;
   accountId: string;
   savingsGoalId: string | null;
@@ -294,6 +297,8 @@ const TICKER_RE = /^[A-Z0-9]{1,12}$/;
 
 export interface NewPositionForm {
   kind: PositionKind;
+  /** P29: what the portfolio groups the position by; '' = not chosen (left out of the body). */
+  assetClass?: string;
   ticker: string;
   name: string;
   /** '' = no goal. */
@@ -324,10 +329,29 @@ function dateError(date: string, today: string): FormError | null {
   return date > today ? 'future' : null;
 }
 
+/**
+ * P29: the asset classes a position can take, by how it is valued (the server refuses the others). The first one is the
+ * default of the form.
+ */
+export function assetClassOptions(kind: PositionKind): Array<{ value: string; label: string }> {
+  return kind === 'STOCK_EXCHANGE'
+    ? [
+        { value: 'REAL_ESTATE_FUND', label: 'Fundo imobiliário (FII)' },
+        { value: 'STOCK', label: 'Ação' },
+        { value: 'OTHER', label: 'Outro' },
+      ]
+    : [
+        { value: 'FIXED_INCOME', label: 'CDB, LCA ou LCI' },
+        { value: 'TREASURY', label: 'Tesouro Direto' },
+        { value: 'OTHER', label: 'Outro' },
+      ];
+}
+
 /** The body of POST /investments/accounts/:id/positions from the form, or what is wrong with it. */
 export function newPositionBody(form: NewPositionForm, today: string): FormResult<Record<string, unknown>, NewPositionField> {
   const errors: FormErrors<NewPositionField> = {};
   const body: Record<string, unknown> = { kind: form.kind };
+  if (form.assetClass) body.assetClass = form.assetClass;
   if (form.savingsGoalId) body.savingsGoalId = form.savingsGoalId;
 
   if (form.kind === 'STOCK_EXCHANGE') {
