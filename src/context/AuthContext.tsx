@@ -21,6 +21,7 @@ import { clearHouseholdFromLocalStorage } from '../utils/householdStorage';
 import { fetchAuthConfig, getCachedAuthMode, getRegistrationEnabled, type AuthMode } from '../config/authMode';
 import { getLocalToken, setLocalToken, clearLocalToken } from '../utils/localToken';
 import { LOCAL_USER_KEY, LocalAuthError, localAuthErrorCode } from '../utils/localSession';
+import { clearStorageKeepingLiveUpdate } from '../utils/liveUpdate';
 
 /**
  * Verificar se está em período de manutenção
@@ -213,7 +214,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
     // Limpar todo o localStorage (após limpar dados específicos)
     try {
-      localStorage.clear();
+      clearStorageKeepingLiveUpdate(localStorage);
     } catch (error) {
       // Error clearing localStorage
     }

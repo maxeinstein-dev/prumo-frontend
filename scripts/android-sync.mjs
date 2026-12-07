@@ -5,7 +5,7 @@
 // VITE_API_BASE_URL is baked into the build: it defaults to the public API and must be https (the capture reader
 // refuses cleartext, and the WebView origin https://localhost is what the API's CORS accepts).
 
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,12 +18,24 @@ if (!apiUrl.startsWith('https://')) {
   process.exit(1);
 }
 
+// The commit and the time of this build are baked into the embedded screen: the over-the-air update does not download a
+// screen the site already published when it is the same commit, nor one published before this APK was built.
+function gitHead() {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
+}
+const appCommit = gitHead();
+const builtAt = new Date().toISOString();
+
 function run(label, script, args) {
   console.log(`\n> ${label}`);
   const result = spawnSync(process.execPath, [join(root, script), ...args], {
     cwd: root,
     stdio: 'inherit',
-    env: { ...process.env, VITE_API_BASE_URL: apiUrl },
+    env: { ...process.env, VITE_API_BASE_URL: apiUrl, VITE_APP_COMMIT: appCommit, VITE_APP_BUILT_AT: builtAt },
   });
   if (result.status !== 0) process.exit(result.status ?? 1);
 }

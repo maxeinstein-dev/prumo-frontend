@@ -116,6 +116,9 @@ await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');
 await import('./t44_home_mobile.mts');
 await import('./t48_savings_goals.mts');
+await import('./t99_live_update_rules.mts');
+await import('./t100_live_update_flow.mts');
+await import('./t101_live_update_config.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
