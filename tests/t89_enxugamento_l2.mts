@@ -90,3 +90,24 @@ check('the backend allocation routes are not called anywhere else in the front (
     .filter((file) => read(file).includes('transactions/allocations') || read(file).includes('transactions/deallocations'));
   assert.deepEqual(offenders, []);
 });
+
+// ---- translation keys that only the removed buttons used -------------------------------------------------------------
+
+const ALLOCATION_KEYS = [
+  'allocateBalance', 'deallocateBalance', 'allocateToCard', 'deallocate', 'insufficientAllocatedBalance', 'allocationSuccess',
+  'deallocationSuccess', 'errorProcessingAllocation', 'valueToAllocate', 'valueToDeallocate', 'maximumAllocated',
+  'maximumAllocatedInCard', 'allocate',
+];
+
+check('the translation keys of the removed buttons are gone from the interface and from the eight locales', () => {
+  const localesDir = frontSrc('i18n');
+  const files = [frontSrc('context/I18nContext.tsx'), ...readdirSync(localesDir).filter((f) => f.endsWith('.json')).map((f) => join(localesDir, f))];
+  assert.equal(files.length, 9, 'interface plus eight locales');
+  const declares = (text: string, k: string): boolean =>
+    text.split('\n').some((line) => {
+      const t = line.trim();
+      return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
+    });
+  const left = files.flatMap((file) => ALLOCATION_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  assert.deepEqual(left, []);
+});
