@@ -165,6 +165,8 @@ export interface HeaderRow {
   detail: string;
   amount: string;
   tone: Tone;
+  /** L13: the sheet the line opens. */
+  opens?: 'income';
 }
 
 function returnRow(evo: EvolutionData | null): HeaderRow {
@@ -202,7 +204,7 @@ export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData
           amount: signedMoney(f.profitCents, money),
           tone: toneOf(f.profitCents),
         },
-        { id: 'income', title: 'Proventos em 12 meses', detail: `${money(f.incomeCents)} desde o início`, amount: money(f.income12mCents), tone: 'flat' },
+        { id: 'income', title: 'Proventos em 12 meses', detail: `${money(f.incomeCents)} desde o início`, amount: money(f.income12mCents), tone: 'flat', opens: 'income' },
         returnRow(evo),
       ];
   const notes: string[] = [];
@@ -513,4 +515,93 @@ export function planBody(form: PlanForm): { ok: true; body: { targets: Array<{ a
   const hundredths = targets.reduce((s, t) => s + Math.round(t.percent * 100), 0);
   if (hundredths !== 10000) return { ok: false, error: `A soma é ${percentText(hundredths / 100)}%; precisa dar 100%.` };
   return { ok: true, body: { targets } };
+}
+
+/* ---------- L13: proventos mês a mês e mapa ---------- */
+
+export interface IncomeMonth {
+  /** YYYY-MM */
+  month: string;
+  totalCents: number;
+  payers: Array<{ positionId: string; label: string; amountCents: number }>;
+}
+
+/** GET /investments/portfolio/income: every number comes calculated, in cents. */
+export interface IncomeData {
+  period: string;
+  short: boolean;
+  since: string | null;
+  assetClass: AssetClass | null;
+  months: IncomeMonth[];
+  last12m: { totalCents: number; averageCents: number; best: { month: string; totalCents: number } | null };
+  map: { months: string[]; rows: Array<{ positionId: string; label: string; assetClass: AssetClass; totalCents: number; cells: Array<number | null> }> };
+}
+
+const monthShort = (month: string): string => MONTHS_PT[Number(month.slice(5, 7)) - 1]!;
+const monthLong = (month: string): string => pointLabel(`${month}-01`, 'month');
+
+/** The periods of the Evolution that have months: 30 days has none. */
+export function incomePeriodOptions(): Array<{ value: string; label: string }> {
+  return periodOptions().filter((o) => o.value !== '30d');
+}
+
+/** The bars, each against the largest month of the period; the month chosen, the last one by default. */
+export function incomeBars(d: IncomeData, sel: number | null) {
+  const top = Math.max(0, ...d.months.map((m) => m.totalCents));
+  const chosen = sel !== null && sel >= 0 && sel < d.months.length ? sel : d.months.length - 1;
+  return {
+    chosen,
+    bars: d.months.map((m, i) => ({
+      month: m.month,
+      label: monthShort(m.month),
+      title: monthLong(m.month),
+      heightPct: top > 0 ? Math.round((m.totalCents / top) * 100) : 0,
+      selected: i === chosen,
+    })),
+  };
+}
+
+/** What a touched bar shows: the month, its total and who paid. */
+export function incomeReadout(d: IncomeData, index: number, money: CentsFormatter) {
+  const m = d.months[index];
+  if (!m) return null;
+  return {
+    title: monthLong(m.month),
+    total: money(m.totalCents),
+    payers: m.payers.map((p) => ({ label: p.label, amount: money(p.amountCents) })),
+    empty: m.payers.length === 0 ? `Nenhum provento em ${monthLong(m.month)}.` : null,
+  };
+}
+
+export function incomeFooter(d: IncomeData, money: CentsFormatter): string {
+  const best = d.last12m.best;
+  if (d.last12m.totalCents === 0 || !best) return 'Nenhum provento nos últimos 12 meses.';
+  return `Média dos últimos 12 meses: ${money(d.last12m.averageCents)} · maior mês: ${monthLong(best.month)}`;
+}
+
+/** A period longer than the history says from when the bars go. */
+export function incomeNote(d: IncomeData): string | null {
+  if (!d.short || d.months.length === 0) return null;
+  return `Os proventos começam em ${monthLong(d.months[0]!.month)}: é o que há para mostrar.`;
+}
+
+const cellText = (cents: number): string => (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** The map: one asset per row, the last 12 months in the columns, the value in R$ in each cell (empty: did not pay). */
+export function incomeMap(d: IncomeData, money: CentsFormatter) {
+  const top = Math.max(0, ...d.map.rows.flatMap((r) => r.cells.map((c) => c ?? 0)));
+  return {
+    columns: d.map.months.map(monthShort),
+    rows: d.map.rows.map((r) => ({
+      id: r.positionId,
+      label: r.label,
+      assetClass: r.assetClass,
+      cells: r.cells.map((c, i) => ({
+        text: c === null ? '' : cellText(c),
+        pct: c === null || top === 0 ? 0 : Math.round((c / top) * 100),
+        title: c === null ? `${r.label} não pagou em ${monthLong(d.map.months[i]!)}` : `${r.label} pagou ${money(c)} em ${monthLong(d.map.months[i]!)}`,
+      })),
+    })),
+    empty: d.map.rows.length === 0 ? 'Nenhum ativo pagou provento nos últimos 12 meses.' : null,
+  };
 }
