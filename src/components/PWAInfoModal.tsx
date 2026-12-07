@@ -7,7 +7,7 @@ import { analyticsHelpers } from "../utils/analytics";
 interface PWAInfoModalProps {
   isOpen: boolean;
   onClose: () => void;
-  source?: "landing_page" | "dashboard";
+  source?: "dashboard";
 }
 
 export const PWAInfoModal = ({

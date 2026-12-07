@@ -60,9 +60,37 @@ check('AnalyticsTracker: no page name for "/" (the landing page is gone)', () =>
   assert.ok(!tracker.includes("'landing'"), 'the landing name is still in AnalyticsTracker');
 });
 
-check('public/sitemap.xml lists no removed path', () => {
-  const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
-  assert.ok(!sitemap.includes('/home'), 'sitemap still lists /home');
+check('public/sitemap.xml is gone: it listed only public pages that left the app', () => {
+  assert.equal(existsSync(join(import.meta.dirname, '..', 'public', 'sitemap.xml')), false, 'sitemap.xml');
+});
+
+check('no translation key of the landing page, the login back link or the Google signup text is left in the interface or the eight locale files', () => {
+  const dir = frontSrc('i18n');
+  const files = [frontSrc('context/I18nContext.tsx'), ...readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => join(dir, f))];
+  const declares = (text: string, k: string): boolean =>
+    text.split('\n').some((line) => {
+      const t = line.trim();
+      return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
+    });
+  const keys = ['loginBackToHome', 'loginSignupWithGoogle'];
+  const left: string[] = [];
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    const landing = text.split('\n').map((l) => l.trim().split(':')[0].replace(/^"|"$/g, '')).filter((k) => /^landing[A-Z0-9]/.test(k) && k !== 'landingNavAriaLabel'); // the sidebar's aria-label still uses it
+    for (const k of [...keys, ...landing]) if (declares(text, k)) left.push(`${file.split(/[\/]/).pop()}:${k}`);
+  }
+  assert.deepEqual([...new Set(left)].slice(0, 5), []);
+});
+
+check('analytics: no landing events and no landing helpers are left', () => {
+  const analytics = read('utils/analytics.ts');
+  for (const gone of ['LANDING_', 'logLanding']) assert.ok(!analytics.includes(gone), `analytics.ts still has ${gone}`);
+});
+
+check('PWAInfoModal: its source is only the dashboard (the landing page left)', () => {
+  const modal = read('components/PWAInfoModal.tsx');
+  assert.ok(!modal.includes('landing_page'), 'PWAInfoModal still names the landing source');
+  assert.ok(!read('utils/analytics.ts').includes("'landing_page'"), 'analytics still types the landing source');
 });
 
 // ---- "/" e a casca --------------------------------------------------------------------------------------------
