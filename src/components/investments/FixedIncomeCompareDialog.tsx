@@ -112,7 +112,7 @@ export default function FixedIncomeCompareDialog({ onClose }: { onClose: () => v
               {view.rows.map((r) => (
                 <li key={r.title} className="flex items-baseline justify-between gap-3 py-2">
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-rc-ink">{r.title}{r.best && <span className="ml-1.5 rounded-full bg-rc-greenSoft px-1.5 text-[11px] font-semibold text-rc-green">rende mais</span>}</span>
+                    <span className="block text-sm font-semibold text-rc-ink">{r.title}{r.best && <span className="ml-1.5 whitespace-nowrap rounded-full bg-rc-greenSoft px-1.5 text-[11px] font-semibold text-rc-green">rende mais</span>}</span>
                     <span className="block text-xs text-rc-ink3">{r.detail}</span>
                   </span>
                   <span className={`flex-none text-sm font-semibold tabular-nums ${r.best ? 'text-rc-green' : 'text-rc-ink'}`}>{r.value}</span>
