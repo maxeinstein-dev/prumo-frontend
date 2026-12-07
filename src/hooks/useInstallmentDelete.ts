@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { apiClient } from '../utils/api';
+import { useDeleteInstallmentSeries } from './api/useTransactions';
 import { useToastContext } from '../context/ToastContext';
 import { useI18n } from '../context/I18nContext';
 import { deleteInstallmentScope, type InstallmentDeleteScope } from '../utils/installmentScreens';
@@ -16,14 +16,13 @@ export interface InstallmentDeleteTarget {
   totalInstallments?: number;
 }
 
-type Page = { data: Array<{ id: string; installmentId?: string; installmentNumber?: number; date: string }>; pagination?: { hasMore?: boolean; nextCursor?: string | null } };
-
 /**
- * Delete flow of an installment (P31 L4): `ask` opens the dialog, `run(scope)` deletes with the delete that already
- * exists, one call per installment. A failure in the middle says how many were deleted before it.
+ * Delete flow of an installment (P31 L4b): `ask` opens the dialog, `run(scope)` deletes. One installment goes with the
+ * plain delete; the following ones and the whole purchase go in ONE call to the series route (atomic on the server).
  */
-export function useInstallmentDelete(args: { householdId?: string | null; deleteOne: (id: string) => Promise<unknown> }) {
-  const { householdId, deleteOne } = args;
+export function useInstallmentDelete(args: { deleteOne: (id: string) => Promise<unknown> }) {
+  const { deleteOne } = args;
+  const { mutateAsync: deleteSeries } = useDeleteInstallmentSeries();
   const { success, error: showError } = useToastContext();
   const { t } = useI18n();
   const [target, setTarget] = useState<InstallmentDeleteTarget | null>(null);
@@ -38,23 +37,15 @@ export function useInstallmentDelete(args: { householdId?: string | null; delete
       const result = await deleteInstallmentScope({
         current: { ...current, id: current.id },
         scope,
-        householdId: householdId ?? undefined,
         deleteOne,
-        getPage: async (params) => {
-          const response = (await apiClient.get<Page['data']>('/transactions', params)) as unknown as { data?: Page['data']; pagination?: Page['pagination'] };
-          return { data: response.data ?? [], pagination: response.pagination };
-        },
+        deleteSeries: (installmentId, fromNumber) => deleteSeries({ installmentId, fromNumber }),
       });
-      if (result.error) {
-        const done = result.deleted.length;
-        showError(done > 0 ? `${result.error.message} (${done} parcela${done === 1 ? '' : 's'} já excluída${done === 1 ? '' : 's'}).` : result.error.message);
-      } else {
-        success(t.transactionDeleted);
-      }
+      if (result.error) showError(result.error.message);
+      else success(t.transactionDeleted);
     } catch (err) {
       showError(err instanceof Error ? err.message : t.errorDeletingTransaction);
     }
-  }, [target, householdId, deleteOne, showError, success, t]);
+  }, [target, deleteOne, deleteSeries, showError, success, t]);
 
   return { target, ask, close, run };
 }

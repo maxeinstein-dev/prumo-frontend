@@ -574,6 +574,27 @@ export function useDeleteTransaction() {
 }
 
 /**
+ * Delete a series of installments (all, or from number N on) in ONE call: the server deletes them in one database
+ * transaction, so a failure never leaves half of the purchase deleted.
+ */
+export function useDeleteInstallmentSeries() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ installmentId, fromNumber }: { installmentId: string; fromNumber?: number }) => {
+      const query = fromNumber ? `?fromNumber=${fromNumber}` : '';
+      const response = await apiClient.delete<{ installmentId: string; deletedIds: string[] }>(`/transactions/installments/${encodeURIComponent(installmentId)}${query}`);
+      return response.data ?? { installmentId, deletedIds: [] };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+/**
  * Batch create transactions mutation
  */
 export function useBatchCreateTransactions() {

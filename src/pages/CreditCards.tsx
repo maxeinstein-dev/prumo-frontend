@@ -172,7 +172,7 @@ const CreditCards = () => {
     isOpen: false,
     accountId: null,
   });
-  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete } = useInstallmentDelete({ deleteOne: deleteTransaction });
 
   const currentLocale = useMemo(() => {
     switch (locale) {

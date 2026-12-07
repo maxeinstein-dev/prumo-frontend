@@ -595,7 +595,7 @@ const Transactions = () => {
     setIsModalOpen(true);
   };
 
-  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete } = useInstallmentDelete({ deleteOne: deleteTransaction });
 
   const handleDelete = (id: string): void => {
     const transaction = transactions.find(t => t.id === id);

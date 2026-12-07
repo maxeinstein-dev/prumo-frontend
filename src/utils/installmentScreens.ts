@@ -20,25 +20,6 @@ export function describeInstallment(description: string, number?: number | null,
 
 export type InstallmentDeleteScope = 'one' | 'following' | 'all';
 
-interface SeriesRow {
-  id?: string;
-  installmentId?: string | null;
-  installmentNumber?: number | null;
-}
-
-/**
- * Ids to delete, by installment number. "one": the row itself; "following": it and the later numbers; "all": the whole
- * purchase. Rows of another purchase are never included, and a row with no installmentId can only go alone.
- */
-export function seriesToDelete(rows: readonly SeriesRow[], current: SeriesRow, scope: InstallmentDeleteScope): string[] {
-  if (scope === 'one' || !current.installmentId) return current.id ? [current.id] : [];
-  const from = scope === 'following' ? current.installmentNumber ?? 0 : 0;
-  return rows
-    .filter((row) => row.id && row.installmentId === current.installmentId && (row.installmentNumber ?? 0) >= from)
-    .sort((a, b) => (a.installmentNumber ?? 0) - (b.installmentNumber ?? 0))
-    .map((row) => row.id as string);
-}
-
 /** The options the dialog offers. "following" on the first installment is "all", on the last it is "one": left out. */
 export function deleteScopes(number?: number | null, total?: number | null): InstallmentDeleteScope[] {
   if (!installmentTag(number, total)) return ['one'];
@@ -48,47 +29,6 @@ export function deleteScopes(number?: number | null, total?: number | null): Ins
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const lastDayOf = (year: number, month1: number) => new Date(Date.UTC(year, month1, 0)).getUTCDate();
-
-/**
- * Dates (YYYY-MM-DD, whole months) wide enough to reach every installment of a purchase from any of them: the months
- * before and after it, plus one of margin. The list endpoint has no filter by purchase, so the client reads this range
- * and keeps the rows of the same installmentId.
- */
-export function seriesWindow(current: { date: string; installmentNumber?: number | null; totalInstallments?: number | null }): { startDate: string; endDate: string } {
-  const [y, m] = current.date.slice(0, 10).split('-').map(Number);
-  const number = current.installmentNumber ?? 1;
-  const total = current.totalInstallments ?? number;
-  const before = Math.max(number - 1, 0) + 1;
-  const after = Math.max(total - number, 0) + 1;
-  const start = new Date(Date.UTC(y, m - 1 - before, 1));
-  const end = new Date(Date.UTC(y, m - 1 + after, 1));
-  const endY = end.getUTCFullYear();
-  const endM = end.getUTCMonth() + 1;
-  return {
-    startDate: `${start.getUTCFullYear()}-${pad(start.getUTCMonth() + 1)}-01`,
-    endDate: `${endY}-${pad(endM)}-${pad(lastDayOf(endY, endM))}`,
-  };
-}
-
-export interface DeleteInstallmentsResult {
-  deleted: string[];
-  failedId: string | null;
-  error: Error | null;
-}
-
-/** One delete per id, in order. The first failure stops the rest (nothing is left half-explained): what was done is returned. */
-export async function deleteInstallments(ids: readonly string[], deleteOne: (id: string) => Promise<unknown>): Promise<DeleteInstallmentsResult> {
-  const deleted: string[] = [];
-  for (const id of ids) {
-    try {
-      await deleteOne(id);
-      deleted.push(id);
-    } catch (err) {
-      return { deleted, failedId: id, error: err instanceof Error ? err : new Error(String(err)) };
-    }
-  }
-  return { deleted, failedId: null, error: null };
-}
 
 /**
  * Amounts of the installments, in integer cents: the total divided by the count, the cents that are left on the FIRST
@@ -157,43 +97,34 @@ export function installmentPreview(input: {
   return { text, amounts: cents.map((c) => c / 100), firstInvoice };
 }
 
-interface SeriesPage {
-  data: ReadonlyArray<SeriesRow & { date?: string }>;
-  pagination?: { hasMore?: boolean; nextCursor?: string | null };
+export interface DeleteInstallmentsResult {
+  deleted: string[];
+  error: Error | null;
 }
 
 /**
- * Deletes an installment, or the following ones, or the whole purchase, with the delete that already exists (one call
- * per installment). The list endpoint has no filter by purchase, so for "following" and "all" it reads the card's rows
- * in the months the purchase can reach (seriesWindow), page by page, and keeps the same installmentId. The first
- * failure stops the rest: the result says what was already deleted.
+ * Deletes an installment, or the following ones, or the whole purchase (P31 L4b). "only this" is the plain delete of
+ * that row. "following" and "all" are ONE call to the series route: the server deletes them in a single database
+ * transaction, so either every installment is gone or none is (the card limit and the invoices never end up half
+ * done). A row with no installmentId, or "following" without a number, can only go alone.
  */
 export async function deleteInstallmentScope(input: {
-  current: SeriesRow & { date: string; accountId?: string; totalInstallments?: number | null };
+  current: { id?: string; installmentId?: string | null; installmentNumber?: number | null };
   scope: InstallmentDeleteScope;
-  getPage: (params: Record<string, unknown>) => Promise<SeriesPage>;
   deleteOne: (id: string) => Promise<unknown>;
-  householdId?: string;
+  deleteSeries: (installmentId: string, fromNumber?: number) => Promise<{ deletedIds: string[] }>;
 }): Promise<DeleteInstallmentsResult> {
-  const { current, scope, getPage, deleteOne, householdId } = input;
-  let rows: SeriesRow[] = [];
-  if (scope !== 'one' && current.installmentId) {
-    const window = seriesWindow(current);
-    let cursor: string | undefined;
-    for (let page = 0; page < 50; page += 1) {
-      const result = await getPage({
-        ...(householdId && { householdId }),
-        ...(current.accountId && { accountId: current.accountId }),
-        ...window,
-        limit: 100,
-        ...(cursor && { cursor }),
-      });
-      rows = rows.concat(result.data.filter((row) => row.installmentId === current.installmentId));
-      if (!result.pagination?.hasMore || !result.pagination.nextCursor) break;
-      cursor = result.pagination.nextCursor;
+  const { current, scope, deleteOne, deleteSeries } = input;
+  try {
+    const wholeSeries = scope === 'all' || (scope === 'following' && !!current.installmentNumber);
+    if (wholeSeries && current.installmentId) {
+      const result = await deleteSeries(current.installmentId, scope === 'following' ? current.installmentNumber ?? undefined : undefined);
+      return { deleted: result.deletedIds, error: null };
     }
+    if (!current.id) return { deleted: [], error: null };
+    await deleteOne(current.id);
+    return { deleted: [current.id], error: null };
+  } catch (err) {
+    return { deleted: [], error: err instanceof Error ? err : new Error(String(err)) };
   }
-  // The row the user chose is part of it even if the search did not bring it back
-  if (!rows.some((row) => row.id === current.id)) rows.push(current);
-  return deleteInstallments(seriesToDelete(rows, current, scope), deleteOne);
 }

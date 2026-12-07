@@ -32,52 +32,11 @@ check('describeInstallment: the description with its number, once', () => {
   assert.equal(M.describeInstallment('', 2, 3), '(2/3)');
 });
 
-check('seriesToDelete: "only this" is one id; "following" is this and the later numbers; "all" is every installment', () => {
-  const rows = [...series(4), { id: 'x1', installmentId: 'inst:b', installmentNumber: 3, totalInstallments: 4 }, { id: 'solo' }];
-  const current = rows[1]; // 2/4
-  assert.deepEqual(M.seriesToDelete(rows, current, 'one'), ['p2']);
-  assert.deepEqual(M.seriesToDelete(rows, current, 'following'), ['p2', 'p3', 'p4']);
-  assert.deepEqual(M.seriesToDelete(rows, current, 'all'), ['p1', 'p2', 'p3', 'p4']);
-});
-
-check('seriesToDelete: rows in any order come back by installment number, never another purchase', () => {
-  const s = series(3);
-  const rows = [s[2], s[0], { id: 'other', installmentId: 'inst:b', installmentNumber: 2, totalInstallments: 3 }, s[1]];
-  assert.deepEqual(M.seriesToDelete(rows, rows[1], 'all'), ['p1', 'p2', 'p3']);
-});
-
-check('seriesToDelete: a row with no installmentId can only be deleted alone', () => {
-  const lone = { id: 'solo', installmentNumber: 1, totalInstallments: 3 };
-  assert.deepEqual(M.seriesToDelete([lone, ...series(3)], lone, 'all'), ['solo']);
-  assert.deepEqual(M.seriesToDelete([lone], lone, 'following'), ['solo']);
-});
-
 check('deleteScopes: the options the dialog offers (no "following" on the first or the last, it would repeat another one)', () => {
   assert.deepEqual(M.deleteScopes(1, 3), ['one', 'all']);
   assert.deepEqual(M.deleteScopes(2, 3), ['one', 'following', 'all']);
   assert.deepEqual(M.deleteScopes(3, 3), ['one', 'all']);
   assert.deepEqual(M.deleteScopes(undefined, undefined), ['one']);
-});
-
-check('seriesWindow: wide enough to reach every installment from any of them, in whole months', () => {
-  const w = M.seriesWindow({ date: '2026-05-10', installmentNumber: 3, totalInstallments: 6 });
-  assert.equal(w.startDate, '2026-02-01'); // 2 earlier installments, one month of margin
-  assert.equal(w.endDate, '2026-09-30'); // 3 later installments, one month of margin
-  const w2 = M.seriesWindow({ date: '2026-12-31', installmentNumber: 1, totalInstallments: 3 });
-  assert.equal(w2.endDate, '2027-03-31');
-});
-
-await checkAsync('deleteInstallments: one call per id, in order, and the first failure stops the rest and says what was done', async () => {
-  const calls: string[] = [];
-  const ok = await M.deleteInstallments(['a', 'b', 'c'], async (id: string) => { calls.push(id); });
-  assert.deepEqual(calls, ['a', 'b', 'c']);
-  assert.deepEqual(ok, { deleted: ['a', 'b', 'c'], failedId: null, error: null });
-  const calls2: string[] = [];
-  const bad = await M.deleteInstallments(['a', 'b', 'c'], async (id: string) => { calls2.push(id); if (id === 'b') throw new Error('falhou'); });
-  assert.deepEqual(calls2, ['a', 'b']);
-  assert.equal(bad.failedId, 'b');
-  assert.deepEqual(bad.deleted, ['a']);
-  assert.equal(bad.error.message, 'falhou');
 });
 
 check('installmentAmountsCents: the same division as the server (cents, the rest on the first)', () => {
@@ -131,82 +90,67 @@ check('installmentPreview: nothing to say for one installment, an empty total or
   assert.equal(M.installmentPreview({ total: 100, installments: Number.NaN, date: '2026-12-07', closingDay: 3 }), null);
 });
 
-// ---- the whole operation: fetch the series, delete each installment with the delete that already exists ----------------
-// A fake card: limit in cents; every installment holds its amount of it; deleting one gives it back.
-function fakeCard(amountsCents: number[]) {
-  const rows = amountsCents.map((cents, i) => ({
-    id: `q${i + 1}`, installmentId: 'inst:z', installmentNumber: i + 1, totalInstallments: amountsCents.length,
-    amountCents: cents, date: `2026-${String(i + 1).padStart(2, '0')}-10`, accountId: 'card-1',
-  }));
-  // another purchase of the same card, which must survive
-  rows.push({ id: 'other', installmentId: 'inst:y', installmentNumber: 1, totalInstallments: 2, amountCents: 5000, date: '2026-02-12', accountId: 'card-1' });
-  const state = { rows, limitCents: 100000 - rows.reduce((a, r) => a + r.amountCents, 0), pageCalls: [] as Record<string, unknown>[], deleteCalls: [] as string[] };
+// ---- the whole operation: ONE call to the server for a series (P31 L4b), the plain delete for one installment ---------------
+// A fake server with the contract of DELETE /transactions/installments/:installmentId?fromNumber=N: all or from N on, atomic.
+function fakeServer(amountsCents: number[], opts: { failSeries?: boolean } = {}) {
+  const rows = amountsCents.map((cents, i) => ({ id: `q${i + 1}`, installmentId: 'inst:z', installmentNumber: i + 1, amountCents: cents }));
+  rows.push({ id: 'other', installmentId: 'inst:y', installmentNumber: 1, amountCents: 5000 });
+  const calls: Array<{ kind: 'one' | 'series'; id: string; from?: number }> = [];
   return {
-    state,
-    startLimit: state.limitCents + rows.reduce((a, r) => a + r.amountCents, 0),
-    // pages of 2 rows, to prove the whole window is read
-    getPage: async (params: Record<string, unknown>) => {
-      state.pageCalls.push(params);
-      const inWindow = state.rows.filter((r) => r.date >= String(params.startDate) && r.date <= String(params.endDate) && r.accountId === params.accountId);
-      const from = params.cursor ? Number(params.cursor) : 0;
-      const slice = inWindow.slice(from, from + 2);
-      return { data: slice, pagination: { hasMore: from + 2 < inWindow.length, nextCursor: from + 2 < inWindow.length ? String(from + 2) : null } };
-    },
+    rows,
+    calls,
     deleteOne: async (id: string) => {
-      state.deleteCalls.push(id);
-      const at = state.rows.findIndex((r) => r.id === id);
-      assert.notEqual(at, -1, `delete of an unknown id ${id}`);
-      state.limitCents += state.rows[at].amountCents;
-      state.rows.splice(at, 1);
+      calls.push({ kind: 'one', id });
+      rows.splice(rows.findIndex((r) => r.id === id), 1);
+    },
+    deleteSeries: async (installmentId: string, fromNumber?: number) => {
+      calls.push({ kind: 'series', id: installmentId, from: fromNumber });
+      if (opts.failSeries) throw new Error('rede caiu'); // atomic: nothing was deleted
+      const gone = rows.filter((r) => r.installmentId === installmentId && (fromNumber === undefined || r.installmentNumber >= fromNumber));
+      for (const row of gone) rows.splice(rows.indexOf(row), 1);
+      return { installmentId, deletedIds: gone.map((r) => r.id) };
     },
   };
 }
+const target = (n: number, extra: Record<string, unknown> = {}) => ({ id: `q${n}`, installmentId: 'inst:z', installmentNumber: n, totalInstallments: 3, date: '2026-01-10', ...extra });
 
-await checkAsync('deleteInstallmentScope "all" from the middle: every installment goes, the other purchase stays, the limit comes back exactly', async () => {
-  const card = fakeCard([3334, 3333, 3333]);
-  const total = 3334 + 3333 + 3333;
-  const mid = card.state.rows[1];
-  const result = await M.deleteInstallmentScope({ current: mid, scope: 'all', getPage: card.getPage, deleteOne: card.deleteOne, householdId: 'h1' });
-  assert.deepEqual(card.state.deleteCalls, ['q1', 'q2', 'q3']);
-  assert.deepEqual(result.deleted, ['q1', 'q2', 'q3']);
-  assert.equal(card.state.limitCents, card.startLimit - 5000, 'only the other purchase still holds the limit');
-  assert.deepEqual(card.state.rows.map((r) => r.id), ['other']);
-  assert.equal(total, 10000);
-  assert.equal(card.state.pageCalls[0].accountId, 'card-1');
-  assert.equal(card.state.pageCalls[0].householdId, 'h1');
-  assert.ok(card.state.pageCalls.length >= 2, 'the pages of the window were followed to the end');
+await checkAsync('deleteInstallmentScope "all": ONE call to the series route, no search, no delete per installment', async () => {
+  const server = fakeServer([3334, 3333, 3333]);
+  const result = await M.deleteInstallmentScope({ current: target(2), scope: 'all', deleteOne: server.deleteOne, deleteSeries: server.deleteSeries });
+  assert.deepEqual(server.calls, [{ kind: 'series', id: 'inst:z', from: undefined }]);
+  assert.deepEqual(result, { deleted: ['q1', 'q2', 'q3'], error: null });
+  assert.deepEqual(server.rows.map((r) => r.id), ['other']);
 });
 
-await checkAsync('deleteInstallmentScope "following": this one and the later ones, the earlier ones stay', async () => {
-  const card = fakeCard([2000, 2000, 2000, 2000]);
-  const result = await M.deleteInstallmentScope({ current: card.state.rows[1], scope: 'following', getPage: card.getPage, deleteOne: card.deleteOne });
+await checkAsync('deleteInstallmentScope "following": ONE call with the number of this installment', async () => {
+  const server = fakeServer([2000, 2000, 2000, 2000]);
+  const result = await M.deleteInstallmentScope({ current: target(2, { totalInstallments: 4 }), scope: 'following', deleteOne: server.deleteOne, deleteSeries: server.deleteSeries });
+  assert.deepEqual(server.calls, [{ kind: 'series', id: 'inst:z', from: 2 }]);
   assert.deepEqual(result.deleted, ['q2', 'q3', 'q4']);
-  assert.deepEqual(card.state.rows.map((r) => r.id), ['q1', 'other']);
-  assert.equal(card.state.limitCents, card.startLimit - 2000 - 5000);
+  assert.deepEqual(server.rows.map((r) => r.id), ['q1', 'other']);
 });
 
-await checkAsync('deleteInstallmentScope "one": a single delete and no search at all', async () => {
-  const card = fakeCard([2000, 2000, 2000]);
-  const result = await M.deleteInstallmentScope({ current: card.state.rows[2], scope: 'one', getPage: card.getPage, deleteOne: card.deleteOne });
+await checkAsync('deleteInstallmentScope "one": the plain delete of that row, the series route is not touched', async () => {
+  const server = fakeServer([2000, 2000, 2000]);
+  const result = await M.deleteInstallmentScope({ current: target(3), scope: 'one', deleteOne: server.deleteOne, deleteSeries: server.deleteSeries });
+  assert.deepEqual(server.calls, [{ kind: 'one', id: 'q3' }]);
   assert.deepEqual(result.deleted, ['q3']);
-  assert.equal(card.state.pageCalls.length, 0);
 });
 
-await checkAsync('deleteInstallmentScope: a failure in the middle stops there and reports what was already deleted', async () => {
-  const card = fakeCard([2000, 2000, 2000]);
-  const failing = async (id: string) => { if (id === 'q2') throw new Error('rede caiu'); await card.deleteOne(id); };
-  const result = await M.deleteInstallmentScope({ current: card.state.rows[0], scope: 'all', getPage: card.getPage, deleteOne: failing });
+await checkAsync('deleteInstallmentScope: a row with no installmentId can only go alone, whatever the scope', async () => {
+  const server = fakeServer([2000]);
+  const result = await M.deleteInstallmentScope({ current: { id: 'q1', date: '2026-01-10' }, scope: 'all', deleteOne: server.deleteOne, deleteSeries: server.deleteSeries });
+  assert.deepEqual(server.calls, [{ kind: 'one', id: 'q1' }]);
   assert.deepEqual(result.deleted, ['q1']);
-  assert.equal(result.failedId, 'q2');
+});
+
+await checkAsync('deleteInstallmentScope: when the server fails nothing was deleted and the error comes back whole', async () => {
+  const server = fakeServer([2000, 2000, 2000], { failSeries: true });
+  const result = await M.deleteInstallmentScope({ current: target(1), scope: 'all', deleteOne: server.deleteOne, deleteSeries: server.deleteSeries });
+  assert.equal(server.calls.length, 1, 'no second attempt, no delete per installment');
+  assert.deepEqual(result.deleted, []);
   assert.equal(result.error.message, 'rede caiu');
-  assert.deepEqual(card.state.rows.map((r) => r.id), ['q2', 'q3', 'other']);
-});
-
-await checkAsync('deleteInstallmentScope: the row on screen is always deleted, even when the search does not return it', async () => {
-  const card = fakeCard([2000, 2000]);
-  const emptySearch = async () => ({ data: [], pagination: { hasMore: false, nextCursor: null } });
-  const result = await M.deleteInstallmentScope({ current: card.state.rows[0], scope: 'all', getPage: emptySearch, deleteOne: card.deleteOne });
-  assert.deepEqual(result.deleted, ['q1']);
+  assert.equal(server.rows.length, 4);
 });
 
 // ---- wiring guards: the screens use the rules above ---------------------------------------------------------------------
@@ -227,6 +171,17 @@ check('the Extrato and the card screen ask what to delete for an installment, wi
     assert.match(page, /askInstallmentDelete\(/, `${rel} opens it for an installment`);
     assert.doesNotMatch(page, /onDeleteOnly|handleDeleteSubsequent/, `${rel} no longer deletes only the rows it has loaded`);
   }
+});
+
+check('the delete flow makes one call to the series route: no window read, no loop of deletes', () => {
+  const hook = read('hooks/useInstallmentDelete.ts');
+  assert.match(hook, /useDeleteInstallmentSeries\(/);
+  assert.doesNotMatch(hook, /apiClient\.get|getPage|seriesWindow|deleteInstallments/, 'the hook no longer reads the rows of the card');
+  const api = read('hooks/api/useTransactions.ts');
+  assert.match(api, /\/transactions\/installments\/\$\{encodeURIComponent\(installmentId\)\}/);
+  assert.match(api, /fromNumber=/);
+  const screens = read('utils/installmentScreens.ts');
+  assert.doesNotMatch(screens, /seriesWindow|seriesToDelete|deleteInstallments/, 'the helpers of the loop are gone');
 });
 
 check('the transaction form shows the preview under the installments field, with the card closing day and not for a recurrence', () => {
