@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useBackLayer } from '../../hooks/useBackLayer';
 
 // Shared styles of the people dialogs (the same tokens as ImportCardOfxDialog / ImportMaxFinDialog).
 
@@ -83,13 +84,18 @@ function unlockScroll(): void {
 // dialog is still loading).
 const FIELDS = 'input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])';
 
-/** Portal, backdrop, scroll lock, ESC for the topmost shell only, focus in and back, and the close guard. */
+/** Portal, backdrop, scroll lock, ESC for the topmost shell only, the Android back button, focus in and back, and the close guard. */
 export const DialogShell = ({ open, onClose, canClose, titleId, title, icon, widthClass = 'max-w-2xl', zClass = 'z-[60]', children }: DialogShellProps) => {
   const canCloseRef = useRef(canClose);
   canCloseRef.current = canClose;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const panelRef = useRef<HTMLDivElement>(null);
+  // The Android back button closes this dialog, not the screen under it (below 768 px; see hooks/useBackLayer.ts). Like
+  // ESC and the X, it does nothing while a request that must not be abandoned is in flight.
+  useBackLayer(open, () => {
+    if (canCloseRef.current) onCloseRef.current();
+  });
   // The control that had focus when this opening began (undefined: not captured). It is read during the render that
   // opens the dialog, BEFORE the children mount: a child with autoFocus would already hold the focus by any effect.
   const returnFocusRef = useRef<HTMLElement | null | undefined>(undefined);

@@ -33,3 +33,13 @@ check('modal: o painel tem role="dialog", aria-modal e aria-labelledby apontando
 check('modal: continua usando useBackLayer', () => {
   assert.ok(/useBackLayer\(true, onClose\)/.test(read('components/TransactionModal.tsx')));
 });
+
+check('DialogShell: o voltar do Android fecha o diálogo aberto (useBackLayer), não a tela de baixo', () => {
+  // Defeito visto no A55 em 07/12/2026: com "Informar cotação" aberto, o voltar saía do detalhe da posição.
+  // Todo diálogo feito com DialogShell (investimentos, pessoas, importação) herda a camada daqui.
+  const src = read('components/people/ui.tsx');
+  assert.ok(/import \{ useBackLayer \} from '\.\.\/\.\.\/hooks\/useBackLayer'/.test(src), 'importa useBackLayer');
+  const shell = src.slice(src.indexOf('export const DialogShell'));
+  assert.ok(/useBackLayer\(open,/.test(shell), 'DialogShell chama useBackLayer(open, ...)');
+  assert.ok(/useBackLayer\(open,[^;]*canCloseRef\.current[^;]*onCloseRef\.current\(\)/s.test(shell), 'o voltar respeita canClose, como o ESC e o X');
+});
