@@ -26,6 +26,28 @@ export interface Figures {
   realizedCents: number;
   variationPct: number | null;
   returnPct: number | null;
+  /** L15: the IR the open fixed income would pay today, and the net next to the gross (older answers lack them). */
+  estimatedTaxCents?: number;
+  netValueCents?: number;
+  netProfitCents?: number;
+}
+
+/** L15: the estimated tax of a fixed-income title (null on the stock exchange). */
+export interface PositionTax {
+  estimatedCents: number;
+  ratePct: number | null;
+  days: number | null;
+  exempt: boolean;
+  nextRate: { date: string; ratePct: number } | null;
+}
+
+/** L15: a DARF still to pay, of the sales with gain of a month. */
+export interface DarfEstimate {
+  month: string;
+  dueDate: string;
+  amountCents: number;
+  gainCents: number;
+  tickers: string[];
 }
 
 export interface PortfolioPosition extends Figures {
@@ -48,6 +70,7 @@ export interface PortfolioPosition extends Figures {
   noQuote: boolean;
   sharePct: number;
   shareInClassPct: number;
+  tax?: PositionTax | null;
 }
 
 export interface PortfolioClass extends Figures {
@@ -70,6 +93,9 @@ export interface PortfolioData {
   ownerUserId: string | null;
   /** L6: funds with no income for too long (older answers may lack it). */
   incomeWarnings?: IncomeWarning[];
+  /** L15: whether the server has the tax table; without it nothing about tax is shown. */
+  hasTaxTable?: boolean;
+  darf?: DarfEstimate[];
 }
 
 export interface EvolutionPoint {
@@ -196,13 +222,14 @@ export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData
     empty = `Nenhum ativo de ${(label ?? '').toLowerCase()}.`;
     if (p.hasPlan && klass?.plannedPct) empty += ` Planejado: ${planText(klass.plannedPct)} da carteira (${money(Math.round((p.summary.valueCents * klass.plannedPct) / 100))}).`;
   }
+  const taxed = p.hasTaxTable === true && (f.estimatedTaxCents ?? 0) > 0;
   const rows: HeaderRow[] = nothing
     ? []
     : [
         {
           id: 'profit',
           title: 'Lucro total',
-          detail: `Ganho de capital ${signedMoney(f.capitalGainCents, money)} · Proventos ${money(f.incomeCents)}`,
+          detail: `Ganho de capital ${signedMoney(f.capitalGainCents, money)} · Proventos ${money(f.incomeCents)}${taxed ? ` · líquido ${money(f.netProfitCents ?? f.profitCents)}` : ''}`,
           amount: signedMoney(f.profitCents, money),
           tone: toneOf(f.profitCents),
         },
@@ -212,12 +239,15 @@ export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData
   const notes: string[] = [];
   if (filter === 'all') {
     notes.push(`Mais ${money(p.summary.cashCents)} em dinheiro na corretora, fora da carteira.`);
-    notes.push(p.summary.hasEstimates ? 'Renda fixa em valores brutos; inclui valores estimados.' : 'Renda fixa em valores brutos.');
+    const gross = taxed ? 'Renda fixa em valores brutos; o líquido desconta o IR estimado se resgatasse hoje.' : 'Renda fixa em valores brutos.';
+    notes.push(p.summary.hasEstimates ? `${gross.slice(0, -1)}; inclui valores estimados.` : gross);
     if (p.summary.hasNoQuote) notes.push('Há ativo sem cotação: ele vale o que você pagou.');
   }
   return {
     title: label ? `Quanto tenho em ${label}` : 'Quanto tenho',
     value: money(f.valueCents),
+    /** L15: the net of the estimated IR, under the gross; null when there is no tax to take off. */
+    net: taxed ? `Líquido de IR estimado: ${money(f.netValueCents ?? f.valueCents)}` : null,
     invested: money(f.costCents),
     variation: { text: pctText(f.variationPct, { sign: true }), tone: toneOf(f.variationPct) },
     count,
@@ -280,6 +310,13 @@ const staleOf = (x: PortfolioPosition, asOf: string): boolean =>
 
 const quantityText = (q: number): string => q.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
 
+/** L15: "IR estimado R$ Y" on a taxed title, "isento de IR" on an exempt one (so the user can check it), null otherwise. */
+function taxLine(x: PortfolioPosition, money: CentsFormatter): string | null {
+  if (!x.tax) return null;
+  if (x.tax.exempt) return 'isento de IR';
+  return x.tax.estimatedCents > 0 ? `IR estimado ${money(x.tax.estimatedCents)}` : null;
+}
+
 function positionSub(x: PortfolioPosition, money: CentsFormatter): string {
   if (x.kind === 'STOCK_EXCHANGE') {
     const price = x.lastQuote?.price ?? x.avgPrice;
@@ -314,6 +351,7 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
         variationTone: toneOf(x.variationPct),
         returnTone: toneOf(x.returnPct),
         value: money(x.valueCents),
+        tax: taxLine(x, money),
         share: `${pctText(x.sharePct)} da carteira`,
         estimated: x.estimated,
         noQuote: x.noQuote,
@@ -351,6 +389,7 @@ function tableRow(x: PortfolioPosition, money: CentsFormatter, asOf: string) {
     variation: toned(x.variationPct),
     ret: toned(x.returnPct),
     value: money(x.valueCents),
+    tax: taxLine(x, money),
     share: pctText(x.sharePct),
     estimated: x.estimated,
     noQuote: x.noQuote,
@@ -695,4 +734,67 @@ export function returnsSheet(b: BenchmarksData) {
     detail: b.total.annualizedPct === null ? 'aparece só com mais de um ano de história' : `${b.days} dias de história`,
   };
   return { total, byClass, annual, notes };
+}
+
+/* ---------- L15: IR estimado e DARF ---------- */
+
+const rateText = (pct: number): string => `${pct.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+
+/**
+ * The tax lines of a title in its detail (mock "L15/16/17 Detalhe"): gross yield, IR with its rate and days, net and,
+ * with a single application, when the rate drops. Null on the stock exchange (taxed only on the sale).
+ */
+export function positionTaxRows(x: PortfolioPosition, money: CentsFormatter): Array<{ label: string; value: string; tone: Tone }> | null {
+  const t = x.tax;
+  if (!t) return null;
+  if (t.exempt) return [{ label: 'IR', value: 'isento', tone: 'flat' }];
+  const detail = t.ratePct !== null && t.days !== null ? ` (${rateText(t.ratePct)}, ${t.days} ${t.days === 1 ? 'dia' : 'dias'})` : '';
+  const rows: Array<{ label: string; value: string; tone: Tone }> = [
+    { label: 'Rendimento bruto', value: money(Math.max(0, x.valueCents - x.costCents)), tone: 'flat' },
+    { label: `IR estimado${detail}`, value: money(-t.estimatedCents), tone: t.estimatedCents > 0 ? 'down' : 'flat' },
+    { label: 'Líquido estimado', value: money(x.netValueCents ?? x.valueCents - t.estimatedCents), tone: 'flat' },
+  ];
+  if (t.nextRate) rows.push({ label: `Alíquota a partir de ${dayText(t.nextRate.date)}`, value: rateText(t.nextRate.ratePct), tone: 'flat' });
+  return rows;
+}
+
+const darfMonth = (month: string): string => `${MONTHS_PT[Number(month.slice(5, 7)) - 1]}/${month.slice(2, 4)}`;
+const listText = (items: readonly string[]): string => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} e ${items.at(-1)}`);
+
+/** What "Gerar pagamento" opens: a planned (unpaid) expense in the new-lançamento form, which the user confirms. */
+export interface DarfPayment {
+  type: 'EXPENSE';
+  amount: number;
+  description: string;
+  /** 'YYYY-MM-DD': the due date. */
+  date: string;
+  paid: false;
+}
+
+/**
+ * The DARF notices of the portfolio (spec 6, decision 7): "DARF estimado de R$ Z até <dia>" and the planned expense
+ * "Gerar pagamento" prepares. An estimate, never a payment slip; nothing is created without the tap.
+ */
+export function darfNotices(p: PortfolioData, money: CentsFormatter): Array<{ key: string; text: string; payment: DarfPayment }> {
+  return (p.darf ?? [])
+    .filter((d) => d.amountCents > 0)
+    .map((d) => ({
+      key: d.month,
+      text: `DARF estimado de ${money(d.amountCents)} até ${dayText(d.dueDate)} · ${d.tickers.length > 1 ? 'vendas' : 'venda'} de ${listText(d.tickers)} com ganho`,
+      payment: {
+        type: 'EXPENSE',
+        amount: d.amountCents / 100,
+        description: `DARF estimado (vendas de ${darfMonth(d.month)}: ${d.tickers.join(', ')})`,
+        date: d.dueDate,
+        paid: false,
+      },
+    }));
+}
+
+const plain = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** The category of the DARF: the user's own expense category of taxes, when there is one; else "Outras despesas". */
+export function darfCategory(categories: ReadonlyArray<{ id: string; name: string; type: string; isSystem?: boolean }> | undefined): string {
+  const own = (categories ?? []).find((c) => !c.isSystem && c.type === 'EXPENSE' && /\b(impostos?|tributos?|darf)\b/.test(plain(c.name)));
+  return own ? `CUSTOM:${own.id}` : 'OTHER_EXPENSES';
 }

@@ -5,6 +5,9 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { useI18n } from '../../context/I18nContext';
 import { usePortfolio, usePortfolioBenchmarks, usePortfolioEvolution } from '../../hooks/api/usePortfolio';
 import { useAccountPositions } from '../../hooks/api/useInvestments';
+import { useCategories } from '../../hooks/api/useCategories';
+import { CategoryType } from '../../lib/enums';
+import TransactionModal, { type TransactionModalPrefill } from '../TransactionModal';
 import { formatCurrency } from '../../utils/format';
 import { isLoadFailure } from '../../utils/loadFailure';
 import { invText } from '../../utils/investmentsTexts';
@@ -13,6 +16,8 @@ import {
   assetsBlock,
   assetsTable,
   filterOptions,
+  darfCategory,
+  darfNotices,
   headerBlock,
   incomeNotice,
   ownerOptions,
@@ -66,6 +71,9 @@ export default function PortfolioView({
   const [planning, setPlanning] = useState(false);
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [returnsOpen, setReturnsOpen] = useState(false);
+  // L15: "Gerar pagamento" opens the new-lançamento form with the DARF as a planned expense; the user confirms.
+  const [darfPayment, setDarfPayment] = useState<TransactionModalPrefill | null>(null);
+  const categories = useCategories({ householdId, type: CategoryType.EXPENSE });
   const scope = { householdId, owner, accountId };
   const query = usePortfolio(scope);
   const evo = usePortfolioEvolution({ ...scope, assetClass: filter === 'all' ? undefined : (filter as AssetClass), period: '12m' });
@@ -87,6 +95,7 @@ export default function PortfolioView({
   const table = assetsTable(p, filter, money);
   const nothingAtAll = p.summary.positionsCount === 0 && p.summary.profitCents === 0;
   const notice = incomeNotice(p);
+  const darfs = darfNotices(p, money);
   // The plan is of a person: with every owner together there is none to edit.
   const canPlan = owner !== 'all';
   const donut: DonutPart[] = where.mode === 'groups'
@@ -120,6 +129,23 @@ export default function PortfolioView({
 
       {/* L11: joins the 45-day notice and the check against Open Finance. */}
       <PortfolioIncomeCheck householdId={householdId} accountIds={accountId ? [accountId] : accounts.map((a) => a.id)} notice={notice} />
+
+      {/* L15: o lembrete do DARF das vendas com ganho; estimativa, nunca guia. */}
+      {darfs.map((d) => (
+        <div key={d.key} role="status" className="flex items-center justify-between gap-3 rounded-xl bg-rc-amberSoft px-3.5 py-2.5 text-sm font-semibold text-rc-amber" data-testid="portfolio-darf">
+          <span className="min-w-0 tabular-nums">{d.text}</span>
+          <button
+            type="button"
+            className="min-h-[36px] flex-none rounded-full bg-rc-card px-3 text-sm font-semibold text-rc-ink"
+            onClick={() => {
+              const [y, m, day] = d.payment.date.split('-').map(Number) as [number, number, number];
+              setDarfPayment({ type: 'EXPENSE', amount: d.payment.amount, description: d.payment.description, date: new Date(y, m - 1, day, 12), paid: false, category: darfCategory(categories.data) });
+            }}
+          >
+            Gerar pagamento
+          </button>
+        </div>
+      ))}
 
       {nothingAtAll ? (
         <section className={`${CARD} space-y-1 text-center`}>
@@ -155,6 +181,7 @@ export default function PortfolioView({
                 Investido {head.invested} · <span className={`font-semibold ${TONE[head.variation.tone]}`}>{head.variation.text}</span>
                 {head.count > 0 && <> · {head.count} {head.count === 1 ? 'ativo' : 'ativos'}</>}
               </p>
+              {head.net && <p className="mt-0.5 text-sm font-semibold tabular-nums text-rc-ink2" data-testid="portfolio-net">{head.net}</p>}
             </div>
             {head.empty ? (
               <p className={MUTED}>{head.empty}</p>
@@ -305,6 +332,7 @@ export default function PortfolioView({
                               {x.noQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">sem cotação</span>}
                               {x.staleQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">cotação antiga</span>}
                               {x.sub && <span className="block text-xs text-rc-ink3">{x.sub}</span>}
+                              {x.tax && <span className="block text-xs text-rc-ink3">{x.tax}</span>}
                             </td>
                             <td className="px-2 py-2.5 text-right">{x.quantity}</td>
                             <td className="whitespace-nowrap px-2 py-2.5 text-right">{x.avgPrice}</td>
@@ -344,6 +372,7 @@ export default function PortfolioView({
                           </span>
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.sub}</span>
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.figures}</span>
+                          {x.tax && <span className="block text-xs tabular-nums text-rc-ink3">{x.tax}</span>}
                         </span>
                         <span className="flex-none text-right">
                           <span className="block text-sm font-semibold tabular-nums text-rc-ink">{x.value}</span>
@@ -393,6 +422,7 @@ export default function PortfolioView({
 
       {planning && <AllocationPlanDialog householdId={householdId} owner={owner} onClose={() => setPlanning(false)} />}
       {returnsOpen && <PortfolioReturnsDialog scope={scope} onClose={() => setReturnsOpen(false)} />}
+      {darfPayment && <TransactionModal transaction={null} onClose={() => setDarfPayment(null)} defaultAccountId={null} defaultPaid={false} prefill={darfPayment} />}
 
       {creating && single && <NewPositionDialog accountId={single} goals={goals} onClose={() => setCreating(false)} />}
     </div>
