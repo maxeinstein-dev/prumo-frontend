@@ -351,6 +351,27 @@ check('service worker: /app/reports is out of SENSITIVE_ENDPOINTS; the screens t
   }
 });
 
+// ---- marketing que sobrou (revisão independente): index.html só com o que o app e o PWA precisam -----------------------
+
+check('index.html: no marketing left (JSON-LD, FAQ, canonical, og and twitter, keywords); title, short description, icons and manifest stay', () => {
+  const html = readFileSync(join(import.meta.dirname, '..', 'index.html'), 'utf8');
+  for (const gone of ['application/ld+json', 'FAQPage', 'rel="canonical"', 'property="og:', 'name="twitter:', 'name="keywords"']) {
+    assert.ok(!html.includes(gone), `index.html still has ${gone}`);
+  }
+  for (const kept of ['<title>Prumo', 'rel="manifest"', 'rel="apple-touch-icon"', 'rel="icon"', 'name="theme-color"', 'name="viewport"']) {
+    assert.ok(html.includes(kept), `index.html lost ${kept}`);
+  }
+  const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1] ?? '';
+  assert.ok(description.length > 0 && description.length <= 120, `description is not short (${description.length} chars)`);
+});
+
+check('coming-soon.html is gone and the Vercel rule that served it for the root of recta.app is gone too', () => {
+  assert.equal(existsSync(join(import.meta.dirname, '..', 'public', 'coming-soon.html')), false, 'coming-soon.html');
+  const vercel = readFileSync(join(import.meta.dirname, '..', 'vercel.json'), 'utf8');
+  assert.ok(!vercel.includes('coming-soon'), 'vercel.json still points to coming-soon.html');
+  assert.ok(vercel.includes('"destination": "/index.html"'), 'the catch-all rewrite to the app left');
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {

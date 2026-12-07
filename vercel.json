@@ -85,16 +85,6 @@
   ],
   "rewrites": [
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "recta.app"
-        }
-      ],
-      "destination": "/coming-soon.html"
-    },
-    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
