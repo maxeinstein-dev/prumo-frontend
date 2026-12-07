@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Fragment, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useI18n } from '../../context/I18nContext';
@@ -11,6 +11,7 @@ import { invText } from '../../utils/investmentsTexts';
 import { investmentsPath, splitPositions, type GoalRef } from '../../utils/investments';
 import {
   assetsBlock,
+  assetsTable,
   filterOptions,
   headerBlock,
   incomeNotice,
@@ -53,6 +54,7 @@ export default function PortfolioView({
   onAccountChange: (accountId: string | undefined) => void;
 }) {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const { baseCurrency } = useCurrency();
   const money = (cents: number) => formatCurrency(cents / 100, baseCurrency);
   const [filter, setFilter] = useState<Filter>('all');
@@ -76,6 +78,7 @@ export default function PortfolioView({
   const head = headerBlock(p, filter, evo.data ?? null, money);
   const where = whereBlock(p, filter, money);
   const assets = assetsBlock(p, filter, money);
+  const table = assetsTable(p, filter, money);
   const nothingAtAll = p.summary.positionsCount === 0 && p.summary.profitCents === 0;
   const notice = incomeNotice(p);
   // The plan is of a person: with every owner together there is none to edit.
@@ -132,6 +135,9 @@ export default function PortfolioView({
             })}
           </div>
 
+          {/* Computador: Quanto tenho e Onde está à esquerda, Evolução à direita (spec seção 6). */}
+          <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-3 lg:space-y-0">
+          <div className="min-w-0 space-y-3">
           {/* 1. Quanto tenho */}
           <section className={`${CARD} space-y-3`} aria-labelledby="pf-head" data-testid="portfolio-head">
             <div className="flex items-baseline justify-between gap-2">
@@ -224,9 +230,13 @@ export default function PortfolioView({
               ))
             )}
           </section>
+          </div>
 
           {/* 3. Evolução */}
-          <PortfolioEvolution scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} />
+          <div className="min-w-0">
+            <PortfolioEvolution scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} />
+          </div>
+          </div>
 
           {/* 4. Ativos */}
           <section className={`${CARD} space-y-1`} aria-labelledby="pf-assets" data-testid="portfolio-assets">
@@ -234,9 +244,66 @@ export default function PortfolioView({
               <h2 id="pf-assets" className={BLOCK_TITLE}>Ativos</h2>
               <span className="text-xs text-rc-ink3">por tipo</span>
             </div>
-            {assets.length === 0 && <p className={MUTED}>Nenhum ativo neste tipo.</p>}
+            {assets.length === 0 && <p className={`${MUTED} lg:hidden`}>Nenhum ativo neste tipo.</p>}
+            {table.groups.length === 0 && <p className={`${MUTED} hidden lg:block`}>Nenhum ativo neste tipo.</p>}
+            {table.groups.length > 0 && (
+              <div className="hidden overflow-x-auto lg:block" data-testid="portfolio-assets-table">
+                <table className="w-full border-collapse text-sm tabular-nums">
+                  <thead>
+                    <tr>
+                      {table.columns.map((c, i) => (
+                        <th key={c} scope="col" className={`whitespace-nowrap px-2 py-2 text-xs font-semibold text-rc-ink3 ${i === 0 ? 'pl-0 text-left' : 'text-right'} ${i === table.columns.length - 1 ? 'pr-0' : ''}`}>{c}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.groups.map((g) => (
+                      <Fragment key={g.assetClass}>
+                        <tr className="bg-rc-card2 font-bold text-rc-ink">
+                          <th scope="rowgroup" className="whitespace-nowrap rounded-l-lg px-2 py-2 text-left">
+                            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[g.assetClass]}`} />{g.title} <span className="text-xs font-normal text-rc-ink3">{g.count}</span></span>
+                          </th>
+                          <td /><td /><td />
+                          <td className={`px-2 py-2 text-right ${TONE[g.variation.tone]}`}>{g.variation.text}</td>
+                          <td className={`px-2 py-2 text-right ${TONE[g.ret.tone]}`}>{g.ret.text}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-right">{g.value}</td>
+                          <td className={`px-2 py-2 text-right ${table.hasPlan ? '' : 'rounded-r-lg'}`}>{g.share}</td>
+                          {table.hasPlan && (
+                            <>
+                              <td className="px-2 py-2 text-right">{g.planned ?? '–'}</td>
+                              <td className="rounded-r-lg px-2 py-2 text-right">
+                                {g.status && <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.below ? 'bg-rc-accentSoft text-rc-accentInk' : 'bg-rc-card text-rc-ink2'}`}>{g.status}</span>}
+                                {g.missing && <span className="mt-0.5 block whitespace-nowrap text-[11px] font-normal text-rc-ink3">{g.missing}</span>}
+                              </td>
+                            </>
+                          )}
+                        </tr>
+                        {g.rows.map((x) => (
+                          <tr key={x.id} className="cursor-pointer border-b border-rc-line text-rc-ink last:border-0 hover:bg-rc-card2" onClick={() => navigate(x.to)}>
+                            <td className="min-w-[170px] py-2.5 pl-0 pr-2 text-left">
+                              <Link to={x.to} className="font-semibold text-rc-ink hover:underline" onClick={(e) => e.stopPropagation()}>{x.title}</Link>
+                              {x.estimated && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">estimado</span>}
+                              {x.noQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">sem cotação</span>}
+                              {x.sub && <span className="block text-xs text-rc-ink3">{x.sub}</span>}
+                            </td>
+                            <td className="px-2 py-2.5 text-right">{x.quantity}</td>
+                            <td className="whitespace-nowrap px-2 py-2.5 text-right">{x.avgPrice}</td>
+                            <td className="whitespace-nowrap px-2 py-2.5 text-right">{x.price}</td>
+                            <td className={`px-2 py-2.5 text-right ${TONE[x.variation.tone]}`}>{x.variation.text}</td>
+                            <td className={`px-2 py-2.5 text-right ${TONE[x.ret.tone]}`}>{x.ret.text}</td>
+                            <td className="whitespace-nowrap px-2 py-2.5 text-right font-semibold">{x.value}</td>
+                            <td className={`px-2 py-2.5 text-right ${table.hasPlan ? '' : 'pr-0'}`}>{x.share}</td>
+                            {table.hasPlan && <><td className="px-2 py-2.5 text-right text-rc-ink3">–</td><td className="pr-0" /></>}
+                          </tr>
+                        ))}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {assets.map((g) => (
-              <div key={g.assetClass}>
+              <div key={g.assetClass} className="lg:hidden">
                 <div className="space-y-0.5 border-b border-rc-line pb-2 pt-3">
                   <p className="flex items-baseline justify-between gap-2">
                     <span className="inline-flex items-center gap-2 font-bold text-rc-ink"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[g.assetClass]}`} />{g.title} <span className="text-xs font-normal text-rc-ink3">{g.count}</span></span>
