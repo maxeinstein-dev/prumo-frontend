@@ -13,17 +13,17 @@ const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf-8');
 console.log('\n[P30 L2] utils/invoicePayment.ts');
 
 // The invoice of the bug: this invoice is 764.90, the debt of the whole card is 1979.70.
-const base = { statementTotal: 764.9, total: 1979.7, debtTotal: 1979.7, previousBalance: 1214.8, currentExpenses: 764.9 };
+const base = { statementTotal: 764.9, invoiceAmount: 764.9, total: 1979.7, previousOpenAmount: 1214.8, previousBalance: 1214.8, currentExpenses: 764.9 };
 
 check('P30-a: an invoice of 764.90 with a card debt of 1979.70 suggests 764.90 (no remainingToPay: the invoice itself)', () => {
   const s = P.paymentSuggestion(base);
   assert.equal(s.amount, 764.9);
 });
 
-check('P30-b: with remainingToPay of 300.00 the suggestion is 300.00 and the card debt is shown apart', () => {
+check('P30-b: with remainingToPay of 300.00 the suggestion is 300.00 and the earlier open invoices are shown apart', () => {
   const s = P.paymentSuggestion({ ...base, remainingToPay: 300 });
   assert.equal(s.amount, 300);
-  assert.equal(s.debtTotal, 1979.7);
+  assert.equal(s.previousOpen, 1214.8);
 });
 
 check('P30-c: without remainingToPay it is never the card debt, even when the debt is the only total sent', () => {
@@ -37,9 +37,26 @@ check('P30-d: remainingToPay of 0 or negative is nothing to pay; a one-cent drif
   assert.equal(P.paymentSuggestion({ ...base, remainingToPay: 300.00000000012 }).amount, 300);
 });
 
-check('P30-e: the card debt is shown only when it differs from what is suggested', () => {
-  assert.equal(P.paymentSuggestion({ ...base, remainingToPay: 1979.7 }).debtTotal, null);
-  assert.equal(P.paymentSuggestion(base).debtTotal, 1979.7);
+check('P30-e: an invoice of 764.90 with 1.214,80 of earlier open invoices suggests 764.90 and shows the earlier line', () => {
+  const s = P.paymentSuggestion({ ...base, remainingToPay: 764.9 });
+  assert.equal(s.amount, 764.9);
+  assert.equal(s.previousOpen, 1214.8);
+  assert.equal(P.previousOpenLine(1214.8), 'Faturas anteriores em aberto');
+});
+
+check('P30-m: with previousOpenAmount 0 (or absent, or a one-cent drift) there is no earlier line', () => {
+  assert.equal(P.paymentSuggestion({ ...base, remainingToPay: 764.9, previousOpenAmount: 0 }).previousOpen, 0);
+  assert.equal(P.paymentSuggestion({ remainingToPay: 764.9 }).previousOpen, 0);
+  assert.equal(P.paymentSuggestion({ remainingToPay: 764.9, previousOpenAmount: -3 }).previousOpen, 0);
+});
+
+check('P30-n: the earlier open invoices line sits in the modal, the desktop invoice and the phone, and a tap goes to the previous month', () => {
+  assert.match(read('components/credit-cards/PayInvoiceDialog.tsx'), /previousOpenAmount/);
+  assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /previousOpenAmount/);
+  const page = read('pages/CreditCards.tsx');
+  assert.match(page, /goToPreviousOpen/);
+  assert.match(page, /previousOpenAmount={paymentInfo.previousOpen}/);
+  assert.doesNotMatch(read('components/credit-cards/PayInvoiceDialog.tsx'), /Dívida total do cartão/, 'redundant with the earlier line');
 });
 
 check('P30-f: the value field: focusing selects all, so typing 500 over "1.214,80" gives 500,00', () => {

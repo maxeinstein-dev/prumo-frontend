@@ -34,28 +34,36 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
     await flush(2);
   }
   const payDialog = (over = {}) => B.createElement(B.PayInvoiceDialog, {
-    monthLabel: 'novembro/2026', suggestedAmount: 764.9, debtTotal: 1979.7, accounts, pending: false,
+    monthLabel: 'novembro/2026', suggestedAmount: 764.9, previousOpenAmount: 1214.8, onGoToPreviousOpen: () => {}, accounts, pending: false,
     onConfirm: () => {}, onClose: () => {}, ...over,
   });
 
-  as('PI1 the modal opens with the invoice amount in the text and in the field; the card debt is shown apart', async () => {
+  as('PI1 the modal opens with the invoice amount in the text and in the field; the earlier open invoices are shown apart', async () => {
     await mount(payDialog());
     assert.match(bodyText(), /R\$ 764\.90/);
     assert.equal(field().value, '764,90');
-    assert.match(bodyText(), /Dívida total do cartão/);
-    assert.match(bodyText(), /R\$ 1979\.70/);
+    assert.match(bodyText(), /Faturas anteriores em aberto/);
+    assert.match(bodyText(), /R\$ 1214\.80/);
+    assert.doesNotMatch(bodyText(), /Dívida total do cartão/);
     assert.match(bodyText(), /Pagar fatura/);
   });
 
-  as('PI2 no card-debt line when the debt equals what is paid', async () => {
-    await mount(payDialog({ suggestedAmount: 300, debtTotal: null }));
-    assert.doesNotMatch(bodyText(), /Dívida total do cartão/);
+  as('PI2 no earlier-invoices line when nothing is open before', async () => {
+    await mount(payDialog({ suggestedAmount: 300, previousOpenAmount: 0 }));
+    assert.doesNotMatch(bodyText(), /Faturas anteriores em aberto/);
     assert.equal(field().value, '300,00');
+  });
+
+  as('PI5 tapping the earlier-invoices line goes to the previous invoice', async () => {
+    let went = 0;
+    await mount(payDialog({ onGoToPreviousOpen: () => { went += 1; } }));
+    await click(btn(/Faturas anteriores em aberto/));
+    assert.equal(went, 1);
   });
 
   as('PI3 focusing the field selects all: typing 500 over "1.214,80" sends 500, not 12.148,05', async () => {
     const calls = [];
-    await mount(payDialog({ suggestedAmount: 1214.8, debtTotal: null, onConfirm: (p) => calls.push(p) }));
+    await mount(payDialog({ suggestedAmount: 1214.8, previousOpenAmount: 0, onConfirm: (p) => calls.push(p) }));
     const el = field();
     assert.equal(el.value, '1214,80');
     await B.act(async () => { el.focus(); });
