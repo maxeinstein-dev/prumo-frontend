@@ -21,10 +21,8 @@ import { VersionUpdatePrompt } from './components/VersionUpdatePrompt';
 import { MaintenanceModal } from './components/MaintenanceModal';
 import { useMaintenanceMode } from './hooks/useMaintenanceMode';
 import { publicHomeTarget } from './utils/landingRoute';
-import { isNativeApp } from './native/captureReader';
 
 // Lazy load pages for better code splitting and initial bundle size
-const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
@@ -46,9 +44,6 @@ const Income = lazy(() => import('./pages/Income'));
 const IncomeDetail = lazy(() => import('./pages/IncomeDetail'));
 const IncomeSimulator = lazy(() => import('./pages/IncomeSimulator'));
 const IncomeCalendar = lazy(() => import('./pages/IncomeCalendar'));
-const TermsOfService = lazy(() => import('./pages/TermsOfService'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
-const Support = lazy(() => import('./pages/Support'));
 
 interface PrivateRouteProps {
   children: ReactNode;
@@ -154,13 +149,10 @@ class LazyLoadErrorBoundary extends Component<
   }
 }
 
-const LandingRoute = () => {
+// "/" goes to the login, or to the app when signed in (P32 L3: the marketing page left the app).
+const HomeRedirect = () => {
   const { currentUser } = useAuth();
-  const target = publicHomeTarget({ signedIn: !!currentUser, native: isNativeApp() });
-  if (target) {
-    return <Navigate to={target} replace />;
-  }
-  return <LandingPage />;
+  return <Navigate to={publicHomeTarget({ signedIn: !!currentUser })} replace />;
 };
 
 // Legacy route redirect component that preserves query strings
@@ -184,13 +176,11 @@ const PrivateRoutesWrapper = ({ children }: { children: ReactNode }) => {
 
 function AppRoutes() {
   const { isMaintenanceMode, endTime } = useMaintenanceMode();
-  const location = useLocation();
   // The Android back button goes to Início and shows "toque de novo para sair" (see native/nativeBack.ts).
   useNativeBackBridge();
 
-  // Se estiver em manutenção, mostrar o modal apenas em login e rotas autenticadas (não na landing page)
-  const isLandingPage = location.pathname === '/' || location.pathname === '/home';
-  if (isMaintenanceMode && !isLandingPage) {
+  // Em manutenção, o modal cobre todas as rotas (a landing page saiu, P32 L3)
+  if (isMaintenanceMode) {
     return <MaintenanceModal endTime={endTime} />;
   }
 
@@ -204,13 +194,12 @@ function AppRoutes() {
         <Suspense fallback={<PageLoader />}>
           <Routes>
           <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
-          {/* Landing page route - always accessible, even when logged in */}
-          <Route path="/home" element={<LandingPage />} />
-          <Route path="/" element={<LandingRoute />} />
-          {/* Legal and support pages - always accessible */}
-          <Route path="/terms" element={<TermsOfService />} />
-          <Route path="/privacy" element={<PrivacyPolicy />} />
-          <Route path="/support" element={<Support />} />
+          <Route path="/" element={<HomeRedirect />} />
+          {/* The marketing, support and legal pages left the app (P32 L3): their paths go to "/" */}
+          <Route path="/home" element={<LegacyRouteRedirect to="/" />} />
+          <Route path="/terms" element={<LegacyRouteRedirect to="/" />} />
+          <Route path="/privacy" element={<LegacyRouteRedirect to="/" />} />
+          <Route path="/support" element={<LegacyRouteRedirect to="/" />} />
           {/* Legacy route redirects - redirect old routes to new /app/* routes (preserves query strings) */}
           <Route path="/transactions" element={<LegacyRouteRedirect to="/app/transactions" />} />
           <Route path="/budgets" element={<LegacyRouteRedirect to="/app/budgets" />} />

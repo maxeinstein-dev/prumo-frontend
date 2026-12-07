@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Wallet, Mail, Lock, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { Wallet, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { createSchemas, LoginFormData } from '../schemas';
 import { useI18n } from '../context/I18nContext';
 import { sanitizeFirebaseError } from '../utils/errorHandler';
@@ -130,17 +130,6 @@ const Login = () => {
         paddingBottom: 'calc(3rem + env(safe-area-inset-bottom, 0px))',
       }}
     >
-      {/* Back to Home Link */}
-      <div className="w-full max-w-md mb-4">
-        <Link
-          to="/home"
-          className="inline-flex items-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 text-sm font-medium transition-colors duration-200"
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          {t.loginBackToHome}
-        </Link>
-      </div>
-      
       <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-lg shadow-xl">
         <div className="text-center">
           <div className="flex justify-center">
@@ -166,7 +155,7 @@ const Login = () => {
               </>
             ) : (
               <>
-                {t.loginSignupWithGoogle}{' '}
+                {t.signupAlreadyHaveAccount}{' '}
                 <button
                   onClick={toggleMode}
                   className="font-medium text-primary-600 dark:text-primary-400 hover:text-primary-500 dark:hover:text-primary-300"
