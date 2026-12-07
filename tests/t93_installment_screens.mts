@@ -228,3 +228,13 @@ check('the Extrato and the card screen ask what to delete for an installment, wi
     assert.doesNotMatch(page, /onDeleteOnly|handleDeleteSubsequent/, `${rel} no longer deletes only the rows it has loaded`);
   }
 });
+
+check('the transaction form shows the preview under the installments field, with the card closing day and not for a recurrence', () => {
+  const form = read('components/TransactionModal.tsx');
+  const at = form.indexOf('<InstallmentPreviewNote');
+  assert.ok(at > form.indexOf('<InstallmentsField'), 'the note comes after the installments field');
+  const block = form.slice(form.lastIndexOf('{!isRecurring', at), at + 400);
+  assert.match(block, /!isRecurring/);
+  assert.match(block, /effectiveClosingDay\(/);
+  assert.match(block, /watch\('installments'\)/);
+});

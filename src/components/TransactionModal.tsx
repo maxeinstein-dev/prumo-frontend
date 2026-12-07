@@ -8,7 +8,9 @@ import { useToastContext } from '../context/ToastContext';
 import { useI18n } from '../context/I18nContext';
 import { useBackLayer } from '../hooks/useBackLayer';
 import { useCurrency } from '../context/CurrencyContext';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, formatDateForAPI } from '../utils/format';
+import { effectiveClosingDay } from '../utils/closingDay';
+import InstallmentPreviewNote from './transactions/InstallmentPreviewNote';
 import { amountChanged, followLastHint, recurrenceUpdatedMessage } from '../utils/recurringFollow';
 import { competenceToSend, defaultReferenceMonth, isMonthKey, offsetToSend } from '../utils/referenceMonth';
 import { categoryMustBeCleared, initialFormType, refundToSend, shouldAutoAdjustType } from '../utils/refund';
@@ -998,6 +1000,16 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                   errors={errors}
                   disabled={readOnly}
                 />
+
+                {!isRecurring && (
+                  <InstallmentPreviewNote
+                    total={Number(transactionAmount) || 0}
+                    installments={Number(watch('installments'))}
+                    date={transactionDate ? formatDateForAPI(transactionDate) : ''}
+                    closingDay={effectiveClosingDay(accounts.find((a) => a.id === selectedAccountId))}
+                    hasCard={!!selectedAccountId}
+                  />
+                )}
 
                 <div className="flex items-center">
                   <input
