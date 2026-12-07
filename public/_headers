@@ -1,0 +1,13 @@
+# Cloudflare Pages headers. Only the over-the-air package of the Android app (P42) is listed here; every other route
+# keeps what it had. The app's WebView origin is https://localhost (capacitor.config.ts: androidScheme https), which
+# reads these files with fetch/download, so it needs CORS.
+
+# The manifest is checked on every open: never cached, or the app would not see a new screen.
+/app-update/manifest.json
+  Cache-Control: no-cache, no-store, must-revalidate
+  Access-Control-Allow-Origin: https://localhost
+
+# The zip name carries the build stamp, so a given name never changes: cache it for a year.
+/app-update/*.zip
+  Cache-Control: public, max-age=31536000, immutable
+  Access-Control-Allow-Origin: https://localhost
