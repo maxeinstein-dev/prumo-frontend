@@ -29,6 +29,8 @@ export interface Position {
   closedAt: string | null;
   /** Carteira L17: the sector the user chose; absent before the server has it. */
   sector?: string | null;
+  /** Carteira L17b: while there is no sector, the one public data suggests (absent before the server has it). */
+  sectorSuggestion?: SectorSuggestion | null;
   quantity: number | null;
   avgPrice: number | null;
   costAmount: number;
@@ -611,4 +613,23 @@ export function sectorBody(form: SectorForm): { ok: true; body: { sector: string
   if (!typed) return { ok: false, error: 'Escreva o setor.' };
   if (typed.length > SECTOR_MAX) return { ok: false, error: `Use até ${SECTOR_MAX} caracteres.` };
   return { ok: true, body: { sector: typed } };
+}
+
+/* ---------- setor sugerido (carteira L17b) ---------- */
+
+export interface SectorSuggestion {
+  sector: string;
+  source: 'CVM' | 'B3';
+}
+
+const SUGGESTION_SOURCE: Record<SectorSuggestion['source'], string> = {
+  CVM: 'pelos dados públicos da CVM',
+  B3: 'pela classificação setorial da B3',
+};
+
+/** What the detail shows while the asset has no sector and public data suggests one; null otherwise. */
+export function sectorSuggestionView(p: { sector?: string | null; sectorSuggestion?: SectorSuggestion | null }) {
+  if (p.sector || !p.sectorSuggestion) return null;
+  const { sector, source } = p.sectorSuggestion;
+  return { text: `Sugestão: ${sector}`, source: SUGGESTION_SOURCE[source] ?? '', body: { sector } };
 }
