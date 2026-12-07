@@ -401,7 +401,7 @@ await checkAsync('B1: depois de "Voltar", um commit novo no manifesto é baixado
   assert.equal((await t.lu.check()).kind, 'downloaded');
 });
 
-await checkAsync('D2: a tela embutida não é trocada por uma tela publicada mais velha que o APK', async () => {
+await checkAsync('tela embutida com carimbo mais novo que o manifesto não baixa (D2)', async () => {
   const t = realSetup({ builtinBuiltAt: '2026-12-07T16:00:00.000Z' });
   assert.equal((await t.lu.check()).kind, 'up-to-date');
   assert.equal(t.downloads(), 0);
@@ -409,6 +409,16 @@ await checkAsync('D2: a tela embutida não é trocada por uma tela publicada mai
   assert.equal((await novo.lu.check()).kind, 'downloaded');
 });
 
+await checkAsync('rollback do Cloudflare: manifesto com versão mais velha e commit diferente baixa e troca quando a tela em uso é um pacote baixado', async () => {
+  const t = realSetup({ commit: 'bad0000' });
+  t.setCurrent({ id: 'b1', version: '0.5.0-b20261208100000', status: 'success' });
+  t.setManifest(raw({ version: '0.5.0-b20261207153000', commit: 'good111' }));
+  const r = await t.lu.check();
+  assert.equal(r.kind, 'downloaded', t.calls.join(' | '));
+  assert.equal(t.nextId(), 'id1');
+  t.swap();
+  assert.equal(t.currentId(), 'id1');
+});
 await checkAsync('pacote baixado e superado antes da troca é apagado; o atual, o pendente e o embutido ficam', async () => {
   const t = realSetup();
   await t.lu.check();

@@ -85,12 +85,12 @@ check('minNative igual ao versionCode instalado baixa', () => {
 check('rollback "builtin" pede a volta para a tela embutida, mesmo com disabled', () => {
   assert.deepEqual(L.decideUpdate(input({ manifest: L.parseManifest({ rollback: 'builtin', disabled: true }) })), { action: 'reset' });
 });
-check('versão do manifesto mais velha que a da tela em uso não baixa', () => {
-  assert.deepEqual(
-    L.decideUpdate(input({ currentVersion: '0.5.0-b20270101000000' })),
-    { action: 'none', reason: 'older' },
-  );
+check('o manifesto publicado manda: commit diferente baixa mesmo com versão mais velha que a da tela baixada em uso (rollback do Cloudflare)', () => {
+  assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b20270101000000' })), { action: 'download' });
   assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b20260101000000' })), { action: 'download' });
+  // O mesmo commit continua sem baixar, e a lista de pulados continua valendo.
+  assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b20270101000000', currentCommit: 'c0ffee1' })), { action: 'none', reason: 'same-commit' });
+  assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b20270101000000', skipped: { commits: ['c0ffee1'], versions: [] } })), { action: 'none', reason: 'skipped' });
 });
 
 check('dois builds no mesmo minuto têm versões diferentes e comparam pelos segundos', () => {
@@ -127,7 +127,7 @@ check('tela embutida no APK: não baixa tela publicada mais velha que o build do
   assert.deepEqual(L.decideUpdate(input({ ...apk, builtinStamp: '20261207150000' })), { action: 'download' });
   // Sem carimbo do APK (build sem a informação): como antes, baixa.
   assert.deepEqual(L.decideUpdate(input({ currentVersion: 'builtin', builtinStamp: '' })), { action: 'download' });
-  // O carimbo só vale para a tela embutida; uma baixada compara pela versão.
+  // O carimbo só vale para a tela embutida; com uma tela baixada em uso, vale o commit do manifesto.
   assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b20260101000000', builtinStamp: '20261207160000' })), { action: 'download' });
 });
 check('o carimbo do build sai de uma data ISO ou já vem em 14 dígitos', () => {
