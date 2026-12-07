@@ -68,6 +68,8 @@ export interface PortfolioData {
   groups: Array<{ group: PortfolioGroupId; valueCents: number; sharePct: number; plannedPct: number | null; classes: PortfolioClass[] }>;
   owners: Array<{ userId: string; name: string; accountsCount: number }>;
   ownerUserId: string | null;
+  /** L6: funds with no income for too long (older answers may lack it). */
+  incomeWarnings?: IncomeWarning[];
 }
 
 export interface EvolutionPoint {
@@ -309,4 +311,135 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
         to: investmentsPath(x.accountId, x.id),
       })),
     }));
+}
+
+/* ---------- L6: evolução ---------- */
+
+export const DEFAULT_PERIOD = '12m';
+
+export function periodOptions(): Array<{ value: string; label: string }> {
+  return [
+    { value: 'start', label: 'Início' },
+    { value: '30d', label: '30 dias' },
+    { value: '12m', label: '12 meses' },
+    { value: '24m', label: '2 anos' },
+    { value: '60m', label: '5 anos' },
+    { value: '120m', label: '10 anos' },
+  ];
+}
+
+const MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** A bar label: 'dez/26' for a month, '07/12' for a day. */
+export function pointLabel(date: string, granularity: 'month' | 'day'): string {
+  if (granularity === 'day') return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  return `${MONTHS_PT[Number(date.slice(5, 7)) - 1]}/${date.slice(2, 4)}`;
+}
+
+function niceStep(raw: number): number {
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+
+/** The vertical axis of the bars, in cents: round steps holding the highest bar and the lowest negative gain. */
+export function evolutionScale(points: readonly EvolutionPoint[]) {
+  const hi = Math.max(0, ...points.map((p) => p.appliedCents + Math.max(0, p.gainCents)));
+  const lo = Math.min(0, ...points.map((p) => p.gainCents));
+  const step = niceStep(Math.max(hi - lo, 100) / 4);
+  const top = Math.max(step, Math.ceil(hi / step) * step);
+  const bottom = Math.floor(lo / step) * step;
+  const ticks: number[] = [];
+  for (let v = bottom; v <= top + 1e-6; v += step) ticks.push(v);
+  return { top, bottom, step, ticks };
+}
+
+/** The point chosen under the bars, in words. */
+export function readout(p: EvolutionPoint, granularity: 'month' | 'day', money: CentsFormatter) {
+  return {
+    label: pointLabel(p.date, granularity),
+    applied: money(p.appliedCents),
+    gain: `${p.gainCents > 0 ? '+' : ''}${money(p.gainCents)}`,
+    gainTone: toneOf(p.gainCents),
+    total: money(p.valueCents),
+    empty: p.empty,
+  };
+}
+
+/** Since when the bars go; a period longer than the history says it shows what exists. */
+export function evolutionNote(evo: EvolutionData): string | null {
+  const since = evo.returns.since;
+  if (evo.points.length === 0 || !since) return null;
+  if (evo.short) return `A carteira começa em ${dayText(since)}: é o que há para mostrar.`;
+  return `desde ${dayText(since)}`;
+}
+
+/* ---------- L6: proventos que faltam ---------- */
+
+export interface IncomeWarning {
+  positionId: string;
+  ticker: string | null;
+  name: string;
+  lastIncomeDate: string | null;
+  since: string;
+  days: number;
+}
+
+/** The line over the screen when funds have paid nothing for too long (spec 4.10); null when all paid. */
+export function incomeNotice(p: PortfolioData & { incomeWarnings?: IncomeWarning[] }): string | null {
+  const list = p.incomeWarnings ?? [];
+  if (list.length === 0) return null;
+  if (list.length === 1) return `${list[0]!.ticker ?? list[0]!.name} sem provento lançado desde ${dayText(list[0]!.since)}. Confira na corretora.`;
+  const oldest = list.map((w) => w.since).sort()[0]!;
+  return `${list.length} fundos sem provento lançado desde ${dayText(oldest)}. Confira na corretora.`;
+}
+
+/* ---------- L6: alocação planejada ---------- */
+
+export type PlanClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK';
+export type PlanForm = Record<PlanClass, string>;
+const PLAN_CLASSES: readonly PlanClass[] = ['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND', 'STOCK'];
+
+export function planGroups(): Array<{ label: string; classes: PlanClass[] }> {
+  return [
+    { label: GROUP_LABEL.FIXED_INCOME, classes: ['TREASURY', 'FIXED_INCOME'] },
+    { label: GROUP_LABEL.VARIABLE_INCOME, classes: ['REAL_ESTATE_FUND', 'STOCK'] },
+  ];
+}
+
+const percentText = (n: number): string => (Number.isInteger(n) ? String(n) : String(n).replace('.', ','));
+
+export function planForm(targets: ReadonlyArray<{ assetClass: string; percent: number }>): PlanForm {
+  const form = { TREASURY: '', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '' } as PlanForm;
+  for (const t of targets) if ((PLAN_CLASSES as readonly string[]).includes(t.assetClass)) form[t.assetClass as PlanClass] = percentText(t.percent);
+  return form;
+}
+
+/** A typed share: '' is zero; null when it is not a number from 0 to 100 with at most two decimals. */
+function parseShare(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  if (t === '') return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 0 && n <= 100 ? n : null;
+}
+
+/** The running sum of what is typed, ignoring what is not a number. */
+export function planTotal(form: PlanForm): string {
+  const hundredths = PLAN_CLASSES.reduce((s, c) => s + Math.round((parseShare(form[c]) ?? 0) * 100), 0);
+  return `${percentText(hundredths / 100)}%`;
+}
+
+/** The body of PUT /investments/allocation, or what is wrong. All empty clears the plan. */
+export function planBody(form: PlanForm): { ok: true; body: { targets: Array<{ assetClass: PlanClass; percent: number }> } } | { ok: false; error: string } {
+  if (PLAN_CLASSES.every((c) => form[c].trim() === '')) return { ok: true, body: { targets: [] } };
+  const targets: Array<{ assetClass: PlanClass; percent: number }> = [];
+  for (const c of PLAN_CLASSES) {
+    const n = parseShare(form[c]);
+    if (n === null) return { ok: false, error: `${CLASS_LABEL[c]}: use um número de 0 a 100.` };
+    targets.push({ assetClass: c, percent: n });
+  }
+  const hundredths = targets.reduce((s, t) => s + Math.round(t.percent * 100), 0);
+  if (hundredths !== 10000) return { ok: false, error: `A soma é ${percentText(hundredths / 100)}%; precisa dar 100%.` };
+  return { ok: true, body: { targets } };
 }
