@@ -24,6 +24,7 @@ import {
 import { fmtDate, BTN_PRIMARY } from '../people/ui';
 import LoadFailureNotice from '../LoadFailureNotice';
 import PortfolioCheckCard from './PortfolioCheckCard';
+import PortfolioIncomeCheck from './PortfolioIncomeCheck';
 import PortfolioDonut, { CLASS_FILL, SHADE_OPACITY, type DonutPart } from './PortfolioDonut';
 import { NewPositionDialog } from './InvestmentDialogs';
 import PortfolioEvolution from './PortfolioEvolution';
@@ -117,9 +118,8 @@ export default function PortfolioView({
         </div>
       )}
 
-      {notice && (
-        <p role="status" className="rounded-xl bg-rc-amberSoft px-3.5 py-2.5 text-sm font-semibold text-rc-amber" data-testid="portfolio-income-notice">{notice}</p>
-      )}
+      {/* L11: joins the 45-day notice and the check against Open Finance. */}
+      <PortfolioIncomeCheck householdId={householdId} accountIds={accountId ? [accountId] : accounts.map((a) => a.id)} notice={notice} />
 
       {nothingAtAll ? (
         <section className={`${CARD} space-y-1 text-center`}>
