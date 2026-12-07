@@ -849,62 +849,6 @@ export function useCreateTransfer() {
 }
 
 /**
- * Create allocation mutation
- */
-export function useCreateAllocation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data: {
-      householdId?: string;
-      accountId: string;
-      creditCardId: string;
-      amount: number;
-      description?: string;
-      date: string;
-      notes?: string;
-    }) => {
-      const response = await apiClient.post<Transaction>('/transactions/allocations', data);
-      return response.data!;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['transactions', 'summary'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] }); // Invalidate all dashboard data
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-    },
-  });
-}
-
-/**
- * Create deallocation mutation
- */
-export function useCreateDeallocation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data: {
-      householdId?: string;
-      accountId: string;
-      creditCardId: string;
-      amount: number;
-      description?: string;
-      date: string;
-      notes?: string;
-    }) => {
-      const response = await apiClient.post<Transaction>('/transactions/deallocations', data);
-      return response.data!;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['transactions', 'summary'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] }); // Invalidate all dashboard data
-      queryClient.invalidateQueries({ queryKey: ['accounts'] });
-    },
-  });
-}
-
-/**
  * Get transaction splits
  */
 export function useTransactionSplits(transactionId: string, householdId?: string) {

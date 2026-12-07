@@ -39,7 +39,6 @@ import {
 } from "lucide-react";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 import { AccountModal } from "../components/AccountModal";
-import { AllocationModal } from "../components/AllocationModal";
 import AdjustBalanceDialog from "../components/accounts/AdjustBalanceDialog";
 import { TransactionList } from "../components/transactions/TransactionList";
 import { AccountSelector, AccountSidebar } from "../components/accounts";
@@ -102,17 +101,6 @@ const Accounts = () => {
   }>({
     isOpen: false,
     transactionId: null,
-  });
-  const [allocationModal, setAllocationModal] = useState<{
-    isOpen: boolean;
-    accountId: string | null;
-    creditCardId: string | null;
-    mode: "allocate" | "deallocate";
-  }>({
-    isOpen: false,
-    accountId: null,
-    creditCardId: null,
-    mode: "allocate",
   });
   const [adjustAccountId, setAdjustAccountId] = useState<string | null>(null);
   const adjustAccount = adjustAccountId ? allAccounts?.find((a) => a.id === adjustAccountId) : undefined;
@@ -717,29 +705,12 @@ const Accounts = () => {
               baseCurrency={baseCurrency}
               accountOwnerInfo={accountOwnerInfo}
               isAccountOwner={isAccountOwner}
-              hasCreditCards={allAccounts && Array.isArray(allAccounts) ? allAccounts.filter((a) => a && a.type === "CREDIT").length > 0 : false}
               onEdit={(account) => {
                 setEditingAccount(account);
                 setIsModalOpen(true);
               }}
               onDelete={handleDelete}
               onAdjustBalance={(account) => setAdjustAccountId(account.id ?? null)}
-              onAllocate={() => {
-                setAllocationModal({
-                  isOpen: true,
-                  accountId: selectedAccount.id || null,
-                  creditCardId: null,
-                  mode: "allocate",
-                });
-              }}
-              onDeallocate={() => {
-                setAllocationModal({
-                  isOpen: true,
-                  accountId: selectedAccount.id || null,
-                  creditCardId: null,
-                  mode: "deallocate",
-                });
-              }}
               t={t}
             />
           </div>
@@ -910,23 +881,6 @@ const Accounts = () => {
         accountName={adjustAccount?.name ?? ""}
         currentBalance={getAccountBalance(adjustAccount).totalBalance}
       />
-
-      {allocationModal.isOpen && (
-        <AllocationModal
-          accountId={allocationModal.accountId}
-          creditCardId={allocationModal.creditCardId}
-          isOpen={allocationModal.isOpen}
-          onClose={() =>
-            setAllocationModal({
-              isOpen: false,
-              accountId: null,
-              creditCardId: null,
-              mode: "allocate",
-            })
-          }
-          mode={allocationModal.mode}
-        />
-      )}
 
       <ConfirmModal
         isOpen={confirmDeleteModal.isOpen}
