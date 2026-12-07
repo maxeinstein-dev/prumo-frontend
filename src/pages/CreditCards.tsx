@@ -54,7 +54,6 @@ import CardOfxReviewDialog from "../components/CardOfxReviewDialog";
 import DivideTransactionDialog from "../components/people/DivideTransactionDialog";
 import { canWritePeople } from "../utils/people";
 import { AccountType, TransactionType } from "../lib/enums";
-import { CreditCardsSummary } from "../components/CreditCardsSummary";
 import { TransactionActionsMenu } from "../components/TransactionActionsMenu";
 import SelectCombobox from "../components/SelectCombobox";
 import { MonthNavigator } from "../components/shared";
@@ -1127,9 +1126,6 @@ const CreditCards = () => {
           </div>
         </button>
       </div>
-
-      {/* Componente de resumo consolidado de todos os cartões */}
-      <CreditCardsSummary selectedMonth={selectedMonth} />
 
       {/* Quanto as próximas faturas do cartão selecionado já comprometem (parcelas, recorrências e renda esperada). */}
       {selectedAccountId && (

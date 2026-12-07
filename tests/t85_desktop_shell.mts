@@ -162,12 +162,12 @@ check('the bank notice strips of L8 appear on desktop in the screens of NOTICE_P
   assert.match(read('pages/Savings.tsx'), /savings-portfolio-warning/);
 });
 
-check('the news and the monthly recap open from the new Início on desktop only, and no longer from the old panel', () => {
+check('the monthly recap opens from the new Início on desktop only, and no longer from the old panel (P32 L4: no news modal)', () => {
   // Decision of 02/12/2026: they were desktop-only on the old Início; they stay desktop-only and move with it.
   const home = read('pages/Dashboard.tsx');
   assert.match(home, /import StartupNotices from '\.\.\/components\/home\/StartupNotices'/);
   assert.match(home, /!isMobileShell && <StartupNotices \/>/);
   const notices = read('components/home/StartupNotices.tsx');
-  assert.match(notices, /<WhatsNewModal\b/);
+  assert.doesNotMatch(notices, /<WhatsNewModal\b/, 'the news modal left (P32 L4)');
   assert.match(notices, /<MonthlyRecapModal\b/);
 });

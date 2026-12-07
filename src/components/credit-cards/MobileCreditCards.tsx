@@ -40,7 +40,6 @@ import { TransactionActionsMenu } from '../TransactionActionsMenu';
 import { CreditCardStatementPanel } from './CreditCardStatementPanel';
 import CardBankCheck from './CardBankCheck';
 import CardsNoticeStrip from './CardsNoticeStrip';
-import { CreditCardsSummary } from '../CreditCardsSummary';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
@@ -782,12 +781,6 @@ function OptionsSheet({
           {/* Conferência com o banco (Open Finance): só para cartão vinculado, com ou sem diferença. */}
           {sections.includes('bankCheck') && selectedAccount?.id && <CardBankCheck accountId={selectedAccount.id} />}
 
-          {/* Todos os cartões: o carrossel cobre a tela; o resumo geral fica aqui. */}
-          {sections.includes('allCards') && (
-            <section aria-label="Todos os cartões">
-              <CreditCardsSummary />
-            </section>
-          )}
         </div>
       </div>
     </div>

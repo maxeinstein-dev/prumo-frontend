@@ -113,8 +113,6 @@ export enum AnalyticsEvent {
   VERSION_UPDATE_RELOADED = 'version_update_reloaded',
   
   // Modais Importantes
-  WHATS_NEW_MODAL_OPENED = 'whats_new_modal_opened',
-  WHATS_NEW_MODAL_CLOSED = 'whats_new_modal_closed',
   CREDIT_CARD_CREATED = 'credit_card_created',
   CREDIT_CARD_UPDATED = 'credit_card_updated',
   DELETE_USER_ACCOUNT_MODAL_OPENED = 'delete_user_account_modal_opened',
@@ -441,15 +439,6 @@ export const analyticsHelpers = {
     logAnalyticsEvent(AnalyticsEvent.VERSION_UPDATE_RELOADED);
   },
 
-  // Modais Importantes
-  logWhatsNewModalOpened: () => {
-    logAnalyticsEvent(AnalyticsEvent.WHATS_NEW_MODAL_OPENED);
-  },
-
-  logWhatsNewModalClosed: (hasScrolledToEnd: boolean, hasUnderstood: boolean) => {
-    logAnalyticsEvent(AnalyticsEvent.WHATS_NEW_MODAL_CLOSED, {
-      has_scrolled_to_end: hasScrolledToEnd,
-      has_understood: hasUnderstood,
     });
   },
 

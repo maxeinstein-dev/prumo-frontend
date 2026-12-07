@@ -18,9 +18,8 @@ const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf-8');
 // The blocks Settings.tsx showed before this lote (fork/main 74f59ed), by stable id. A block that is added to the page
 // later must be added here and to the map: the test below reads the page and fails when the two lists differ.
 const TODAY_BLOCKS = [
-  'profile', 'install', 'theme', 'captureDiagnostics', 'captureRules', 'captureReader', 'captureDevices', 'openFinance',
-  'categories', 'spendingGroups', 'baseCurrency', 'language', 'country', 'restartOnboarding', 'referrals', 'resetAccount',
-  'deleteAccount', 'appInfo',
+  'profile', 'theme', 'captureDiagnostics', 'captureRules', 'captureReader', 'captureDevices', 'openFinance',
+  'categories', 'spendingGroups', 'resetAccount', 'deleteAccount', 'appInfo',
 ];
 
 type Item = { id: string; label: string; to?: string; blocks?: string[]; action?: string };
@@ -42,8 +41,8 @@ check('each entry has the items of the table in section 10 of the spec, in order
   assert.deepEqual(labels('accounts'), ['Contas', 'Ajustar saldo', 'Cartões: limite, datas e janela da fatura', 'Metas e cofrinhos']);
   assert.deepEqual(labels('recurring'), ['Recorrentes', 'Detectar recorrentes', 'Categorias', 'Tetos por categoria', 'Grupos de gasto']);
   assert.deepEqual(labels('connections'), ['Open Finance', 'Leitor de notificações', 'Regras de conta das capturas', 'Aparelhos vinculados', 'Importar planilha, OFX ou CSV', 'Capturas descartadas e em estudo']);
-  assert.deepEqual(labels('appearance'), ['Tema', 'Idioma, moeda e país', 'Perfil', 'Convites', 'Instalar o app']);
-  assert.deepEqual(labels('advanced'), ['Diagnóstico do leitor', 'Reiniciar a apresentação', 'Resetar a conta', 'Excluir a conta', 'Sobre o app']);
+  assert.deepEqual(labels('appearance'), ['Tema', 'Perfil']);
+  assert.deepEqual(labels('advanced'), ['Diagnóstico do leitor', 'Resetar a conta', 'Excluir a conta', 'Sobre o app']);
 });
 
 check('every item opens something: a screen, blocks of the page or an action', () => {
@@ -98,8 +97,8 @@ check('Settings.tsx draws exactly the blocks of the inventory (a new block must 
 check('where each block went: connections, recurring, advanced and appearance take the pieces of the spec', () => {
   assert.deepEqual(blocksOf(entry('connections')).sort(), ['captureDevices', 'captureReader', 'captureRules', 'openFinance']);
   assert.deepEqual(blocksOf(entry('recurring')).sort(), ['categories', 'spendingGroups']);
-  assert.deepEqual(blocksOf(entry('advanced')).sort(), ['appInfo', 'captureDiagnostics', 'deleteAccount', 'resetAccount', 'restartOnboarding']);
-  assert.deepEqual(blocksOf(entry('appearance')).sort(), ['baseCurrency', 'country', 'install', 'language', 'profile', 'referrals', 'theme']);
+  assert.deepEqual(blocksOf(entry('advanced')).sort(), ['appInfo', 'captureDiagnostics', 'deleteAccount', 'resetAccount']);
+  assert.deepEqual(blocksOf(entry('appearance')).sort(), ['profile', 'theme']);
 });
 
 check('the entry of a block is found by id', () => {
@@ -132,39 +131,36 @@ check('the card keeps one discreet way to import the invoice of the selected car
   assert.ok(read('pages/CreditCards.tsx').includes('defaultAccountId'));
 });
 
-check('invites live in Aparência e conta; the Mais sheet no longer carries the bell', () => {
-  assert.ok(entry('appearance').items.some((i) => i.action === 'invites'), 'Convites item');
-  assert.ok(!entries().filter((e) => e.id !== 'appearance').some((e) => e.items.some((i) => i.action === 'invites')));
+check('invites left Ajustes (P32 L4): no item opens them; the avatar keeps its dot as the shell draws it', () => {
+  assert.ok(!entries().some((e) => e.items.some((i) => i.action === 'invites')), 'an item still opens the invites');
   const shell = read('components/mobile/MobileShell.tsx');
   assert.ok(!shell.includes('invitesNotification'), 'the Mais sheet has no invites bell');
   assert.ok(shell.includes('avatar-dot'), 'the avatar still carries the dot');
-  assert.ok(read('pages/Settings.tsx').includes('InvitesModal'));
+  assert.ok(!read('pages/Settings.tsx').includes('InvitesModal'), 'Settings.tsx no longer draws the invites modal');
 });
 
 // ---- ponto de pendência --------------------------------------------------------------------------------------
 
 check('settingsPendency: no problem, no dot and no reason', () => {
-  const p = S.settingsPendency({ invites: 0, openFinanceProblems: 0, readerStatus: 'ok' });
+  const p = S.settingsPendency({ openFinanceProblems: 0, readerStatus: 'ok' });
   for (const e of entries()) assert.equal(p[e.id], null, e.id);
-  const unknown = S.settingsPendency({ invites: 0, openFinanceProblems: 0, readerStatus: null });
+  const unknown = S.settingsPendency({ openFinanceProblems: 0, readerStatus: null });
   for (const e of entries()) assert.equal(unknown[e.id], null, e.id);
 });
 
 check('settingsPendency: an authorization the bank asks for, or a reader that stopped, marks Conexões with the reason', () => {
-  const bank = S.settingsPendency({ invites: 0, openFinanceProblems: 1, readerStatus: 'ok' });
+  const bank = S.settingsPendency({ openFinanceProblems: 1, readerStatus: 'ok' });
   assert.equal(bank.connections, 'O banco pediu nova autorização');
-  assert.equal(S.settingsPendency({ invites: 0, openFinanceProblems: 3, readerStatus: 'ok' }).connections, '3 bancos pedem nova autorização');
-  assert.equal(S.settingsPendency({ invites: 0, openFinanceProblems: 0, readerStatus: 'error' }).connections, 'O leitor de notificações não está funcionando');
+  assert.equal(S.settingsPendency({ openFinanceProblems: 3, readerStatus: 'ok' }).connections, '3 bancos pedem nova autorização');
+  assert.equal(S.settingsPendency({ openFinanceProblems: 0, readerStatus: 'error' }).connections, 'O leitor de notificações não está funcionando');
   assert.equal(bank.appearance, null);
   assert.equal(bank.accounts, null);
   // 'attention' (battery) works: no dot
-  assert.equal(S.settingsPendency({ invites: 0, openFinanceProblems: 0, readerStatus: 'attention' }).connections, null);
+  assert.equal(S.settingsPendency({ openFinanceProblems: 0, readerStatus: 'attention' }).connections, null);
 });
 
-check('settingsPendency: an invite marks Aparência e conta, singular and plural', () => {
-  assert.equal(S.settingsPendency({ invites: 1, openFinanceProblems: 0, readerStatus: 'ok' }).appearance, '1 convite esperando');
-  assert.equal(S.settingsPendency({ invites: 2, openFinanceProblems: 0, readerStatus: 'ok' }).appearance, '2 convites esperando');
-  assert.equal(S.settingsPendency({ invites: Number.NaN, openFinanceProblems: 0, readerStatus: 'ok' }).appearance, null);
+check('settingsPendency: the invites no longer mark Aparência e conta (they left Ajustes, P32 L4)', () => {
+  assert.equal(S.settingsPendency({ openFinanceProblems: 0, readerStatus: 'ok' }).appearance, null);
 });
 
 check('entryDescription: the reason takes the place of the description only while there is a problem', () => {

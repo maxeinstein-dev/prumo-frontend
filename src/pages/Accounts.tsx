@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { useTransactions } from "../context/TransactionsContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { useI18n } from "../context/I18nContext";
@@ -12,8 +11,6 @@ import { useHouseholdMembers } from "../hooks/api/useHouseholds";
 import {
   Plus,
   Wallet,
-  Info,
-  X,
   Circle,
   Briefcase,
   TrendingUp,
@@ -104,7 +101,6 @@ const Accounts = () => {
   });
   const [adjustAccountId, setAdjustAccountId] = useState<string | null>(null);
   const adjustAccount = adjustAccountId ? allAccounts?.find((a) => a.id === adjustAccountId) : undefined;
-  const [isHelpModalOpen, setIsHelpModalOpen] = useState<boolean>(false);
 
 
   // Selecionar a primeira conta se nenhuma estiver selecionada
@@ -113,19 +109,6 @@ const Accounts = () => {
       setSelectedAccountId(accounts[0].id || null);
     }
   }, [accounts, selectedAccountId]);
-
-  // Verificar se o usuário já viu o modal de ajuda
-  useEffect(() => {
-    const hasSeenHelp = localStorage.getItem('accountsHelpSeen');
-    if (!hasSeenHelp) {
-      setIsHelpModalOpen(true);
-    }
-  }, []);
-
-  const handleCloseHelpModal = () => {
-    setIsHelpModalOpen(false);
-    localStorage.setItem('accountsHelpSeen', 'true');
-  };
 
   const selectedAccount = useMemo(() => {
     return accounts.find((acc) => acc.id === selectedAccountId);
@@ -481,16 +464,13 @@ const Accounts = () => {
           setIsModalOpen(false);
           setEditingAccount(null);
         }
-        if (isHelpModalOpen) {
-          handleCloseHelpModal();
-        }
       }
     };
-    if (isModalOpen || isHelpModalOpen) {
+    if (isModalOpen) {
       window.addEventListener("keydown", handleEscape);
       return () => window.removeEventListener("keydown", handleEscape);
     }
-  }, [isModalOpen, isHelpModalOpen]);
+  }, [isModalOpen]);
 
   useEffect(() => {
     if (!isModalOpen) return;
@@ -642,19 +622,7 @@ const Accounts = () => {
     <div className="px-4 sm:px-6 lg:px-8 space-y-6 dashboard-fade-in">
       <PageHeader
         title={t.accounts}
-        description={
-          <span>
-            {t.accountsDescription}
-            {' '}
-            <button
-              onClick={() => setIsHelpModalOpen(true)}
-              className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-100 dark:bg-gray-900 text-gray-500 dark:text-gray-500 hover:opacity-70 transition-opacity text-xs font-light"
-              aria-label={t.accountsHelperTitle || "Novidades"}
-            >
-              ?
-            </button>
-          </span>
-        }
+        description={t.accountsDescription}
       >
         <PageButton
           onClick={handleNewTransaction}
@@ -896,75 +864,6 @@ const Accounts = () => {
         variant="danger"
       />
 
-      {/* Modal de Novidades */}
-      {isHelpModalOpen && createPortal(
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div
-            className="fixed inset-0 bg-black/60 animate-fade-in transition-opacity duration-300 ease-out"
-            onClick={handleCloseHelpModal}
-            aria-hidden="true"
-          />
-          <div className="flex min-h-full items-center justify-center p-4">
-            <div className="relative w-full sm:w-96 max-w-md p-4 sm:p-5 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 max-h-[90vh] overflow-y-auto animate-slide-in-bottom">
-              <div className="flex items-center justify-between mb-6 pb-6 border-b border-gray-100 dark:border-gray-800">
-                <div className="flex items-center gap-2">
-                  <Info className="h-5 w-5 text-blue-500 dark:text-blue-400" />
-                  <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white">
-                    {t.accountsHelperTitle || "Novidades na Tela de Contas"}
-                  </h3>
-                </div>
-                <button
-                  onClick={handleCloseHelpModal}
-                  className="text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1"
-                  aria-label={t.close}
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-3 text-sm font-light text-gray-600 dark:text-gray-400">
-                  <p>
-                    <strong className="font-medium text-gray-900 dark:text-white">
-                      {t.accountsHelper1 || "Nova interface similar aos cartões de crédito!"}
-                    </strong>
-                  </p>
-                  <p>
-                    {t.accountsHelper2 || "Agora você pode visualizar suas contas bancárias de forma mais organizada:"}
-                  </p>
-                  <ul className="space-y-2 ml-4 list-disc">
-                    <li>
-                      {t.accountsHelper3 || "Seletor de contas no topo para navegação rápida"}
-                    </li>
-                    <li>
-                      {t.accountsHelper4 || "Resumo consolidado com saldo total disponível"}
-                    </li>
-                    <li>
-                      {t.accountsHelper5 || "Card lateral com informações detalhadas da conta selecionada"}
-                    </li>
-                    <li>
-                      {t.accountsHelper6 || "Lista de transações paginadas do mês selecionado"}
-                    </li>
-                    <li>
-                      {t.accountsHelper7 || "Navegação por mês para visualizar histórico"}
-                    </li>
-                  </ul>
-                  <p className="pt-2 border-t border-gray-100 dark:border-gray-800">
-                    {t.accountsHelper8 || "Tudo isso para facilitar o gerenciamento das suas finanças!"}
-                  </p>
-                </div>
-                <button
-                  onClick={handleCloseHelpModal}
-                  className="w-full px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity"
-                >
-                  {t.close}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
       {confirmReceipt.dialog}
     </div>
   );

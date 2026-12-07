@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { check, frontSrc } from './harness.mts';
+
+// P32 L4 (specs/planos/P32-enxugamento.md): Ajustes and notices. Out of Ajustes: Convites, Instalar o app, the "Privacidade
+// e Segurança" box, Reiniciar a apresentação, País/Moeda/Idioma (the app stays pt-BR and BRL) and the Avatar field. Out:
+// the two "Novidades" modals and the "Total Consolidado" block of Cartões. What stays is checked too. Invented values only.
+
+const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf8');
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const S: any = await import(pathToFileURL(frontSrc('utils/settingsMap.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const C: any = await import(pathToFileURL(frontSrc('utils/cardsScreen.ts')).href);
+
+/** The page's renderBlock: from its declaration to the line that starts the money helper right after it. */
+const renderBlockSource = (): string => {
+  const src = read('pages/Settings.tsx');
+  const from = src.indexOf('function renderBlock');
+  const to = src.indexOf('const money = ', from);
+  assert.ok(from > 0 && to > from, 'renderBlock boundaries');
+  return src.slice(from, to);
+};
+
+const REMOVED_BLOCKS = ['install', 'baseCurrency', 'language', 'country', 'restartOnboarding', 'referrals'];
+const REMOVED_LABELS = ['Convites', 'Instalar o app', 'Idioma, moeda e país', 'Reiniciar a apresentação'];
+
+console.log('\n[P32 L4] Ajustes, avisos e Cartões');
+
+// ---- Ajustes: o mapa e a página ------------------------------------------------------------------------------------
+
+check('settingsMap: none of the removed items is in the map, and no item opens the invites or the install', () => {
+  const entries: { items: { label: string; action?: string; blocks?: string[] }[] }[] = S.SETTINGS_ENTRIES;
+  const items = entries.flatMap((e) => e.items);
+  for (const gone of REMOVED_LABELS) assert.ok(!items.some((i) => i.label === gone), `still in the map: ${gone}`);
+  assert.ok(!items.some((i) => i.action === 'invites'), 'the invites action is still there');
+  for (const block of REMOVED_BLOCKS) {
+    assert.ok(!items.some((i) => i.blocks?.includes(block)), `block still in the map: ${block}`);
+  }
+});
+
+check('settingsMap: Aparência e conta keeps Tema and Perfil; Avançado keeps its four items', () => {
+  const entry = (id: string) => S.SETTINGS_ENTRIES.find((e: { id: string }) => e.id === id);
+  assert.deepEqual(entry('appearance').items.map((i: { label: string }) => i.label), ['Tema', 'Perfil']);
+  assert.deepEqual(entry('advanced').items.map((i: { label: string }) => i.label), ['Diagnóstico do leitor', 'Resetar a conta', 'Excluir a conta', 'Sobre o app']);
+});
+
+check('settingsPendency: the invites left, so the Aparência e conta entry never has a reason; Conexões keeps its own', () => {
+  assert.equal(S.settingsPendency({ openFinanceProblems: 0, readerStatus: 'ok' }).appearance, null);
+  assert.equal(S.settingsPendency({ openFinanceProblems: 1, readerStatus: 'ok' }).connections, 'O banco pediu nova autorização');
+});
+
+check('Settings.tsx: renderBlock draws none of the removed blocks', () => {
+  const fn = renderBlockSource();
+  for (const block of REMOVED_BLOCKS) assert.ok(!fn.includes(`case '${block}':`), `case ${block} is still drawn`);
+});
+
+check('Settings.tsx: the profile has no Avatar field and no "Privacidade e Segurança" box; the name field stays', () => {
+  const fn = renderBlockSource();
+  const profile = fn.slice(fn.indexOf("case 'profile':"), fn.indexOf("case 'theme':"));
+  assert.ok(profile.length > 0, 'the profile case');
+  assert.ok(!profile.includes('{t.avatar}') && !profile.includes('placeholder={t.avatar}'), 'the avatar field is still there');
+  assert.ok(!profile.includes('t.privacyNotice') && !profile.includes('Aviso de Privacidade'), 'the privacy box is still there');
+  assert.ok(profile.includes('{t.name}') && profile.includes('handleUpdateName'), 'the name field left');
+});
+
+check('Settings.tsx: no invites, no invite link, no restart of the presentation, no install, no country, currency or language setter', () => {
+  const src = read('pages/Settings.tsx');
+  for (const gone of [
+    'InvitesModal', 'InvitesNotification', 'usePendingInvites', 'useReferral', 'usePWAInstall', 'handleRestartOnboarding',
+    'handleCopyInviteLink', 'handleLocaleChange', 'handleBaseCurrencyChange', 'handleCountryChange', 'countryOptions',
+    'setLocale', 'setBaseCurrency', 'isRestartingOnboarding', 'selectedCountry',
+  ]) {
+    assert.ok(!src.includes(gone), `Settings.tsx still has ${gone}`);
+  }
+});
+
+check('Settings.tsx: the blocks that stay are still drawn, and the import dialog stays', () => {
+  const fn = renderBlockSource();
+  for (const kept of ['profile', 'theme', 'captureDiagnostics', 'captureRules', 'captureReader', 'captureDevices', 'openFinance', 'categories', 'spendingGroups', 'resetAccount', 'deleteAccount', 'appInfo']) {
+    assert.ok(fn.includes(`case '${kept}':`), `case ${kept} is gone`);
+  }
+  assert.ok(read('pages/Settings.tsx').includes('ImportHubDialog'), 'the import dialog left');
+});
+
+check('the removed labels are not written in the Ajustes page', () => {
+  const src = read('pages/Settings.tsx');
+  for (const label of ['Instalar o app', 'Idioma, moeda e país', 'Reiniciar a apresentação', 'Pessoas Convidadas']) {
+    assert.ok(!src.includes(label), `Settings.tsx has ${label}`);
+  }
+});
+
+// ---- Novidades ------------------------------------------------------------------------------------------------------
+
+check('the "Novidades do Prumo" modal is gone: no file, no render, no dismiss key, no analytics for it', () => {
+  assert.equal(existsSync(frontSrc('components/WhatsNewModal.tsx')), false, 'WhatsNewModal.tsx');
+  const notices = read('components/home/StartupNotices.tsx');
+  assert.ok(!notices.includes('WhatsNew') && !notices.includes('WHATS_NEW'), 'StartupNotices still names it');
+  const analytics = read('utils/analytics.ts');
+  assert.ok(!analytics.includes('WHATS_NEW_MODAL') && !analytics.includes('logWhatsNewModal'), 'the analytics for it are still there');
+});
+
+check('StartupNotices keeps the monthly recap, the only window left on the Início', () => {
+  const notices = read('components/home/StartupNotices.tsx');
+  assert.ok(notices.includes('<MonthlyRecapModal'), 'the monthly recap left');
+  assert.ok(notices.includes('useMonthlyRecapCheck'), 'the recap check left');
+});
+
+check('Accounts: the "Novidades na Tela de Contas" modal is gone (state, first-visit open, Escape, the "?" button)', () => {
+  const page = read('pages/Accounts.tsx');
+  for (const gone of ['isHelpModalOpen', 'setIsHelpModalOpen', 'handleCloseHelpModal', 'accountsHelpSeen', 'createPortal', 'accountsHelper']) {
+    assert.ok(!page.includes(gone), `Accounts.tsx still has ${gone}`);
+  }
+});
+
+check('Accounts keeps its screen: the selector, the sidebar, the new-transaction action and the description', () => {
+  const page = read('pages/Accounts.tsx');
+  for (const kept of ['AccountSelector', 'AccountSidebar', 'handleNewTransaction', 't.accountsDescription']) {
+    assert.ok(page.includes(kept), `Accounts.tsx lost ${kept}`);
+  }
+});
+
+// ---- Cartões --------------------------------------------------------------------------------------------------------
+
+check('Total Consolidado is gone: no component, no render on the desktop, no row in the phone sheet', () => {
+  assert.equal(existsSync(frontSrc('components/CreditCardsSummary.tsx')), false, 'CreditCardsSummary.tsx');
+  assert.ok(!read('pages/CreditCards.tsx').includes('CreditCardsSummary'), 'the desktop Cartões still draws it');
+  assert.ok(!read('components/credit-cards/MobileCreditCards.tsx').includes('CreditCardsSummary'), 'the phone sheet still draws it');
+});
+
+check('cardOptionsSections: the sheet has the actions, the limit and dates and the bank check, and no "all cards" row', () => {
+  assert.deepEqual(C.cardOptionsSections({ hasSelected: true, hasLimits: true, hasBankLink: true }), ['actions', 'limitDates', 'bankCheck']);
+  assert.deepEqual(C.cardOptionsSections({ hasSelected: false, hasLimits: false, hasBankLink: false }), ['actions']);
+});
+
+check('the sheet keeps the bank check and the limit and dates (they moved in P27, they stay)', () => {
+  const source = read('components/credit-cards/MobileCreditCards.tsx');
+  const at = source.indexOf('function OptionsSheet');
+  assert.ok(at > 0, 'OptionsSheet');
+  const sheet = source.slice(at);
+  assert.ok(sheet.includes('<CardBankCheck') && sheet.includes('aria-label="Limite e datas"'), 'the sheet lost a section');
+});
+
+// ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
+
+check('no file of the app still names the removed pieces (the translation files keep the words)', () => {
+  // The names of this lote only: the public pages (P32 L3) are another branch.
+  // (the help state of Contas is checked in its own test: other screens have a help modal of their own)
+  const removed = ['WhatsNewModal', 'CreditCardsSummary'];
+  const files: string[] = [];
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) {
+        if (!name.startsWith('i18n')) walk(path);
+      } else if (/\.(tsx?|mts)$/.test(name)) {
+        const text = readFileSync(path, 'utf8');
+        if (removed.some((word) => text.includes(word))) files.push(path.slice(path.indexOf('src')));
+      }
+    }
+  };
+  walk(frontSrc(''));
+  assert.deepEqual(files, []);
+});

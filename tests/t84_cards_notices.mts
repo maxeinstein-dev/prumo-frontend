@@ -88,18 +88,18 @@ check('MobileCreditCards draws exactly the blocks of cardsBlocks, in order (data
 
 // ---- Opções do cartão ------------------------------------------------------------------------------------------
 
-check('cardOptionsSections: the actions, then limit and dates, the check with the bank, and all the cards', () => {
-  assert.deepEqual(S.cardOptionsSections({ hasSelected: true, hasLimits: true, hasBankLink: true }), ['actions', 'limitDates', 'bankCheck', 'allCards']);
+check('cardOptionsSections: the actions, then limit and dates and the check with the bank (no all-cards row, P32 L4)', () => {
+  assert.deepEqual(S.cardOptionsSections({ hasSelected: true, hasLimits: true, hasBankLink: true }), ['actions', 'limitDates', 'bankCheck']);
 });
 
 check('cardOptionsSections: limit and dates need the figures; the check needs the Open Finance link', () => {
-  assert.deepEqual(S.cardOptionsSections({ hasSelected: true, hasLimits: false, hasBankLink: false }), ['actions', 'allCards']);
-  assert.deepEqual(S.cardOptionsSections({ hasSelected: false, hasLimits: false, hasBankLink: false }), ['actions', 'allCards']);
+  assert.deepEqual(S.cardOptionsSections({ hasSelected: true, hasLimits: false, hasBankLink: false }), ['actions']);
+  assert.deepEqual(S.cardOptionsSections({ hasSelected: false, hasLimits: false, hasBankLink: false }), ['actions']);
 });
 
-check('what left the screen is not deleted: limit and dates, the check and all the cards are in Opções do cartão', () => {
+check('what left the screen is not deleted: limit and dates and the check are in Opções do cartão', () => {
   const sections = S.cardOptionsSections({ hasSelected: true, hasLimits: true, hasBankLink: true });
-  for (const moved of ['limitDates', 'bankCheck', 'allCards']) assert.ok(sections.includes(moved), moved);
+  for (const moved of ['limitDates', 'bankCheck']) assert.ok(sections.includes(moved), moved);
   assert.ok(!S.cardsBlocks({ hasSelected: true }).some((b: string) => sections.includes(b)));
 });
 
@@ -109,8 +109,8 @@ check('MobileCreditCards puts the three sections in the options sheet, not on th
   assert.ok(at > 0, 'OptionsSheet');
   const screen = source.slice(0, at);
   const sheet = source.slice(at);
-  assert.ok(!screen.includes('<CardBankCheck') && !screen.includes('<CreditCardsSummary') && !screen.includes('aria-label="Limite e datas"'), 'on the screen');
-  assert.ok(sheet.includes('<CardBankCheck') && sheet.includes('<CreditCardsSummary') && sheet.includes('aria-label="Limite e datas"'), 'in the sheet');
+  assert.ok(!screen.includes('<CardBankCheck') && !screen.includes('aria-label="Limite e datas"'), 'on the screen');
+  assert.ok(sheet.includes('<CardBankCheck') && sheet.includes('aria-label="Limite e datas"'), 'in the sheet');
 });
 
 // ---- um aviso por cartão ---------------------------------------------------------------------------------------
