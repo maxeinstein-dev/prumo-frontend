@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { check, frontSrc } from './harness.mts';
+import { check, checkAsync, frontSrc } from './harness.mts';
 
 // P31 L4: what the screens say about an installment. "2/3" in the row, the three ways of deleting a series, the
 // preview before saving (same division as the server: cents, the rest on the first). INSTALLMENT_SCREENS_MODULE points
@@ -66,7 +66,7 @@ check('seriesWindow: wide enough to reach every installment from any of them, in
   assert.equal(w2.endDate, '2027-03-31');
 });
 
-check('deleteInstallments: one call per id, in order, and the first failure stops the rest and says what was done', async () => {
+await checkAsync('deleteInstallments: one call per id, in order, and the first failure stops the rest and says what was done', async () => {
   const calls: string[] = [];
   const ok = await M.deleteInstallments(['a', 'b', 'c'], async (id: string) => { calls.push(id); });
   assert.deepEqual(calls, ['a', 'b', 'c']);
@@ -128,4 +128,82 @@ check('installmentPreview: nothing to say for one installment, an empty total or
   assert.equal(M.installmentPreview({ total: 0, installments: 3, date: '2026-12-07', closingDay: 3 }), null);
   assert.equal(M.installmentPreview({ total: 100, installments: 3, date: '', closingDay: 3 }), null);
   assert.equal(M.installmentPreview({ total: 100, installments: Number.NaN, date: '2026-12-07', closingDay: 3 }), null);
+});
+
+// ---- the whole operation: fetch the series, delete each installment with the delete that already exists ----------------
+// A fake card: limit in cents; every installment holds its amount of it; deleting one gives it back.
+function fakeCard(amountsCents: number[]) {
+  const rows = amountsCents.map((cents, i) => ({
+    id: `q${i + 1}`, installmentId: 'inst:z', installmentNumber: i + 1, totalInstallments: amountsCents.length,
+    amountCents: cents, date: `2026-${String(i + 1).padStart(2, '0')}-10`, accountId: 'card-1',
+  }));
+  // another purchase of the same card, which must survive
+  rows.push({ id: 'other', installmentId: 'inst:y', installmentNumber: 1, totalInstallments: 2, amountCents: 5000, date: '2026-02-12', accountId: 'card-1' });
+  const state = { rows, limitCents: 100000 - rows.reduce((a, r) => a + r.amountCents, 0), pageCalls: [] as Record<string, unknown>[], deleteCalls: [] as string[] };
+  return {
+    state,
+    startLimit: state.limitCents + rows.reduce((a, r) => a + r.amountCents, 0),
+    // pages of 2 rows, to prove the whole window is read
+    getPage: async (params: Record<string, unknown>) => {
+      state.pageCalls.push(params);
+      const inWindow = state.rows.filter((r) => r.date >= String(params.startDate) && r.date <= String(params.endDate) && r.accountId === params.accountId);
+      const from = params.cursor ? Number(params.cursor) : 0;
+      const slice = inWindow.slice(from, from + 2);
+      return { data: slice, pagination: { hasMore: from + 2 < inWindow.length, nextCursor: from + 2 < inWindow.length ? String(from + 2) : null } };
+    },
+    deleteOne: async (id: string) => {
+      state.deleteCalls.push(id);
+      const at = state.rows.findIndex((r) => r.id === id);
+      assert.notEqual(at, -1, `delete of an unknown id ${id}`);
+      state.limitCents += state.rows[at].amountCents;
+      state.rows.splice(at, 1);
+    },
+  };
+}
+
+await checkAsync('deleteInstallmentScope "all" from the middle: every installment goes, the other purchase stays, the limit comes back exactly', async () => {
+  const card = fakeCard([3334, 3333, 3333]);
+  const total = 3334 + 3333 + 3333;
+  const mid = card.state.rows[1];
+  const result = await M.deleteInstallmentScope({ current: mid, scope: 'all', getPage: card.getPage, deleteOne: card.deleteOne, householdId: 'h1' });
+  assert.deepEqual(card.state.deleteCalls, ['q1', 'q2', 'q3']);
+  assert.deepEqual(result.deleted, ['q1', 'q2', 'q3']);
+  assert.equal(card.state.limitCents, card.startLimit - 5000, 'only the other purchase still holds the limit');
+  assert.deepEqual(card.state.rows.map((r) => r.id), ['other']);
+  assert.equal(total, 10000);
+  assert.equal(card.state.pageCalls[0].accountId, 'card-1');
+  assert.equal(card.state.pageCalls[0].householdId, 'h1');
+  assert.ok(card.state.pageCalls.length >= 2, 'the pages of the window were followed to the end');
+});
+
+await checkAsync('deleteInstallmentScope "following": this one and the later ones, the earlier ones stay', async () => {
+  const card = fakeCard([2000, 2000, 2000, 2000]);
+  const result = await M.deleteInstallmentScope({ current: card.state.rows[1], scope: 'following', getPage: card.getPage, deleteOne: card.deleteOne });
+  assert.deepEqual(result.deleted, ['q2', 'q3', 'q4']);
+  assert.deepEqual(card.state.rows.map((r) => r.id), ['q1', 'other']);
+  assert.equal(card.state.limitCents, card.startLimit - 2000 - 5000);
+});
+
+await checkAsync('deleteInstallmentScope "one": a single delete and no search at all', async () => {
+  const card = fakeCard([2000, 2000, 2000]);
+  const result = await M.deleteInstallmentScope({ current: card.state.rows[2], scope: 'one', getPage: card.getPage, deleteOne: card.deleteOne });
+  assert.deepEqual(result.deleted, ['q3']);
+  assert.equal(card.state.pageCalls.length, 0);
+});
+
+await checkAsync('deleteInstallmentScope: a failure in the middle stops there and reports what was already deleted', async () => {
+  const card = fakeCard([2000, 2000, 2000]);
+  const failing = async (id: string) => { if (id === 'q2') throw new Error('rede caiu'); await card.deleteOne(id); };
+  const result = await M.deleteInstallmentScope({ current: card.state.rows[0], scope: 'all', getPage: card.getPage, deleteOne: failing });
+  assert.deepEqual(result.deleted, ['q1']);
+  assert.equal(result.failedId, 'q2');
+  assert.equal(result.error.message, 'rede caiu');
+  assert.deepEqual(card.state.rows.map((r) => r.id), ['q2', 'q3', 'other']);
+});
+
+await checkAsync('deleteInstallmentScope: the row on screen is always deleted, even when the search does not return it', async () => {
+  const card = fakeCard([2000, 2000]);
+  const emptySearch = async () => ({ data: [], pagination: { hasMore: false, nextCursor: null } });
+  const result = await M.deleteInstallmentScope({ current: card.state.rows[0], scope: 'all', getPage: emptySearch, deleteOne: card.deleteOne });
+  assert.deepEqual(result.deleted, ['q1']);
 });

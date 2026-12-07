@@ -156,3 +156,44 @@ export function installmentPreview(input: {
   const text = firstInvoice ? `${amountsText}, primeira na fatura de ${monthWords(firstInvoice)}` : amountsText;
   return { text, amounts: cents.map((c) => c / 100), firstInvoice };
 }
+
+interface SeriesPage {
+  data: ReadonlyArray<SeriesRow & { date?: string }>;
+  pagination?: { hasMore?: boolean; nextCursor?: string | null };
+}
+
+/**
+ * Deletes an installment, or the following ones, or the whole purchase, with the delete that already exists (one call
+ * per installment). The list endpoint has no filter by purchase, so for "following" and "all" it reads the card's rows
+ * in the months the purchase can reach (seriesWindow), page by page, and keeps the same installmentId. The first
+ * failure stops the rest: the result says what was already deleted.
+ */
+export async function deleteInstallmentScope(input: {
+  current: SeriesRow & { date: string; accountId?: string; totalInstallments?: number | null };
+  scope: InstallmentDeleteScope;
+  getPage: (params: Record<string, unknown>) => Promise<SeriesPage>;
+  deleteOne: (id: string) => Promise<unknown>;
+  householdId?: string;
+}): Promise<DeleteInstallmentsResult> {
+  const { current, scope, getPage, deleteOne, householdId } = input;
+  let rows: SeriesRow[] = [];
+  if (scope !== 'one' && current.installmentId) {
+    const window = seriesWindow(current);
+    let cursor: string | undefined;
+    for (let page = 0; page < 50; page += 1) {
+      const result = await getPage({
+        ...(householdId && { householdId }),
+        ...(current.accountId && { accountId: current.accountId }),
+        ...window,
+        limit: 100,
+        ...(cursor && { cursor }),
+      });
+      rows = rows.concat(result.data.filter((row) => row.installmentId === current.installmentId));
+      if (!result.pagination?.hasMore || !result.pagination.nextCursor) break;
+      cursor = result.pagination.nextCursor;
+    }
+  }
+  // The row the user chose is part of it even if the search did not bring it back
+  if (!rows.some((row) => row.id === current.id)) rows.push(current);
+  return deleteInstallments(seriesToDelete(rows, current, scope), deleteOne);
+}
