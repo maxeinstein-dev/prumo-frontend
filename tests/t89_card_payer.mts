@@ -106,8 +106,8 @@ check('P30L3-h: the invoice bill keeps the same key with or without a paying acc
 });
 
 check('P30L3-i: the Início and the checklist hand the unassigned invoices to buildBills', () => {
-  assert.match(read('components/home/MobileHome.tsx'), /buildBills\([^)]*unassignedInvoices/);
-  assert.match(read('components/bills/BillsChecklist.tsx'), /buildBills\([^)]*unassignedInvoices/);
+  assert.match(read('components/home/MobileHome.tsx'), /buildBills\([^;]*unassignedInvoices/);
+  assert.match(read('components/bills/BillsChecklist.tsx'), /buildBills\([^;]*unassignedInvoices/);
 });
 
 console.log('\n[P30 L3] utils/cardLimit.ts: the limit is the server one');

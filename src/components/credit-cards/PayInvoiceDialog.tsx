@@ -16,16 +16,18 @@ export interface PayInvoiceDialogProps {
   /** Tap on that line: leaves the modal and opens the previous invoice. */
   onGoToPreviousOpen?: () => void;
   accounts: { id: string; name: string }[];
+  /** The account the dialog starts with (the card's paying account); empty or absent: none selected. */
+  defaultAccountId?: string;
   pending: boolean;
   onConfirm: (payment: { sourceAccountId: string; amount: number }) => void;
   onClose: () => void;
 }
 
 /** "Pagar fatura". Mounted only while open, so the field starts again from the suggestion each time. */
-export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previousOpenAmount, onGoToPreviousOpen, accounts, pending, onConfirm, onClose }: PayInvoiceDialogProps) {
+export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previousOpenAmount, onGoToPreviousOpen, accounts, defaultAccountId, pending, onConfirm, onClose }: PayInvoiceDialogProps) {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
-  const [sourceAccountId, setSourceAccountId] = useState('');
+  const [sourceAccountId, setSourceAccountId] = useState(() => (defaultAccountId && accounts.some((a) => a.id === defaultAccountId) ? defaultAccountId : ''));
   const [text, setText] = useState(() => paymentFieldText(suggestedAmount));
   const amount = parsePaymentField(text);
   const tt = t as unknown as Record<string, string | undefined>;

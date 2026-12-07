@@ -7,7 +7,7 @@
  * Money: the API answers in money units; every sum here is done in whole cents so a float never drifts.
  * Days are 'YYYY-MM-DD' strings and are only compared as text, so no time zone shifts them.
  */
-import { isDayKey, toCents, type CashFlowEvent } from './cashFlow';
+import { isDayKey, toCents, type CashFlowEvent, type CashFlowUnassignedInvoice } from './cashFlow';
 import { effectiveMonthOf } from './referenceMonth';
 import { canPayNow, type CashFlowEarlyDiscount } from './earlyDiscount';
 
@@ -75,9 +75,15 @@ export function compareBills(a: Bill, b: Bill): number {
 /**
  * The bills to pay: the outflows of the answer (income and zero amounts are left out) from today to the end of the current
  * month, plus every overdue one (the API already moves them to today). `hiddenKeys` are the lines the user just marked and
- * the answer has not caught up with yet.
+ * the answer has not caught up with yet. `unassignedInvoices` are the invoices of cards with no paying account (they are
+ * not in the events, so not in the balance): they are bills too, with the amount still to pay and the due day (P30 L3).
  */
-export function buildBills(events: readonly CashFlowEvent[], today: string, hiddenKeys: ReadonlySet<string> = new Set()): Bill[] {
+export function buildBills(
+  events: readonly CashFlowEvent[],
+  today: string,
+  hiddenKeys: ReadonlySet<string> = new Set(),
+  unassignedInvoices: readonly CashFlowUnassignedInvoice[] = [],
+): Bill[] {
   const end = monthEnd(today);
   const bills: Bill[] = [];
   for (const event of events) {
@@ -102,6 +108,30 @@ export function buildBills(events: readonly CashFlowEvent[], today: string, hidd
       accountId: event.accountId,
       invoiceMonth: event.invoiceMonth,
       earlyDiscount: event.earlyDiscount ?? null,
+    });
+  }
+  for (const invoice of unassignedInvoices) {
+    if (invoice.reason !== 'no_payer_account' || !isDayKey(invoice.dueDate) || invoice.dueDate > end) continue;
+    const cents = toCents(invoice.amount);
+    if (cents <= 0) continue;
+    // The same key the invoice has once it has a paying account: source, card, due day and amount
+    const key = `invoice:${invoice.accountId}:${invoice.dueDate}:${cents}`;
+    if (hiddenKeys.has(key)) continue;
+    const overdue = invoice.dueDate < today;
+    bills.push({
+      key,
+      kind: 'invoice',
+      source: 'invoice',
+      sourceId: invoice.accountId,
+      description: `Fatura ${invoice.accountName}`,
+      amountCents: cents,
+      date: overdue ? today : invoice.dueDate,
+      dueDate: invoice.dueDate,
+      overdue,
+      estimated: false,
+      accountId: '',
+      invoiceMonth: invoice.month,
+      earlyDiscount: null,
     });
   }
   return bills.sort(compareBills);

@@ -58,6 +58,7 @@ import PayInvoiceDialog from "../components/credit-cards/PayInvoiceDialog";
 import UndoPaymentDialog from "../components/credit-cards/UndoPaymentDialog";
 import { invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
 import { cardLimitFigures } from "../utils/cardLimit";
+import { defaultPayingAccountId, payingAccountOptions, previousOpenMonthKey } from "../utils/cardPayer";
 import { MonthNavigator } from "../components/shared";
 import {
   useCreditCardInvoice,
@@ -209,6 +210,8 @@ const CreditCards = () => {
     }
   }, [creditCards, selectedAccountId, cardParam]);
 
+  // The accounts that can pay an invoice (never a card): the pay modal's choices
+  const payingAccounts = useMemo(() => payingAccountOptions(accounts, selectedAccountId ?? undefined), [accounts, selectedAccountId]);
   const selectedAccount = useMemo(() => {
     return creditCards.find((acc) => acc.id === selectedAccountId);
   }, [creditCards, selectedAccountId]);
@@ -478,12 +481,12 @@ const CreditCards = () => {
     setSelectedMonth(month);
   };
 
-  // The earlier open invoices: a tap goes to the previous month (it shows its own earlier line if it is paid).
+  // The earlier open invoices: a tap goes to the oldest one still open (the route says which), else to the previous month.
   const goToPreviousOpen = () => {
     manualMonthRef.current = true;
-    const previous = subMonths(selectedMonth, 1);
-    setSelectedMonth(previous);
-    if (isMobileShell) setHeaderMonthKey(format(previous, "yyyy-MM"));
+    const targetKey = previousOpenMonthKey(selectedMonthKey, (invoiceData as { oldestOpenMonth?: string | null } | undefined)?.oldestOpenMonth);
+    setSelectedMonth(monthStartOf(targetKey));
+    if (isMobileShell) setHeaderMonthKey(targetKey);
     setIsPayModalOpen(false);
   };
 
@@ -679,9 +682,8 @@ const CreditCards = () => {
       suggestedAmount={paymentInfo.amount}
       previousOpenAmount={paymentInfo.previousOpen}
       onGoToPreviousOpen={goToPreviousOpen}
-      accounts={accounts
-        .filter((acc) => acc.type !== AccountType.CREDIT && acc.type !== "CREDIT")
-        .map((acc) => ({ id: acc.id || "", name: acc.name }))}
+      accounts={payingAccounts}
+      defaultAccountId={defaultPayingAccountId(selectedAccount, paymentRows, payingAccounts)}
       pending={payInvoiceMutation.isPending}
       onConfirm={handlePayInvoice}
       onClose={() => setIsPayModalOpen(false)}

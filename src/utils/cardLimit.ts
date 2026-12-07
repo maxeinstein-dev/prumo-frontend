@@ -1,6 +1,10 @@
 /**
  * Limit figures of one card, for the carousel, the statement and the options sheet (celular e computador).
- * Extracted as it was in pages/CreditCards.tsx, to be tested.
+ *
+ * The free limit is the server's (`availableLimit` of the account: limit minus what is owed, pending purchases and future
+ * installments included), so every screen shows the same number. Counting the unpaid purchases here depended on which
+ * transactions the screen happened to have loaded (a page of 25), and the same card showed R$ 2.045,40 on the phone and
+ * R$ 2.810,30 on the computer. Only an older backend, that does not send it, falls back to the local count.
  */
 import { TransactionType } from '../lib/enums';
 
@@ -57,6 +61,12 @@ export function cardLimitFigures(accountId: string, account: CardLimitAccount, t
   const totalDebt = Math.max(0, paidDebt + unpaidAmount);
 
   const limit = account.totalLimit || account.creditLimit || 0;
+  const serverAvailable = typeof account.availableLimit === 'number' && Number.isFinite(account.availableLimit) ? account.availableLimit : null;
+  if (serverAvailable !== null && limit > 0) {
+    const available = Math.min(limit, Math.max(0, serverAvailable));
+    const used = Math.round((limit - available) * 100) / 100;
+    return { totalDebt: used, limit, available, usagePercent: Math.max(0, Math.min(100, (used / limit) * 100)) };
+  }
   const available = Math.max(0, limit - totalDebt);
   // Garantir que a porcentagem de uso não seja negativa (caso de pagamento antecipado/crédito)
   const usagePercent = limit > 0 ? Math.max(0, Math.min(100, (totalDebt / limit) * 100)) : 0;

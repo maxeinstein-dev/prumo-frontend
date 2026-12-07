@@ -1,4 +1,6 @@
+import { Controller } from 'react-hook-form';
 import { useI18n } from '../../context/I18nContext';
+import PayingAccountField from './PayingAccountField';
 import { parseCurrencyValue } from '../../utils/currency';
 import { useClosingDayAutoFill } from '../../hooks/useClosingDayAutoFill';
 import type { UseFormReturn, UseFormSetValue } from 'react-hook-form';
@@ -11,6 +13,8 @@ interface CreditCardFormFieldsProps {
   // string-based setValue without a type error.
   setValue: UseFormSetValue<any> | ((name: string, value: any, options?: any) => void);
   isCreation: boolean;
+  /** The accounts that can pay the invoice (never a card); the field is left out when not given. */
+  payingAccounts?: { id: string; name: string; color?: string }[];
 }
 
 export const CreditCardFormFields = ({
@@ -19,9 +23,10 @@ export const CreditCardFormFields = ({
   balanceMask,
   setValue,
   isCreation,
+  payingAccounts,
 }: CreditCardFormFieldsProps) => {
   const { t } = useI18n();
-  const { register, formState: { errors } } = form;
+  const { register, control, formState: { errors } } = form;
   // The closing day follows the due day (due - 7) until the user types their own
   const suggestedClosing = useClosingDayAutoFill(form);
 
@@ -108,6 +113,25 @@ export const CreditCardFormFields = ({
           <p className="mt-1 text-sm text-red-600 dark:text-red-400">{(errors.closingDay as { message?: string }).message ?? ''}</p>
         )}
       </div>
+
+      {payingAccounts && (
+        <Controller
+          name="linkedAccountId"
+          control={control}
+          render={({ field }) => (
+            <PayingAccountField
+              value={field.value || ''}
+              accounts={payingAccounts}
+              onChange={(value) => {
+                field.onChange(value || undefined);
+                // Herdar a cor do banco ao escolher a conta (o usuário ainda pode trocar a cor)
+                const chosen = payingAccounts.find((a) => a.id === value);
+                if (chosen?.color) setValue('color', chosen.color);
+              }}
+            />
+          )}
+        />
+      )}
 
       {/* Dívida inicial só aparece na criação, não na edição */}
       {isCreation && balanceMask && (

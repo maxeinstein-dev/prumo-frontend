@@ -5,6 +5,8 @@ import CashFlowChart from '../components/cashflow/CashFlowChart';
 import MobileCashFlow from '../components/cashflow/MobileCashFlow';
 import SpendableCard from '../components/cashflow/SpendableCard';
 import BillsChecklist from '../components/bills/BillsChecklist';
+import PayerChoice from '../components/cashflow/PayerChoice';
+import { usePayerChoice } from '../hooks/usePayerChoice';
 import { EarlyDiscountNotice, PayNowButton, usePayNow } from '../components/cashflow/EarlyDiscountBits';
 import { ReserveDoneButton, useKeepNow } from '../components/goals/KeepNow';
 import { reserveText } from '../utils/savingsGoalsPlan';
@@ -38,6 +40,7 @@ import {
   balanceSplit,
   type CashFlowEvent,
   type CashFlowPoint,
+  type CashFlowUnassignedInvoice,
 } from '../utils/cashFlow';
 import { cashFlowText, type CashFlowTextKey } from '../utils/cashFlowTexts';
 
@@ -57,6 +60,8 @@ const moneyClass = (amount: number): string =>
   amount < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white';
 
 /** The cash flow page: the balance of the cash accounts day by day from today, from what is already known. */
+const NO_UNASSIGNED: CashFlowUnassignedInvoice[] = [];
+
 const CashFlow = () => {
   const { t } = useI18n();
   const tx = (key: CashFlowTextKey, vars?: Record<string, string | number>) => cashFlowText(t, key, vars);
@@ -77,6 +82,8 @@ const CashFlow = () => {
   const query = useCashFlow({ householdId, accountId: accountId || undefined, days });
   const data = query.data;
   const currency = data?.currency ?? baseCurrency;
+  // The cards whose invoice has no paying account: the screen asks which account pays each one (saved on the card)
+  const payerChoice = usePayerChoice(data?.unassignedInvoices ?? NO_UNASSIGNED);
 
   const points: CashFlowPoint[] = useMemo(() => (data ? buildDailySeries(data) : []), [data]);
   const pointByDate = useMemo(() => new Map(points.map((p) => [p.date, p])), [points]);
@@ -113,6 +120,7 @@ const CashFlow = () => {
         accounts={cashList.map((account) => ({ id: account.id, name: account.name }))}
         tx={tx}
         pay={pay}
+        payerChoice={payerChoice}
       />
       {keepNow.dialog}
       </>
@@ -240,6 +248,7 @@ const CashFlow = () => {
           <section className="space-y-2 rounded-lg border border-gray-200 dark:border-gray-800 p-3">
             <h2 className="text-sm font-medium text-gray-900 dark:text-white">{tx('cashFlowUnassignedTitle')}</h2>
             <p className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('cashFlowUnassignedIntro')}</p>
+            <PayerChoice {...payerChoice} />
             <ul className="divide-y divide-gray-100 dark:divide-gray-800">
               {data.unassignedInvoices.map((invoice) => (
                 <li key={`${invoice.accountId}:${invoice.month}`} className="flex items-start justify-between gap-3 py-2">

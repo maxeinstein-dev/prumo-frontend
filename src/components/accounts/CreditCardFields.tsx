@@ -3,7 +3,7 @@ import { useI18n } from '../../context/I18nContext';
 import { parseCurrencyValue } from '../../utils/currency';
 import { closingDayFromDue } from '../../utils/closingDay';
 import { useClosingDayAutoFill } from '../../hooks/useClosingDayAutoFill';
-import SelectCombobox from '../SelectCombobox';
+import PayingAccountField from '../credit-cards/PayingAccountField';
 import type { AccountFormData } from '../../schemas';
 import type { Account } from '../../types';
 import type { UseFormReturn } from 'react-hook-form';
@@ -98,42 +98,26 @@ export const CreditCardFields = ({
           )}
         </div>
         
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Conta Bancária Vinculada
-          </label>
-          <Controller
-            name="linkedAccountId"
-            control={control}
-            render={({ field }) => (
-              <SelectCombobox
-                value={field.value || ''}
-                onValueChange={(value) => {
-                  field.onChange(value || undefined);
-                  // Herdar cor automaticamente quando selecionar banco
-                  if (value) {
-                    const linkedAccount = bankAccountsForLinking.find(acc => acc.id === value);
-                    if (linkedAccount?.color) {
-                      setValue('color', linkedAccount.color);
-                    }
+        <Controller
+          name="linkedAccountId"
+          control={control}
+          render={({ field }) => (
+            <PayingAccountField
+              value={field.value || ''}
+              accounts={bankAccountsForLinking.map((acc) => ({ id: acc.id || '', name: acc.name }))}
+              onChange={(value) => {
+                field.onChange(value || undefined);
+                // Herdar cor automaticamente quando selecionar banco
+                if (value) {
+                  const linkedAccount = bankAccountsForLinking.find(acc => acc.id === value);
+                  if (linkedAccount?.color) {
+                    setValue('color', linkedAccount.color);
                   }
-                }}
-                options={[
-                  { value: '', label: t.none || 'Nenhuma' },
-                  ...bankAccountsForLinking.map(acc => ({ 
-                    value: acc.id || '', 
-                    label: acc.name 
-                  }))
-                ]}
-                placeholder={t.selectAccount || 'Selecione uma conta'}
-                searchable={false}
-              />
-            )}
-          />
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Vincule o cartão a uma conta bancária para herdar automaticamente a cor.
-          </p>
-        </div>
+                }
+              }}
+            />
+          )}
+        />
       </>
     );
   }
@@ -162,42 +146,26 @@ export const CreditCardFields = ({
           )}
         </div>
         
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Conta Bancária Vinculada
-          </label>
-          <Controller
-            name="linkedAccountId"
-            control={control}
-            render={({ field }) => (
-              <SelectCombobox
-                value={field.value || ''}
-                onValueChange={(value) => {
-                  field.onChange(value || undefined);
-                  // Herdar cor automaticamente quando selecionar banco
-                  if (value) {
-                    const linkedAccount = bankAccountsForLinking.find(acc => acc.id === value);
-                    if (linkedAccount?.color) {
-                      setValue('color', linkedAccount.color);
-                    }
+        <Controller
+          name="linkedAccountId"
+          control={control}
+          render={({ field }) => (
+            <PayingAccountField
+              value={field.value || ''}
+              accounts={bankAccountsForLinking.map((acc) => ({ id: acc.id || '', name: acc.name }))}
+              onChange={(value) => {
+                field.onChange(value || undefined);
+                // Herdar cor automaticamente quando selecionar banco
+                if (value) {
+                  const linkedAccount = bankAccountsForLinking.find(acc => acc.id === value);
+                  if (linkedAccount?.color) {
+                    setValue('color', linkedAccount.color);
                   }
-                }}
-                options={[
-                  { value: '', label: t.none || 'Nenhuma' },
-                  ...bankAccountsForLinking.map(acc => ({ 
-                    value: acc.id || '', 
-                    label: acc.name 
-                  }))
-                ]}
-                placeholder={t.selectAccount || 'Selecione uma conta'}
-                searchable={false}
-              />
-            )}
-          />
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Vincule o cartão a uma conta bancária para herdar automaticamente a cor.
-          </p>
-        </div>
+                }
+              }}
+            />
+          )}
+        />
       </>
     );
   }
