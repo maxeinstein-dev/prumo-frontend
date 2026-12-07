@@ -225,3 +225,90 @@ check('assetsBlock: one group per class with positions, its header, and two line
 check('assetsBlock (one class with nothing): an empty list, the screen says it', () => {
   assert.deepEqual(P.assetsBlock(portfolio(), 'STOCK', money), []);
 });
+
+// ---- L6: evolução, plano e proventos ----------------------------------------------------------------------
+
+const point = (date: string, applied: number, gain: number, over: Record<string, unknown> = {}) => ({
+  date, appliedCents: applied, gainCents: gain, valueCents: applied + gain, empty: false, noQuote: false, estimated: false, ...over,
+});
+
+check('periodOptions: the six periods of the bars, 12 months first chosen', () => {
+  assert.deepEqual(P.periodOptions().map((o: { value: string; label: string }) => [o.value, o.label]), [
+    ['start', 'Início'], ['30d', '30 dias'], ['12m', '12 meses'], ['24m', '2 anos'], ['60m', '5 anos'], ['120m', '10 anos'],
+  ]);
+  assert.equal(P.DEFAULT_PERIOD, '12m');
+});
+
+check('pointLabel: a month as "dez/26", a day as "07/12"', () => {
+  assert.equal(P.pointLabel('2026-12-31', 'month'), 'dez/26');
+  assert.equal(P.pointLabel('2026-12-07', 'day'), '07/12');
+});
+
+check('evolutionScale: round steps that hold the highest bar and a gain below zero', () => {
+  const s = P.evolutionScale([point('2026-10-31', 700000, 20000), point('2026-11-30', 760000, -30000)]);
+  assert.deepEqual([s.bottom, s.top], [-200000, 800000]);
+  assert.equal(s.step, 200000);
+  assert.ok(s.ticks.includes(0));
+});
+
+check('evolutionScale: nothing but empty points still has an axis', () => {
+  const s = P.evolutionScale([point('2026-10-31', 0, 0, { empty: true })]);
+  assert.ok(s.top > 0);
+  assert.equal(s.bottom, 0);
+});
+
+check('readout: the point chosen in words, the gain with its sign; an empty point says so', () => {
+  const r = P.readout(point('2026-11-30', 760000, -30000), 'month', money);
+  assert.deepEqual(r, { label: 'nov/26', applied: money(760000), gain: `${money(-30000)}`, gainTone: 'down', total: money(730000), empty: false });
+  assert.equal(P.readout(point('2026-10-31', 0, 0, { empty: true }), 'month', money).empty, true);
+});
+
+check('evolutionNote: since when, and why a long period shows less', () => {
+  const withBar = { ...evolution({ since: '2026-11-25' }), points: [point('2026-11-30', 100000, 0)] };
+  assert.equal(P.evolutionNote(withBar), 'desde 25/11/2026');
+  const short = { ...withBar, short: true };
+  assert.equal(P.evolutionNote(short), 'A carteira começa em 25/11/2026: é o que há para mostrar.');
+  assert.equal(P.evolutionNote({ ...evolution({ since: null }), points: [] }), null);
+});
+
+check('incomeNotice: one fund by name, several by count, nothing when all paid', () => {
+  const w = (id: string, ticker: string, since: string) => ({ positionId: id, ticker, name: ticker, lastIncomeDate: since, since, days: 50 });
+  assert.equal(P.incomeNotice(portfolio({ incomeWarnings: [] })), null);
+  assert.equal(P.incomeNotice(portfolio({ incomeWarnings: [w('a', 'TEST11', '2026-10-20')] })), 'TEST11 sem provento lançado desde 20/10/2026. Confira na corretora.');
+  assert.equal(
+    P.incomeNotice(portfolio({ incomeWarnings: [w('a', 'TEST11', '2026-10-20'), w('b', 'MOCK11', '2026-09-15')] })),
+    '2 fundos sem provento lançado desde 15/09/2026. Confira na corretora.',
+  );
+  assert.equal(P.incomeNotice(portfolio()), null); // an older answer without the field
+});
+
+check('planForm: the stored plan as text per class, grouped; nothing stored is all empty', () => {
+  const f = P.planForm([{ assetClass: 'TREASURY', percent: 20 }, { assetClass: 'FIXED_INCOME', percent: 35.5 }]);
+  assert.deepEqual(f, { TREASURY: '20', FIXED_INCOME: '35,5', REAL_ESTATE_FUND: '', STOCK: '' });
+  assert.deepEqual(P.planGroups().map((g: { label: string; classes: string[] }) => [g.label, g.classes]), [
+    ['Renda fixa', ['TREASURY', 'FIXED_INCOME']],
+    ['Renda variável', ['REAL_ESTATE_FUND', 'STOCK']],
+  ]);
+});
+
+check('planBody: the four shares adding up to 100 become the body; empty ones are zero', () => {
+  const r = P.planBody({ TREASURY: '20', FIXED_INCOME: '35', REAL_ESTATE_FUND: '25', STOCK: '20' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.body, { targets: [
+    { assetClass: 'TREASURY', percent: 20 }, { assetClass: 'FIXED_INCOME', percent: 35 },
+    { assetClass: 'REAL_ESTATE_FUND', percent: 25 }, { assetClass: 'STOCK', percent: 20 },
+  ] });
+  assert.deepEqual(P.planBody({ TREASURY: '', FIXED_INCOME: '70', REAL_ESTATE_FUND: '30', STOCK: '' }).body.targets.map((t: { percent: number }) => t.percent), [0, 70, 30, 0]);
+  assert.deepEqual(P.planBody({ TREASURY: '33,33', FIXED_INCOME: '33,33', REAL_ESTATE_FUND: '33,34', STOCK: '' }).ok, true);
+});
+
+check('planBody: a sum other than 100 says how much it is; a bad number says which; all empty clears the plan', () => {
+  assert.deepEqual(P.planBody({ TREASURY: '20', FIXED_INCOME: '35', REAL_ESTATE_FUND: '25', STOCK: '19' }), { ok: false, error: 'A soma é 99%; precisa dar 100%.' });
+  assert.deepEqual(P.planBody({ TREASURY: 'vinte', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '' }), { ok: false, error: 'Tesouro Direto: use um número de 0 a 100.' });
+  assert.deepEqual(P.planBody({ TREASURY: '120', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '' }), { ok: false, error: 'Tesouro Direto: use um número de 0 a 100.' });
+  assert.deepEqual(P.planBody({ TREASURY: '', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '' }), { ok: true, body: { targets: [] } });
+});
+
+check('planTotal: the running sum shown while typing', () => {
+  assert.equal(P.planTotal({ TREASURY: '20', FIXED_INCOME: '35,5', REAL_ESTATE_FUND: 'x', STOCK: '' }), '55,5%');
+});

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
 import type { AssetClass, EvolutionData, PortfolioData } from '../../utils/portfolio';
@@ -43,5 +43,39 @@ export function usePortfolioEvolution(scope: PortfolioScope & { assetClass?: Ass
       return response.data;
     },
     refetchOnWindowFocus: false,
+  });
+}
+
+// P29 L6: the allocation plan of a person. Saving it refreshes the portfolio (its planned shares and statuses).
+export interface AllocationData {
+  ownerUserId: string;
+  targets: Array<{ assetClass: string; percent: number }>;
+}
+
+export function useAllocation(scope: Pick<PortfolioScope, 'householdId' | 'owner'>) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'allocation', scope.householdId ?? null, scope.owner ?? null],
+    enabled: !!currentUser,
+    queryFn: async () => {
+      const response = await apiClient.get<AllocationData>('/investments/allocation', clean({ householdId: scope.householdId, owner: scope.owner }));
+      if (!response.data) throw new Error('Empty allocation response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSaveAllocation(scope: Pick<PortfolioScope, 'householdId' | 'owner'>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { targets: Array<{ assetClass: string; percent: number }> }) => {
+      const qs = new URLSearchParams(clean({ householdId: scope.householdId, owner: scope.owner }) as Record<string, string>).toString();
+      const response = await apiClient.put<AllocationData>(`/investments/allocation${qs ? `?${qs}` : ''}`, body);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['investments'] });
+    },
   });
 }

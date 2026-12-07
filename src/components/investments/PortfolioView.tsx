@@ -13,6 +13,7 @@ import {
   assetsBlock,
   filterOptions,
   headerBlock,
+  incomeNotice,
   ownerOptions,
   whereBlock,
   type AssetClass,
@@ -24,6 +25,8 @@ import LoadFailureNotice from '../LoadFailureNotice';
 import PortfolioCheckCard from './PortfolioCheckCard';
 import PortfolioDonut, { CLASS_FILL, SHADE_OPACITY, type DonutPart } from './PortfolioDonut';
 import { NewPositionDialog } from './InvestmentDialogs';
+import PortfolioEvolution from './PortfolioEvolution';
+import AllocationPlanDialog from './AllocationPlanDialog';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
@@ -55,6 +58,7 @@ export default function PortfolioView({
   const [filter, setFilter] = useState<Filter>('all');
   const [owner, setOwner] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const scope = { householdId, owner, accountId };
   const query = usePortfolio(scope);
   const evo = usePortfolioEvolution({ ...scope, assetClass: filter === 'all' ? undefined : (filter as AssetClass), period: '12m' });
@@ -73,6 +77,9 @@ export default function PortfolioView({
   const where = whereBlock(p, filter, money);
   const assets = assetsBlock(p, filter, money);
   const nothingAtAll = p.summary.positionsCount === 0 && p.summary.profitCents === 0;
+  const notice = incomeNotice(p);
+  // The plan is of a person: with every owner together there is none to edit.
+  const canPlan = owner !== 'all';
   const donut: DonutPart[] = where.mode === 'groups'
     ? where.parts.map((x) => ({ ...x, assetClass: x.key as AssetClass, shade: 0 }))
     : where.parts.map((x, i) => ({ ...x, assetClass: filter as AssetClass, shade: i }));
@@ -100,6 +107,10 @@ export default function PortfolioView({
             </select>
           )}
         </div>
+      )}
+
+      {notice && (
+        <p role="status" className="rounded-xl bg-rc-amberSoft px-3.5 py-2.5 text-sm font-semibold text-rc-amber" data-testid="portfolio-income-notice">{notice}</p>
       )}
 
       {nothingAtAll ? (
@@ -157,6 +168,11 @@ export default function PortfolioView({
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="pf-where" className={BLOCK_TITLE}>Onde está</h2>
               {where.mode === 'positions' && <span className="text-xs text-rc-ink2">dentro de {where.sub}</span>}
+              {where.mode === 'groups' && canPlan && (
+                <button type="button" onClick={() => setPlanning(true)} className="min-h-[32px] text-sm font-semibold text-rc-accentInk">
+                  {p.hasPlan ? 'Alocação planejada' : 'Definir alocação planejada'}
+                </button>
+              )}
             </div>
             <div className="flex items-center gap-4">
               <PortfolioDonut parts={donut} center={where.center} sub={where.sub} />
@@ -209,7 +225,10 @@ export default function PortfolioView({
             )}
           </section>
 
-          {/* 4. Ativos (the evolution, block 3, comes in L6) */}
+          {/* 3. Evolução */}
+          <PortfolioEvolution scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} />
+
+          {/* 4. Ativos */}
           <section className={`${CARD} space-y-1`} aria-labelledby="pf-assets" data-testid="portfolio-assets">
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="pf-assets" className={BLOCK_TITLE}>Ativos</h2>
@@ -281,6 +300,8 @@ export default function PortfolioView({
           </ul>
         </details>
       )}
+
+      {planning && <AllocationPlanDialog householdId={householdId} owner={owner} onClose={() => setPlanning(false)} />}
 
       {creating && single && <NewPositionDialog accountId={single} goals={goals} onClose={() => setCreating(false)} />}
     </div>
