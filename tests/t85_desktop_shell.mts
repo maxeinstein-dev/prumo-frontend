@@ -96,11 +96,11 @@ check('the menu has no list of its own: Layout and DesktopNav read SHELL_TABS an
   }
 });
 
-check('the avatar of the desktop menu carries the pending-invite dot, with the same rule as the phone', () => {
+check('the avatar of the desktop menu carries no invite dot (P32 L4: the invites left the screens)', () => {
   const source = read('components/Layout.tsx') + read('components/DesktopNav.tsx');
-  assert.match(source, /avatarHasPending\(/);
-  assert.match(source, /usePendingInvites/);
-  assert.match(source, /data-testid="avatar-dot"/);
+  assert.doesNotMatch(source, /avatarHasPending\(/);
+  assert.doesNotMatch(source, /usePendingInvites/);
+  assert.doesNotMatch(source, /data-testid="avatar-dot"/);
 });
 
 // ---- cabeçalho: sino fora, seletor de mês só nas telas da regra -------------------------------------------------

@@ -131,11 +131,11 @@ check('the card keeps one discreet way to import the invoice of the selected car
   assert.ok(read('pages/CreditCards.tsx').includes('defaultAccountId'));
 });
 
-check('invites left Ajustes (P32 L4): no item opens them; the avatar keeps its dot as the shell draws it', () => {
+check('invites left the screens (P32 L4): no item opens them and the avatar carries no dot', () => {
   assert.ok(!entries().some((e) => e.items.some((i) => i.action === 'invites')), 'an item still opens the invites');
   const shell = read('components/mobile/MobileShell.tsx');
   assert.ok(!shell.includes('invitesNotification'), 'the Mais sheet has no invites bell');
-  assert.ok(shell.includes('avatar-dot'), 'the avatar still carries the dot');
+  assert.ok(!shell.includes('avatar-dot'), 'the avatar still carries the invite dot');
   assert.ok(!read('pages/Settings.tsx').includes('InvitesModal'), 'Settings.tsx no longer draws the invites modal');
 });
 

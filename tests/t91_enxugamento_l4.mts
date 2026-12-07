@@ -142,6 +142,21 @@ check('the sheet keeps the bank check and the limit and dates (they moved in P27
   assert.ok(sheet.includes('<CardBankCheck') && sheet.includes('aria-label="Limite e datas"'), 'the sheet lost a section');
 });
 
+// ---- convites: saem das telas, o backend fica (P32 decisão 4) --------------------------------------------------
+
+check('invites are gone from the app: no dot on the avatar, no invites modal or bell, no invite queries or actions', () => {
+  assert.equal(existsSync(frontSrc('components/InvitesModal.tsx')), false, 'InvitesModal.tsx');
+  assert.equal(existsSync(frontSrc('components/InvitesNotification.tsx')), false, 'InvitesNotification.tsx');
+  const offenders: string[] = [];
+  for (const file of ['components/Layout.tsx', 'components/DesktopNav.tsx', 'components/mobile/MobileShell.tsx', 'pages/Settings.tsx', 'utils/mobileShell.ts', 'hooks/api/useHouseholds.ts']) {
+    const text = read(file);
+    for (const word of ['InvitesModal', 'InvitesNotification', 'usePendingInvites', 'useAcceptInvite', 'useRejectInvite', 'avatarHasPending', 'avatar-dot']) {
+      if (text.includes(word)) offenders.push(`${file}:${word}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {

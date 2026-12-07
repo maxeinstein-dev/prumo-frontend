@@ -130,11 +130,6 @@ export function moreItemForPath(pathname: string): MoreItem | null {
   return [...MORE_ITEMS, ...MORE_OTHER_ITEMS].find((item) => item.screen === owner) ?? null;
 }
 
-/** The avatar that opens the Mais carries a dot when something waits there (today: an invite to a household). */
-export function avatarHasPending(pending: { invites: number }): boolean {
-  return Number.isFinite(pending.invites) && pending.invites > 0;
-}
-
 /**
  * Screens whose header shows the month selector. The Extrato declares it from lote R1, the Cartões from R3 and the Início from R5; the other lotes add theirs.
  */
