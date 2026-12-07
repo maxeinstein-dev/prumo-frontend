@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -224,6 +225,99 @@ check('assetsBlock: one group per class with positions, its header, and two line
 
 check('assetsBlock (one class with nothing): an empty list, the screen says it', () => {
   assert.deepEqual(P.assetsBlock(portfolio(), 'STOCK', money), []);
+});
+
+// ---- L9: a tabela de ativos do computador ----------------------------------------------------------------
+
+check('assetsTable: the columns of item 7, no "Nota"; with a plan, % planejado and situação', () => {
+  const v = P.assetsTable(portfolio(), 'all', money);
+  assert.deepEqual(v.columns, ['Ativo', 'Quant.', 'Preço médio', 'Preço atual', 'Variação', 'Rentab.', 'Saldo', '% carteira', '% planejado', 'Situação']);
+  assert.equal(v.hasPlan, true);
+  const none = P.assetsTable(portfolio({ hasPlan: false }), 'all', money);
+  assert.deepEqual(none.columns, ['Ativo', 'Quant.', 'Preço médio', 'Preço atual', 'Variação', 'Rentab.', 'Saldo', '% carteira']);
+  assert.equal(none.hasPlan, false);
+});
+
+check('assetsTable: one header per class with its figures, the plan and the situation', () => {
+  const v = P.assetsTable(portfolio(), 'all', money);
+  // With a plan, a planned class with nothing in it still shows, so "abaixo do planejado" is seen (spec 4.7).
+  assert.deepEqual(v.groups.map((g: { assetClass: string }) => g.assetClass), ['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND', 'STOCK']);
+  const fii = v.groups[2];
+  assert.equal(fii.title, 'FIIs');
+  assert.equal(fii.count, 1);
+  assert.deepEqual(fii.variation, { text: '-7,6%', tone: 'down' });
+  assert.deepEqual(fii.ret, { text: '+4,6%', tone: 'up' });
+  assert.equal(fii.value, money(546000));
+  assert.equal(fii.share, '54,6%');
+  assert.equal(fii.planned, '25%');
+  assert.equal(fii.status, 'acima do planejado');
+  assert.equal(fii.below, false);
+  const tes = v.groups[0];
+  assert.equal(tes.rows.length, 0);
+  assert.equal(tes.share, '0,0%');
+  assert.equal(tes.status, 'abaixo do planejado');
+  assert.equal(tes.missing, `faltam ${money(200000)}`);
+  assert.equal(fii.missing, null);
+  assert.equal(tes.below, true);
+});
+
+check('assetsTable: a market asset has quantity, average and current price; fixed income has dashes', () => {
+  const v = P.assetsTable(portfolio(), 'all', money);
+  const fii = v.groups[2].rows[0];
+  assert.equal(fii.title, 'TEST11');
+  assert.equal(fii.sub, 'Fundo Exemplo');
+  assert.equal(fii.quantity, '60');
+  assert.equal(fii.avgPrice, money(9850));
+  assert.equal(fii.price, money(9100));
+  assert.deepEqual(fii.variation, { text: '-7,6%', tone: 'down' });
+  assert.deepEqual(fii.ret, { text: '+4,6%', tone: 'up' });
+  assert.equal(fii.value, money(546000));
+  assert.equal(fii.share, '54,6%');
+  assert.equal(fii.to, '/app/investments/acc-1/p-fii');
+  const cdbRow = v.groups[1].rows[0];
+  assert.equal(cdbRow.title, 'CDB Exemplo');
+  assert.equal(cdbRow.sub, '110% do CDI · vence em 15/03/2028');
+  assert.equal(cdbRow.quantity, '–');
+  assert.equal(cdbRow.avgPrice, '–');
+  assert.equal(cdbRow.price, '–');
+  assert.equal(cdbRow.estimated, true);
+});
+
+check('assetsTable: no quote shows a dash for the price; Tesouro quantity has at most two decimals', () => {
+  const noQuote = position({ id: 'p-x', ticker: 'XPTO11', lastQuote: null, noQuote: true });
+  const tesouro = position({
+    id: 'p-tes', kind: 'FIXED_INCOME', assetClass: 'TREASURY', ticker: null, name: 'Tesouro Exemplo 2030', indexer: 'IPCA', rate: 6,
+    maturityDate: '2030-08-15', quantity: 1.23456, avgPrice: null, lastQuote: null,
+  });
+  const p = portfolio({ groups: [
+    { group: 'FIXED_INCOME', valueCents: 0, sharePct: 0, plannedPct: null, classes: [klass('TREASURY', [tesouro])] },
+    { group: 'VARIABLE_INCOME', valueCents: 0, sharePct: 0, plannedPct: null, classes: [klass('REAL_ESTATE_FUND', [noQuote])] },
+  ] });
+  const v = P.assetsTable(p, 'all', money);
+  assert.equal(v.groups[0].rows[0].quantity, '1,23');
+  assert.equal(v.groups[1].rows[0].price, '–');
+  assert.equal(v.groups[1].rows[0].noQuote, true);
+});
+
+check('assetsTable: without a plan, empty classes are left out and the plan cells are empty', () => {
+  const v = P.assetsTable(portfolio({ hasPlan: false }), 'all', money);
+  assert.deepEqual(v.groups.map((g: { assetClass: string }) => g.assetClass), ['FIXED_INCOME', 'REAL_ESTATE_FUND']);
+  assert.equal(v.groups[1].planned, null);
+  assert.equal(v.groups[1].status, null);
+});
+
+check('assetsTable (one class): only that class', () => {
+  const v = P.assetsTable(portfolio(), 'REAL_ESTATE_FUND', money);
+  assert.deepEqual(v.groups.map((g: { assetClass: string }) => g.assetClass), ['REAL_ESTATE_FUND']);
+});
+
+check('PortfolioView: two columns and the table only from lg; the phone list stays below lg', () => {
+  const src = readFileSync(frontSrc('components/investments/PortfolioView.tsx'), 'utf8');
+  assert.match(src, /assetsTable\(/, 'the screen builds the desktop table from assetsTable');
+  assert.match(src, /lg:grid-cols-/, 'two columns from lg');
+  assert.match(src, /<table/, 'a table for the assets');
+  assert.match(src, /hidden lg:block/, 'the table is hidden on the phone');
+  assert.match(src, /lg:hidden/, 'the phone list is hidden on the computer');
 });
 
 // ---- L6: evolução, plano e proventos ----------------------------------------------------------------------

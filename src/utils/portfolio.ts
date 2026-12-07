@@ -313,6 +313,77 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
     }));
 }
 
+/* ---------- L9: a tabela de ativos do computador ---------- */
+
+const ASSET_COLUMNS = ['Ativo', 'Quant.', 'Preço médio', 'Preço atual', 'Variação', 'Rentab.', 'Saldo', '% carteira'] as const;
+const PLAN_COLUMNS = ['% planejado', 'Situação'] as const;
+const DASH = '–';
+
+const toned = (n: number | null) => ({ text: pctText(n, { sign: true }), tone: toneOf(n) });
+const priceText = (price: number | null | undefined, money: CentsFormatter): string =>
+  price === null || price === undefined ? DASH : money(Math.round(price * 100));
+
+function tableRow(x: PortfolioPosition, money: CentsFormatter) {
+  const market = x.kind === 'STOCK_EXCHANGE';
+  // Tesouro: up to two decimals on the screen (spec 5); the stock market keeps its fractions.
+  const quantity = x.quantity === null || x.quantity === undefined
+    ? DASH
+    : x.assetClass === 'TREASURY'
+      ? x.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+      : quantityText(x.quantity);
+  return {
+    id: x.id,
+    title: x.ticker ?? x.name,
+    sub: market ? (x.ticker && x.name !== x.ticker ? x.name : '') : positionSub(x, money),
+    quantity,
+    avgPrice: market ? priceText(x.avgPrice, money) : DASH,
+    price: priceText(x.lastQuote?.price, money),
+    variation: toned(x.variationPct),
+    ret: toned(x.returnPct),
+    value: money(x.valueCents),
+    share: pctText(x.sharePct),
+    estimated: x.estimated,
+    noQuote: x.noQuote,
+    to: investmentsPath(x.accountId, x.id),
+  };
+}
+
+/**
+ * The Ativos block on the computer (spec section 6, "Computador"): a table with the columns of item 7, one header per
+ * class (4.9) and, with a plan, the planned share and the situation. A planned class with nothing in it stays, so the
+ * "abaixo do planejado" is seen (4.7). No "Nota" column.
+ */
+export function assetsTable(p: PortfolioData, filter: Filter, money: CentsFormatter) {
+  const plan = p.hasPlan;
+  const classes = filter === 'all' ? allClasses(p) : [classOf(p, filter)].filter((c): c is PortfolioClass => c !== null);
+  return {
+    hasPlan: plan,
+    columns: plan ? [...ASSET_COLUMNS, ...PLAN_COLUMNS] : [...ASSET_COLUMNS],
+    groups: classes
+      .filter((c) => c.positions.length > 0 || (plan && (c.plannedPct ?? 0) > 0))
+      .map((c) => {
+        const planned = plan ? c.plannedPct : null;
+        const below = planned !== null && c.status === 'BELOW';
+        const status = planned !== null ? statusText(c.status) : null;
+        return {
+          assetClass: c.assetClass,
+          title: CLASS_LABEL[c.assetClass],
+          count: c.positionsCount,
+          variation: toned(c.variationPct),
+          ret: toned(c.returnPct),
+          value: money(c.valueCents),
+          share: pctText(c.sharePct),
+          planned: planned !== null ? planText(planned) : null,
+          status,
+          // Its own line under the situation, so the column stays narrow.
+          missing: below && c.missingCents > 0 ? `faltam ${money(c.missingCents)}` : null,
+          below,
+          rows: c.positions.map((x) => tableRow(x, money)),
+        };
+      }),
+  };
+}
+
 /* ---------- L6: evolução ---------- */
 
 export const DEFAULT_PERIOD = '12m';
