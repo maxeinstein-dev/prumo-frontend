@@ -82,7 +82,7 @@ check('deleteInstallments: one call per id, in order, and the first failure stop
 check('installmentAmountsCents: the same division as the server (cents, the rest on the first)', () => {
   assert.deepEqual(M.installmentAmountsCents(10000, 3), [3334, 3333, 3333]);
   assert.deepEqual(M.installmentAmountsCents(25005, 10), [2505, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500]);
-  assert.deepEqual(M.installmentAmountsCents(50000, 6), [8334, 8333, 8333, 8333, 8333, 8333]);
+  assert.deepEqual(M.installmentAmountsCents(50000, 6), [8335, 8333, 8333, 8333, 8333, 8333]);
   for (const [total, n] of [[10000, 3], [25005, 10], [50000, 6], [1, 3], [18836, 3]]) {
     assert.equal(M.installmentAmountsCents(total, n).reduce((a: number, b: number) => a + b, 0), total);
   }
