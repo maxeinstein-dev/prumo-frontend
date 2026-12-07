@@ -166,19 +166,21 @@ export interface HeaderRow {
   amount: string;
   tone: Tone;
   /** L13: the sheet the line opens. */
-  opens?: 'income';
+  opens?: 'income' | 'return';
 }
 
-function returnRow(evo: EvolutionData | null): HeaderRow {
+function returnRow(evo: EvolutionData | null, bench?: BenchmarksData | null): HeaderRow {
   if (!evo) return { id: 'return', title: 'Rentabilidade em 12 meses', detail: '', amount: '…', tone: 'flat' };
   const r = evo.returns;
   const parts: string[] = [];
+  const ofCdi = bench?.total.last12m?.pctOfCdi;
+  if (r.last12mPct !== null && ofCdi !== null && ofCdi !== undefined) parts.push(`${ofCdi}% do CDI`);
   if (r.last12mPct === null && r.last12mAvailableFrom) parts.push(`disponível a partir de ${dayText(r.last12mAvailableFrom)}`);
   parts.push(r.totalPct === null ? 'desde o início: depois do primeiro mês' : `${pctText(r.totalPct, { sign: true })} desde o início`);
-  return { id: 'return', title: 'Rentabilidade em 12 meses', detail: parts.join(' · '), amount: pctText(r.last12mPct, { sign: true }), tone: toneOf(r.last12mPct) };
+  return { id: 'return', title: 'Rentabilidade em 12 meses', detail: parts.join(' · '), amount: pctText(r.last12mPct, { sign: true }), tone: toneOf(r.last12mPct), opens: 'return' };
 }
 
-export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData | null, money: CentsFormatter) {
+export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData | null, money: CentsFormatter, bench?: BenchmarksData | null) {
   const klass = filter === 'all' ? null : classOf(p, filter);
   const f: Figures = filter === 'all' ? p.summary : (klass ?? (p.summary as Figures));
   const count = filter === 'all' ? p.summary.positionsCount : (klass?.positionsCount ?? 0);
@@ -205,7 +207,7 @@ export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData
           tone: toneOf(f.profitCents),
         },
         { id: 'income', title: 'Proventos em 12 meses', detail: `${money(f.incomeCents)} desde o início`, amount: money(f.income12mCents), tone: 'flat', opens: 'income' },
-        returnRow(evo),
+        returnRow(evo, filter === 'all' ? bench : null),
       ];
   const notes: string[] = [];
   if (filter === 'all') {
@@ -611,4 +613,86 @@ export function incomeMap(d: IncomeData, money: CentsFormatter) {
     })),
     empty: d.map.rows.length === 0 ? 'Nenhum ativo pagou provento nos últimos 12 meses.' : null,
   };
+}
+
+/* ---------- rentabilidade contra os índices (L14) ---------- */
+
+export interface BenchmarkWindow {
+  from: string;
+  to: string;
+  pct: number;
+  benchmark: 'CDI' | 'IBOV';
+  benchmarkPct: number | null;
+  pctOfCdi: number | null;
+  diffPoints: number | null;
+}
+
+/** GET /investments/portfolio/benchmarks. */
+export interface BenchmarksData {
+  asOf: string;
+  since: string | null;
+  days: number;
+  total: { last12m: BenchmarkWindow | null; last12mAvailableFrom: string | null; sinceStart: BenchmarkWindow | null; annualizedPct: number | null };
+  byClass: Array<{ assetClass: AssetClass; benchmark: 'CDI' | 'IBOV'; last12m: BenchmarkWindow | null; last12mAvailableFrom: string | null; sinceStart: BenchmarkWindow | null }>;
+  ifixAvailable: boolean;
+}
+
+export interface CompareRow {
+  id: string;
+  title: string;
+  amount: string;
+  tone: Tone;
+  /** 'CDI no período: +9,4%' */
+  index: string;
+  /** '104% do CDI', '-2,7 pontos' or '–'. */
+  relation: string;
+  /** Lengths in % of the track, on one scale for the whole sheet. */
+  bars: { mine: number; index: number };
+}
+
+const pointsText = (n: number): string => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(1).replace('.', ',')} pontos`;
+
+/** The scale of the bars: 20% fills the track, more widens it; a zero still shows a sliver. */
+function barScale(windows: readonly BenchmarkWindow[]) {
+  const top = Math.max(20, ...windows.flatMap((w) => [Math.abs(w.pct), Math.abs(w.benchmarkPct ?? 0)]));
+  return (n: number | null) => (n === null ? 0 : Math.max(4, Math.min(100, (Math.abs(n) / top) * 100)));
+}
+
+function compareRow(id: string, title: string, w: BenchmarkWindow, bar: (n: number | null) => number): CompareRow {
+  const index = `${w.benchmark} no período: ${w.benchmarkPct === null ? 'sem histórico' : pctText(w.benchmarkPct, { sign: true })}`;
+  let relation = '–';
+  if (w.benchmark === 'CDI' && w.pctOfCdi !== null) relation = `${w.pctOfCdi}% do CDI`;
+  else if (w.benchmark === 'IBOV' && w.diffPoints !== null) relation = pointsText(w.diffPoints);
+  return { id, title, amount: pctText(w.pct, { sign: true }), tone: toneOf(w.pct), index, relation, bars: { mine: bar(w.pct), index: bar(w.benchmarkPct) } };
+}
+
+/** 'jul/2024' */
+const monthYear = (day: string): string => `${MONTHS_PT[Number(day.slice(5, 7)) - 1]}/${day.slice(0, 4)}`;
+
+/**
+ * The "Rentabilidade" sheet (L14): the portfolio against the CDI for 12 months and since the start; by type for 12
+ * months (since the start while a type is younger than a year), fixed income and FIIs against the CDI and stocks against
+ * the IBOV; and the annualized return. Every number comes from the server.
+ */
+export function returnsSheet(b: BenchmarksData) {
+  const byClassWindows = b.byClass.map((c) => ({ c, w: c.last12m ?? c.sinceStart, young: c.last12m === null }));
+  const all = [b.total.last12m, b.total.sinceStart, ...byClassWindows.map((x) => x.w)].filter((w): w is BenchmarkWindow => w !== null);
+  const bar = barScale(all);
+  const total: CompareRow[] = [];
+  if (b.total.last12m) total.push(compareRow('12m', 'Carteira · 12 meses', b.total.last12m, bar));
+  if (b.total.sinceStart) total.push(compareRow('start', 'Carteira · desde o início', b.total.sinceStart, bar));
+  const byClass = byClassWindows
+    .filter((x) => x.w !== null)
+    .map((x) => compareRow(x.c.assetClass, x.young ? `${CLASS_LABEL[x.c.assetClass]} · desde o início` : CLASS_LABEL[x.c.assetClass], x.w!, bar));
+  const notes: string[] = ['Mesma conta da rentabilidade (ponderada pelo tempo). Barra azul: a carteira; cinza: o índice.'];
+  if (!b.ifixAvailable && b.byClass.some((c) => c.assetClass === 'REAL_ESTATE_FUND')) {
+    notes.push('FIIs comparados com o CDI: não há fonte gratuita e confiável do IFIX.');
+  }
+  const annual = {
+    title: b.since ? `Desde o início (${monthYear(b.since)})` : 'Desde o início',
+    amount: b.total.annualizedPct === null ? '–' : `${pctText(b.total.annualizedPct, { sign: true })} a.a.`,
+    tone: toneOf(b.total.annualizedPct),
+    detail: b.total.annualizedPct === null ? 'aparece só com mais de um ano de história' : `${b.days} dias de história`,
+  };
+  return { total, byClass, annual, notes };
 }
