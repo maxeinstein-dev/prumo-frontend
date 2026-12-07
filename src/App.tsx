@@ -17,7 +17,6 @@ import Layout from './components/Layout';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
 import { LoadingSpinner } from './components/LoadingSpinner';
 import { VersionUpdatePrompt } from './components/VersionUpdatePrompt';
-// import { InstallPrompt } from './components/InstallPrompt'; // Desativado temporariamente
 import { MaintenanceModal } from './components/MaintenanceModal';
 import { useMaintenanceMode } from './hooks/useMaintenanceMode';
 import { publicHomeTarget } from './utils/landingRoute';
@@ -188,8 +187,6 @@ function AppRoutes() {
     <>
       <AnalyticsTracker />
       <VersionUpdatePrompt />
-      {/* InstallPrompt desativado temporariamente */}
-      {/* <InstallPrompt /> */}
       <LazyLoadErrorBoundary>
         <Suspense fallback={<PageLoader />}>
           <Routes>

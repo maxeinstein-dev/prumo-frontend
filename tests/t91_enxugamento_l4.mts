@@ -203,6 +203,32 @@ check('analytics: the events for language, currency and country changes (only th
   for (const gone of ['logLanguageChanged', 'logCurrencyChanged', 'logCountryChanged']) assert.ok(!analytics.includes(gone), gone);
 });
 
+// ---- código morto de instalação (coordenador, 3º ajuste): sem componentes, sem hook, sem chaves, sem eventos ----------
+
+check('the install code is gone: no install prompt, no PWA info modal, no install hook', () => {
+  for (const file of ['components/InstallPrompt.tsx', 'components/PWAInfoModal.tsx', 'hooks/usePWAInstall.ts']) {
+    assert.equal(existsSync(frontSrc(file)), false, file);
+  }
+  const app = read('App.tsx');
+  assert.ok(!app.includes('InstallPrompt'), 'App.tsx still names InstallPrompt (the comment too)');
+});
+
+check('the install keys and the PWA analytics events and helpers are gone from the code', () => {
+  const keys = ['installApp', 'installNow', 'pwaInfoDescription', 'pwaInfoDesktopDescription', 'pwaInfoDesktopTitle', 'pwaInfoMobileDescription', 'pwaInfoMobileTitle'];
+  const dir = frontSrc('i18n');
+  const files = [frontSrc('context/I18nContext.tsx'), ...readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => join(dir, f))];
+  const declares = (text: string, k: string): boolean =>
+    text.split('\n').some((line) => {
+      const t = line.trim();
+      return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
+    });
+  const left = files.flatMap((file) => keys.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  assert.deepEqual(left, []);
+  const analytics = read('utils/analytics.ts');
+  assert.ok(!/\bPWA_[A-Z_]+\b/.test(analytics), 'the PWA events are still in the enum');
+  assert.ok(!analytics.includes('logPWA'), 'the PWA helpers are still in analytics.ts');
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {

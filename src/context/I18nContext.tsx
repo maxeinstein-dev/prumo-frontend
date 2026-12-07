@@ -936,16 +936,9 @@ export interface Translations {
   versionUpdateButton: string;
 
   // PWA Install
-  installApp: string;
   installAppDescription: string;
-  installNow: string;
   later: string;
   pwaInfoTitle: string;
-  pwaInfoDescription: string;
-  pwaInfoMobileTitle: string;
-  pwaInfoMobileDescription: string;
-  pwaInfoDesktopTitle: string;
-  pwaInfoDesktopDescription: string;
   pwaInfoBenefit: string;
   dontShowAgain: string;
   gotIt: string;

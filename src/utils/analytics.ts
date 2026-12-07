@@ -97,16 +97,6 @@ export enum AnalyticsEvent {
   ONBOARDING_COMPLETED = 'onboarding_completed',
   ONBOARDING_SKIPPED = 'onboarding_skipped',
   
-  // PWA / Instalação
-  PWA_INSTALL_PROMPT_SHOWN = 'pwa_install_prompt_shown',
-  PWA_INSTALL_ACCEPTED = 'pwa_install_accepted',
-  PWA_INSTALL_DISMISSED = 'pwa_install_dismissed',
-  PWA_INSTALL_LATER = 'pwa_install_later',
-  PWA_ALREADY_INSTALLED = 'pwa_already_installed',
-  PWA_INFO_MODAL_SHOWN = 'pwa_info_modal_shown',
-  PWA_INFO_MODAL_CLOSED = 'pwa_info_modal_closed',
-  PWA_INFO_MODAL_DONT_SHOW_AGAIN = 'pwa_info_modal_dont_show_again',
-  PWA_INSTALL_ATTEMPTED = 'pwa_install_attempted',
   
   // Version Update
   VERSION_UPDATE_DETECTED = 'version_update_detected',
@@ -378,52 +368,6 @@ export const analyticsHelpers = {
     logAnalyticsEvent(AnalyticsEvent.ONBOARDING_SKIPPED, {
       step,
       step_name: stepName,
-    });
-  },
-
-  // PWA / Instalação
-  logPWAInstallPromptShown: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_PROMPT_SHOWN);
-  },
-
-  logPWAInstallAccepted: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_ACCEPTED);
-  },
-
-  logPWAInstallDismissed: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_DISMISSED);
-  },
-
-  logPWAInstallLater: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_LATER);
-  },
-
-  logPWAAlreadyInstalled: () => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_ALREADY_INSTALLED);
-  },
-
-  logPWAInfoModalShown: (source: 'dashboard') => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_SHOWN, {
-      source,
-    });
-  },
-
-  logPWAInfoModalClosed: (source: 'dashboard') => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_CLOSED, {
-      source,
-    });
-  },
-
-  logPWAInfoModalDontShowAgain: (source: 'dashboard') => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_DONT_SHOW_AGAIN, {
-      source,
-    });
-  },
-
-  logPWAInstallAttempted: (success: boolean, method?: string) => {
-    logAnalyticsEvent(AnalyticsEvent.PWA_INSTALL_ATTEMPTED, {
-      success,
-      method,
     });
   },
 
