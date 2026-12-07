@@ -343,6 +343,8 @@ export interface Translations {
   deleteAllInstallmentsHint: string;
   installmentDeleteTitle: string;
   installmentDeleteMessage: string;
+  installmentClosedInvoiceOne: string;
+  installmentClosedInvoiceMany: string;
   deleteOnlyThisInstallment: string;
   deleteOnlyThisHint: string;
   confirmDeleteTransaction: string;

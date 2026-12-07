@@ -130,6 +130,8 @@
   "deleteAllSubsequentHint": "Рекомендуется для отмененных или возвращенных покупок",
   "installmentDeleteTitle": "Эта транзакция содержит рассрочки",
   "installmentDeleteMessage": "Как вы хотите поступить с удалением этой покупки в рассрочку?",
+  "installmentClosedInvoiceOne": "{n} платёж уже в закрытом счёте",
+  "installmentClosedInvoiceMany": "Платежей уже в закрытых счетах: {n}",
   "confirmDeleteTransaction": "Вы уверены, что хотите удалить эту транзакцию?",
   "noCreditCards": "Нет зарегистрированных кредитных карт",
   "creditCardTransactions": "Транзакции по карте",

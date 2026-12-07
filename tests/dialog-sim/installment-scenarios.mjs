@@ -81,6 +81,20 @@ export function registerInstallmentScenarios({ B, scenario, flush, all, btn, bod
     assert.equal(all('button').length, 0);
   });
 
+  as('ID7 the dialog warns how many installments that will be deleted sit in closed invoices, per option', async () => {
+    await mount(modal({ closedCounts: { following: 1, all: 2 } }));
+    const text = bodyText();
+    assert.match(text, /2 parcelas já estão em faturas fechadas/);
+    assert.match(text, /1 parcela já está em fatura fechada/);
+  });
+
+  as('ID8 no warning when no installment that will be deleted is in a closed invoice', async () => {
+    await mount(modal({ closedCounts: { following: 0, all: 0 } }));
+    assert.doesNotMatch(bodyText(), /fatura(s)? fechada/);
+    await mount(modal());
+    assert.doesNotMatch(bodyText(), /fatura(s)? fechada/);
+  });
+
   // ---- the preview line of the form -------------------------------------------------------------------------------
   const note = (over = {}) => B.createElement(B.InstallmentPreviewNote, { total: 100, installments: 3, date: '2026-12-07', closingDay: 3, hasCard: true, ...over });
 

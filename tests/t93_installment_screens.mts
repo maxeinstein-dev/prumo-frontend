@@ -137,11 +137,24 @@ await checkAsync('deleteInstallmentScope "one": the plain delete of that row, th
   assert.deepEqual(result.deleted, ['q3']);
 });
 
-await checkAsync('deleteInstallmentScope: a row with no installmentId can only go alone, whatever the scope', async () => {
+await checkAsync('deleteInstallmentScope: a row with no installmentId can only go alone ("one"); "all" and "following" are an error and delete nothing', async () => {
   const server = fakeServer([2000]);
-  const result = await M.deleteInstallmentScope({ current: { id: 'q1', date: '2026-01-10' }, scope: 'all', deleteOne: server.deleteOne, deleteSeries: server.deleteSeries });
+  const alone = await M.deleteInstallmentScope({ current: { id: 'q1', date: '2026-01-10' }, scope: 'one', deleteOne: server.deleteOne, deleteSeries: server.deleteSeries });
   assert.deepEqual(server.calls, [{ kind: 'one', id: 'q1' }]);
-  assert.deepEqual(result.deleted, ['q1']);
+  assert.deepEqual(alone.deleted, ['q1']);
+  for (const scope of ['all', 'following']) {
+    const other = fakeServer([2000, 2000]);
+    const result = await M.deleteInstallmentScope({ current: { id: 'q1', date: '2026-01-10' }, scope, deleteOne: other.deleteOne, deleteSeries: other.deleteSeries });
+    assert.deepEqual(other.calls, [], `${scope}: no call of any kind`);
+    assert.deepEqual(result.deleted, []);
+    assert.ok(result.error instanceof Error, `${scope}: an error comes back`);
+    assert.equal(other.rows.length, 3);
+  }
+  // "following" with the series id but no number cannot be placed in the series either
+  const noNumber = fakeServer([2000, 2000]);
+  const result = await M.deleteInstallmentScope({ current: { id: 'q2', installmentId: 'inst:z', date: '2026-01-10' }, scope: 'following', deleteOne: noNumber.deleteOne, deleteSeries: noNumber.deleteSeries });
+  assert.deepEqual(noNumber.calls, []);
+  assert.ok(result.error instanceof Error);
 });
 
 await checkAsync('deleteInstallmentScope: when the server fails nothing was deleted and the error comes back whole', async () => {
@@ -151,6 +164,26 @@ await checkAsync('deleteInstallmentScope: when the server fails nothing was dele
   assert.deepEqual(result.deleted, []);
   assert.equal(result.error.message, 'rede caiu');
   assert.equal(server.rows.length, 4);
+});
+
+// ---- installments of the series that sit in closed invoices (the warning of the delete dialog) --------------------------
+check('closedInvoiceCounts: installment j sits in the invoice of this one + (j - n); the ones before the open invoice are closed', () => {
+  // card closing on the 3rd, today 07/12/2026: the open invoice is January 2027. This is installment 2 of 4, bought in
+  // October (invoice of November): installments 1, 2 and 3 are in October, November and December (closed), 4 is in January.
+  const input = { date: '2026-10-10', number: 2, total: 4, closingDay: 3, today: '2026-12-07' };
+  assert.deepEqual(M.closedInvoiceCounts(input), { following: 2, all: 3 });
+  // everything still ahead: nothing to warn about
+  assert.deepEqual(M.closedInvoiceCounts({ ...input, date: '2027-02-10', today: '2026-12-07' }), { following: 0, all: 0 });
+  // the installment of the open invoice is not closed
+  assert.deepEqual(M.closedInvoiceCounts({ date: '2027-01-10', number: 1, total: 3, closingDay: 3, today: '2026-12-07' }), { following: 0, all: 0 });
+  // not an installment: nothing
+  assert.deepEqual(M.closedInvoiceCounts({ date: '2026-10-10', number: null, total: null, closingDay: 3, today: '2026-12-07' }), { following: 0, all: 0 });
+});
+
+check('closedInvoiceWarning: "2 parcelas já estão em faturas fechadas" (one: "1 parcela já está em fatura fechada"), nothing for zero', () => {
+  assert.equal(M.closedInvoiceWarning(2, { one: '{n} parcela já está em fatura fechada', many: '{n} parcelas já estão em faturas fechadas' }), '2 parcelas já estão em faturas fechadas');
+  assert.equal(M.closedInvoiceWarning(1, { one: '{n} parcela já está em fatura fechada', many: '{n} parcelas já estão em faturas fechadas' }), '1 parcela já está em fatura fechada');
+  assert.equal(M.closedInvoiceWarning(0, { one: 'x', many: 'y' }), null);
 });
 
 // ---- wiring guards: the screens use the rules above ---------------------------------------------------------------------

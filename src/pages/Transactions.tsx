@@ -28,6 +28,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import InstallmentDeleteModal from '../components/InstallmentDeleteModal';
 import { useInstallmentDelete } from '../hooks/useInstallmentDelete';
 import { describeInstallment } from '../utils/installmentScreens';
+import { effectiveClosingDay } from '../utils/closingDay';
 import { Transaction } from '../types';
 import { PageButton } from '../components/PageButton';
 import { CategoryName, getCategoryIconName, getCategoryDisplayName, TransactionType } from '../lib/enums';
@@ -595,7 +596,7 @@ const Transactions = () => {
     setIsModalOpen(true);
   };
 
-  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete, closedCounts: installmentClosedCounts } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
 
   const handleDelete = (id: string): void => {
     const transaction = transactions.find(t => t.id === id);
@@ -614,6 +615,7 @@ const Transactions = () => {
         installmentId: transaction.installmentId,
         installmentNumber: transaction.installmentNumber,
         totalInstallments: transaction.totalInstallments,
+        closingDay: effectiveClosingDay(accounts.find((a) => a.id === transaction.accountId)),
       });
       return;
     }
@@ -761,6 +763,7 @@ const Transactions = () => {
         installmentNumber={installmentTarget?.installmentNumber}
         totalInstallments={installmentTarget?.totalInstallments}
         amount={installmentTarget?.amount ?? 0}
+        closedCounts={installmentClosedCounts}
       />
 
       <ConfirmModal

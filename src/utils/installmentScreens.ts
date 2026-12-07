@@ -97,6 +97,41 @@ export function installmentPreview(input: {
   return { text, amounts: cents.map((c) => c / 100), firstInvoice };
 }
 
+const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+
+/**
+ * How many installments an option of the delete dialog would delete that already sit in a CLOSED invoice (a statement
+ * the user may have paid or reconciled). Installment j is in the invoice of this one + (j - n): the server's rule dates
+ * the installments one per invoice. Closed means before the invoice that is open today (the one `today` falls in).
+ * `following` counts from this installment on, `all` from the first. Zero for a row that is not an installment.
+ */
+export function closedInvoiceCounts(input: {
+  date: string;
+  number?: number | null;
+  total?: number | null;
+  closingDay?: number | null;
+  today: string;
+}): { following: number; all: number } {
+  const { number, total } = input;
+  if (!installmentTag(number, total)) return { following: 0, all: 0 };
+  const own = monthIndex(invoiceMonthOf(input.date, input.closingDay));
+  const open = monthIndex(invoiceMonthOf(input.today, input.closingDay));
+  let following = 0;
+  let all = 0;
+  for (let j = 1; j <= total!; j++) {
+    if (own + (j - number!) >= open) continue;
+    all += 1;
+    if (j >= number!) following += 1;
+  }
+  return { following, all };
+}
+
+/** "2 parcelas já estão em faturas fechadas": the text for `count` installments (`{n}` is replaced); null when none. */
+export function closedInvoiceWarning(count: number, texts: { one: string; many: string }): string | null {
+  if (!(count > 0)) return null;
+  return (count === 1 ? texts.one : texts.many).replace('{n}', String(count));
+}
+
 /** The route that deletes a series: the household always goes along (only its rows are deleted); fromNumber only for "following". */
 export function installmentSeriesPath(installmentId: string, opts: { householdId?: string | null; fromNumber?: number }): string {
   const query = [opts.householdId ? `householdId=${encodeURIComponent(opts.householdId)}` : '', opts.fromNumber ? `fromNumber=${opts.fromNumber}` : ''].filter(Boolean).join('&');
@@ -112,7 +147,8 @@ export interface DeleteInstallmentsResult {
  * Deletes an installment, or the following ones, or the whole purchase (P31 L4b). "only this" is the plain delete of
  * that row. "following" and "all" are ONE call to the series route: the server deletes them in a single database
  * transaction, so either every installment is gone or none is (the card limit and the invoices never end up half
- * done). A row with no installmentId, or "following" without a number, can only go alone.
+ * done). A row with no installmentId, or "following" without a number, cannot be deleted as a series: that answers an error
+ * and deletes nothing (it never falls back to deleting just that row).
  */
 export async function deleteInstallmentScope(input: {
   current: { id?: string; installmentId?: string | null; installmentNumber?: number | null };
@@ -122,14 +158,18 @@ export async function deleteInstallmentScope(input: {
 }): Promise<DeleteInstallmentsResult> {
   const { current, scope, deleteOne, deleteSeries } = input;
   try {
-    const wholeSeries = scope === 'all' || (scope === 'following' && !!current.installmentNumber);
-    if (wholeSeries && current.installmentId) {
-      const result = await deleteSeries(current.installmentId, scope === 'following' ? current.installmentNumber ?? undefined : undefined);
-      return { deleted: result.deletedIds, error: null };
+    if (scope === 'one') {
+      if (!current.id) return { deleted: [], error: null };
+      await deleteOne(current.id);
+      return { deleted: [current.id], error: null };
     }
-    if (!current.id) return { deleted: [], error: null };
-    await deleteOne(current.id);
-    return { deleted: [current.id], error: null };
+    // "following" and "all" are the series route only: a row that cannot be placed in a series (no installmentId, or
+    // "following" without its number) must NOT fall back to deleting just itself, the user asked for more than that.
+    if (!current.installmentId || (scope === 'following' && !current.installmentNumber)) {
+      throw new Error('This purchase has no installment series to delete: nothing was deleted');
+    }
+    const result = await deleteSeries(current.installmentId, scope === 'following' ? current.installmentNumber ?? undefined : undefined);
+    return { deleted: result.deletedIds, error: null };
   } catch (err) {
     return { deleted: [], error: err instanceof Error ? err : new Error(String(err)) };
   }

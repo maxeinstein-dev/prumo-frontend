@@ -158,6 +158,8 @@
   "deleteAllInstallmentsHint": "Apaga a compra inteira e devolve o limite do cartão",
   "installmentDeleteTitle": "Excluir parcela",
   "installmentDeleteMessage": "Esta parcela faz parte de uma compra parcelada. O que você quer excluir?",
+  "installmentClosedInvoiceOne": "{n} parcela já está em fatura fechada",
+  "installmentClosedInvoiceMany": "{n} parcelas já estão em faturas fechadas",
   "confirmDeleteTransaction": "Tem certeza que deseja excluir esta transação?",
   "noCreditCards": "Nenhum cartão de crédito cadastrado",
   "creditCardTransactions": "Transações do Cartão",

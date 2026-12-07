@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../context/I18nContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency } from '../utils/format';
-import { deleteScopes, installmentTag, type InstallmentDeleteScope } from '../utils/installmentScreens';
+import { closedInvoiceWarning, deleteScopes, installmentTag, type InstallmentDeleteScope } from '../utils/installmentScreens';
 import { AlertTriangle, X, Trash2, Layers, ListEnd } from 'lucide-react';
 
 interface InstallmentDeleteModalProps {
@@ -16,6 +16,8 @@ interface InstallmentDeleteModalProps {
   installmentNumber?: number | null;
   totalInstallments?: number | null;
   amount: number;
+  /** How many installments each option would delete that already sit in a closed invoice. */
+  closedCounts?: { following: number; all: number };
 }
 
 const InstallmentDeleteModal = ({
@@ -26,11 +28,15 @@ const InstallmentDeleteModal = ({
   installmentNumber,
   totalInstallments,
   amount,
+  closedCounts,
 }: InstallmentDeleteModalProps) => {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const tag = installmentTag(installmentNumber, totalInstallments);
   const scopes = deleteScopes(installmentNumber, totalInstallments);
+  const warningTexts = { one: t.installmentClosedInvoiceOne, many: t.installmentClosedInvoiceMany };
+  const warningAll = closedInvoiceWarning(closedCounts?.all ?? 0, warningTexts);
+  const warningFollowing = closedInvoiceWarning(closedCounts?.following ?? 0, warningTexts);
 
   // Handler para fechar com ESC e prevenir scroll do body
   useEffect(() => {
@@ -110,6 +116,7 @@ const InstallmentDeleteModal = ({
                   <div className="text-left">
                     <div className="font-bold text-gray-900 dark:text-gray-100">{t.deleteAllInstallments}</div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">{t.deleteAllInstallmentsHint}</div>
+                    {warningAll && <div className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">{warningAll}</div>}
                   </div>
                 </div>
               </button>
@@ -130,6 +137,7 @@ const InstallmentDeleteModal = ({
                   <div className="text-left">
                     <div className="font-bold text-gray-900 dark:text-gray-100">{t.deleteAllSubsequentInstallments}</div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">{t.deleteAllSubsequentHint}</div>
+                    {warningFollowing && <div className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">{warningFollowing}</div>}
                   </div>
                 </div>
               </button>

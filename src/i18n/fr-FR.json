@@ -131,6 +131,8 @@
   "deleteAllSubsequentHint": "Recommandé pour les achats annulés ou remboursés",
   "installmentDeleteTitle": "Cette transaction comporte des versements",
   "installmentDeleteMessage": "Comment souhaitez-vous procéder à la suppression de cet achat échelonné ?",
+  "installmentClosedInvoiceOne": "{n} échéance est déjà dans une facture clôturée",
+  "installmentClosedInvoiceMany": "{n} échéances sont déjà dans des factures clôturées",
   "confirmDeleteTransaction": "Êtes-vous sûr de vouloir supprimer cette transaction ?",
   "noCreditCards": "Aucune carte de crédit enregistrée",
   "creditCardTransactions": "Transactions de la Carte",

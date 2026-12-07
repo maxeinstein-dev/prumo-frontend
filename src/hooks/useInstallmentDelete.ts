@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useDeleteInstallmentSeries } from './api/useTransactions';
 import { useToastContext } from '../context/ToastContext';
 import { useI18n } from '../context/I18nContext';
-import { deleteInstallmentScope, type InstallmentDeleteScope } from '../utils/installmentScreens';
+import { closedInvoiceCounts, deleteInstallmentScope, type InstallmentDeleteScope } from '../utils/installmentScreens';
 
 /** The installment the delete dialog is about: what it shows and what is needed to find the rest of the purchase. */
 export interface InstallmentDeleteTarget {
@@ -14,6 +14,8 @@ export interface InstallmentDeleteTarget {
   installmentId?: string;
   installmentNumber?: number;
   totalInstallments?: number;
+  /** Effective closing day of the card: with it the dialog can tell which installments sit in closed invoices. */
+  closingDay?: number | null;
 }
 
 /**
@@ -26,6 +28,14 @@ export function useInstallmentDelete(args: { householdId?: string | null; delete
   const { success, error: showError } = useToastContext();
   const { t } = useI18n();
   const [target, setTarget] = useState<InstallmentDeleteTarget | null>(null);
+
+  // How many installments each option would delete that are already in a closed invoice (the dialog warns about them)
+  const closedCounts = useMemo(() => {
+    if (!target) return { following: 0, all: 0 };
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return closedInvoiceCounts({ date: target.date, number: target.installmentNumber, total: target.totalInstallments, closingDay: target.closingDay, today });
+  }, [target]);
 
   const ask = useCallback((transaction: InstallmentDeleteTarget) => setTarget(transaction), []);
   const close = useCallback(() => setTarget(null), []);
@@ -47,5 +57,5 @@ export function useInstallmentDelete(args: { householdId?: string | null; delete
     }
   }, [target, householdId, deleteOne, deleteSeries, showError, success, t]);
 
-  return { target, ask, close, run };
+  return { target, ask, close, run, closedCounts };
 }

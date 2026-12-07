@@ -172,7 +172,7 @@ const CreditCards = () => {
     isOpen: false,
     accountId: null,
   });
-  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete, closedCounts: installmentClosedCounts } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
 
   const currentLocale = useMemo(() => {
     switch (locale) {
@@ -553,6 +553,7 @@ const CreditCards = () => {
         installmentId: transaction.installmentId,
         installmentNumber: transaction.installmentNumber,
         totalInstallments: transaction.totalInstallments,
+        closingDay: effectiveClosingDay(accounts.find((a) => a.id === transaction.accountId)),
       });
     } else {
       setConfirmDeleteModal({
@@ -764,6 +765,7 @@ const CreditCards = () => {
     installmentNumber={installmentTarget?.installmentNumber}
     totalInstallments={installmentTarget?.totalInstallments}
     amount={installmentTarget?.amount ?? 0}
+    closedCounts={installmentClosedCounts}
   />
     </>
   );
