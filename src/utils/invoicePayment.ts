@@ -11,10 +11,10 @@ import { formatCentsInput, parseMoneyToCents } from './people';
 export interface InvoicePaymentDto {
   remainingToPay?: number | null;
   invoiceAmount?: number | null;
+  previousOpenAmount?: number | null;
   statementTotal?: number | null;
   currentExpenses?: number | null;
   total?: number | null;
-  debtTotal?: number | null;
   paymentTransactions?: RawPayment[] | null;
 }
 
@@ -29,8 +29,8 @@ export interface RawPayment {
 export interface PaymentSuggestion {
   /** What the modal shows and pre-fills, in reais, whole cents, never negative. */
   amount: number;
-  /** The debt of the whole card, shown apart as information; null when it is the same as `amount` or unknown. */
-  debtTotal: number | null;
+  /** What is still open of the earlier invoices (reais), shown apart as information; 0 when none or unknown. */
+  previousOpen: number;
 }
 
 const toCents = (value: unknown): number | null => {
@@ -39,13 +39,18 @@ const toCents = (value: unknown): number | null => {
 };
 
 export function paymentSuggestion(dto: InvoicePaymentDto | null | undefined): PaymentSuggestion {
-  if (!dto) return { amount: 0, debtTotal: null };
+  if (!dto) return { amount: 0, previousOpen: 0 };
   const remaining = toCents(dto.remainingToPay);
   // Without remainingToPay: the invoice itself. `total` is the card debt and is never used for the amount.
   const own = toCents(dto.statementTotal) ?? toCents(dto.currentExpenses) ?? 0;
   const cents = Math.max(0, remaining ?? own);
-  const debt = toCents(dto.debtTotal) ?? toCents(dto.total);
-  return { amount: cents / 100, debtTotal: debt !== null && debt > 0 && debt !== cents ? debt / 100 : null };
+  const open = toCents(dto.previousOpenAmount) ?? 0;
+  return { amount: cents / 100, previousOpen: open > 1 ? open / 100 : 0 };
+}
+
+/** The label of the line that tells how much is still open in the earlier invoices. */
+export function previousOpenLine(_amount: number): string {
+  return 'Faturas anteriores em aberto';
 }
 
 /** What the user typed in the value field, in reais ("1.214,80", "500", "500,5"); 0 when empty or not an amount. */

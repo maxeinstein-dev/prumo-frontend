@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
-import { parsePaymentField, paymentFieldText } from '../../utils/invoicePayment';
+import { parsePaymentField, paymentFieldText, previousOpenLine } from '../../utils/invoicePayment';
 import SelectCombobox from '../SelectCombobox';
 
 export interface PayInvoiceDialogProps {
@@ -11,8 +11,10 @@ export interface PayInvoiceDialogProps {
   monthLabel: string;
   /** What is left to pay of THIS invoice (reais): the text and the field start with it. */
   suggestedAmount: number;
-  /** The debt of the whole card, shown apart as information; null when it is the same amount. */
-  debtTotal: number | null;
+  /** What is still open of the earlier invoices (reais); 0 hides the line. */
+  previousOpenAmount: number;
+  /** Tap on that line: leaves the modal and opens the previous invoice. */
+  onGoToPreviousOpen?: () => void;
   accounts: { id: string; name: string }[];
   pending: boolean;
   onConfirm: (payment: { sourceAccountId: string; amount: number }) => void;
@@ -20,7 +22,7 @@ export interface PayInvoiceDialogProps {
 }
 
 /** "Pagar fatura". Mounted only while open, so the field starts again from the suggestion each time. */
-export default function PayInvoiceDialog({ monthLabel, suggestedAmount, debtTotal, accounts, pending, onConfirm, onClose }: PayInvoiceDialogProps) {
+export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previousOpenAmount, onGoToPreviousOpen, accounts, pending, onConfirm, onClose }: PayInvoiceDialogProps) {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const [sourceAccountId, setSourceAccountId] = useState('');
@@ -40,10 +42,15 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, debtTota
             {tt.payInvoiceDescription || 'Selecione a conta de onde sairá o dinheiro para pagar esta fatura de'} {monthLabel}:{' '}
             <span className="font-light text-gray-900 dark:text-white">{formatCurrency(suggestedAmount, baseCurrency)}</span>.
           </p>
-          {debtTotal !== null && (
-            <p className="text-xs font-light text-gray-500 dark:text-gray-400 mb-6">
-              {tt.cardTotalDebt || 'Dívida total do cartão'} {formatCurrency(debtTotal, baseCurrency)}
-            </p>
+          {previousOpenAmount > 0 && (
+            <button
+              type="button"
+              onClick={onGoToPreviousOpen}
+              disabled={!onGoToPreviousOpen}
+              className="mb-6 text-left text-xs font-light text-primary-600 dark:text-primary-400 underline-offset-2 hover:underline"
+            >
+              {previousOpenLine(previousOpenAmount)}: {formatCurrency(previousOpenAmount, baseCurrency)}
+            </button>
           )}
 
           <div className="space-y-4 mt-4">

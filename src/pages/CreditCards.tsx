@@ -56,7 +56,7 @@ import { AccountType, TransactionType } from "../lib/enums";
 import { TransactionActionsMenu } from "../components/TransactionActionsMenu";
 import PayInvoiceDialog from "../components/credit-cards/PayInvoiceDialog";
 import UndoPaymentDialog from "../components/credit-cards/UndoPaymentDialog";
-import { invoicePaymentRows, paymentSuggestion } from "../utils/invoicePayment";
+import { invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
 import { MonthNavigator } from "../components/shared";
 import {
   useCreditCardInvoice,
@@ -517,6 +517,15 @@ const CreditCards = () => {
     setSelectedMonth(month);
   };
 
+  // The earlier open invoices: a tap goes to the previous month (it shows its own earlier line if it is paid).
+  const goToPreviousOpen = () => {
+    manualMonthRef.current = true;
+    const previous = subMonths(selectedMonth, 1);
+    setSelectedMonth(previous);
+    if (isMobileShell) setHeaderMonthKey(format(previous, "yyyy-MM"));
+    setIsPayModalOpen(false);
+  };
+
   const handleNewTransaction = () => {
     // Se não tiver cartão selecionado, seleciona o primeiro
     if (!selectedAccountId && creditCards.length > 0) {
@@ -707,7 +716,8 @@ const CreditCards = () => {
     <PayInvoiceDialog
       monthLabel={`${format(selectedMonth, "MMMM", { locale: currentLocale })}/${format(selectedMonth, "yyyy")}`}
       suggestedAmount={paymentInfo.amount}
-      debtTotal={paymentInfo.debtTotal}
+      previousOpenAmount={paymentInfo.previousOpen}
+      onGoToPreviousOpen={goToPreviousOpen}
       accounts={accounts
         .filter((acc) => acc.type !== AccountType.CREDIT && acc.type !== "CREDIT")
         .map((acc) => ({ id: acc.id || "", name: acc.name }))}
@@ -843,6 +853,8 @@ const CreditCards = () => {
           invoiceTotal={paymentInfo.amount}
           isPaid={invoiceStats.isPaid}
           hasPayments={paymentRows.length > 0}
+          previousOpenAmount={paymentInfo.previousOpen}
+          onGoToPreviousOpen={goToPreviousOpen}
           paidWithName={payerId ? accounts.find((a) => a.id === payerId)?.name ?? null : null}
           monthName={format(selectedMonth, "MMMM", { locale: currentLocale })}
           purchases={purchases}
@@ -1201,6 +1213,18 @@ const CreditCards = () => {
                   </div>
                 </div>
               </div>
+
+              {paymentInfo.previousOpen > 0 && !invoiceBusy && (
+                <div className="px-6 pt-4">
+                  <button
+                    type="button"
+                    onClick={goToPreviousOpen}
+                    className="text-sm font-light text-primary-600 dark:text-primary-400 hover:underline"
+                  >
+                    {previousOpenLine(paymentInfo.previousOpen)}: {formatCurrency(paymentInfo.previousOpen, baseCurrency)}
+                  </button>
+                </div>
+              )}
 
               {statementView && !invoiceBusy && (
                 <div className="px-6 pt-6">

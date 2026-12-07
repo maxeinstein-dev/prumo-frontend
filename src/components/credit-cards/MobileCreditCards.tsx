@@ -44,7 +44,7 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
-import { mobileInvoiceAction } from '../../utils/invoicePayment';
+import { mobileInvoiceAction, previousOpenLine } from '../../utils/invoicePayment';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
@@ -71,6 +71,10 @@ export interface MobileCreditCardsProps {
   isPaid: boolean;
   /** The invoice has payments tied to it (a partial payment leaves it open, and it can still be undone). */
   hasPayments?: boolean;
+  /** What is still open of the earlier invoices (reais); 0 hides the line. */
+  previousOpenAmount?: number;
+  /** Tap on that line: opens the previous invoice. */
+  onGoToPreviousOpen?: () => void;
   /** Name of the account that paid this statement, when the backend says so. */
   paidWithName: string | null;
   monthName: string;
@@ -127,6 +131,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
     invoiceTotal,
     isPaid,
     hasPayments = false,
+    previousOpenAmount = 0,
     paidWithName,
     monthName,
     purchases,
@@ -348,6 +353,11 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                 />
                 {payActions}
               </div>
+            )}
+            {previousOpenAmount > 0 && statementView && !invoiceLoading && !invoiceError && (
+              <button type="button" onClick={props.onGoToPreviousOpen} className="mt-3 min-h-[44px] text-left text-sm text-rc-accent underline-offset-2 hover:underline">
+                {previousOpenLine(previousOpenAmount)}: {money(previousOpenAmount, baseCurrency)}
+              </button>
             )}
             {/* Detalhe da fatura: o painel que a página já tem (datas, dívida, previsão de recorrências). */}
             {statementView && !invoiceLoading && !invoiceError && (
