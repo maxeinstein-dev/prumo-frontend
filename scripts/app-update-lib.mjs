@@ -61,7 +61,22 @@ export function sha256Hex(buffer) {
   return createHash('sha256').update(buffer).digest('hex');
 }
 
-export function buildManifest({ version, commit, builtAt, siteOrigin, zipName, checksum, minNative }) {
+/**
+ * The emergency switch, read from the environment of the build so it takes one variable in the Pages settings and a new
+ * deploy, no code: APP_UPDATE_DISABLED=1 stops distributing (and cancels a package a phone already downloaded and has
+ * not applied); APP_UPDATE_ROLLBACK=builtin sends phones back to the screen embedded in the APK. Any other rollback
+ * value fails the build instead of publishing a normal update by mistake.
+ */
+export function emergencyFromEnv(env) {
+  const disabled = ['1', 'true', 'yes'].includes(String(env.APP_UPDATE_DISABLED ?? '').trim().toLowerCase());
+  const rollbackRaw = String(env.APP_UPDATE_ROLLBACK ?? '').trim();
+  if (rollbackRaw !== '' && rollbackRaw !== 'builtin') {
+    throw new Error(`APP_UPDATE_ROLLBACK must be "builtin" or empty (got "${rollbackRaw}")`);
+  }
+  return { disabled, rollback: rollbackRaw === 'builtin' ? 'builtin' : null };
+}
+
+export function buildManifest({ version, commit, builtAt, siteOrigin, zipName, checksum, minNative, emergency = { disabled: false, rollback: null } }) {
   if (!/^[0-9a-f]{64}$/.test(checksum)) throw new Error('checksum must be 64 lowercase hex characters (the plugin compares it exactly)');
   if (!/^https:\/\//.test(siteOrigin)) throw new Error(`the site origin must be https (got "${siteOrigin}")`);
   return {
@@ -71,7 +86,8 @@ export function buildManifest({ version, commit, builtAt, siteOrigin, zipName, c
     url: `${siteOrigin.replace(/\/+$/, '')}/app-update/${zipName}`,
     checksum,
     minNative,
-    disabled: false,
+    disabled: emergency.disabled,
+    ...(emergency.rollback ? { rollback: emergency.rollback } : {}),
   };
 }
 
@@ -149,8 +165,9 @@ function capgoZip({ root, distDir, appId, version, zipName }) {
  * Zips `distDir` and writes `<version>.zip` and `manifest.json` into `outDir`. Only the current zip stays there: the
  * app reads the manifest on every check and the manifest points at the newest zip.
  */
-export async function createAppUpdate({ root, distDir, outDir, commit, now, packageVersion, siteOrigin, appId, minNative }) {
+export async function createAppUpdate({ root, distDir, outDir, commit, now, packageVersion, siteOrigin, appId, minNative, env = {} }) {
   const checkedCommit = requireCommit(commit);
+  const emergency = emergencyFromEnv(env);
   if (!existsSync(join(distDir, 'index.html'))) throw new Error(`index.html is not at the root of ${distDir}: the package would not open`);
   const version = makeVersion(packageVersion, now);
   const zipName = `${version}.zip`;
@@ -167,7 +184,7 @@ export async function createAppUpdate({ root, distDir, outDir, commit, now, pack
     rmSync(outDir, { recursive: true, force: true });
     mkdirSync(outDir, { recursive: true });
     copyFileSync(produced, join(outDir, zipName));
-    const manifest = buildManifest({ version, commit: checkedCommit, builtAt: now.toISOString(), siteOrigin, zipName, checksum, minNative });
+    const manifest = buildManifest({ version, commit: checkedCommit, builtAt: now.toISOString(), siteOrigin, zipName, checksum, minNative, emergency });
     writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
     return { version, zipName, checksum, sizeBytes: zip.length, manifest };
   } finally {

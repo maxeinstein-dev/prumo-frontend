@@ -61,6 +61,7 @@ try {
     siteOrigin: LIVE_UPDATE_SITE,
     appId: capacitorConfig.appId,
     minNative,
+    env: process.env,
   });
   console.log(`app update ${result.version}: ${result.zipName} (${(result.sizeBytes / 1024).toFixed(0)} KiB), minNative ${minNative}, sha256 ${result.checksum}`);
 } finally {
