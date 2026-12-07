@@ -112,4 +112,13 @@ export function registerInstallmentScenarios({ B, scenario, flush, all, btn, bod
     await mount(note({ hasCard: false }));
     assert.match(bodyText(), /^3x de R\$ 33,34 \+ 33,33 \+ 33,33$/);
   });
+
+  // ---- the installments field --------------------------------------------------------------------------------------
+  as('IF1 the field is labelled "Parcelas" and has no leaked key text ("Parcelas (Nova Transação)") under it', async () => {
+    await mount(B.createElement(B.InstallmentsField, { register: () => ({}), errors: {}, disabled: false }));
+    const text = bodyText();
+    assert.match(text, /Parcelas/);
+    assert.doesNotMatch(text, /Nova Transação/);
+    assert.doesNotMatch(text, /\(/);
+  });
 }

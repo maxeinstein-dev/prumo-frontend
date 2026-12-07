@@ -138,7 +138,8 @@ export { SavingsPage, OfflineEconomiasPrefetch, OfflineLogic, EconomiasKeys, app
 fs.appendFileSync(entryPath, dropMissingImports(`
 import InstallmentDeleteModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/InstallmentDeleteModal.tsx')))};
 import InstallmentPreviewNote from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/InstallmentPreviewNote.tsx')))};
-export { InstallmentDeleteModal, InstallmentPreviewNote };
+import { InstallmentsField } from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/InstallmentsField.tsx')))};
+export { InstallmentDeleteModal, InstallmentPreviewNote, InstallmentsField };
 `));
 
 const stubPlugin = {
