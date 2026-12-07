@@ -55,6 +55,8 @@ export const INVESTMENTS_TEXTS_PT = {
 
   invMarkEstimated: 'Estimado',
   invMarkNoQuote: 'Sem cotação',
+  invMarkStaleQuote: 'Cotação antiga',
+  invStaleQuoteHint: 'A última cotação é de {date}, há {days} dias. Se a bolsa não traz este ativo, informe a cotação de novo para ver quanto vale hoje.',
   invMarkRatesCarried: 'Usou a última taxa conhecida',
   invMarkRatesMissing: 'Sem taxa do índice: vale o aplicado',
   invMarkNoQuoteHint: 'Sem cotação: vale o que você pagou. Informe a cotação para ver quanto vale hoje.',

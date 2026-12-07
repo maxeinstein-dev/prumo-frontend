@@ -310,6 +310,36 @@ check('quoteAction (carteira L8): sugere informar a cotação na bolsa sem cota�
   assert.equal(I.quoteAction(fixed()), null);
 });
 
+check('quoteIsStale: bolsa aberta com a última cotação de mais de 7 dias (cotação digitada que ninguém atualiza)', () => {
+  // TODAY = 2026-11-25: sete dias antes é 18/11.
+  const at = (date: string) => stock({ lastQuote: { price: 11.22, date }, valueDate: date });
+  assert.equal(I.STALE_QUOTE_DAYS, 7);
+  assert.equal(I.quoteIsStale(at('2026-11-18'), TODAY), false); // exatamente 7 dias: ainda vale
+  assert.equal(I.quoteIsStale(at('2026-11-17'), TODAY), true);
+  assert.equal(I.quoteIsStale(at('2026-11-24'), TODAY), false);
+  assert.equal(I.quoteIsStale(stock({ noQuote: true, valueMark: 'NO_QUOTE', lastQuote: null }), TODAY), false); // é "sem cotação", outro aviso
+  assert.equal(I.quoteIsStale(stock({ lastQuote: { price: 1, date: '2026-10-01' }, closedAt: '2026-10-02', valueMark: 'CLOSED' }), TODAY), false);
+  assert.equal(I.quoteIsStale(fixed({ valueDate: '2026-10-01' }), TODAY), false);
+});
+
+check('positionMarks com a data de hoje: "cotação antiga" na bolsa parada; sem a data, nada muda', () => {
+  const old = stock({ lastQuote: { price: 11.22, date: '2026-11-10' }, valueDate: '2026-11-10' });
+  assert.deepEqual(I.positionMarks(old, TODAY), ['staleQuote']);
+  assert.deepEqual(I.positionMarks(old), []);
+  const fresh = stock({ lastQuote: { price: 11.22, date: '2026-11-24' }, valueDate: '2026-11-24' });
+  assert.deepEqual(I.positionMarks(fresh, TODAY), []);
+  assert.deepEqual(I.positionMarks(fixed(), TODAY), ['estimated']);
+});
+
+check('quoteAction com a data de hoje: "stale" na bolsa com cotação antiga (o detalhe sugere informar de novo)', () => {
+  const old = stock({ lastQuote: { price: 11.22, date: '2026-11-10' }, valueDate: '2026-11-10' });
+  assert.equal(I.quoteAction(old, TODAY), 'stale');
+  assert.equal(I.quoteAction(old), 'offer');
+  assert.equal(I.quoteAction(stock({ lastQuote: { price: 11.22, date: '2026-11-24' } }), TODAY), 'offer');
+  assert.equal(I.quoteAction(stock({ noQuote: true, valueMark: 'NO_QUOTE', lastQuote: null }), TODAY), 'suggest');
+  assert.equal(I.quoteAction(fixed(), TODAY), null);
+});
+
 check('investmentErrorText da cotação (carteira L8): posição que não aceita cotação e data futura', () => {
   assert.equal(I.investmentErrorText('quote', { status: 400, message: 'Only a stock exchange position has a quote' }), 'Só posição de bolsa aberta recebe cotação.');
   assert.equal(I.investmentErrorText('quote', { status: 400, message: 'The position is closed' }), 'Só posição de bolsa aberta recebe cotação.');

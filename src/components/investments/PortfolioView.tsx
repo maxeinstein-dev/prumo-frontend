@@ -284,6 +284,7 @@ export default function PortfolioView({
                               <Link to={x.to} className="font-semibold text-rc-ink hover:underline" onClick={(e) => e.stopPropagation()}>{x.title}</Link>
                               {x.estimated && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">estimado</span>}
                               {x.noQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">sem cotação</span>}
+                              {x.staleQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">cotação antiga</span>}
                               {x.sub && <span className="block text-xs text-rc-ink3">{x.sub}</span>}
                             </td>
                             <td className="px-2 py-2.5 text-right">{x.quantity}</td>
@@ -320,6 +321,7 @@ export default function PortfolioView({
                             <span className="break-words font-semibold text-rc-ink">{x.title}</span>
                             {x.estimated && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">estimado</span>}
                             {x.noQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">sem cotação</span>}
+                            {x.staleQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">cotação antiga</span>}
                           </span>
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.sub}</span>
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.figures}</span>

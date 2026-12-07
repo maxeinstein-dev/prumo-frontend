@@ -8,6 +8,7 @@ import { formatCurrency } from '../../utils/format';
 import { fmtDate, BTN_PRIMARY, BTN_SECONDARY, ERROR_CLS, INPUT_CLS, LABEL_CLS } from '../people/ui';
 import { invText } from '../../utils/investmentsTexts';
 import { linkHidesStoredValue } from '../../utils/goalPositions';
+import { todayIsoDate } from '../../utils/adjustBalance';
 import {
   clearAnchorBody,
   apiErrorParts,
@@ -86,7 +87,9 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
   const isClosed = !!p.closedAt;
   const tone = resultTone(p.result);
   const label = stock ? (p.ticker ?? p.name) : p.name;
-  const quote = quoteAction(p);
+  const today = todayIsoDate();
+  const quote = quoteAction(p, today);
+  const quoteAgeDays = p.lastQuote ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${p.lastQuote.date}T00:00:00Z`)) / 86_400_000) : 0;
   const currentGoal = goals.find((g) => g.id === p.savingsGoalId) ?? null;
 
   /** Runs one write with the double-tap guard; the error goes to the toast (or [onError]) in Portuguese. */
@@ -166,9 +169,13 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
             </>
           )}
         </dl>
-        {quote === 'suggest' && (
+        {(quote === 'suggest' || quote === 'stale') && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-rc-amberSoft px-3 py-2">
-            <p className="min-w-0 flex-1 text-sm text-rc-amber">{invText(t, 'invMarkNoQuoteHint')}</p>
+            <p className="min-w-0 flex-1 text-sm text-rc-amber">
+              {quote === 'suggest'
+                ? invText(t, 'invMarkNoQuoteHint')
+                : invText(t, 'invStaleQuoteHint', { date: fmtDate(p.lastQuote!.date), days: String(quoteAgeDays) })}
+            </p>
             <button type="button" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-rc-accentInk underline-offset-2 hover:underline" onClick={() => setDialog('quote')}>
               {invText(t, 'invQuoteButton')}
             </button>
