@@ -71,6 +71,8 @@ export interface PortfolioPosition extends Figures {
   sharePct: number;
   shareInClassPct: number;
   tax?: PositionTax | null;
+  /** L17: the sector the user chose (older answers may lack it). */
+  sector?: string | null;
 }
 
 export interface PortfolioClass extends Figures {
@@ -96,6 +98,17 @@ export interface PortfolioData {
   /** L15: whether the server has the tax table; without it nothing about tax is shown. */
   hasTaxTable?: boolean;
   darf?: DarfEstimate[];
+  /** L17: where the money is by sector; absent on a server before L17. */
+  bySector?: SectorShare[];
+}
+
+export interface SectorShare {
+  /** 'Renda fixa' for fixed income and treasury; null = no sector chosen. */
+  sector: string | null;
+  fixedIncome: boolean;
+  valueCents: number;
+  positionsCount: number;
+  sharePct: number;
 }
 
 export interface EvolutionPoint {
@@ -299,6 +312,26 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
   const parts = (klass?.positions ?? []).map((x) => ({ key: x.id, label: x.ticker ?? x.name, cents: x.valueCents }));
   const n = positions.length;
   return { mode: 'positions' as const, groups: [], positions, parts, center: `${n} ${n === 1 ? 'ativo' : 'ativos'}`, sub: CLASS_CHIP[filter] };
+}
+
+/** L17: "Onde está por setor". Null when the server does not send the sectors yet (the screen keeps "por tipo"). */
+export function sectorWhere(p: PortfolioData, money: CentsFormatter) {
+  if (!p.bySector) return null;
+  const rows = p.bySector.map((s, i) => ({
+    key: s.fixedIncome ? '#fixed' : s.sector === null ? '#none' : `s${i}`,
+    label: s.sector ?? 'Sem setor',
+    fixedIncome: s.fixedIncome,
+    none: s.sector === null,
+    share: pctText(s.sharePct),
+    barPct: Math.min(100, Math.max(0, s.sharePct)),
+    detail: `${money(s.valueCents)} · ${s.positionsCount} ${s.positionsCount === 1 ? 'ativo' : 'ativos'}`,
+  }));
+  const parts = rows.map((r, i) => ({ key: r.key, label: r.label, cents: p.bySector![i]!.valueCents }));
+  const named = p.bySector.filter((s) => s.sector !== null).length;
+  const notes = ['Renda fixa e Tesouro entram como um setor só. O setor de cada ativo é seu: escolha no detalhe do ativo.'];
+  const none = p.bySector.find((s) => s.sector === null);
+  if (none) notes.push(`${none.positionsCount} ${none.positionsCount === 1 ? 'ativo sem setor' : 'ativos sem setor'}: toque no ativo e escolha o setor.`);
+  return { rows, parts, notes, center: `${named} ${named === 1 ? 'setor' : 'setores'}`, sub: 'na carteira' };
 }
 
 /* ---------- ativos ---------- */

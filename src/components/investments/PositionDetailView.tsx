@@ -29,7 +29,7 @@ import {
 import { useDeleteMovement, usePositionDetail, useUpdatePosition } from '../../hooks/api/useInvestments';
 import LoadFailureNotice from '../LoadFailureNotice';
 import { isLoadFailure } from '../../utils/loadFailure';
-import { AnchorDialog, ConfirmDialog, MovementDialog, QuoteDialog } from './InvestmentDialogs';
+import { AnchorDialog, ConfirmDialog, MovementDialog, QuoteDialog, SectorDialog } from './InvestmentDialogs';
 import PositionMarks from './PositionMarks';
 import PositionInPortfolio from './PositionInPortfolio';
 import PositionRating from './PositionRating';
@@ -59,7 +59,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
   const update = useUpdatePosition(positionId);
   const del = useDeleteMovement(positionId);
   const sending = useRef(false);
-  const [dialog, setDialog] = useState<'movement' | 'anchor' | 'quote' | null>(null);
+  const [dialog, setDialog] = useState<'movement' | 'anchor' | 'quote' | 'sector' | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [closeError, setCloseError] = useState<string | null>(null);
   const money = (v: number) => formatCurrency(v, baseCurrency);
@@ -193,6 +193,8 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
           assetClass={p.effectiveAssetClass ?? null}
           busy={busy}
           onChangeClass={(assetClass) => void run(() => update.mutateAsync({ assetClass }), 'generic', 'Tipo alterado.')}
+          sector={p.sector}
+          onChooseSector={() => setDialog('sector')}
         />
       )}
 
@@ -278,6 +280,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
       {dialog === 'movement' && <MovementDialog position={p} onClose={() => setDialog(null)} />}
       {dialog === 'anchor' && <AnchorDialog position={p} onClose={() => setDialog(null)} />}
       {dialog === 'quote' && <QuoteDialog position={p} onClose={() => setDialog(null)} />}
+      {dialog === 'sector' && <SectorDialog position={p} onClose={() => setDialog(null)} />}
       {pending?.kind === 'delete' && (
         <ConfirmDialog
           title={invText(t, 'invMovementDeleteTitle')}
