@@ -350,14 +350,23 @@ await checkAsync('B1: o mesmo commit publicado de novo (outro deploy, outra vers
   assert.equal((await t.lu.check()).kind, 'downloaded');
   assert.equal(t.downloads(), 2);
 });
-await checkAsync('B1: pacote em status error, deleted ou deleting no registro do plugin não é baixado de novo', async () => {
-  for (const status of ['error', 'deleted', 'deleting']) {
+await checkAsync('B1: pacote deleted ou deleting no registro do plugin (tela que o plugin reverteu) não é baixado de novo', async () => {
+  for (const status of ['deleted', 'deleting']) {
     const t = realSetup();
     t.reg.set('x1', { id: 'x1', version: '0.5.0-b20261207153000', status });
     const r = await t.lu.check();
     assert.equal(r.kind, 'up-to-date', status);
     assert.equal(t.downloads(), 0, `${status}: ${t.calls.join(' | ')}`);
   }
+});
+await checkAsync('download que falhou (status error no registro: rede, checksum, disco) é tentado de novo na checagem seguinte', async () => {
+  const t = realSetup();
+  t.reg.set('x1', { id: 'x1', version: '0.5.0-b20261207153000', status: 'error' });
+  const r = await t.lu.check();
+  assert.equal(r.kind, 'downloaded', t.calls.join(' | '));
+  assert.equal(t.downloads(), 1);
+  // E o commit não foi parar na lista de pulados: um novo merge do mesmo commit também baixa.
+  assert.equal(t.store.get('prumo.liveUpdate.skip') ?? '', '');
 });
 await checkAsync('B1: o evento updateFailed também grava o que falhou', async () => {
   const t = realSetup();
