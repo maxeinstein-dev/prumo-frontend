@@ -125,6 +125,25 @@ check('o manifesto tem os campos da spec e passa no parseManifest do app', () =>
   assert.equal(parsed.minNative, 2);
 });
 
+check('chave de emergência pelo ambiente do build: APP_UPDATE_DISABLED=1 e APP_UPDATE_ROLLBACK=builtin (D1)', () => {
+  assert.deepEqual(B.emergencyFromEnv({}), { disabled: false, rollback: null });
+  assert.deepEqual(B.emergencyFromEnv({ APP_UPDATE_DISABLED: '0', APP_UPDATE_ROLLBACK: '' }), { disabled: false, rollback: null });
+  assert.deepEqual(B.emergencyFromEnv({ APP_UPDATE_DISABLED: '1' }), { disabled: true, rollback: null });
+  assert.deepEqual(B.emergencyFromEnv({ APP_UPDATE_ROLLBACK: 'builtin' }), { disabled: false, rollback: 'builtin' });
+  // Um valor desconhecido não vira publicação normal em silêncio: o build falha.
+  assert.throws(() => B.emergencyFromEnv({ APP_UPDATE_ROLLBACK: 'previous' }), /APP_UPDATE_ROLLBACK/);
+  const base = { version: '0.5.0-b20261207153045', commit: SHA, builtAt: 'x', siteOrigin: L.LIVE_UPDATE_SITE, zipName: 'a.zip', checksum: 'a'.repeat(64), minNative: 2 };
+  const off = B.buildManifest({ ...base, emergency: { disabled: true, rollback: null } });
+  assert.equal(off.disabled, true);
+  assert.equal(L.parseManifest(JSON.parse(JSON.stringify(off))).disabled, true);
+  const back = B.buildManifest({ ...base, emergency: { disabled: false, rollback: 'builtin' } });
+  assert.equal(back.rollback, 'builtin');
+  const parsed = L.parseManifest(JSON.parse(JSON.stringify(back)));
+  assert.equal(L.decideUpdate({ manifest: parsed, currentCommit: 'x', currentVersion: 'builtin', nativeVersionCode: 2 }).action, 'reset');
+  // Sem a chave, o manifesto fica como era: sem o campo rollback.
+  assert.ok(!('rollback' in B.buildManifest(base)));
+});
+
 check('o manifesto não sai com checksum fora de hex minúsculo, commit vazio nem site sem https', () => {
   const base = { version: '0.5.0-b20261207153000', commit: SHA, builtAt: 'x', siteOrigin: L.LIVE_UPDATE_SITE, zipName: 'a.zip', checksum: 'a'.repeat(64), minNative: 2 };
   assert.throws(() => B.buildManifest({ ...base, checksum: 'A'.repeat(64) }), /checksum/i);
@@ -167,6 +186,20 @@ await checkAsync('o pacote gerado: checksum = SHA-256 do zip, index.html na raiz
     assert.equal(manifest.commit, SHA);
     assert.equal(manifest.minNative, 2);
     assert.deepEqual(B.listAppUpdateFiles(out).sort(), ['0.5.0-b20261207153045.zip', 'manifest.json']);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+await checkAsync('a chave de emergência do ambiente chega ao manifesto do pacote gerado (basta uma variável no Pages e um novo deploy)', async () => {
+  const work = mkdtempSync(join(tmpdir(), 'prumo-app-update-'));
+  try {
+    const dist = join(work, 'dist');
+    mkdirSync(dist, { recursive: true });
+    writeFileSync(join(dist, 'index.html'), '<!doctype html><title>t</title>');
+    await B.createAppUpdate({ ...options(work, dist), env: { APP_UPDATE_DISABLED: '1' } });
+    const manifest = JSON.parse(readFileSync(join(work, 'out', 'manifest.json'), 'utf-8'));
+    assert.equal(manifest.disabled, true);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
