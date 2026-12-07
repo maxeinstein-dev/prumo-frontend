@@ -119,6 +119,7 @@ await import('./t48_savings_goals.mts');
 await import('./t99_live_update_rules.mts');
 await import('./t100_live_update_flow.mts');
 await import('./t101_live_update_config.mts');
+await import('./t102_apk_version_code.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
