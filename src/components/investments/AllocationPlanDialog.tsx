@@ -3,12 +3,14 @@ import { useAllocation, useSaveAllocation } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
 import { CLASS_LABEL, planBody, planForm, planGroups, planTotal, type PlanForm } from '../../utils/portfolio';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS } from '../people/ui';
+import ContributionSection from './ContributionSection';
 
 /**
  * The allocation plan (P29 L6, spec 4.7): the share of the portfolio wanted in each type, grouped in fixed and variable
  * income, adding up to 100. The planned share of a group is the sum of its types. It is the user's plan, not advice.
+ * With a saved plan, "Quanto comprar" comes first (L16a): how to split the month's contribution following it.
  */
-export default function AllocationPlanDialog({ householdId, owner, onClose }: { householdId?: string; owner?: string; onClose: () => void }) {
+export default function AllocationPlanDialog({ householdId, owner, money, onClose }: { householdId?: string; owner?: string; money: (cents: number) => string; onClose: () => void }) {
   const { success } = useToastContext();
   const query = useAllocation({ householdId, owner });
   const save = useSaveAllocation({ householdId, owner });
@@ -48,6 +50,8 @@ export default function AllocationPlanDialog({ householdId, owner, onClose }: { 
       {!form ? (
         <p role="status" className="text-sm text-rc-ink2">{query.isError ? 'Não deu para carregar o plano.' : 'Carregando…'}</p>
       ) : (
+        <div className="space-y-6">
+        {(query.data?.targets.length ?? 0) > 0 && <ContributionSection householdId={householdId} owner={owner} money={money} />}
         <form onSubmit={submit} noValidate className="space-y-4">
           <p className="text-sm text-rc-ink2">Quanto da carteira você quer em cada tipo. Os grupos são a soma dos seus tipos, e o total tem de dar 100%.</p>
           {planGroups().map((g) => (
@@ -81,6 +85,7 @@ export default function AllocationPlanDialog({ householdId, owner, onClose }: { 
             <button type="submit" className={BTN_PRIMARY} disabled={save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar'}</button>
           </div>
         </form>
+        </div>
       )}
     </DialogShell>
   );

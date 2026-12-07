@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
-import type { AssetClass, BenchmarksData, EvolutionData, IncomeData, PortfolioData } from '../../utils/portfolio';
+import type { AssetClass, BenchmarksData, ContributionData, EvolutionData, IncomeData, PortfolioData } from '../../utils/portfolio';
 import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
 
 // P29: the portfolio of a person (GET /investments/portfolio) and its evolution (GET /investments/portfolio/evolution).
@@ -146,5 +146,25 @@ export function useLaunchPortfolioIncome(householdId: string | undefined) {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['investments'] });
     },
+  });
+}
+
+/**
+ * P29 L16a: how to split the month's contribution (GET /investments/allocation/contribution). Without `amountCents` the
+ * server starts from the Investimentos budget of the month. While a new amount loads, the last split stays on screen.
+ */
+export function useContribution(scope: Pick<PortfolioScope, 'householdId' | 'owner'>, amountCents: number | undefined, enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'contribution', scope.householdId ?? null, scope.owner ?? null, amountCents ?? null],
+    enabled: !!currentUser && enabled,
+    queryFn: async () => {
+      const params = clean({ householdId: scope.householdId, owner: scope.owner, amountCents: amountCents === undefined ? undefined : String(amountCents) });
+      const response = await apiClient.get<ContributionData>('/investments/allocation/contribution', params);
+      if (!response.data) throw new Error('Empty contribution response');
+      return response.data;
+    },
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
   });
 }

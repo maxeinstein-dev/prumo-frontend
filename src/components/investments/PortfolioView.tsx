@@ -420,7 +420,7 @@ export default function PortfolioView({
 
       {incomeOpen && <PortfolioIncomeSheet scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} onClose={() => setIncomeOpen(false)} />}
 
-      {planning && <AllocationPlanDialog householdId={householdId} owner={owner} onClose={() => setPlanning(false)} />}
+      {planning && <AllocationPlanDialog householdId={householdId} owner={owner} money={money} onClose={() => setPlanning(false)} />}
       {returnsOpen && <PortfolioReturnsDialog scope={scope} onClose={() => setReturnsOpen(false)} />}
       {darfPayment && <TransactionModal transaction={null} onClose={() => setDarfPayment(null)} defaultAccountId={null} defaultPaid={false} prefill={darfPayment} />}
 
