@@ -1,5 +1,4 @@
-import { createContext, useContext, useEffect, useCallback, ReactNode, useMemo } from 'react';
-import { useCommandMenu } from './CommandMenuContext';
+import { createContext, useContext, useCallback, ReactNode, useMemo } from 'react';
 import canvasConfetti from 'canvas-confetti';
 
 // Garantir que temos a função correta, lidando com diferentes formas de importação em prod/dev
@@ -18,8 +17,6 @@ interface ConfettiProviderProps {
 }
 
 export const ConfettiProvider = ({ children }: ConfettiProviderProps) => {
-  const { registerConfettiHandler } = useCommandMenu();
-
   const showConfetti = useCallback(() => {
     const duration = 3000;
     const animationEnd = Date.now() + duration;
@@ -72,13 +69,6 @@ export const ConfettiProvider = ({ children }: ConfettiProviderProps) => {
       }
     }, 250);
   }, []);
-
-  // Registrar handler no CommandMenu
-  useEffect(() => {
-    if (registerConfettiHandler) {
-      registerConfettiHandler(showConfetti);
-    }
-  }, [registerConfettiHandler, showConfetti]);
 
   const value: ConfettiContextType = useMemo(() => ({
     showConfetti,

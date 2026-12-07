@@ -42,7 +42,7 @@ const quietHome = { elapsedPercent: 40, watch: { items: [], categories: [] as un
 
 // ---- os blocos -------------------------------------------------------------------------------------------
 
-check('spendingBlocks: categories, para olhar, onde cortar, comparativo and Mais relatórios, in this order', () => {
+check('spendingBlocks: categories, para olhar, onde cortar, comparativo and the budgets block (more), in this order', () => {
   assert.deepEqual(S.spendingBlocks({ hasWatch: true, hasCut: true }), ['categories', 'watch', 'cut', 'comparison', 'more']);
 });
 
@@ -415,23 +415,22 @@ check('comparisonView: an empty history is not a chart of zeros', () => {
 
 // ---- destinos e casca ------------------------------------------------------------------------------------
 
-check('destinations: Mais relatórios goes to Relatórios and the old budgets list stays one tap away', () => {
+check('destinations: Gastos on /app/spending and the old budgets list one tap away (the reports left the app, P32 L1)', () => {
   assert.equal(S.SPENDING_PATH, '/app/spending');
-  assert.equal(S.REPORTS_PATH, '/app/reports');
+  assert.equal(S.REPORTS_PATH, undefined);
   assert.equal(S.BUDGETS_PATH, '/app/budgets');
 });
 
-check('the Mais opens Gastos on /app/spending; review, budgets and reports belong to that item and keep their routes', () => {
+check('the Mais opens Gastos on /app/spending; budgets belong to that item and keep their route; review and reports left', () => {
   assert.equal(Shell.MORE_ITEMS[0].screen, 'spending');
   assert.equal(Shell.MORE_ITEMS[0].path, '/app/spending');
   assert.equal(Shell.MORE_ITEMS[0].label, 'Gastos');
-  for (const p of ['/app/spending', '/app/review', '/app/budgets', '/app/reports', '/app/budgets/x']) {
+  for (const p of ['/app/spending', '/app/budgets', '/app/budgets/x']) {
     assert.equal(Shell.moreItemForPath(p)?.screen, 'spending', p);
     assert.equal(Shell.moreItemForPath(p)?.path, '/app/spending', p);
   }
-  assert.equal(Shell.screenForPath('/app/review'), 'review');
+  for (const p of ['/app/review', '/app/reports']) assert.equal(Shell.screenForPath(p), null, p);
   assert.equal(Shell.screenForPath('/app/budgets'), 'budgets');
-  assert.equal(Shell.screenForPath('/app/reports'), 'reports');
   assert.equal(Shell.screenForPath('/app/spending'), 'spending');
 });
 

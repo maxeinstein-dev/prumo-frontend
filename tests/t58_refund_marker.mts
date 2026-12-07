@@ -148,10 +148,6 @@ check('folha do celular: a lista de categorias e os recentes usam despesa quando
   assert.ok(/setIsRefund\(checked\)/.test(sheet), 'marcar zera a categoria');
 });
 
-check('mapa de calor: um dia negativo (estorno de compra de outro dia) é desenhado como dia sem gasto', () => {
-  assert.ok(/getIntensity = \(amount: number\): number => \{\s*if \(amount <= 0\) return 0;/.test(read('components/widgets/SpendingHeatmapWidget.tsx')));
-});
-
 check('modal no cartão: ao abrir um estorno para editar, a categoria dele não é apagada', () => {
   assert.ok(/isCreditCardContext && !transaction\.isRefund && \(transaction\.type === TransactionType\.INCOME/.test(read('components/TransactionModal.tsx')));
 });

@@ -182,7 +182,7 @@ check('confirmedBlock: total and the items, "Cancelado em outubro, 2 meses sem c
   assert.equal(v.items[0].detail, 'Cancelado em outubro, 2 meses sem cobrança');
   assert.equal(v.items[0].amount, 'R$ 10,00');
   assert.equal(v.more, null);
-  assert.equal(v.to, '/app/review');
+  assert.equal(v.to, '/app/spending');
 });
 
 check('confirmedBlock: one month is singular, and a missing month leaves only "Cancelado"', () => {

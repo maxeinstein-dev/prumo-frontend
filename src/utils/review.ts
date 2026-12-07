@@ -149,9 +149,9 @@ export function reviewMonthFromParam(param: string | null | undefined, today: st
   return param && MONTH_RE.test(param) && param <= current ? param : current;
 }
 
-/** Link to the review of a month (the month close page points here). */
+/** Link from the month close to the "Onde cortar" block of Gastos, for a month (P32 L1: the review screen left the app). */
 export function reviewHref(month: string): string {
-  return `/app/review?month=${month}`;
+  return `/app/spending?month=${month}#spending-cut`;
 }
 
 /** The server takes "Cancelei" only from a month of the last 12. */

@@ -14,7 +14,6 @@ import { usePendingInvites } from '../../hooks/api/useHouseholds';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { pullLabel } from '../../utils/pullToRefresh';
 import { shellNavigation } from '../../utils/backLayers';
-import { reviewText } from '../../utils/reviewTexts';
 import {
   MORE_ITEMS,
   MORE_OTHER_ITEMS,
@@ -76,12 +75,8 @@ export function screenLabel(t: unknown, screen: ScreenId): string {
       return dict.recurring ?? 'Recorrências';
     case 'goals':
       return dict.goals ?? 'Metas';
-    case 'review':
-      return reviewText(t, 'reviewNavLabel');
     case 'budgets':
       return dict.budgets ?? 'Orçamentos';
-    case 'reports':
-      return dict.reports ?? 'Relatórios';
     case 'settings':
       return 'Ajustes';
     case 'monthClose':

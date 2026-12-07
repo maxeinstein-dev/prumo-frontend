@@ -17,8 +17,6 @@ export type ScreenId =
   | 'recurring'
   | 'goals'
   | 'budgets'
-  | 'review'
-  | 'reports'
   | 'settings'
   | 'monthClose'
   | 'savings'
@@ -58,7 +56,7 @@ export interface MoreItem {
 export const MORE_ITEMS: readonly MoreItem[] = [
   { screen: 'spending', path: '/app/spending', label: 'Gastos' },
   { screen: 'monthClose', path: '/app/month-close', label: 'Fechamento' },
-  { screen: 'people', path: '/app/people' },
+  { screen: 'people', path: '/app/people', label: 'Pessoas' },
   { screen: 'settings', path: '/app/settings', label: 'Ajustes' },
 ];
 
@@ -74,7 +72,6 @@ const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
   { prefix: '/app/transactions', screen: 'transactions' },
   { prefix: '/app/captures', screen: 'captures' },
   { prefix: '/app/budgets', screen: 'budgets' },
-  { prefix: '/app/review', screen: 'review' },
   { prefix: '/app/recurring', screen: 'recurring' },
   { prefix: '/app/accounts', screen: 'accounts' },
   { prefix: '/app/cash-flow', screen: 'cashFlow' },
@@ -82,7 +79,6 @@ const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
   { prefix: '/app/credit-cards', screen: 'creditCards' },
   { prefix: '/app/people', screen: 'people' },
   { prefix: '/app/goals', screen: 'goals' },
-  { prefix: '/app/reports', screen: 'reports' },
   { prefix: '/app/settings', screen: 'settings' },
   { prefix: '/app/month-close', screen: 'monthClose' },
   { prefix: '/app/savings', screen: 'savings' },
@@ -118,7 +114,7 @@ export function tabForPath(pathname: string): TabId | null {
  * The screens that belong to the Gastos item of the Mais (P27 L6): the review, the budgets and the reports keep their
  * routes (nothing is deleted), but the shell shows Gastos as the open item.
  */
-const SPENDING_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['spending', 'review', 'budgets', 'reports']);
+const SPENDING_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['spending', 'budgets']);
 
 /**
  * The screens that belong to the Ajustes item of the Mais (P27 L7): accounts, recurring and captures keep their routes

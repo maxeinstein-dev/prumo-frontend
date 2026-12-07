@@ -50,7 +50,8 @@ check('desktopNav: the screens that became children mark the parent destination 
     ];
   };
   for (const p of ['/app/net-worth', '/app/investments', '/app/investments/acc-1', '/app/income', '/app/income/simulator', '/app/goals']) assert.deepEqual(open(p), ['savings'], p);
-  for (const p of ['/app/review', '/app/budgets', '/app/reports', '/app/reports/classic']) assert.deepEqual(open(p), ['spending'], p);
+  assert.deepEqual(open('/app/budgets'), ['spending'], '/app/budgets');
+  for (const p of ['/app/review', '/app/reports', '/app/reports/classic']) assert.deepEqual(open(p), [], p);
   for (const p of ['/app/accounts', '/app/recurring', '/app/captures']) assert.deepEqual(open(p), ['settings'], p);
   assert.deepEqual(open('/app'), ['home']);
   assert.deepEqual(open('/app/transactions'), ['transactions']);
@@ -61,7 +62,7 @@ check('desktopNav: every route of App.tsx opens exactly one item of the menu (no
   const app = read('App.tsx');
   const children = [...app.matchAll(/<Route\s+path="([a-z][a-z-]*(?:\/[a-z][a-z-]*)?)[^"]*"/g)].map((m) => m[1]);
   const routes = ['/app', ...new Set(children.map((c) => `/app/${c}`))].filter((r) => S.screenForPath(r) !== null);
-  assert.ok(routes.includes('/app/reports/classic'), routes.join(' '));
+  assert.ok(routes.includes('/app/budgets') && routes.includes('/app/spending'), routes.join(' '));
   for (const p of routes) {
     const nav = D.desktopNav(p, 0);
     const n = nav.tabs.filter((t: { active: boolean }) => t.active).length + nav.more.filter((m: { active: boolean }) => m.active).length;
@@ -138,19 +139,6 @@ check('the desktop Início is the phone Início (same component, same homeBlocks
   assert.doesNotMatch(home, /from ['"](\.\.\/)+components\/(widgets|dashboard)['"]|from ['"]\.\.\/(widgets|dashboard)['"]/);
 });
 
-// ---- painel antigo: "Mais relatórios" ----------------------------------------------------------------------------
-
-check('the old panel has its own route and a link from Relatórios and from Gastos ("Mais relatórios")', () => {
-  assert.equal(D.CLASSIC_DASHBOARD_PATH, '/app/reports/classic');
-  assert.match(read('App.tsx'), /<Route path="reports\/classic" element=\{<ClassicDashboard \/>\} \/>/);
-  assert.match(read('pages/Spending.tsx'), /CLASSIC_DASHBOARD_PATH/);
-  assert.match(read('pages/Reports.tsx'), /CLASSIC_DASHBOARD_PATH/);
-  const classic = read('pages/ClassicDashboard.tsx');
-  for (const kept of ['DashboardWidgetsRenderer', 'DashboardFilters', 'SummaryCards', 'DashboardWidgetConfig']) {
-    assert.match(classic, new RegExp(kept), `${kept} is gone from the old panel`);
-  }
-});
-
 // ---- Cartões: importação no computador ---------------------------------------------------------------------------
 
 check('Cartões on desktop opens the import with the selected card, by the same words as the phone', () => {
@@ -182,6 +170,4 @@ check('the news and the monthly recap open from the new Início on desktop only,
   const notices = read('components/home/StartupNotices.tsx');
   assert.match(notices, /<WhatsNewModal\b/);
   assert.match(notices, /<MonthlyRecapModal\b/);
-  const classic = read('pages/ClassicDashboard.tsx');
-  assert.doesNotMatch(classic, /WhatsNewModal|MonthlyRecapModal|showMonthlyRecap/, 'the old panel would show them a second time');
 });

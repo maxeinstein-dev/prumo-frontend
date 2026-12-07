@@ -27,9 +27,7 @@ import { isNativeApp } from './native/captureReader';
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
-const ClassicDashboard = lazy(() => import('./pages/ClassicDashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
-const Reports = lazy(() => import('./pages/Reports'));
 const Budgets = lazy(() => import('./pages/Budgets'));
 const RecurringTransactions = lazy(() => import('./pages/RecurringTransactions'));
 const Accounts = lazy(() => import('./pages/Accounts'));
@@ -40,7 +38,6 @@ const Settings = lazy(() => import('./pages/Settings'));
 const Captures = lazy(() => import('./pages/Captures'));
 const CashFlow = lazy(() => import('./pages/CashFlow'));
 const MonthClose = lazy(() => import('./pages/MonthClose'));
-const Review = lazy(() => import('./pages/Review'));
 const Savings = lazy(() => import('./pages/Savings'));
 const Spending = lazy(() => import('./pages/Spending'));
 const NetWorth = lazy(() => import('./pages/NetWorth'));
@@ -220,7 +217,7 @@ function AppRoutes() {
           <Route path="/recurring" element={<LegacyRouteRedirect to="/app/recurring" />} />
           <Route path="/accounts" element={<LegacyRouteRedirect to="/app/accounts" />} />
           <Route path="/goals" element={<LegacyRouteRedirect to="/app/goals" />} />
-          <Route path="/reports" element={<LegacyRouteRedirect to="/app/reports" />} />
+          <Route path="/reports" element={<LegacyRouteRedirect to="/app/spending" />} />
           <Route path="/settings" element={<LegacyRouteRedirect to="/app/settings" />} />
           <Route
             path="/app"
@@ -240,7 +237,7 @@ function AppRoutes() {
             <Route path="accounts" element={<Accounts />} />
             <Route path="cash-flow" element={<CashFlow />} />
             <Route path="month-close" element={<MonthClose />} />
-            <Route path="review" element={<Review />} />
+            <Route path="review" element={<LegacyRouteRedirect to="/app/spending" />} />
             <Route path="savings" element={<Savings />} />
             <Route path="spending" element={<Spending />} />
             <Route path="net-worth" element={<NetWorth />} />
@@ -254,8 +251,8 @@ function AppRoutes() {
             <Route path="credit-cards" element={<CreditCards />} />
             <Route path="people" element={<People />} />
             <Route path="goals" element={<SavingsGoals />} />
-            <Route path="reports" element={<Reports />} />
-            <Route path="reports/classic" element={<ClassicDashboard />} />
+            <Route path="reports" element={<LegacyRouteRedirect to="/app/spending" />} />
+            <Route path="reports/classic" element={<LegacyRouteRedirect to="/app/spending" />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -7,7 +7,7 @@ import MobileBanner from "./MobileBanner";
 import { StaleDataNotice } from "./OfflineCache";
 import { OnboardingModal } from "./OnboardingModal";
 import { VerificationModal } from "./VerificationModal";
-import { useUser, useUpdateUserPreferences } from "../hooks/api/useUsers";
+import { useUser } from "../hooks/api/useUsers";
 import { useCommandMenu } from "../context/CommandMenuContext";
 import { HouseholdSelector } from "./HouseholdSelector";
 import { InvitesModal } from "./InvitesModal";
@@ -27,7 +27,7 @@ import { useIsMobileShell } from "../hooks/useIsMobileShell";
 const Layout = () => {
   const { logout, currentUser } = useAuth();
   const { t } = useI18n();
-  const { setDisabled: setCommandMenuDisabled, registerHandler, unregisterHandler } = useCommandMenu();
+  const { setDisabled: setCommandMenuDisabled } = useCommandMenu();
   // The captures waiting for a decision: the badge of the "Capturas" item.
   const { householdId } = useDefaultHousehold();
   const { data: pendingCaptures } = useCapturesCount(householdId);
@@ -50,39 +50,12 @@ const Layout = () => {
   }, [logout, navigate]);
 
   const { data: user } = useUser();
-  const updatePreferences = useUpdateUserPreferences();
-  
-  const updatePreferencesRef = useRef(updatePreferences);
-  updatePreferencesRef.current = updatePreferences;
-  
-  const handleRestartOnboarding = useCallback(async () => {
-    if (!currentUser) return;
-    try {
-      await updatePreferencesRef.current.mutateAsync({
-        onboardingCompleted: false,
-        onboardingRestartedAt: new Date().toISOString(),
-      });
-    } catch (error) {
-      // Error restarting onboarding
-    }
-  }, [currentUser]);
 
   // Sincronizar o estado do CMDK com o onboarding
   useEffect(() => {
     setCommandMenuDisabled(showOnboarding);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showOnboarding]); // setCommandMenuDisabled deve ser estável
-
-  // Registrar handlers do CMDK - usar ref para evitar re-registros
-  const handleRestartOnboardingRef = useRef(handleRestartOnboarding);
-  handleRestartOnboardingRef.current = handleRestartOnboarding;
-  
-  useEffect(() => {
-    const handler = () => handleRestartOnboardingRef.current();
-    registerHandler('restartOnboarding', handler);
-    return () => unregisterHandler('restartOnboarding');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Só registrar uma vez
 
   // Usar refs para rastrear valores anteriores e evitar loops
   const prevUserRef = useRef<typeof user>();

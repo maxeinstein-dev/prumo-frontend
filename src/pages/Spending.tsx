@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Scissors, TrendingDown } from 'lucide-react';
 import { ReduceCategoryDialog } from '../components/review/ReduceCategoryDialog';
 import { ReductionDoneNotice } from '../components/review/ReductionDoneNotice';
@@ -11,8 +11,6 @@ import { useI18n } from '../context/I18nContext';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
 import { useToastContext } from '../context/ToastContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
-import { useIsMobileShell } from '../hooks/useIsMobileShell';
-import { CLASSIC_DASHBOARD_PATH } from '../utils/desktopShell';
 import { useToday } from '../hooks/useToday';
 import { useBudgetSummary, useIncomeBase } from '../hooks/api/useBudgets';
 import { useCategories } from '../hooks/api/useCategories';
@@ -30,6 +28,7 @@ import {
   decisionTitle,
   decisionTone,
   reais,
+  reviewMonthFromParam,
   suggestionAmount,
   suggestionDetail,
   suggestionTitle,
@@ -40,7 +39,6 @@ import {
 import { reviewText, type ReviewTextKey } from '../utils/reviewTexts';
 import {
   BUDGETS_PATH,
-  REPORTS_PATH,
   WATCH_WHY,
   canEditCeilings,
   categoryRows,
@@ -91,7 +89,7 @@ const DECISION_TONE = {
 /**
  * The Gastos screen, P27 L6 (specs/redesign-enxuto.md section 7): at most five blocks, in the order of the spec.
  * 1. categories against the ceiling (with the income base on top); 2. para olhar; 3. onde cortar, with the confirmed
- * savings at its end; 4. the comparison of the last months; 5. the link to "Mais relatórios".
+ * savings at its end; 4. the comparison of the last months; 5. the link to the budgets (P32 L1 removed the reports).
  * Where the data comes from: GET /budgets/summary (ceilings already resolved in reais), GET /dashboard/home (the same
  * situation the Início shows), GET /review (the P26 suggestions and decisions), GET /budgets/income-base and
  * GET /dashboard/overview (the last months). Nothing is computed here beyond layout; a ceiling that is `null` is
@@ -102,10 +100,9 @@ export default function Spending() {
   const tx: Tx = (key, vars) => reviewText(t, key, vars);
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
-  const { monthKey } = useSelectedMonth();
+  const { monthKey, setMonthKey } = useSelectedMonth();
   const today = useToday();
   const currentMonth = monthOfDayKey(today);
-  const isMobile = useIsMobileShell();
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
   const reviewMoney = (cents: number): string => formatCurrency(reais(cents), baseCurrency);
   const editable = canEditCeilings(monthKey, currentMonth);
@@ -116,6 +113,19 @@ export default function Spending() {
   const incomeBase = useIncomeBase({ householdId: householdId ?? undefined, month: monthKey });
   const overview = useDashboardOverview({ householdId: householdId || undefined, month: monthKey });
   const categories = useCategories({ householdId: householdId ?? undefined });
+  // The link of the Fechamento hands over the month it is about (?month=YYYY-MM), clamped like the old review screen.
+  const [searchParams] = useSearchParams();
+  const linkedMonth = searchParams.get('month');
+  useEffect(() => {
+    if (linkedMonth) setMonthKey(reviewMonthFromParam(linkedMonth, today));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedMonth]);
+  // The link ends in #spending-cut: the block is drawn once the review loads, so the screen scrolls to it then.
+  const location = useLocation();
+  useEffect(() => {
+    if (location.hash !== '#spending-cut' || !review.data) return;
+    document.getElementById('spending-cut')?.scrollIntoView({ block: 'start' });
+  }, [location.hash, review.data, monthKey]);
 
   const customCategories = useMemo(
     () => (categories.data ?? []).filter((c) => !c.isSystem).map((c) => ({ id: c.id, name: c.name })),
@@ -301,7 +311,7 @@ export default function Spending() {
     if (block === 'cut') {
       const data = review.data!;
       return (
-        <section key={block} className={CARD} aria-labelledby="spending-cut-title" data-testid="spending-block-cut">
+        <section key={block} id="spending-cut" className={CARD} aria-labelledby="spending-cut-title" data-testid="spending-block-cut">
           <h2 id="spending-cut-title" className={BLOCK_TITLE}>Onde cortar</h2>
           {data.totals.yearlyCents > 0 && (
             <p className="mt-1 text-base font-semibold text-rc-ink" data-testid="spending-year-total">{tx('reviewYearTotal', { amount: reviewMoney(data.totals.yearlyCents) })}</p>
@@ -395,16 +405,8 @@ export default function Spending() {
     }
 
     return (
-      <section key={block} className={CARD} aria-label="Mais relatórios" data-testid="spending-block-more">
-        <Link to={REPORTS_PATH} className={`flex ${TOUCH} items-center justify-between text-sm font-semibold text-rc-accentInk`} data-testid="spending-more-reports">
-          Mais relatórios<ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-        {!isMobile && (
-          <Link to={CLASSIC_DASHBOARD_PATH} className={`flex ${TOUCH} items-center justify-between border-t border-rc-line text-xs text-rc-ink2`} data-testid="spending-classic-panel">
-            Painel clássico (os widgets de antes)<ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        )}
-        <Link to={BUDGETS_PATH} className={`flex ${TOUCH} items-center justify-between border-t border-rc-line text-xs text-rc-ink2`} data-testid="spending-all-budgets">
+      <section key={block} className={CARD} aria-label="Orçamentos" data-testid="spending-block-more">
+        <Link to={BUDGETS_PATH} className={`flex ${TOUCH} items-center justify-between text-xs text-rc-ink2`} data-testid="spending-all-budgets">
           Todos os orçamentos<ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </section>

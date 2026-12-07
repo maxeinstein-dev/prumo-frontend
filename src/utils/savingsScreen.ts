@@ -173,7 +173,7 @@ function confirmedDetail(decidedMonth: string | null, months: number): string {
 }
 
 export function confirmedBlock(confirmed: SavingsScreenData['confirmed'], money: CentsFormatter) {
-  if (confirmed === null) return { unavailable: true, total: null, items: [] as ConfirmedItem[], more: null, to: '/app/review' };
+  if (confirmed === null) return { unavailable: true, total: null, items: [] as ConfirmedItem[], more: null, to: '/app/spending' };
   const shown = confirmed.items.slice(0, CONFIRMED_ITEMS_SHOWN);
   const rest = confirmed.count - shown.length;
   return {
@@ -186,6 +186,6 @@ export function confirmedBlock(confirmed: SavingsScreenData['confirmed'], money:
       amount: money(i.realizedCents),
     })),
     more: rest > 0 ? `e mais ${rest}` : null,
-    to: '/app/review',
+    to: '/app/spending',
   };
 }

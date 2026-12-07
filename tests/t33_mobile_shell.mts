@@ -45,7 +45,7 @@ check('Mais: Gastos, Fechamento, Pessoas, Ajustes (P27 L4); Gastos opens its own
   }
   assert.deepEqual(
     S.MORE_ITEMS.map((m: { screen: string; label?: string }) => [m.screen, m.label ?? null]),
-    [['spending', 'Gastos'], ['monthClose', 'Fechamento'], ['people', null], ['settings', 'Ajustes']],
+    [['spending', 'Gastos'], ['monthClose', 'Fechamento'], ['people', 'Pessoas'], ['settings', 'Ajustes']],
   );
 });
 
@@ -57,7 +57,10 @@ check('no screen waits in "Outras telas" any more: accounts, recurring and captu
 check('every screen of App.tsx is a tab or an item of the Mais (no route loses its way from the shell)', () => {
   // Read from the router itself, so a new screen without a way from the shell fails here (the L4 list forgot two).
   const app = readFileSync(frontSrc('App.tsx'), 'utf-8');
-  const children = [...app.matchAll(/<Route\s+path="([a-z][a-z-]*)[^"]*"/g)].map((m) => m[1]);
+  // The routes that only redirect (the old screens of P32 L1, to Gastos) have no screen of their own.
+  const children = [...app.matchAll(/<Route\s+path="([a-z][a-z-]*)[^"]*"\s+element=\{<(\w+)/g)]
+    .filter((m) => m[2] !== 'LegacyRouteRedirect')
+    .map((m) => m[1]);
   const routes = ['/app', ...new Set(children.map((c) => `/app/${c}`))];
   assert.ok(routes.includes('/app/net-worth') && routes.includes('/app/investments') && routes.includes('/app/savings'), routes.join(' '));
   for (const p of routes) {
@@ -143,7 +146,7 @@ check('monthLabelPt: lowercase month name and year', () => {
 });
 
 
-check('the review page (P26) keeps its own screen and belongs to the Gastos item of the Mais (P27 L6)', () => {
-  assert.equal(S.screenForPath('/app/review'), 'review');
-  assert.equal(S.moreItemForPath('/app/review')?.path, '/app/spending');
+check('the review page (P26) left the app (P32 L1): its old route opens no screen and no Mais item', () => {
+  assert.equal(S.screenForPath('/app/review'), null);
+  assert.equal(S.moreItemForPath('/app/review'), null);
 });
