@@ -882,3 +882,171 @@ export function amountInput(cents: number | null): string {
   const rest = cents % 100;
   return rest === 0 ? String(reais) : `${reais},${String(rest).padStart(2, '0')}`;
 }
+
+/* ---------- L16b: nota, perguntas e registrar compras ---------- */
+
+/** GET /investments/positions/:positionId/rating */
+export interface PositionRatingData {
+  positionId: string;
+  assetClass: AssetClass;
+  typed: number | null;
+  rating: number | null;
+  yesCount: number;
+  questionsCount: number;
+  questions: Array<{ id: string; text: string; yes: boolean | null }>;
+}
+
+const RATING_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+/** The rating block of an asset: the rating used and where it comes from; the questions with their answers. */
+export function ratingView(r: PositionRatingData) {
+  const byAnswers = r.questions.some((q) => q.yes !== null);
+  let source: string;
+  if (byAnswers) source = `${r.yesCount} de ${r.questionsCount} "sim" nas suas perguntas`;
+  else if (r.rating === null) source = 'sem nota: este ativo não entra na divisão';
+  else if (r.rating === 0) source = 'nota 0: não comprar mais';
+  else source = 'nota digitada';
+  return {
+    value: r.rating,
+    source,
+    byAnswers,
+    options: RATING_OPTIONS,
+    questions: r.questions.map((q) => ({ id: q.id, text: q.text, yes: q.yes, answer: q.yes === null ? 'sem resposta' : q.yes ? 'sim' : 'não' })),
+  };
+}
+
+/** The body of PUT /investments/rating-questions: the lines the user wrote, trimmed; empty ones dropped. */
+export function questionsBody(
+  assetClass: PlanClass,
+  lines: ReadonlyArray<{ id?: string; text: string }>,
+): { ok: true; body: { assetClass: PlanClass; questions: Array<{ id?: string; text: string }> } } | { ok: false; error: string } {
+  const questions: Array<{ id?: string; text: string }> = [];
+  const seen = new Set<string>();
+  for (const l of lines) {
+    const text = l.text.trim();
+    if (text === '') continue;
+    if (text.length > 200) return { ok: false, error: 'Cada pergunta tem até 200 letras.' };
+    const key = text.toLocaleLowerCase('pt-BR');
+    if (seen.has(key)) return { ok: false, error: `A pergunta "${text}" está repetida.` };
+    seen.add(key);
+    questions.push(l.id ? { id: l.id, text } : { text });
+  }
+  if (questions.length > 20) return { ok: false, error: 'São até 20 perguntas por tipo.' };
+  return { ok: true, body: { assetClass, questions } };
+}
+
+export interface RegisterRow {
+  key: string;
+  title: string;
+  /** Whole quotas as typed; '' for a purchase in reais (fixed income, treasury). */
+  quantity: string;
+  /** Reais as typed ('182,00'). */
+  amount: string;
+  /** The asset bought; null while the user has not chosen one. */
+  positionId: string | null;
+  /** The assets of the type to choose from, when the purchase is of a type and not of a rated asset. */
+  options: Array<{ value: string; label: string }>;
+  note: string | null;
+  byQuotas: boolean;
+}
+
+export interface RegisterDraft {
+  date: string;
+  rows: RegisterRow[];
+}
+
+const reaisInput = (cents: number): string => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
+
+/**
+ * The purchases "Registrar compras" suggests, editable before confirming: each rated asset with its quotas, and for a
+ * type split in reais the amount, on the first asset of the type (the user may choose another, or none).
+ */
+export function registerDraft(
+  d: ContributionData,
+  positions: ReadonlyArray<{ id: string; assetClass: AssetClass; name: string; ticker: string | null }>,
+  today: string,
+): RegisterDraft {
+  const rows: RegisterRow[] = [];
+  for (const c of d.classes) {
+    if (c.buyCents <= 0) continue;
+    if (c.byRating) {
+      for (const a of c.assets) {
+        if (a.buyCents <= 0) continue;
+        rows.push({
+          key: a.positionId,
+          title: a.ticker ?? a.name,
+          quantity: a.quotas === null ? '' : String(a.quotas),
+          amount: reaisInput(a.buyCents),
+          positionId: a.positionId,
+          options: [],
+          note: null,
+          byQuotas: a.quotas !== null,
+        });
+      }
+      continue;
+    }
+    const mine = positions.filter((p) => p.assetClass === c.assetClass);
+    const options = mine.map((p) => ({ value: p.id, label: p.ticker ?? p.name }));
+    rows.push({
+      key: c.assetClass,
+      title: CLASS_LABEL[c.assetClass],
+      quantity: '',
+      amount: reaisInput(c.buyCents),
+      positionId: options[0]?.value ?? null,
+      options,
+      note: c.toChoose ? 'ativo a escolher: escolha ao lançar na corretora' : null,
+      byQuotas: c.assetClass === 'REAL_ESTATE_FUND' || c.assetClass === 'STOCK',
+    });
+  }
+  return { date: today, rows };
+}
+
+/** The body of POST /investments/allocation/contributions, or what is wrong. Rows with no asset chosen are left out. */
+export function registerBody(
+  draft: RegisterDraft,
+  d: ContributionData,
+):
+  | { ok: true; body: { date: string; amountCents: number; split: Array<{ assetClass: PlanClass; amountCents: number }>; purchases: Array<{ positionId: string; quantity: number | null; amountCents: number }> } }
+  | { ok: false; error: string } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return { ok: false, error: 'Escolha a data das compras.' };
+  const purchases: Array<{ positionId: string; quantity: number | null; amountCents: number }> = [];
+  for (const r of draft.rows) {
+    if (r.positionId === null) continue;
+    const cents = amountCents(r.amount);
+    if (cents === null || cents <= 0) return { ok: false, error: `${r.title}: use um valor em reais acima de zero.` };
+    let quantity: number | null = null;
+    if (r.byQuotas) {
+      if (!/^\d+$/.test(r.quantity.trim()) || Number(r.quantity) <= 0) return { ok: false, error: `${r.title}: use um número inteiro de cotas.` };
+      quantity = Number(r.quantity);
+    }
+    purchases.push({ positionId: r.positionId, quantity, amountCents: cents });
+  }
+  if (purchases.length === 0) return { ok: false, error: 'Nenhuma compra para registrar.' };
+  return {
+    ok: true,
+    body: {
+      date: draft.date,
+      amountCents: d.amountCents,
+      split: d.classes.filter((c) => c.buyCents > 0).map((c) => ({ assetClass: c.assetClass, amountCents: c.buyCents })),
+      purchases,
+    },
+  };
+}
+
+/** GET /investments/allocation/contributions */
+export interface ContributionRecord {
+  id: string;
+  date: string;
+  amountCents: number;
+  split: Array<{ assetClass: PlanClass; amountCents: number }>;
+}
+
+/** "Aportes calculados": one line per registered contribution. */
+export function contributionHistory(list: readonly ContributionRecord[], money: CentsFormatter) {
+  return list.map((c) => ({
+    key: c.id,
+    title: dayText(c.date),
+    detail: c.split.filter((s) => s.amountCents > 0).map((s) => `${CLASS_CHIP[s.assetClass]} ${money(s.amountCents)}`).join(' · '),
+    amount: money(c.amountCents),
+  }));
+}

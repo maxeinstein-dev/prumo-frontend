@@ -32,6 +32,7 @@ import { isLoadFailure } from '../../utils/loadFailure';
 import { AnchorDialog, ConfirmDialog, MovementDialog, QuoteDialog } from './InvestmentDialogs';
 import PositionMarks from './PositionMarks';
 import PositionInPortfolio from './PositionInPortfolio';
+import PositionRating from './PositionRating';
 import { TONE_CLS, signedMoney } from './PositionCard';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
@@ -212,6 +213,8 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
           )}
         </div>
       )}
+
+      {stock && <PositionRating positionId={p.id} readOnly={isClosed} />}
 
       <section className={`${CARD} space-y-2`} aria-labelledby="inv-goal-title">
         <h3 id="inv-goal-title" className="text-sm font-medium text-rc-ink">{invText(t, 'invGoalSection')}</h3>
