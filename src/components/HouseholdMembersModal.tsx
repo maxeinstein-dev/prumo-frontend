@@ -1,11 +1,7 @@
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   useHouseholdMembers,
-  useInviteMember,
   useRemoveMember,
   useUpdateMemberRole,
   useHouseholdInvites,
@@ -24,19 +20,11 @@ import { useMemo, useState } from 'react';
 import {
   HouseholdMembersModalHeader,
   HouseholdMembersList,
-  InviteMemberForm,
   AccountSharingSection,
 } from './households';
 import { saveHouseholdToLocalStorage, clearHouseholdFromLocalStorage } from '../utils/householdStorage';
 import ConfirmModal from './ConfirmModal';
 import { analyticsHelpers } from '../utils/analytics';
-
-const inviteMemberSchema = z.object({
-  email: z.string().email('Email inválido'),
-  role: z.enum(['EDITOR', 'VIEWER']),
-});
-
-type InviteMemberFormData = z.infer<typeof inviteMemberSchema>;
 
 interface HouseholdMembersModalProps {
   isOpen: boolean;
@@ -58,7 +46,6 @@ export function HouseholdMembersModal({
   const isOwner = userRole === 'OWNER';
   // Only fetch invites if user is OWNER (API requires OWNER permission)
   const { data: invites, isLoading: invitesLoading } = useHouseholdInvites(householdId);
-  const inviteMember = useInviteMember();
   const removeMember = useRemoveMember();
   const updateMemberRole = useUpdateMemberRole();
   const cancelInvite = useCancelInvite();
@@ -112,36 +99,6 @@ export function HouseholdMembersModal({
   const isSharedHousehold = personalHousehold && personalHousehold.id !== householdId;
   
   // Debug logs removed
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-    reset,
-  } = useForm<InviteMemberFormData>({
-    resolver: zodResolver(inviteMemberSchema),
-    defaultValues: {
-      role: 'EDITOR',
-    },
-  });
-
-  const onSubmit = async (data: InviteMemberFormData) => {
-    const invitedEmail = (data.email || '').trim().toLowerCase();
-    const myEmail = (currentUser?.email || '').trim().toLowerCase();
-    if (myEmail && invitedEmail === myEmail) {
-      showError(t.cannotInviteYourself);
-      return;
-    }
-    try {
-      await inviteMember.mutateAsync({ householdId, ...data });
-      success(t.inviteSent);
-      analyticsHelpers.logHouseholdMemberInvited(data.role);
-      reset();
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorInvitingMember;
-      showError(errorMessage);
-    }
-  };
 
   const handleRemoveMember = async (memberId: string, memberEmail: string) => {
     if (!confirm(t.confirmRemoveMember.replace('{{email}}', memberEmail))) {
@@ -310,9 +267,6 @@ export function HouseholdMembersModal({
   const activeCount = members?.filter((m) => m && m.user && m.user.email).length || 0;
   const pendingCount = pendingInvites.length;
   
-  // Limite: 2 membros ativos por household
-  const MAX_MEMBERS = 2;
-  const isAtMemberLimit = activeCount >= MAX_MEMBERS;
 
   // Prevenir scroll do body quando modal estiver aberto
   useEffect(() => {
@@ -392,20 +346,6 @@ export function HouseholdMembersModal({
               onTogglePersonalAccountAccess={handleTogglePersonalAccountAccess}
               allowPersonalAccountAccess={currentUserMembership.allowPersonalAccountAccess || false}
               isSaving={updateSharedAccountIds.isPending}
-            />
-          )}
-
-          {/* Invite Form */}
-          {isOwner && (
-            <InviteMemberForm
-              onSubmit={onSubmit}
-              isSubmitting={isSubmitting}
-              errors={errors}
-              isAtMemberLimit={isAtMemberLimit}
-              maxMembers={MAX_MEMBERS}
-              currentCount={activeCount}
-              register={register}
-              handleSubmit={handleSubmit}
             />
           )}
 

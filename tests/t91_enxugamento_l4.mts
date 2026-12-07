@@ -327,6 +327,19 @@ check('onboarding country step: title and description do not mention currency in
   assert.equal(pt.onboardingStep3Title, 'Qual o seu país?');
 });
 
+// ---- convite (revisão independente): ninguém envia convite até o P06; o resto do modal de membros fica -----------------
+
+check('members modal: no invite form is drawn nor wired (the invite comes back with P06); the members list and the pending invites stay', () => {
+  const src = read('components/HouseholdMembersModal.tsx');
+  for (const gone of ['<InviteMemberForm', 'InviteMemberForm,', 'inviteMemberSchema', 'useForm<InviteMemberFormData>', 'inviteMember.mutateAsync', 'useInviteMember', 'logHouseholdMemberInvited', 'MAX_MEMBERS', 'isAtMemberLimit']) {
+    assert.ok(!src.includes(gone), `HouseholdMembersModal still has ${gone}`);
+  }
+  for (const kept of ['HouseholdMembersList', 'handleCancelInvite', 'useRemoveMember', 'HouseholdMembersModalHeader', 'pendingInvites']) {
+    assert.ok(src.includes(kept), `HouseholdMembersModal lost ${kept}`);
+  }
+  assert.ok(read('components/HouseholdSelector.tsx').includes('HouseholdMembersModal'), 'the selector no longer opens the members modal');
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {
