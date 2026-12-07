@@ -134,6 +134,12 @@ import { MemoryRouter } from 'react-router-dom';
 export { SavingsPage, OfflineEconomiasPrefetch, OfflineLogic, EconomiasKeys, appQueryClient, staleTracker, onlineManager, MemoryRouter };
 `));
 
+// P31 L4 (screens of an installment): appended as its own block.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import InstallmentDeleteModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/InstallmentDeleteModal.tsx')))};
+export { InstallmentDeleteModal };
+`));
+
 const stubPlugin = {
   name: 'stubs',
   setup(build) {
