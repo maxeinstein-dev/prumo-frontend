@@ -4,12 +4,11 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
-import { CurrencyCode, CURRENCY_LIST, APP_CURRENCY } from '../context/CurrencyContext';
+import { CurrencyCode, APP_CURRENCY } from '../context/CurrencyContext';
 import { useTransactions } from '../context/TransactionsContext';
-import { useReferral } from '../hooks/useReferral';
 import { useCurrencyMask } from '../hooks/useCurrencyMask';
 import { useToastContext } from '../context/ToastContext';
-import { useI18n, Locale } from '../context/I18nContext';
+import { useI18n } from '../context/I18nContext';
 import { useConfetti } from '../context/ConfettiContext';
 import { analyticsHelpers } from '../utils/analytics';
 import { useUser, useUpdateUserPreferences } from '../hooks/api/useUsers';
@@ -18,16 +17,15 @@ import { ChevronRight, ChevronLeft, Sun, Moon } from 'lucide-react';
 import SelectCombobox from './SelectCombobox';
 import { useTheme } from '../context/ThemeContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
-import { COUNTRIES, LANGUAGES } from '../utils/onboardingData';
+import { COUNTRIES } from '../utils/onboardingData';
 import { getCategoriesByType, getCategoryDisplayName, CategoryType } from '../lib/enums';
-import { createSchemas, LocaleFormData, NameFormData, CountryCurrencyFormData, OnboardingAccountFormData, OnboardingRecurringFormData, OnboardingBudgetFormData } from '../schemas';
+import { createSchemas, NameFormData, CountryCurrencyFormData, OnboardingAccountFormData, OnboardingRecurringFormData, OnboardingBudgetFormData } from '../schemas';
 import { getAccountTypeLabel as getAccountTypeLabelHelper } from '../constants/accountTypes';
 import { AccountType, TransactionType } from '../lib/enums';
 import {
   OnboardingStep5Accounts,
   OnboardingStep6Recurring,
   OnboardingStep7Budgets,
-  OnboardingStep8Invite,
 } from './onboarding/steps';
 
 interface OnboardingModalProps {
@@ -35,15 +33,15 @@ interface OnboardingModalProps {
   onComplete: () => void;
 }
 
-type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+type Step = 1 | 2 | 3 | 4 | 5 | 6;
+const ONBOARDING_LAST_STEP: Step = 6;
 
 export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProps) => {
   const { currentUser } = useAuth();
   const { theme, setTheme } = useTheme();
   const { addAccount, addRecurringTransaction, addBudget, accounts, recurringTransactions, budgets, customCategories } = useTransactions();
-  const { getInviteLink, referralCode, loading: referralLoading } = useReferral();
   const { success, error: showError } = useToastContext();
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const { showConfetti } = useConfetti();
   const { data: user } = useUser();
   const updatePreferences = useUpdateUserPreferences();
@@ -55,7 +53,6 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
   // Memoizar schemas para evitar recriação em cada render
   const schemas = useMemo(() => createSchemas(t), [t]);
   const { 
-    localeSchema, 
     nameSchema, 
     countryCurrencySchema, 
     onboardingAccountSchema, 
@@ -64,29 +61,13 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
   } = schemas;
   
   const [currentStep, setCurrentStep] = useState<Step>(1);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   // Rastrear quais etapas já foram completadas para evitar duplicatas
   const [completedSteps, setCompletedSteps] = useState<Set<Step>>(new Set());
   
-  // Estado para o link de convite que será atualizado quando o referralCode estiver disponível
-  const [inviteLink, setInviteLink] = useState<string>('');
-  
-  // Atualizar o link quando o referralCode estiver disponível
-  useEffect(() => {
-    if (referralCode && !referralLoading) {
-      const baseUrl = window.location.origin;
-      const link = `${baseUrl}/login?ref=${referralCode}`;
-      setInviteLink(link);
-    } else if (!referralLoading && !referralCode) {
-      // Se não estiver carregando e não tiver código, limpar o link
-      setInviteLink('');
-    }
-  }, [referralCode, referralLoading]);
-  
   // Refetch accounts quando o modal voltar ao step 5 (onde contas são criadas)
   useEffect(() => {
-    if (isOpen && currentStep === 5 && householdId) {
+    if (isOpen && currentStep === 4 && householdId) {
       // Garantir que as contas sejam refetchadas quando voltar ao step 5
       queryClient.refetchQueries({ 
         queryKey: ['accounts', { householdId }],
@@ -131,11 +112,6 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
   }, [t]);
   
   // Form definitions
-  const localeForm = useForm<LocaleFormData>({
-    resolver: zodResolver(localeSchema),
-    defaultValues: { locale: 'pt-BR' },
-  });
-  
   const countryForm = useForm<CountryCurrencyFormData>({
     resolver: zodResolver(countryCurrencySchema),
     defaultValues: { country: 'BR', currency: 'BRL' },
@@ -264,11 +240,6 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
   useEffect(() => {
     if (!user || !isOpen) return;
     
-    // Carregar locale
-    if (user.locale) {
-      localeForm.setValue('locale', user.locale as Locale, { shouldDirty: false });
-    }
-    
     // Carregar country e currency
     countryForm.setValue('currency', APP_CURRENCY, { shouldValidate: true, shouldDirty: false });
     if (user.country) {
@@ -281,7 +252,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
     }
     
     hasLoadedUserData.current = true;
-  }, [user, isOpen, localeForm, countryForm, nameForm]);
+  }, [user, isOpen, countryForm, nameForm]);
 
   // Resetar flag quando modal fechar
   useEffect(() => {
@@ -304,26 +275,17 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
 
   // Atualizar accountId quando contas bancárias forem criadas (para recorrências)
   useEffect(() => {
-    if (bankAccountsForRecurring && bankAccountsForRecurring.length > 0 && currentStep >= 5) {
+    if (bankAccountsForRecurring && bankAccountsForRecurring.length > 0 && currentStep >= 4) {
       setRecurringAccountId(bankAccountsForRecurring[0].id || '');
     }
   }, [bankAccountsForRecurring, currentStep]);
-
-  // Inicializar localeForm com o locale atual
-  useEffect(() => {
-    if (isOpen && locale) {
-      // shouldDirty: false para não marcar como alterado quando apenas inicializando
-      localeForm.setValue('locale', locale, { shouldDirty: false });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, locale]);
 
   const handleStepChange = (newStep: Step) => {
     setIsTransitioning(true);
     
     // Se voltando para uma etapa que já foi completada, resetar o formulário
     if (newStep < currentStep) {
-      if (newStep === 5 && completedSteps.has(5)) {
+      if (newStep === 4 && completedSteps.has(4)) {
         accountForm.reset({
           accountName: '',
           accountType: AccountType.CHECKING,
@@ -334,7 +296,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         });
         accountCurrencyMask.setValue('');
         creditLimitCurrencyMask.setValue('');
-      } else if (newStep === 6 && completedSteps.has(6)) {
+      } else if (newStep === 5 && completedSteps.has(5)) {
         recurringForm.reset({
           description: t.salary,
           amount: 0,
@@ -342,7 +304,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         });
         recurringCurrencyMask.setValue('');
         setRecurringAccountId('');
-      } else if (newStep === 7 && completedSteps.has(7)) {
+      } else if (newStep === 6 && completedSteps.has(6)) {
         budgetForm.reset({
           category: t.generalCategory,
           amount: 0,
@@ -357,29 +319,12 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
     }, 200);
   };
 
-  const handleStep1Submit = async (data: { locale: Locale }) => {
-    if (!currentUser) return;
-    
-    try {
-      // Só atualizar se o locale realmente mudou
-      if (data.locale !== user?.locale) {
-        await updatePreferences.mutateAsync({ locale: data.locale });
-      }
-      
-      analyticsHelpers.logOnboardingStepCompleted(1, 'language');
-      handleStepChange(2);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t.errorSavingLanguage;
-      showError(message);
-    }
+  const handleStep1Next = () => {
+    analyticsHelpers.logOnboardingStepCompleted(1, 'theme');
+    handleStepChange(2);
   };
 
-  const handleStep2Next = () => {
-    analyticsHelpers.logOnboardingStepCompleted(2, 'theme');
-    handleStepChange(3);
-  };
-
-  const handleStep3Submit = async (data: { country: string; currency: CurrencyCode }) => {
+  const handleStep2Submit = async (data: { country: string; currency: CurrencyCode }) => {
     if (!currentUser) return;
     
     try {
@@ -392,15 +337,15 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         });
       }
       
-      analyticsHelpers.logOnboardingStepCompleted(3, 'country_currency');
-      handleStepChange(4);
+      analyticsHelpers.logOnboardingStepCompleted(2, 'country_currency');
+      handleStepChange(3);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t.errorSavingCountry;
       showError(message);
     }
   };
 
-  const handleStep4Submit = async (data: { displayName: string }) => {
+  const handleStep3Submit = async (data: { displayName: string }) => {
     if (!currentUser) return;
     
     try {
@@ -409,15 +354,15 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         await updatePreferences.mutateAsync({ displayName: data.displayName });
       }
       
-      analyticsHelpers.logOnboardingStepCompleted(4, 'display_name');
-      handleStepChange(5);
+      analyticsHelpers.logOnboardingStepCompleted(3, 'display_name');
+      handleStepChange(4);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t.errorSavingName;
       showError(message);
     }
   };
 
-  const handleStep5Submit = async (data: OnboardingAccountFormData) => {
+  const handleStep4Submit = async (data: OnboardingAccountFormData) => {
     try {
       // Se já existem contas, pode pular criando uma nova ou apenas avançar
       if (data.accountName) {
@@ -473,7 +418,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         success(t.accountCreated);
         
         // Marcar etapa como completada e limpar formulário
-        setCompletedSteps(prev => new Set(prev).add(5));
+        setCompletedSteps(prev => new Set(prev).add(4));
         accountForm.reset({
           accountName: '',
           accountType: AccountType.CHECKING,
@@ -485,15 +430,15 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         accountCurrencyMask.setValue('');
         creditLimitCurrencyMask.setValue('');
       }
-      analyticsHelpers.logOnboardingStepCompleted(5, 'initial_account');
-      handleStepChange(6);
+      analyticsHelpers.logOnboardingStepCompleted(4, 'initial_account');
+      handleStepChange(5);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t.errorCreatingAccount;
       showError(message);
     }
   };
 
-  const handleStep6Submit = async (data: OnboardingRecurringFormData) => {
+  const handleStep5Submit = async (data: OnboardingRecurringFormData) => {
     try {
       // Se já existem recorrências, pode pular criando uma nova ou apenas avançar
       if (data.description && data.amount && data.amount > 0) {
@@ -501,16 +446,16 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         // O usuário pode criar recorrências depois no app
         if (!bankAccountsForRecurring || bankAccountsForRecurring.length === 0) {
           // Não bloquear, apenas avançar para próximo passo
-          analyticsHelpers.logOnboardingStepCompleted(6, 'initial_recurring_skipped_no_account');
-          handleStepChange(7);
+          analyticsHelpers.logOnboardingStepCompleted(5, 'initial_recurring_skipped_no_account');
+          handleStepChange(6);
           return;
         }
 
         const resolvedAccountId = data.accountId || bankAccountsForRecurring?.[0]?.id;
         if (!resolvedAccountId) {
           // Não bloquear, apenas avançar para próximo passo
-          analyticsHelpers.logOnboardingStepCompleted(6, 'initial_recurring_skipped_no_account');
-          handleStepChange(7);
+          analyticsHelpers.logOnboardingStepCompleted(5, 'initial_recurring_skipped_no_account');
+          handleStepChange(6);
           return;
         }
         
@@ -545,7 +490,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           success(t.recurringCreated);
           
           // Marcar etapa como completada e limpar formulário
-          setCompletedSteps(prev => new Set(prev).add(6));
+          setCompletedSteps(prev => new Set(prev).add(5));
           recurringForm.reset({
             description: t.salary,
             amount: 0,
@@ -562,15 +507,15 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         }
       }
       
-      analyticsHelpers.logOnboardingStepCompleted(6, 'initial_recurring');
-      handleStepChange(7);
+      analyticsHelpers.logOnboardingStepCompleted(5, 'initial_recurring');
+      handleStepChange(6);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t.errorCreatingRecurring;
       showError(message);
     }
   };
 
-  const handleStep7Submit = async (data: OnboardingBudgetFormData) => {
+  const handleStep6Submit = async (data: OnboardingBudgetFormData) => {
     try {
       // Se já existem orçamentos, pode pular criando um novo ou apenas avançar
       if (data.category && data.amount && data.amount > 0) {
@@ -598,15 +543,15 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         success(t.budgetCreated);
         
         // Marcar etapa como completada e limpar formulário
-        setCompletedSteps(prev => new Set(prev).add(7));
+        setCompletedSteps(prev => new Set(prev).add(6));
         budgetForm.reset({
           category: t.generalCategory,
           amount: 0,
         });
         budgetCurrencyMask.setValue('');
       }
-      analyticsHelpers.logOnboardingStepCompleted(7, 'initial_budget');
-      handleStepChange(8);
+      analyticsHelpers.logOnboardingStepCompleted(6, 'initial_budget');
+      handleComplete();
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : t.errorCreatingBudget;
       showError(message);
@@ -639,34 +584,23 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
 
   const handleSkip = () => {
     const stepNames: Record<number, string> = {
-      5: 'initial_account',
-      6: 'initial_recurring',
-      7: 'initial_budget',
-      8: 'referral'
+      4: 'initial_account',
+      5: 'initial_recurring',
+      6: 'initial_budget'
     };
     analyticsHelpers.logOnboardingSkipped(currentStep, stepNames[currentStep] || 'unknown');
 
-    if (currentStep < 8) {
+    if (currentStep < ONBOARDING_LAST_STEP) {
       handleStepChange((currentStep + 1) as Step);
     } else {
       handleComplete();
     }
   };
 
-  const handleCopyLink = () => {
-    const link = getInviteLink();
-    if (link) {
-      navigator.clipboard.writeText(link);
-      setLinkCopied(true);
-      success(t.inviteLinkCopied);
-      setTimeout(() => setLinkCopied(false), 2000);
-    }
-  };
-
   const canGoBack = currentStep > 1;
   // Removido canSkip - quando há dados existentes, o botão "Próximo" já faz a mesma coisa
-  // O botão "Pular" só aparece no step 8 (último passo)
-  const canSkip = currentStep === 8;
+  // O botão "Pular" só aparece no último passo
+  const canSkip = currentStep === ONBOARDING_LAST_STEP;
 
   if (!isOpen) return null;
 
@@ -686,15 +620,10 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
               </h2>
               <div className="flex items-center space-x-2" aria-hidden="true">
                 <span className="text-sm text-gray-500 dark:text-gray-400">
-                  {currentStep} {t.of} 8
+                  {currentStep} {t.of} {ONBOARDING_LAST_STEP}
                 </span>
               </div>
             </div>
-            {currentStep === 1 && (
-              <p className="mt-2 text-sm text-primary-600 dark:text-primary-400 font-medium">
-                {t.onboardingStep1Motivational}
-              </p>
-            )}
             
             {/* Progress bar */}
             <div 
@@ -702,12 +631,12 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
               role="progressbar"
               aria-valuenow={currentStep}
               aria-valuemin={1}
-              aria-valuemax={8}
-              aria-label={`${t.step} ${currentStep} ${t.of} 8`}
+              aria-valuemax={ONBOARDING_LAST_STEP}
+              aria-label={`${t.step} ${currentStep} ${t.of} ${ONBOARDING_LAST_STEP}`}
             >
               <div
                 className="bg-primary-600 h-2 rounded-full transition-all duration-500 ease-out relative"
-                style={{ width: `${(currentStep / 8) * 100}%` }}
+                style={{ width: `${(currentStep / ONBOARDING_LAST_STEP) * 100}%` }}
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-primary-400 to-primary-600 animate-pulse-slow opacity-50" />
               </div>
@@ -716,42 +645,8 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
 
         {/* Content */}
         <div className="p-6">
-          {/* Step 1: Idioma */}
-          {currentStep === 1 && (
-            <form onSubmit={localeForm.handleSubmit(handleStep1Submit)} className={`space-y-6 ${isTransitioning ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'} transition-all duration-300 ease-out`}>
-              <div className="animate-fade-in-up">
-                <h3 
-                  ref={stepHeadingRef}
-                  tabIndex={-1}
-                  className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2 focus:outline-none"
-                >
-                  {t.onboardingStep1Title}
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400 mb-4 animate-fade-in-up animate-delay-100">
-                  {t.onboardingStep1Description}
-                </p>
-                <div className="animate-fade-in-up animate-delay-200">
-                    {/* P32 L4: the app is pt-BR only; the choice is shown and cannot change */}
-                    <SelectCombobox
-                      value="pt-BR"
-                      onValueChange={() => {}}
-                      options={LANGUAGES.map(lang => ({ value: lang.code, label: lang.name }))}
-                      placeholder={t.selectLanguage}
-                      searchable={true}
-                      disabled
-                    />
-                  {localeForm.formState.errors.locale && (
-                    <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
-                      {localeForm.formState.errors.locale.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </form>
-          )}
-
           {/* Step 2: Tema */}
-          {currentStep === 2 && (
+          {currentStep === 1 && (
             <div className={`space-y-6 ${isTransitioning ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'} transition-all duration-300 ease-out`}>
               <div className="animate-fade-in-up">
                 <h3 
@@ -809,8 +704,8 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           )}
 
           {/* Step 3: País e Moeda */}
-          {currentStep === 3 && (
-            <form onSubmit={countryForm.handleSubmit(handleStep3Submit)} className={`space-y-6 ${isTransitioning ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'} transition-all duration-300 ease-out`}>
+          {currentStep === 2 && (
+            <form onSubmit={countryForm.handleSubmit(handleStep2Submit)} className={`space-y-6 ${isTransitioning ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'} transition-all duration-300 ease-out`}>
               <div className="animate-fade-in-up">
                 <h3 
                   ref={stepHeadingRef}
@@ -844,38 +739,14 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
                     </div>
                   </div>
                   
-                  <div>
-                    <label id="currency-label" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                      {t.currencyLabel}
-                    </label>
-                    <div className="animate-fade-in-up animate-delay-300">
-                      {/* P32 L4: the app is BRL only; the choice is shown and cannot change */}
-                      <SelectCombobox
-                        value={APP_CURRENCY}
-                        onValueChange={() => {}}
-                        options={CURRENCY_LIST.map(currency => ({ 
-                          value: currency.code, 
-                          label: `${currency.symbol} - ${currency.name} (${currency.code})` 
-                        }))}
-                        placeholder={t.selectCurrency}
-                        searchable={true}
-                        disabled
-                      />
-                      {countryForm.formState.errors.currency && (
-                        <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
-                          {countryForm.formState.errors.currency.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
                 </div>
               </div>
             </form>
           )}
 
           {/* Step 4: Nome */}
-          {currentStep === 4 && (
-            <form onSubmit={nameForm.handleSubmit(handleStep4Submit)} className={`space-y-6 ${isTransitioning ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'} transition-all duration-300 ease-out`}>
+          {currentStep === 3 && (
+            <form onSubmit={nameForm.handleSubmit(handleStep3Submit)} className={`space-y-6 ${isTransitioning ? 'opacity-0 translate-x-4' : 'opacity-100 translate-x-0'} transition-all duration-300 ease-out`}>
               <div className="animate-fade-in-up">
                 <h3 
                   ref={stepHeadingRef}
@@ -910,7 +781,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           )}
 
           {/* Step 5: Conta */}
-          {currentStep === 5 && (
+          {currentStep === 4 && (
             <OnboardingStep5Accounts
               accountForm={accountForm}
               accountCurrencyMask={accountCurrencyMask}
@@ -921,12 +792,12 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
               hasExistingAccounts={hasExistingAccounts}
               isTransitioning={isTransitioning}
               stepHeadingRef={stepHeadingRef}
-              onSubmit={handleStep5Submit}
+              onSubmit={handleStep4Submit}
             />
           )}
 
           {/* Step 6: Recorrência */}
-          {currentStep === 6 && (
+          {currentStep === 5 && (
             <OnboardingStep6Recurring
               recurringForm={recurringForm}
               recurringCurrencyMask={recurringCurrencyMask}
@@ -934,7 +805,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
               baseCurrency={APP_CURRENCY}
               isTransitioning={isTransitioning}
               stepHeadingRef={stepHeadingRef}
-              onSubmit={handleStep6Submit}
+              onSubmit={handleStep5Submit}
               recurringAccountId={recurringAccountId}
               onRecurringAccountIdChange={setRecurringAccountId}
               hasExistingRecurring={hasExistingRecurring}
@@ -944,29 +815,17 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           )}
 
           {/* Step 7: Orçamento */}
-          {currentStep === 7 && (
+          {currentStep === 6 && (
             <OnboardingStep7Budgets
               budgetForm={budgetForm}
               budgetCurrencyMask={budgetCurrencyMask}
               baseCurrency={APP_CURRENCY}
               isTransitioning={isTransitioning}
               stepHeadingRef={stepHeadingRef}
-              onSubmit={handleStep7Submit}
+              onSubmit={handleStep6Submit}
               hasExistingBudgets={hasExistingBudgets}
               budgets={budgets || []}
               onboardingCategoryOptions={onboardingCategoryOptions}
-            />
-          )}
-
-          {/* Step 8: Convidar */}
-          {currentStep === 8 && (
-            <OnboardingStep8Invite
-              isTransitioning={isTransitioning}
-              stepHeadingRef={stepHeadingRef}
-              inviteLink={inviteLink}
-              linkCopied={linkCopied}
-              onCopyLink={handleCopyLink}
-              referralLoading={referralLoading}
             />
           )}
         </div>
@@ -997,12 +856,12 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
               </button>
             )}
             
+            
             {currentStep === 1 && (
               <button
                 type="button"
-                onClick={localeForm.handleSubmit(handleStep1Submit)}
-                disabled={localeForm.formState.isSubmitting}
-                className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 disabled:opacity-50 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
+                onClick={handleStep1Next}
+                className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
               >
                 <span>{t.nextStep}</span>
                 <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -1012,8 +871,9 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
             {currentStep === 2 && (
               <button
                 type="button"
-                onClick={handleStep2Next}
-                className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
+                onClick={countryForm.handleSubmit(handleStep2Submit)}
+                disabled={countryForm.formState.isSubmitting}
+                className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 disabled:opacity-50 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
               >
                 <span>{t.nextStep}</span>
                 <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -1023,8 +883,8 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
             {currentStep === 3 && (
               <button
                 type="button"
-                onClick={countryForm.handleSubmit(handleStep3Submit)}
-                disabled={countryForm.formState.isSubmitting}
+                onClick={nameForm.handleSubmit(handleStep3Submit)}
+                disabled={nameForm.formState.isSubmitting}
                 className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 disabled:opacity-50 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
               >
                 <span>{t.nextStep}</span>
@@ -1035,8 +895,8 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
             {currentStep === 4 && (
               <button
                 type="button"
-                onClick={nameForm.handleSubmit(handleStep4Submit)}
-                disabled={nameForm.formState.isSubmitting}
+                onClick={accountForm.handleSubmit(handleStep4Submit)}
+                disabled={accountForm.formState.isSubmitting}
                 className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 disabled:opacity-50 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
               >
                 <span>{t.nextStep}</span>
@@ -1047,8 +907,10 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
             {currentStep === 5 && (
               <button
                 type="button"
-                onClick={accountForm.handleSubmit(handleStep5Submit)}
-                disabled={accountForm.formState.isSubmitting}
+                onClick={(e) => {
+                  recurringForm.handleSubmit(handleStep5Submit)(e);
+                }}
+                disabled={recurringForm.formState.isSubmitting}
                 className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 disabled:opacity-50 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
               >
                 <span>{t.nextStep}</span>
@@ -1059,38 +921,15 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
             {currentStep === 6 && (
               <button
                 type="button"
-                onClick={(e) => {
-                  recurringForm.handleSubmit(handleStep6Submit)(e);
-                }}
-                disabled={recurringForm.formState.isSubmitting}
-                className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 disabled:opacity-50 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
-              >
-                <span>{t.nextStep}</span>
-                <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </button>
-            )}
-            
-            {currentStep === 7 && (
-              <button
-                type="button"
-                onClick={budgetForm.handleSubmit(handleStep7Submit)}
+                onClick={budgetForm.handleSubmit(handleStep6Submit)}
                 disabled={budgetForm.formState.isSubmitting}
                 className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium flex items-center space-x-2 disabled:opacity-50 transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95"
               >
-                <span>{t.nextStep}</span>
+                <span>{t.finish}</span>
                 <ChevronRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             )}
             
-            {currentStep === 8 && (
-              <button
-                type="button"
-                onClick={handleComplete}
-                className="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg shadow-sm text-sm font-medium transition-all duration-200 hover:scale-105 hover:shadow-md active:scale-95 animate-pulse-slow"
-              >
-                {t.finish}
-              </button>
-            )}
           </div>
         </div>
       </div>

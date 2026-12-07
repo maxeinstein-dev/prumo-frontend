@@ -167,12 +167,6 @@ export const createSchemas = (t: Translations) => {
   });
 
   // Onboarding Schemas
-  const localeSchema = z.object({
-    locale: z.enum(['pt-BR', 'en-US', 'es-ES', 'ja-JP', 'ru-RU', 'zh-CN', 'fr-FR', 'ar-SA'], {
-      required_error: t.localeRequired,
-    }),
-  });
-
   const nameSchema = z.object({
     displayName: z.string().min(1, t.displayNameRequired).max(50, t.displayNameTooLong),
   });
@@ -235,7 +229,6 @@ export const createSchemas = (t: Translations) => {
     accountSchema,
     savingsGoalSchema,
     loginSchema,
-    localeSchema,
     nameSchema,
     countryCurrencySchema,
     onboardingAccountSchema,
@@ -251,7 +244,6 @@ export type BudgetFormData = z.infer<ReturnType<typeof createSchemas>['budgetSch
 export type AccountFormData = z.infer<ReturnType<typeof createSchemas>['accountSchema']>;
 export type SavingsGoalFormData = z.infer<ReturnType<typeof createSchemas>['savingsGoalSchema']>;
 export type LoginFormData = z.infer<ReturnType<typeof createSchemas>['loginSchema']>;
-export type LocaleFormData = z.infer<ReturnType<typeof createSchemas>['localeSchema']>;
 export type NameFormData = z.infer<ReturnType<typeof createSchemas>['nameSchema']>;
 export type CountryCurrencyFormData = z.infer<ReturnType<typeof createSchemas>['countryCurrencySchema']>;
 export type OnboardingAccountFormData = z.infer<ReturnType<typeof createSchemas>['onboardingAccountSchema']>;

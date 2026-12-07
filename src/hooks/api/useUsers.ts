@@ -138,26 +138,6 @@ export function useUser() {
 }
 
 /**
- * Get or create referral code
- */
-export function useReferralCode() {
-  const { currentUser } = useAuth();
-  const isAuthenticated = !!currentUser;
-  
-  return useQuery({
-    queryKey: ['users', 'me', 'referral-code'],
-    queryFn: async () => {
-      const response = await apiClient.get<{ referralCode: string; referralCount: number }>('/users/me/referral-code');
-      return response.data!;
-    },
-    enabled: isAuthenticated,
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: 5 * 60 * 1000,
-  });
-}
-
-/**
  * Update user preferences mutation
  */
 export function useUpdateUserPreferences() {

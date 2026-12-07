@@ -167,14 +167,6 @@ check('the app is pt-BR only: the provider fixes the locale and ignores the save
   assert.ok(src.includes("ptBR from '../i18n/pt-BR.json'") && src.includes("enUS from '../i18n/en-US.json'"), 'the other translations left the code');
 });
 
-check('onboarding: the language and currency choices are shown fixed (disabled) and change nothing; the country stays', () => {
-  const src = read('components/OnboardingModal.tsx');
-  assert.ok(!src.includes('setBaseCurrency(') && !src.includes('setLocale(newLocale)') && !src.includes('setLocale(data.locale)'), 'the onboarding still changes the currency or the language');
-  assert.ok((src.match(/^\s*disabled\s*$/gm) ?? []).length >= 2, 'the two pickers are not disabled');
-  assert.ok(src.includes("value=\"pt-BR\""), 'the language picker is not fixed to pt-BR');
-  assert.ok(src.includes('APP_CURRENCY'), 'the onboarding does not save the fixed currency');
-});
-
 check('the app is BRL only: the currency provider fixes the currency and ignores the saved one', () => {
   const src = read('context/CurrencyContext.tsx');
   assert.ok(src.includes("export const APP_CURRENCY: CurrencyCode = 'BRL';"), 'APP_CURRENCY is not fixed to BRL');
@@ -227,6 +219,60 @@ check('the install keys and the PWA analytics events and helpers are gone from t
   const analytics = read('utils/analytics.ts');
   assert.ok(!/\bPWA_[A-Z_]+\b/.test(analytics), 'the PWA events are still in the enum');
   assert.ok(!analytics.includes('logPWA'), 'the PWA helpers are still in analytics.ts');
+});
+
+// ---- onboarding (coordenador, 2º ajuste): sem convite, sem idioma e sem moeda; país fica; 6 passos ----------------------
+
+check('onboarding: the invite, language and currency step files are gone; the referral hook has no user left', () => {
+  for (const file of ['components/onboarding/steps/OnboardingStep8Invite.tsx', 'components/onboarding/steps/OnboardingStep1Language.tsx', 'components/onboarding/steps/OnboardingStep3CountryCurrency.tsx', 'hooks/useReferral.ts']) {
+    assert.equal(existsSync(frontSrc(file)), false, file);
+  }
+  const index = read('components/onboarding/steps/index.ts');
+  for (const gone of ['OnboardingStep1Language', 'OnboardingStep3CountryCurrency', 'OnboardingStep8Invite']) assert.ok(!index.includes(gone), `index still exports ${gone}`);
+});
+
+check('onboarding: six steps (theme, country, name, accounts, recurring, budgets); the progress counts the last step, not a fixed 8', () => {
+  const src = read('components/OnboardingModal.tsx');
+  assert.ok(src.includes('type Step = 1 | 2 | 3 | 4 | 5 | 6;'), 'the Step type still has eight steps');
+  assert.ok(src.includes('const ONBOARDING_LAST_STEP: Step = 6;'), 'the last step is not a constant');
+  assert.ok(!/\bof 8\b/.test(src) && !src.includes('/ 8)') && !src.includes('aria-valuemax={8}'), 'the progress still counts to 8');
+});
+
+check('onboarding: no invite, no language form and no currency choice are left in the modal', () => {
+  const src = read('components/OnboardingModal.tsx');
+  for (const gone of ['useReferral', 'OnboardingStep8Invite', 'localeForm', 'handleStep1Submit', 'handleCopyLink', 'currency-label', 'onboardingStep1Motivational', 'setBaseCurrency', 'localeSchema']) {
+    assert.ok(!src.includes(gone), `OnboardingModal still has ${gone}`);
+  }
+});
+
+check('onboarding: the budget step finishes the onboarding (handleComplete), and the country step saves BRL', () => {
+  const src = read('components/OnboardingModal.tsx');
+  const body = (name: string): string => {
+    const a = src.indexOf(`const ${name} = async`);
+    assert.ok(a > 0, `${name} is missing`);
+    const b = src.indexOf('\n  };', a);
+    return src.slice(a, b);
+  };
+  assert.ok(body('handleStep6Submit').includes('handleComplete()'), 'the budget step does not finish the onboarding');
+  assert.ok(!body('handleStep6Submit').includes('handleStepChange(7)'), 'the budget step still goes to a seventh step');
+  assert.ok(body('handleStep2Submit').includes('currency: APP_CURRENCY'), 'the country step does not save BRL');
+  assert.ok(src.includes('onboardingCompleted: true'), 'the completion lost onboardingCompleted');
+});
+
+// ---- chaves só dos passos removidos do onboarding ----------------------------------------------------------------------
+
+const ONBOARDING_KEYS = ["copied", "copy", "currencyLabel", "errorSavingLanguage", "inviteLinkCopied", "inviteLinkLabel", "localeRequired", "onboardingStep1Description", "onboardingStep1Motivational", "onboardingStep1Title", "onboardingStep8Description", "onboardingStep8Title", "selectCurrency", "selectLanguage"];
+
+check('onboarding: the keys only the removed steps used are gone from the interface and the eight locales', () => {
+  const dir = frontSrc('i18n');
+  const files = [frontSrc('context/I18nContext.tsx'), ...readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => join(dir, f))];
+  const declares = (text: string, k: string): boolean =>
+    text.split('\n').some((line) => {
+      const t = line.trim();
+      return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
+    });
+  const left = files.flatMap((file) => ONBOARDING_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  assert.deepEqual(left, []);
 });
 
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------

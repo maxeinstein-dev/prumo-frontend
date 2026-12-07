@@ -609,9 +609,6 @@ export interface Translations {
   
   // Onboarding
   welcome: string;
-  onboardingStep1Title: string;
-  onboardingStep1Description: string;
-  onboardingStep1Motivational: string;
   onboardingStep2ThemeTitle: string;
   onboardingStep2ThemeDescription: string;
   onboardingStep3Title: string;
@@ -624,8 +621,6 @@ export interface Translations {
   onboardingStep6Description: string;
   onboardingStep7Title: string;
   onboardingStep7Description: string;
-  onboardingStep8Title: string;
-  onboardingStep8Description: string;
   displayName: string;
   displayNameLabel: string;
   displayNameDescription: string;
@@ -634,11 +629,8 @@ export interface Translations {
   skip: string;
   finish: string;
   addMore: string;
-  inviteLinkCopied: string;
-  selectLanguage: string;
   selectTheme: string;
   selectCountry: string;
-  selectCurrency: string;
   selectAccountType: string;
   selectAccount: string;
   accountNameLabel: string;
@@ -652,11 +644,7 @@ export interface Translations {
   categoryLabel: string;
   categoryPlaceholder: string;
   budgetAmountLabel: string;
-  inviteLinkLabel: string;
-  copied: string;
-  copy: string;
   countryLabel: string;
-  currencyLabel: string;
   country: string;
   youAlreadyHaveAccounts: string;
   youCanAddMoreAccounts: string;
@@ -668,7 +656,6 @@ export interface Translations {
   youAlreadyHaveBudgets: string;
   andMoreBudgets: string;
   youCanAddMoreBudgets: string;
-  errorSavingLanguage: string;
   errorSavingTheme: string;
   errorSavingCountry: string;
   errorSavingName: string;
@@ -920,7 +907,6 @@ export interface Translations {
   categoryTooLong: string;
   nameTooLong: string;
   frequencyRequired: string;
-  localeRequired: string;
   installmentsMin: string;
   installmentsMax: string;
   dueDayMin: string;
