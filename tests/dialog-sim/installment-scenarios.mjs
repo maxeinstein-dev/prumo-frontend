@@ -80,4 +80,36 @@ export function registerInstallmentScenarios({ B, scenario, flush, all, btn, bod
     await mount(modal({ isOpen: false }));
     assert.equal(all('button').length, 0);
   });
+
+  // ---- the preview line of the form -------------------------------------------------------------------------------
+  const note = (over = {}) => B.createElement(B.InstallmentPreviewNote, { total: 100, installments: 3, date: '2026-12-07', closingDay: 3, hasCard: true, ...over });
+
+  as('IP1 "3x de R$ 33,34 + 33,33 + 33,33, primeira na fatura de janeiro" for 100,00 bought on 07/12 on a card closing on the 3rd', async () => {
+    await mount(note());
+    assert.match(bodyText(), /3x de R\$ 33,34 \+ 33,33 \+ 33,33, primeira na fatura de janeiro/);
+  });
+
+  as('IP2 before the closing the first installment stays in the same month', async () => {
+    await mount(note({ total: 300, date: '2026-12-02' }));
+    assert.match(bodyText(), /3x de R\$ 100,00, primeira na fatura de dezembro/);
+  });
+
+  as('IP3 the line follows the fields: another count and another total change what it says', async () => {
+    await mount(note({ total: 250.05, installments: 10, date: '2026-12-02' }));
+    assert.match(bodyText(), /10x: R\$ 25,05 na primeira e R\$ 25,00 nas outras 9, primeira na fatura de dezembro/);
+  });
+
+  as('IP4 one installment, no total or no date: nothing is shown', async () => {
+    for (const over of [{ installments: 1 }, { total: 0 }, { date: '' }, { installments: Number.NaN }]) {
+      await mount(note(over));
+      assert.equal(bodyText().trim(), '', JSON.stringify(over));
+    }
+  });
+
+  as('IP5 a card without a closing day still names the invoice (calendar month); no card yet leaves only the amounts', async () => {
+    await mount(note({ closingDay: null }));
+    assert.match(bodyText(), /primeira na fatura de dezembro/);
+    await mount(note({ hasCard: false }));
+    assert.match(bodyText(), /^3x de R\$ 33,34 \+ 33,33 \+ 33,33$/);
+  });
 }

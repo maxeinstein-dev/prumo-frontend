@@ -137,7 +137,8 @@ export { SavingsPage, OfflineEconomiasPrefetch, OfflineLogic, EconomiasKeys, app
 // P31 L4 (screens of an installment): appended as its own block.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import InstallmentDeleteModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/InstallmentDeleteModal.tsx')))};
-export { InstallmentDeleteModal };
+import InstallmentPreviewNote from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/InstallmentPreviewNote.tsx')))};
+export { InstallmentDeleteModal, InstallmentPreviewNote };
 `));
 
 const stubPlugin = {
