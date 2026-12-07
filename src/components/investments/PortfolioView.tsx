@@ -370,6 +370,7 @@ export default function PortfolioView({
                               {x.staleQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">cotação antiga</span>}
                               {x.sub && <span className="block text-xs text-rc-ink3">{x.sub}</span>}
                               {x.tax && <span className="block text-xs text-rc-ink3">{x.tax}</span>}
+                              {x.equivalence && <span className="block text-xs tabular-nums text-rc-ink2">{x.equivalence}</span>}
                             </td>
                             <td className="px-2 py-2.5 text-right">{x.quantity}</td>
                             <td className="whitespace-nowrap px-2 py-2.5 text-right">{x.avgPrice}</td>
@@ -410,6 +411,7 @@ export default function PortfolioView({
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.sub}</span>
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.figures}</span>
                           {x.tax && <span className="block text-xs tabular-nums text-rc-ink3">{x.tax}</span>}
+                          {x.equivalence && <span className="block text-xs tabular-nums text-rc-ink2">{x.equivalence}</span>}
                         </span>
                         <span className="flex-none text-right">
                           <span className="block text-sm font-semibold tabular-nums text-rc-ink">{x.value}</span>

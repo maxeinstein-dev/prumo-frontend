@@ -34,6 +34,7 @@ import { assetClassOptions,
   type PositionKind,
 } from '../../utils/investments';
 import { useCreateMovement, useCreatePosition, useSaveQuote, useUpdatePosition } from '../../hooks/api/useInvestments';
+import FixedIncomeCompareDialog from './FixedIncomeCompareDialog';
 import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LABEL_CLS, MUTED_CLS } from '../people/ui';
 
 const FIELD = `${INPUT_CLS} min-h-[44px]`;
@@ -133,6 +134,8 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
   const [amountText, setAmountText] = useState('');
   const [errors, setErrors] = useState<FormErrors<NewPositionField>>({});
   const [apiError, setApiError] = useState<string | null>(null);
+  // P29 L18: the comparator of offers opens over this sheet (a sheet, never a screen of its own).
+  const [comparing, setComparing] = useState(false);
   const set = <K extends keyof NewPositionForm>(key: K, value: NewPositionForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const err = (field: NewPositionField): string | undefined => {
     const code = errors[field];
@@ -216,6 +219,9 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
             <Field id="inv-maturity" label={invText(t, 'invMaturityLabel')} error={err('maturityDate')}>
               <input id="inv-maturity" type="date" className={FIELD} value={form.maturityDate} onChange={(e) => set('maturityDate', e.target.value)} />
             </Field>
+            <button type="button" className="min-h-[44px] text-sm font-medium text-rc-accentInk underline" onClick={() => setComparing(true)}>
+              Comparar ofertas antes de aplicar
+            </button>
           </>
         )}
 
@@ -256,6 +262,7 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
           <button type="submit" className={BTN_P} disabled={create.isPending}>{create.isPending ? invText(t, 'invCreateSaving') : invText(t, 'invCreateSave')}</button>
         </div>
       </form>
+      {comparing && <FixedIncomeCompareDialog onClose={() => setComparing(false)} />}
     </DialogShell>
   );
 }
