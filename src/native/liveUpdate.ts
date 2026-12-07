@@ -21,8 +21,10 @@ export function getLiveUpdate(): LiveUpdate | null {
     fetchFn: (url, init) => fetch(url, init),
     now: () => Date.now(),
     storage: window.localStorage,
-    // Set by the app build (P42 L2: VITE_APP_COMMIT); empty when it is not, which makes every manifest look new.
+    // Set by the app build (scripts/android-sync.mjs); empty when it is not, which makes every manifest look new.
     currentCommit: import.meta.env.VITE_APP_COMMIT ?? '',
+    // Set by scripts/android-sync.mjs: the embedded screen has no version, so it is compared by its build time.
+    builtinBuiltAt: import.meta.env.VITE_APP_BUILT_AT ?? '',
   });
   return instance;
 }

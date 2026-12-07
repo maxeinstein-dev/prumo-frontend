@@ -47,6 +47,7 @@ import { useReaderStatus } from "../hooks/useReaderStatus";
 import { formatCurrency } from "../utils/format";
 import { incomeBaseAmount } from "../utils/spendingScreen";
 import { monthKeyOf } from "../utils/mobileShell";
+import { clearStorageKeepingLiveUpdate } from "../utils/liveUpdate";
 import {
   SETTINGS_ENTRIES,
   entryDescription,
@@ -197,7 +198,7 @@ const SettingsPage = () => {
 
         // 5. Limpar localStorage e sessionStorage
         try {
-          localStorage.clear();
+          clearStorageKeepingLiveUpdate(localStorage);
           sessionStorage.clear();
         } catch (error) {
           // Error clearing storage
@@ -257,7 +258,7 @@ const SettingsPage = () => {
 
         // Clear localStorage and sessionStorage
         try {
-          localStorage.clear();
+          clearStorageKeepingLiveUpdate(localStorage);
           sessionStorage.clear();
         } catch (error) {
           // Error clearing storage
