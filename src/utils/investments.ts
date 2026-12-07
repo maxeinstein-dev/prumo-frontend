@@ -27,6 +27,8 @@ export interface Position {
   maturityDate: string | null;
   anchor: { amount: number; date: string } | null;
   closedAt: string | null;
+  /** Carteira L17: the sector the user chose; absent before the server has it. */
+  sector?: string | null;
   quantity: number | null;
   avgPrice: number | null;
   costAmount: number;
@@ -570,4 +572,43 @@ export function apiErrorParts(err: unknown): { status?: number; message?: string
   if (!(err instanceof Error)) return {};
   const status = (err as Error & { status?: unknown }).status;
   return { status: typeof status === 'number' ? status : undefined, message: err.message };
+}
+
+/* ---------- setor do ativo (carteira L17) ---------- */
+
+/** The FII sectors the user approved on 07/12/2026 (spec fase 2, section 8). */
+const FII_SECTORS = ['Logística', 'Recebíveis', 'Shoppings', 'Lajes corporativas', 'Híbrido', 'Outros'] as const;
+/** The economic sectors of the B3. */
+const STOCK_SECTORS = [
+  'Bens industriais', 'Comunicações', 'Consumo cíclico', 'Consumo não cíclico', 'Financeiro', 'Materiais básicos',
+  'Petróleo, gás e biocombustíveis', 'Saúde', 'Tecnologia da informação', 'Utilidade pública', 'Outros',
+] as const;
+export const SECTOR_OTHER = '__other';
+export const SECTOR_MAX = 40;
+
+/** The known sectors for a class. Fixed income and treasury are one sector in the portfolio: nothing to choose. */
+export function sectorOptions(assetClass: string | null | undefined): string[] {
+  if (assetClass === 'REAL_ESTATE_FUND') return [...FII_SECTORS];
+  if (assetClass === 'STOCK' || assetClass === 'OTHER') return [...STOCK_SECTORS];
+  return [];
+}
+
+export interface SectorForm {
+  /** A listed sector, SECTOR_OTHER (free text in `other`) or '' (none). */
+  choice: string;
+  other: string;
+}
+
+export function sectorForm(current: string | null | undefined, assetClass: string | null | undefined): SectorForm {
+  if (!current) return { choice: '', other: '' };
+  return sectorOptions(assetClass).includes(current) ? { choice: current, other: '' } : { choice: SECTOR_OTHER, other: current };
+}
+
+export function sectorBody(form: SectorForm): { ok: true; body: { sector: string | null } } | { ok: false; error: string } {
+  if (form.choice === '') return { ok: true, body: { sector: null } };
+  if (form.choice !== SECTOR_OTHER) return { ok: true, body: { sector: form.choice } };
+  const typed = form.other.trim().replace(/\s+/g, ' ');
+  if (!typed) return { ok: false, error: 'Escreva o setor.' };
+  if (typed.length > SECTOR_MAX) return { ok: false, error: `Use até ${SECTOR_MAX} caracteres.` };
+  return { ok: true, body: { sector: typed } };
 }

@@ -1,7 +1,7 @@
 import { useCurrency } from '../../context/CurrencyContext';
 import { usePortfolio } from '../../hooks/api/usePortfolio';
 import { formatCurrency } from '../../utils/format';
-import { assetClassOptions, type PositionKind } from '../../utils/investments';
+import { assetClassOptions, sectorOptions, type PositionKind } from '../../utils/investments';
 import { CLASS_LABEL, classOf, pctText, positionTaxRows, statusText, toneOf, type AssetClass, type Tone } from '../../utils/portfolio';
 import { INPUT_CLS } from '../people/ui';
 
@@ -19,13 +19,20 @@ export default function PositionInPortfolio({
   assetClass,
   busy,
   onChangeClass,
+  sector,
+  onChooseSector,
 }: {
   positionId: string;
   kind: PositionKind;
   assetClass: string | null;
   busy: boolean;
   onChangeClass: (assetClass: string) => void;
+  /** L17: the sector of the asset; undefined while the server does not send it (the row is hidden). */
+  sector?: string | null;
+  onChooseSector?: () => void;
 }) {
+  // Fixed income and treasury are one sector in the portfolio: nothing to choose for them.
+  const hasSectors = sector !== undefined && !!onChooseSector && sectorOptions(assetClass).length > 0;
   const { baseCurrency } = useCurrency();
   const money = (cents: number) => formatCurrency(cents / 100, baseCurrency);
   // The portfolio of who looks: it carries their plan (the whole household has none).
@@ -90,6 +97,17 @@ export default function PositionInPortfolio({
         </select>
         {assetClass && <p className="mt-1 text-xs text-rc-ink3">Agrupado em {CLASS_LABEL[assetClass as AssetClass] ?? assetClass}.</p>}
       </div>
+      {hasSectors && (
+        <div className="flex items-center justify-between gap-3 border-t border-rc-line pt-3" data-testid="position-sector">
+          <div className="min-w-0">
+            <p className="text-xs text-rc-ink3">Setor</p>
+            <p className={`text-sm font-semibold ${sector ? 'text-rc-ink' : 'text-rc-ink2'}`}>{sector ?? 'Sem setor'}</p>
+          </div>
+          <button type="button" disabled={busy} onClick={onChooseSector} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-rc-accentInk">
+            {sector ? 'Trocar' : 'Escolher'}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

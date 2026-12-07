@@ -21,6 +21,7 @@ import {
   headerBlock,
   incomeNotice,
   ownerOptions,
+  sectorWhere,
   whereBlock,
   type AssetClass,
   type Filter,
@@ -66,6 +67,8 @@ export default function PortfolioView({
   const { baseCurrency } = useCurrency();
   const money = (cents: number) => formatCurrency(cents / 100, baseCurrency);
   const [filter, setFilter] = useState<Filter>('all');
+  // L17: "Onde está" by type (the default) or by sector.
+  const [whereBy, setWhereBy] = useState<'type' | 'sector'>('type');
   const [owner, setOwner] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [planning, setPlanning] = useState(false);
@@ -98,7 +101,14 @@ export default function PortfolioView({
   const darfs = darfNotices(p, money);
   // The plan is of a person: with every owner together there is none to edit.
   const canPlan = owner !== 'all';
-  const donut: DonutPart[] = where.mode === 'groups'
+  const sectors = filter === 'all' ? sectorWhere(p, money) : null;
+  const bySector = whereBy === 'sector' && sectors !== null;
+  // Sectors: fixed income in its own color, the others in shades of one color, no sector in the color of "Outros".
+  const sectorClass = (r: { fixedIncome: boolean; none: boolean }): AssetClass => (r.fixedIncome ? 'FIXED_INCOME' : r.none ? 'OTHER' : 'REAL_ESTATE_FUND');
+  const sectorShade = (i: number): number => (sectors ? sectors.rows.slice(0, i).filter((r) => !r.fixedIncome && !r.none).length : 0);
+  const donut: DonutPart[] = bySector
+    ? sectors!.parts.map((x, i) => ({ ...x, assetClass: sectorClass(sectors!.rows[i]!), shade: sectorShade(i) }))
+    : where.mode === 'groups'
     ? where.parts.map((x) => ({ ...x, assetClass: x.key as AssetClass, shade: 0 }))
     : where.parts.map((x, i) => ({ ...x, assetClass: filter as AssetClass, shade: i }));
 
@@ -220,21 +230,48 @@ export default function PortfolioView({
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="pf-where" className={BLOCK_TITLE}>Onde está</h2>
               {where.mode === 'positions' && <span className="text-xs text-rc-ink2">dentro de {where.sub}</span>}
-              {where.mode === 'groups' && canPlan && (
+              {where.mode === 'groups' && !bySector && canPlan && (
                 <button type="button" onClick={() => setPlanning(true)} className="min-h-[32px] text-sm font-semibold text-rc-accentInk">
                   {p.hasPlan ? 'Alocação planejada' : 'Definir alocação planejada'}
                 </button>
               )}
             </div>
+            {where.mode === 'groups' && sectors && (
+              <div role="group" aria-label="Dividir por" className="inline-flex rounded-full bg-rc-card2 p-0.5 text-xs font-semibold">
+                {(['type', 'sector'] as const).map((v) => (
+                  <button key={v} type="button" aria-pressed={whereBy === v} onClick={() => setWhereBy(v)} className={`min-h-[32px] rounded-full px-3 ${whereBy === v ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'}`}>
+                    {v === 'type' ? 'Por tipo' : 'Por setor'}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex items-center gap-4">
-              <PortfolioDonut parts={donut} center={where.center} sub={where.sub} />
+              <PortfolioDonut parts={donut} center={bySector ? sectors!.center : where.center} sub={bySector ? sectors!.sub : where.sub} />
               <p className={MUTED}>
-                {where.mode === 'groups'
+                {bySector
+                  ? 'Quanto cada setor pesa na carteira.'
+                  : where.mode === 'groups'
                   ? p.hasPlan ? 'A barra é o quanto você tem; o traço é o planejado. Toque num tipo para ver só ele.' : 'Toque num tipo para ver só ele.'
                   : 'Quanto cada ativo pesa dentro do tipo.'}
               </p>
             </div>
-            {where.mode === 'groups' ? (
+            {bySector ? (
+              <div data-testid="portfolio-where-sector">
+                {sectors!.rows.map((r, i) => (
+                  <div key={r.key} className="space-y-1.5 border-b border-rc-line py-2.5 last:border-0">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className={`inline-flex items-center gap-2 font-semibold ${r.none ? 'text-rc-ink2' : 'text-rc-ink'}`}><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[sectorClass(r)]}`} style={{ opacity: SHADE_OPACITY[Math.min(sectorShade(i), SHADE_OPACITY.length - 1)] }} />{r.label}</span>
+                      <span className="text-sm font-semibold tabular-nums text-rc-ink">{r.share}</span>
+                    </span>
+                    <span className="block h-2 rounded-full bg-rc-card2">
+                      <span className={`block h-full rounded-full ${CLASS_FILL[sectorClass(r)]}`} style={{ width: `${r.barPct}%`, opacity: SHADE_OPACITY[Math.min(sectorShade(i), SHADE_OPACITY.length - 1)] }} />
+                    </span>
+                    <span className="block text-xs tabular-nums text-rc-ink3">{r.detail}</span>
+                  </div>
+                ))}
+                {sectors!.notes.map((n) => <p key={n} className="pt-2 text-xs text-rc-ink3">{n}</p>)}
+              </div>
+            ) : where.mode === 'groups' ? (
               where.groups.map((g) => (
                 <div key={g.id} className="space-y-1">
                   <div className="flex justify-between gap-2 rounded-lg bg-rc-card2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-rc-ink2">

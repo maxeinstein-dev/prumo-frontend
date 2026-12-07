@@ -16,6 +16,11 @@ import { assetClassOptions,
   movementBody,
   movementTypeOptions,
   newPositionBody,
+  SECTOR_MAX,
+  SECTOR_OTHER,
+  sectorBody,
+  sectorForm,
+  sectorOptions,
   type FormError,
   type FormErrors,
   type GoalRef,
@@ -459,6 +464,68 @@ export function QuoteDialog({ position, onClose }: { position: Position; onClose
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className={BTN_S} onClick={onClose} disabled={save.isPending}>{invText(t, 'invCancel')}</button>
           <button type="submit" className={BTN_P} disabled={save.isPending}>{save.isPending ? invText(t, 'invQuoteSaving') : invText(t, 'invQuoteSave')}</button>
+        </div>
+      </form>
+    </DialogShell>
+  );
+}
+
+/* ---------- setor do ativo (carteira L17) ---------- */
+
+/** Chooses the sector of a bolsa asset from the known list, or "Outro" with free text. Nothing is chosen for the user. */
+export function SectorDialog({ position, onClose }: { position: Position; onClose: () => void }) {
+  const { success } = useToastContext();
+  const update = useUpdatePosition(position.id);
+  const sending = useRef(false);
+  const assetClass = position.effectiveAssetClass ?? position.assetClass ?? null;
+  const [form, setForm] = useState(() => sectorForm(position.sector ?? null, assetClass));
+  const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (sending.current) return;
+    const result = sectorBody(form);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setError(null);
+    setApiError(null);
+    sending.current = true;
+    try {
+      await update.mutateAsync(result.body);
+      success(result.body.sector ? 'Setor salvo.' : 'Setor removido.');
+      onClose();
+    } catch (e) {
+      setApiError(investmentErrorText('generic', apiErrorParts(e)));
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  return (
+    <DialogShell open onClose={onClose} canClose={!update.isPending} titleId="inv-sector-title" title={`Setor de ${position.ticker ?? position.name}`} widthClass="max-w-md">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <p className={`text-sm ${MUTED_CLS}`}>O setor é seu: ele divide a Carteira em "Onde está · Por setor".</p>
+        <Field id="inv-sector" label="Setor">
+          <select id="inv-sector" className={FIELD} value={form.choice} onChange={(e) => { setForm((f) => ({ ...f, choice: e.target.value })); setError(null); }}>
+            <option value="">Sem setor</option>
+            {sectorOptions(assetClass).map((o) => (
+              <option key={o} value={o}>{o}</option>
+            ))}
+            <option value={SECTOR_OTHER}>Outro…</option>
+          </select>
+        </Field>
+        {form.choice === SECTOR_OTHER && (
+          <Field id="inv-sector-other" label="Qual setor" error={error ?? undefined}>
+            <input id="inv-sector-other" className={FIELD} maxLength={SECTOR_MAX} autoComplete="off" value={form.other} onChange={(e) => { setForm((f) => ({ ...f, other: e.target.value })); setError(null); }} aria-invalid={!!error} />
+          </Field>
+        )}
+        {apiError && <p role="alert" className={ERROR_CLS}>{apiError}</p>}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" className={BTN_S} onClick={onClose} disabled={update.isPending}>Cancelar</button>
+          <button type="submit" className={BTN_P} disabled={update.isPending}>{update.isPending ? 'Salvando…' : 'Salvar'}</button>
         </div>
       </form>
     </DialogShell>
