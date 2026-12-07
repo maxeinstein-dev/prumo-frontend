@@ -67,3 +67,28 @@ check('Ajustes só mostra "Sobre o app" de atualização quando getLiveUpdate() 
   assert.match(read('src/App.tsx'), /useLiveUpdate\(\);/);
   assert.match(read('src/hooks/useLiveUpdate.ts'), /if \(!liveUpdate\) return;/);
 });
+
+check('capacitor.config.ts: appReadyTimeout explícito de 30 s, updateUrl vazio e o erro manual liberado (cancelar pendente)', () => {
+  const cfg = read('capacitor.config.ts');
+  assert.match(cfg, /appReadyTimeout:\s*30000/);
+  assert.match(cfg, /updateUrl:\s*['"]{2}/);
+  assert.match(cfg, /allowManualBundleError:\s*true/);
+  // O prazo de 20 s do módulo fica abaixo do que o plugin espera.
+  assert.ok(L.READY_GRACE_MS < 30000);
+  // O texto não repete o engano de que o padrão do plugin é 30 s.
+  assert.doesNotMatch(cfg, /stays at its 30 s default/);
+});
+check('logout e "apagar dados" não apagam o estado da atualização pelo ar', () => {
+  for (const rel of ['src/context/AuthContext.tsx', 'src/pages/Settings.tsx']) {
+    const src = read(rel);
+    assert.doesNotMatch(src, /localStorage\.clear\(\)\s*;/, `${rel} ainda chama localStorage.clear()`);
+    assert.match(src, /clearStorageKeepingLiveUpdate\(localStorage\)/, rel);
+  }
+});
+check('o build do APK informa o commit e a hora do build (a tela embutida não é trocada por uma mais velha)', () => {
+  const sync = read('scripts/android-sync.mjs');
+  assert.match(sync, /VITE_APP_COMMIT:/);
+  assert.match(sync, /VITE_APP_BUILT_AT:/);
+  assert.match(read('src/native/liveUpdate.ts'), /builtinBuiltAt:\s*import\.meta\.env\.VITE_APP_BUILT_AT/);
+  assert.match(read('src/vite-env.d.ts'), /VITE_APP_BUILT_AT\?:\s*string/);
+});

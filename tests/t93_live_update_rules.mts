@@ -13,8 +13,8 @@ console.log('\n[atualização pelo ar] utils/liveUpdate.ts');
 const SITE = 'https://recta.maxsueleinstein.dev';
 const SUM = 'ab'.repeat(32);
 const raw = (over: Record<string, unknown> = {}) => ({
-  version: '0.5.0-b202612071530', commit: 'c0ffee1', builtAt: '2026-12-07T15:30:00Z',
-  url: `${SITE}/app-update/0.5.0-b202612071530.zip`, checksum: SUM, minNative: 1, disabled: false, ...over,
+  version: '0.5.0-b20261207153000', commit: 'c0ffee1', builtAt: '2026-12-07T15:30:00Z',
+  url: `${SITE}/app-update/0.5.0-b20261207153000.zip`, checksum: SUM, minNative: 1, disabled: false, ...over,
 });
 const manifest = (over: Record<string, unknown> = {}) => L.parseManifest(raw(over));
 const input = (over: Record<string, unknown> = {}) => ({
@@ -22,8 +22,8 @@ const input = (over: Record<string, unknown> = {}) => ({
 });
 
 check('manifesto válido é lido; url relativa vira url do site', () => {
-  const m = L.parseManifest(raw({ url: '/app-update/0.5.0-b202612071530.zip' }));
-  assert.equal(m.url, `${SITE}/app-update/0.5.0-b202612071530.zip`);
+  const m = L.parseManifest(raw({ url: '/app-update/0.5.0-b20261207153000.zip' }));
+  assert.equal(m.url, `${SITE}/app-update/0.5.0-b20261207153000.zip`);
   assert.equal(m.commit, 'c0ffee1');
   assert.equal(m.minNative, 1);
   assert.equal(m.disabled, false);
@@ -49,20 +49,20 @@ check('checksum é normalizado para minúsculas, sem espaços', () => {
   assert.equal(manifest({ checksum: 'AB'.repeat(32) }).checksum, SUM);
 });
 
-check('versões 0.5.0-b<AAAAMMDDHHmm> comparam pela data e hora', () => {
-  assert.ok(L.compareVersions('0.5.0-b202612071530', '0.5.0-b202612071529') > 0);
-  assert.ok(L.compareVersions('0.5.0-b202612071530', '0.5.0-b202701010000') < 0);
-  assert.equal(L.compareVersions('0.5.0-b202612071530', '0.5.0-b202612071530'), 0);
-  assert.ok(L.compareVersions('0.5.1-b202001010000', '0.5.0-b202612071530') > 0);
-  assert.ok(L.compareVersions('0.10.0-b202001010000', '0.9.0-b202612071530') > 0);
-  assert.ok(L.compareVersions('0.5.0-b202612071530', '0.5.0') > 0);
+check('versões 0.5.0-b<AAAAMMDDHHmmss> comparam pela data e hora', () => {
+  assert.ok(L.compareVersions('0.5.0-b20261207153000', '0.5.0-b20261207152900') > 0);
+  assert.ok(L.compareVersions('0.5.0-b20261207153000', '0.5.0-b20270101000000') < 0);
+  assert.equal(L.compareVersions('0.5.0-b20261207153000', '0.5.0-b20261207153000'), 0);
+  assert.ok(L.compareVersions('0.5.1-b20200101000000', '0.5.0-b20261207153000') > 0);
+  assert.ok(L.compareVersions('0.10.0-b20200101000000', '0.9.0-b20261207153000') > 0);
+  assert.ok(L.compareVersions('0.5.0-b20261207153000', '0.5.0') > 0);
 });
 check('versão fora do formato não compara (null)', () => {
-  assert.equal(L.compareVersions('builtin', '0.5.0-b202612071530'), null);
-  assert.equal(L.compareVersions('0.5.0-beta', '0.5.0-b202612071530'), null);
+  assert.equal(L.compareVersions('builtin', '0.5.0-b20261207153000'), null);
+  assert.equal(L.compareVersions('0.5.0-beta', '0.5.0-b20261207153000'), null);
 });
 check('a data da tela sai da versão', () => {
-  assert.equal(L.formatScreenDate('0.5.0-b202612071530'), '07/12/2026 15:30');
+  assert.equal(L.formatScreenDate('0.5.0-b20261207153000'), '07/12/2026 15:30');
   assert.equal(L.formatScreenDate('0.5.0-beta'), null);
   assert.equal(L.formatScreenDate('builtin'), null);
 });
@@ -87,10 +87,67 @@ check('rollback "builtin" pede a volta para a tela embutida, mesmo com disabled'
 });
 check('versão do manifesto mais velha que a da tela em uso não baixa', () => {
   assert.deepEqual(
-    L.decideUpdate(input({ currentVersion: '0.5.0-b202701010000' })),
+    L.decideUpdate(input({ currentVersion: '0.5.0-b20270101000000' })),
     { action: 'none', reason: 'older' },
   );
-  assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b202601010000' })), { action: 'download' });
+  assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b20260101000000' })), { action: 'download' });
+});
+
+check('dois builds no mesmo minuto têm versões diferentes e comparam pelos segundos', () => {
+  assert.ok(L.compareVersions('0.5.0-b20261207153012', '0.5.0-b20261207153011') > 0);
+  assert.notEqual(L.parseManifest(raw({ version: '0.5.0-b20261207153012' })).version, L.parseManifest(raw({ version: '0.5.0-b20261207153013' })).version);
+  assert.equal(L.parseManifest(raw({ version: '0.5.0-b202612071530' })), null);
+});
+check('commit ou versão já falhados/recusados não baixam até aparecer outro (B1)', () => {
+  const skipped = { commits: ['c0ffee1'], versions: [] as string[] };
+  assert.deepEqual(L.decideUpdate(input({ skipped })), { action: 'none', reason: 'skipped' });
+  const byVersion = { commits: [] as string[], versions: ['0.5.0-b20261207153000'] };
+  assert.deepEqual(L.decideUpdate(input({ skipped: byVersion })), { action: 'none', reason: 'skipped' });
+  // O mesmo commit republicado com outra versão (novo deploy do mesmo código) continua pulado.
+  assert.deepEqual(L.decideUpdate(input({ skipped, manifest: manifest({ version: '0.5.0-b20261207160000' }) })), { action: 'none', reason: 'skipped' });
+  // Outro commit e outra versão: baixa.
+  assert.deepEqual(L.decideUpdate(input({ skipped, manifest: manifest({ commit: 'beef123', version: '0.5.0-b20261207160000' }) })), { action: 'download' });
+});
+check('lista de pulados: sem repetir, sem vazio, limitada e lida de forma tolerante', () => {
+  let list = L.parseSkipList(null);
+  assert.deepEqual(list, { commits: [], versions: [] });
+  list = L.addSkipped(list, { commit: 'a1', version: 'v1' });
+  list = L.addSkipped(list, { commit: 'a1', version: 'v1' });
+  list = L.addSkipped(list, { commit: '', version: '' });
+  assert.deepEqual(list, { commits: ['a1'], versions: ['v1'] });
+  for (let i = 0; i < 30; i += 1) list = L.addSkipped(list, { commit: `c${i}`, version: `v${i}` });
+  assert.equal(list.commits.length, 10);
+  assert.equal(list.commits[9], 'c29');
+  assert.deepEqual(L.parseSkipList('{lixo'), { commits: [], versions: [] });
+  assert.deepEqual(L.parseSkipList(JSON.stringify({ commits: [1, 'x'], versions: 'y' })), { commits: ['x'], versions: [] });
+});
+check('tela embutida no APK: não baixa tela publicada mais velha que o build do APK (D2)', () => {
+  const apk = { currentVersion: 'builtin', builtinStamp: '20261207160000' };
+  assert.deepEqual(L.decideUpdate(input({ ...apk })), { action: 'none', reason: 'older' });
+  assert.deepEqual(L.decideUpdate(input({ ...apk, builtinStamp: '20261207150000' })), { action: 'download' });
+  // Sem carimbo do APK (build sem a informação): como antes, baixa.
+  assert.deepEqual(L.decideUpdate(input({ currentVersion: 'builtin', builtinStamp: '' })), { action: 'download' });
+  // O carimbo só vale para a tela embutida; uma baixada compara pela versão.
+  assert.deepEqual(L.decideUpdate(input({ currentVersion: '0.5.0-b20260101000000', builtinStamp: '20261207160000' })), { action: 'download' });
+});
+check('o carimbo do build sai de uma data ISO ou já vem em 14 dígitos', () => {
+  assert.equal(L.buildStampOf('2026-12-07T15:30:12.345Z'), '20261207153012');
+  assert.equal(L.buildStampOf('20261207153012'), '20261207153012');
+  assert.equal(L.buildStampOf(''), '');
+  assert.equal(L.buildStampOf('ontem'), '');
+});
+check('logout limpa o localStorage mas guarda as chaves da atualização pelo ar', () => {
+  const store = new Map<string, string>([['token', 'x'], ['prumo.liveUpdate.seenVersion', '0.5.0-b20261207153000'], ['prumo.liveUpdate.skip', '{}'], ['outra', '1']]);
+  const storage = {
+    get length() { return store.size; },
+    key: (i: number) => [...store.keys()][i] ?? null,
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+  };
+  L.clearStorageKeepingLiveUpdate(storage);
+  assert.deepEqual([...store.keys()].sort(), ['prumo.liveUpdate.seenVersion', 'prumo.liveUpdate.skip']);
 });
 
 check('versionCode do APK sai do versionName "1.0.<código>"; sem o terceiro número é 1', () => {
@@ -109,10 +166,10 @@ check('checa no máximo uma vez a cada 10 minutos; force ignora o intervalo', ()
 });
 
 check('aviso "Tela atualizada" só quando a tela em uso mudou desde a última abertura', () => {
-  assert.equal(L.shouldAnnounce('builtin', '0.5.0-b202612071530'), true);
-  assert.equal(L.shouldAnnounce('0.5.0-b202612071530', '0.5.0-b202612071530'), false);
+  assert.equal(L.shouldAnnounce('builtin', '0.5.0-b20261207153000'), true);
+  assert.equal(L.shouldAnnounce('0.5.0-b20261207153000', '0.5.0-b20261207153000'), false);
   assert.equal(L.shouldAnnounce(null, 'builtin'), false);
-  assert.equal(L.shouldAnnounce('0.5.0-b202612071530', 'builtin'), false);
+  assert.equal(L.shouldAnnounce('0.5.0-b20261207153000', 'builtin'), false);
 });
 
 // ---- porta de "pronto": notifyAppReady só depois da casca montar e da primeira consulta responder ----
