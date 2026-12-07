@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
-import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData } from '../../utils/portfolio';
+import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData, QuestionRule } from '../../utils/portfolio';
 import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
 import type { ComparisonData, OfferBody } from '../../utils/fixedIncomeCompare';
 
@@ -174,7 +174,8 @@ export function useContribution(scope: Pick<PortfolioScope, 'householdId' | 'own
 // write refreshes the keys under ['investments'] (the split of "Quanto comprar" depends on the ratings).
 export interface RatingQuestionsData {
   ownerUserId: string;
-  classes: Array<{ assetClass: PlanClass; questions: Array<{ id: string; text: string }> }>;
+  /** rule (L19): the question is answered from public data; absent from an older server. */
+  classes: Array<{ assetClass: PlanClass; questions: Array<{ id: string; text: string; rule?: QuestionRule | null }> }>;
 }
 
 const scopeQs = (scope: Pick<PortfolioScope, 'householdId' | 'owner'>): string => {
@@ -199,7 +200,7 @@ export function useRatingQuestions(scope: Pick<PortfolioScope, 'householdId' | '
 export function useSaveRatingQuestions(scope: Pick<PortfolioScope, 'householdId' | 'owner'>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { assetClass: PlanClass; questions: Array<{ id?: string; text: string }> }) => {
+    mutationFn: async (body: { assetClass: PlanClass; questions: Array<{ id?: string; text: string; rule?: QuestionRule }> }) => {
       const response = await apiClient.put(`/investments/rating-questions${scopeQs(scope)}`, body);
       return response.data;
     },
