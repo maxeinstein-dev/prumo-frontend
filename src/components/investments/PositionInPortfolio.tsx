@@ -2,7 +2,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { usePortfolio } from '../../hooks/api/usePortfolio';
 import { formatCurrency } from '../../utils/format';
 import { assetClassOptions, type PositionKind } from '../../utils/investments';
-import { CLASS_LABEL, classOf, pctText, statusText, toneOf, type AssetClass, type Tone } from '../../utils/portfolio';
+import { CLASS_LABEL, classOf, pctText, positionTaxRows, statusText, toneOf, type AssetClass, type Tone } from '../../utils/portfolio';
 import { INPUT_CLS } from '../people/ui';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
@@ -34,6 +34,7 @@ export default function PositionInPortfolio({
   const klass = data?.groups.flatMap((g) => g.classes).find((c) => c.positions.some((x) => x.id === positionId)) ?? null;
   const x = klass?.positions.find((y) => y.id === positionId) ?? null;
   const own = data && klass ? classOf(data, klass.assetClass) : null;
+  const taxRows = x && data?.hasTaxTable ? positionTaxRows(x, money) : null;
 
   const figure = (label: string, value: string, tone: Tone = 'flat') => (
     <div className="min-w-0">
@@ -54,6 +55,19 @@ export default function PositionInPortfolio({
           {figure('% da carteira', pctText(x.sharePct))}
           {figure(`% dentro de ${CLASS_LABEL[klass.assetClass]}`, pctText(x.shareInClassPct))}
         </dl>
+      )}
+      {taxRows && (
+        <div className="space-y-1" data-testid="position-tax">
+          <dl className="divide-y divide-rc-line">
+            {taxRows.map((r) => (
+              <div key={r.label} className="flex items-baseline justify-between gap-3 py-1.5">
+                <dt className="text-xs text-rc-ink2">{r.label}</dt>
+                <dd className={`text-sm font-semibold tabular-nums ${TONE[r.tone]}`}>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs text-rc-ink3">Estimativa pela tabela de IR vigente, se resgatasse hoje; não é guia de pagamento.</p>
+        </div>
       )}
       {own && data?.hasPlan && own.plannedPct !== null && (
         <p className="text-xs tabular-nums text-rc-ink2">
