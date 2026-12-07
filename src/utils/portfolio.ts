@@ -904,6 +904,8 @@ export interface ContributionAsset {
   priceCents: number | null;
   quotas: number | null;
   buyCents: number;
+  /** Questions of the type still to answer to close the rating (L16c); absent from an older server. */
+  pendingAnswers?: number;
 }
 
 export interface ContributionClass {
@@ -929,11 +931,14 @@ export interface ContributionData {
 
 const quotasText = (n: number): string => `${n} ${n === 1 ? 'cota' : 'cotas'}`;
 
+const missingText = (n: number): string => (n === 1 ? 'falta 1 resposta' : `faltam ${n} respostas`);
+
 function assetDetail(a: ContributionAsset): string {
-  if (a.rating === null) return 'sem nota';
-  if (a.rating === 0) return 'nota 0 · não comprar mais';
-  if (a.quotas === null) return `nota ${a.rating} · sem cotação, em reais`;
-  return `nota ${a.rating} · ${quotasText(a.quotas)}`;
+  const pending = (a.pendingAnswers ?? 0) > 0 ? ` · ${missingText(a.pendingAnswers!)}` : '';
+  if (a.rating === null) return `sem nota${pending}`;
+  if (a.rating === 0) return `nota 0 · não comprar mais${pending}`;
+  if (a.quotas === null) return `nota ${a.rating} · sem cotação, em reais${pending}`;
+  return `nota ${a.rating} · ${quotasText(a.quotas)}${pending}`;
 }
 
 /**
@@ -951,8 +956,10 @@ export function contributionView(d: ContributionData, money: CentsFormatter) {
     assets: c.assets.map((a) => ({ key: a.positionId, title: a.ticker ?? a.name, detail: assetDetail(a), amount: money(a.buyCents) })),
     leftover: c.roundingLeftoverCents > 0 ? `Sobra do arredondamento: ${money(c.roundingLeftoverCents)} → vai para ${CLASS_LABEL.FIXED_INCOME}.` : null,
   }));
+  const incomplete = d.classes.flatMap((c) => c.assets.filter((a) => (a.pendingAnswers ?? 0) > 0).map((a) => a.ticker ?? a.name));
   return {
     rows,
+    pending: incomplete.length > 0 ? `Nota ainda incompleta: ${incomplete.join(', ')}. Responda as perguntas que faltam no detalhe do ativo.` : null,
     empty: d.hasPlan ? null : 'Salve a alocação planejada para ver quanto comprar.',
     budget: d.budgetCents === null ? 'Sem orçamento de Investimentos neste mês.' : `Começa pelo orçamento de Investimentos do mês: ${money(d.budgetCents)}`,
     note: 'Segue o seu plano e as suas notas: completa os tipos abaixo do planejado, na proporção do que falta. Nunca vende.',
@@ -988,6 +995,8 @@ export interface PositionRatingData {
   rating: number | null;
   yesCount: number;
   questionsCount: number;
+  /** Questions still to answer to close the rating (L16c); absent from an older server. */
+  pending?: number;
   questions: Array<{ id: string; text: string; yes: boolean | null }>;
 }
 
@@ -1001,12 +1010,19 @@ export function ratingView(r: PositionRatingData) {
   else if (r.rating === null) source = 'sem nota: este ativo não entra na divisão';
   else if (r.rating === 0) source = 'nota 0: não comprar mais';
   else source = 'nota digitada';
+  const pending = r.pending ?? 0;
   return {
     value: r.rating,
     source,
     byAnswers,
+    missing:
+      pending === 0
+        ? null
+        : pending === 1
+          ? 'Falta 1 resposta para fechar a nota: enquanto isso, conta como "não".'
+          : `Faltam ${pending} respostas para fechar a nota: enquanto isso, contam como "não".`,
     options: RATING_OPTIONS,
-    questions: r.questions.map((q) => ({ id: q.id, text: q.text, yes: q.yes, answer: q.yes === null ? 'sem resposta' : q.yes ? 'sim' : 'não' })),
+    questions: r.questions.map((q) => ({ id: q.id, text: q.text, yes: q.yes, missing: q.yes === null, answer: q.yes === null ? 'sem resposta' : q.yes ? 'sim' : 'não' })),
   };
 }
 

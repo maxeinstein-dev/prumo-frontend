@@ -97,3 +97,17 @@ check('amountInput: the budget filled in as the user would type it', () => {
   assert.equal(P.amountInput(100_050), '1000,50');
   assert.equal(P.amountInput(null), '');
 });
+
+check('contributionView (L16c): an asset whose rating misses answers says so, so the user closes it before buying', () => {
+  const funds = klass('REAL_ESTATE_FUND', 25, 14.9, 15.1, 30_000, {
+    byRating: true,
+    assets: [
+      { positionId: 'a', ticker: 'TEST11', name: 'Teste', rating: 7, priceCents: 10_000, quotas: 2, buyCents: 20_000, pendingAnswers: 3 },
+      { positionId: 'b', ticker: 'MOCK11', name: 'Mock', rating: 8, priceCents: 10_000, quotas: 1, buyCents: 10_000, pendingAnswers: 0 },
+    ],
+  });
+  const v = P.contributionView(contribution({ classes: [funds] }), money);
+  assert.deepEqual(v.rows[0].assets.map((a: { detail: string }) => a.detail), ['nota 7 · 2 cotas · faltam 3 respostas', 'nota 8 · 1 cota']);
+  assert.equal(v.pending, 'Nota ainda incompleta: TEST11. Responda as perguntas que faltam no detalhe do ativo.');
+});
+

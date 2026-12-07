@@ -97,6 +97,7 @@ export default function ContributionSection({ householdId, owner, money }: { hou
               </li>
             ))}
           </ul>
+          {v.pending && <p role="status" className="text-xs font-semibold text-rc-amber">{v.pending}</p>}
           <p className="text-xs text-rc-ink3">{v.note}</p>
           {d && d.amountCents > 0 && (
             <div className="space-y-1">
