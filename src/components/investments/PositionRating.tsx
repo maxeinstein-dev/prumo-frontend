@@ -31,6 +31,7 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
       <div>
         <h3 id="inv-rating-title" className="text-sm font-medium text-rc-ink">Sua nota{v.value === null ? '' : `: ${v.value}`}</h3>
         <p className="text-xs text-rc-ink3">{v.source}. Divide o valor do tipo entre os ativos em "Quanto comprar".</p>
+        {v.missing && <p role="status" className="mt-1 text-xs font-semibold text-rc-amber">{v.missing}</p>}
       </div>
       {!v.byAnswers && (
         <div role="radiogroup" aria-label="Nota de 0 a 10" className="flex flex-wrap gap-1">
@@ -56,7 +57,10 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
         <ul className="divide-y divide-rc-line">
           {v.questions.map((q) => (
             <li key={q.id} className="flex items-center justify-between gap-3 py-2">
-              <span className="min-w-0 text-sm text-rc-ink">{q.text}</span>
+              <span className="min-w-0 text-sm text-rc-ink">
+                {q.text}
+                {q.missing && <span className="block text-xs font-semibold text-rc-amber">sem resposta</span>}
+              </span>
               <span className="flex flex-none gap-1" role="group" aria-label={q.text}>
                 {([true, false] as const).map((yes) => (
                   <button

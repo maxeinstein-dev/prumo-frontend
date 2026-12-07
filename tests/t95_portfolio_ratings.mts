@@ -118,3 +118,12 @@ check('contributionHistory: date, split in short names and the amount', () => {
   );
   assert.deepEqual(h, [{ key: 'c1', title: '07/12/2026', detail: 'FIIs R$ 300,00 · CDB/LCA/LCI R$ 700,00', amount: 'R$ 1000,00' }]);
 });
+
+check('ratingView (L16c): the questions still to answer are called for, since they count as "não" meanwhile', () => {
+  const v = P.ratingView(rating({ rating: 7, yesCount: 7, questionsCount: 10, pending: 3 }));
+  assert.equal(v.missing, 'Faltam 3 respostas para fechar a nota: enquanto isso, contam como "não".');
+  assert.deepEqual(v.questions.map((q: { missing: boolean }) => q.missing), [false, false, true]);
+  assert.equal(P.ratingView(rating({ pending: 1 })).missing, 'Falta 1 resposta para fechar a nota: enquanto isso, conta como "não".');
+  assert.equal(P.ratingView(rating({ pending: 0 })).missing, null);
+});
+
