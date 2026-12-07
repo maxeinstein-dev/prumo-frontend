@@ -172,6 +172,12 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
     assert.equal(btn(/Usar esta conta|Salvando/i).disabled, true);
   });
 
+  as('PC5 the name of the card is not prefixed with "Cartão" again', async () => {
+    await mount(B.createElement(B.PayerChoice, { cards: [{ id: 'c1', name: 'Cartão Roxo' }], accounts, busyCardId: null, onChoose: () => {} }));
+    assert.doesNotMatch(bodyText(), /Cartão Cartão/);
+    assert.match(bodyText(), /Cartão Roxo: qual conta paga a fatura\?/);
+  });
+
   as('PC4 no cards, nothing is shown', async () => {
     await mount(B.createElement(B.PayerChoice, { cards: [], accounts, busyCardId: null, onChoose: () => {} }));
     assert.equal(all('select').length, 0);

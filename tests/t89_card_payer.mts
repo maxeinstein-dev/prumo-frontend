@@ -13,6 +13,10 @@ const P: any = await import(pathToFileURL(process.env.CARD_PAYER_MODULE || front
 const B: any = await import(pathToFileURL(process.env.BILLS_CHECKLIST_MODULE || frontSrc('utils/billsChecklist.ts')).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const L: any = await import(pathToFileURL(process.env.CARD_LIMIT_MODULE || frontSrc('utils/cardLimit.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const S: any = await import(pathToFileURL(process.env.INVOICE_STATEMENT_MODULE || frontSrc('utils/invoiceStatement.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const IP: any = await import(pathToFileURL(frontSrc('utils/invoicePayment.ts')).href);
 const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf-8');
 
 const TODAY = '2026-11-10';
@@ -192,4 +196,31 @@ check('P30L3-s: the screens warn "acima do limite" and do not cap the percentage
   assert.match(read('pages/CreditCards.tsx'), /overLimit/);
   assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /overLimit/);
   assert.equal(L.OVER_LIMIT_TEXT, 'Acima do limite');
+});
+
+console.log('\n[P30 L3] a paid invoice with earlier open ones: the card still owes');
+
+// October 484.90 open, November 729.90 paid: looking at November
+const paidNov = { state: 'paid', isPaid: true, statementTotal: 729.9, currentExpenses: 729.9, currentPayments: 729.9, invoiceAmount: 729.9, remainingToPay: 0, previousOpenAmount: 484.9, outstandingFromPrevious: 484.9, previousBalance: 484.9, debtTotal: 0, total: 484.9 };
+
+check('P30L3-t: a paid invoice with 484.90 open in earlier ones shows a total debt of 484.90, not 0', () => {
+  const v = S.buildInvoiceStatement(paidNov);
+  assert.equal(v.debtTotal, 484.9);
+  assert.equal(v.outstanding, 484.9);
+});
+
+check('P30L3-u: an open or closed invoice owes the earlier ones plus what is left of itself', () => {
+  assert.equal(S.buildInvoiceStatement({ ...paidNov, state: 'closed', isPaid: false, currentPayments: 429.9, remainingToPay: 300, debtTotal: 784.9, total: 784.9 }).debtTotal, 784.9);
+  assert.equal(S.buildInvoiceStatement({ ...paidNov, previousOpenAmount: 0, outstandingFromPrevious: 0, total: 0 }).debtTotal, 0);
+});
+
+check('P30L3-v: an older backend (no previousOpenAmount) keeps the old rule: paid owes nothing', () => {
+  const { previousOpenAmount: _p, remainingToPay: _r, ...legacy } = paidNov;
+  assert.equal(S.buildInvoiceStatement(legacy).debtTotal, 0);
+});
+
+check('P30L3-w: the big number of a paid invoice on the phone is the debt when earlier invoices are open, else the invoice amount', () => {
+  assert.deepEqual(IP.paidInvoiceHeadline({ statementTotal: 729.9, debtTotal: 484.9 }), { amount: 484.9, caption: 'Dívida total do cartão' });
+  assert.deepEqual(IP.paidInvoiceHeadline({ statementTotal: 729.9, debtTotal: 0 }), { amount: 729.9, caption: null });
+  assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /paidInvoiceHeadline\(/);
 });
