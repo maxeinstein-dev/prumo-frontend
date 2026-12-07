@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # Histórico completo e as branches: a guarda de versionCode (tests/t96) compara com a base do PR.
+      # Histórico completo e as branches: a guarda de versionCode (tests/t102) compara com a base do PR.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

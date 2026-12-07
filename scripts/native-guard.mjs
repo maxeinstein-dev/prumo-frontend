@@ -1,6 +1,6 @@
 /* eslint-env node */
 
-// The rule behind the versionCode guard of tests/t96 (P42 L3), as pure functions so the test can prove it with example
+// The rule behind the versionCode guard of tests/t102 (P42 L3), as pure functions so the test can prove it with example
 // states instead of by editing files: a change in what is compiled into the APK needs a higher versionCode, because
 // the screens published over the air (minNative in the manifest) only run on an APK that has that native code.
 
