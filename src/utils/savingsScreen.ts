@@ -72,10 +72,23 @@ export interface AccumulatedRow {
 
 const approx = (estimated: boolean, text: string): string => (estimated ? `≈ ${text}` : text);
 
+function investmentsDetail(estimated: boolean, portfolio: { profitCents: number; positionsCount: number } | null, money: CentsFormatter): string | null {
+  const parts: string[] = [];
+  if (estimated) parts.push('Valor estimado');
+  if (portfolio) {
+    const n = portfolio.positionsCount;
+    parts.push(`rendeu ${portfolio.profitCents > 0 ? '+' : ''}${money(portfolio.profitCents)}`);
+    parts.push(`${n} ${n === 1 ? 'ativo' : 'ativos'}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 export function accumulatedBlock(
   a: SavingsScreenData['accumulated'],
   money: CentsFormatter,
   portfolios: readonly PortfolioCheck[],
+  /** P29: the profit and the number of assets of the portfolio of who looks; null while unknown. */
+  portfolio: { profitCents: number; positionsCount: number } | null = null,
 ): { total: string; note: string; rows: AccumulatedRow[] } {
   // The bank-versus-Prumo warning belongs to the Investimentos line only (P25 L5: quantity or asset on one side).
   const divergent = portfolios.some((p) => portfolioMismatches(p).length > 0);
@@ -93,7 +106,7 @@ export function accumulatedBlock(
     {
       id: 'investments',
       title: 'Investimentos',
-      detail: a.investments.estimated ? 'Valor estimado' : null,
+      detail: investmentsDetail(a.investments.estimated, portfolio, money),
       amount: approx(a.investments.estimated, money(a.investments.cents)),
       negative: false,
       warning: divergent ? 'Carteira diferente do banco' : null,

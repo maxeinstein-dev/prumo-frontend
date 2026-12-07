@@ -96,6 +96,7 @@ await import('./t72_investment_contribution.mts');
 await import('./t86_person_is_me.mts');
 await import('./t87_capture_bill_payment.mts');
 await import('./t87_offline_cache.mts');
+await import('./t88_portfolio_screen.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');

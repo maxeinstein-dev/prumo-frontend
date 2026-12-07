@@ -7,7 +7,7 @@ import { formatCurrency } from '../../utils/format';
 import { linkHidesStoredValue } from '../../utils/goalPositions';
 import { maskMoneyInput, todayIsoDate } from '../../utils/adjustBalance';
 import { invText, type InvestmentsTextKey } from '../../utils/investmentsTexts';
-import {
+import { assetClassOptions,
   anchorBody,
   apiErrorParts,
   INDEXERS,
@@ -111,7 +111,7 @@ function GoalSelect({ id, value, goals, onChange }: { id: string; value: string;
 }
 
 const emptyForm = (kind: PositionKind): NewPositionForm => ({
-  kind, ticker: '', name: '', savingsGoalId: '', indexer: 'CDI', rateText: '', maturityDate: '', openingDate: todayIsoDate(),
+  kind, assetClass: assetClassOptions(kind)[0]!.value, ticker: '', name: '', savingsGoalId: '', indexer: 'CDI', rateText: '', maturityDate: '', openingDate: todayIsoDate(),
   openingQuantityText: '', openingPriceText: '', openingCents: null,
 });
 
@@ -169,9 +169,17 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
             label={invText(t, 'invCreateKind')}
             value={form.kind}
             options={[{ value: 'STOCK_EXCHANGE', label: invText(t, 'invKindStock') }, { value: 'FIXED_INCOME', label: invText(t, 'invKindFixed') }]}
-            onChange={(kind) => { set('kind', kind); setErrors({}); }}
+            onChange={(kind) => { setForm((f) => ({ ...f, kind, assetClass: assetClassOptions(kind)[0]!.value })); setErrors({}); }}
           />
         </div>
+
+        <Field id="inv-asset-class" label="Tipo de ativo" hint="Como a carteira agrupa esta posição.">
+          <select id="inv-asset-class" className={FIELD} value={form.assetClass ?? ''} onChange={(e) => set('assetClass', e.target.value)}>
+            {assetClassOptions(form.kind).map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </Field>
 
         {stock ? (
           <>

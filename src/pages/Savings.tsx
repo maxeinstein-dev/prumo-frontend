@@ -5,6 +5,7 @@ import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useToday } from '../hooks/useToday';
 import { useSavingsScreen } from '../hooks/api/useSavingsScreen';
 import { useOpenFinancePortfolio } from '../hooks/api/useOpenFinance';
+import { usePortfolio } from '../hooks/api/usePortfolio';
 import { monthOfDayKey } from '../utils/currentDay';
 import { MONTH_NAMES_PT } from '../utils/mobileShell';
 import { formatCurrency } from '../utils/format';
@@ -42,6 +43,7 @@ export default function Savings() {
   const monthName = MONTH_NAMES_PT[Number(monthKey.slice(5, 7)) - 1];
   const query = useSavingsScreen({ householdId: householdId ?? undefined, month: monthKey });
   const portfolios = useOpenFinancePortfolio(householdId ?? undefined);
+  const portfolio = usePortfolio({ householdId: householdId ?? undefined }, !!householdId);
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
 
   return (
@@ -60,7 +62,7 @@ export default function Savings() {
           <p role="status" className={MUTED}>Carregando…</p>
         </section>
       ) : (
-        <Blocks data={query.data} monthName={monthName} money={money} portfolios={portfolios.data ?? []} onOpen={navigate} />
+        <Blocks data={query.data} monthName={monthName} money={money} portfolios={portfolios.data ?? []} portfolio={portfolio.data ? { profitCents: portfolio.data.summary.profitCents, positionsCount: portfolio.data.summary.positionsCount } : null} onOpen={navigate} />
       )}
     </div>
   );
@@ -71,12 +73,14 @@ function Blocks({
   monthName,
   money,
   portfolios,
+  portfolio,
   onOpen,
 }: {
   data: SavingsScreenData;
   monthName: string;
   money: (cents: number) => string;
   portfolios: Parameters<typeof accumulatedBlock>[2];
+  portfolio: Parameters<typeof accumulatedBlock>[3];
   onOpen: (to: string) => void;
 }) {
   const blocks = savingsBlocks({ hasConfirmed: hasConfirmed(data.confirmed) });
@@ -104,7 +108,7 @@ function Blocks({
     }
 
     if (block === 'accumulated') {
-      const v = accumulatedBlock(data.accumulated, money, portfolios);
+      const v = accumulatedBlock(data.accumulated, money, portfolios, portfolio);
       return (
         <section key={block} className={CARD} aria-labelledby="savings-acc-title" data-testid="savings-block-accumulated">
           <h2 id="savings-acc-title" className={BLOCK_TITLE}>Acumulado</h2>

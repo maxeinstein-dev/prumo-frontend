@@ -29,6 +29,7 @@ import LoadFailureNotice from '../LoadFailureNotice';
 import { isLoadFailure } from '../../utils/loadFailure';
 import { AnchorDialog, ConfirmDialog, MovementDialog } from './InvestmentDialogs';
 import PositionMarks from './PositionMarks';
+import PositionInPortfolio from './PositionInPortfolio';
 import { TONE_CLS, signedMoney } from './PositionCard';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
@@ -166,6 +167,16 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
         {!stock && <p className="text-xs text-rc-ink3">{invText(t, 'invGrossNotice')}</p>}
         {!stock && p.anchor && <p className="text-xs text-rc-ink2">{invText(t, 'invAnchorCurrent', { amount: money(p.anchor.amount), date: fmtDate(p.anchor.date) })}</p>}
       </section>
+
+      {!isClosed && (
+        <PositionInPortfolio
+          positionId={positionId}
+          kind={p.kind}
+          assetClass={p.effectiveAssetClass ?? null}
+          busy={busy}
+          onChangeClass={(assetClass) => void run(() => update.mutateAsync({ assetClass }), 'generic', 'Tipo alterado.')}
+        />
+      )}
 
       {!isClosed && (
         <div className="flex flex-wrap gap-2">

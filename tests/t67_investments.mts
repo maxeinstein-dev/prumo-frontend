@@ -154,6 +154,20 @@ const TODAY = '2026-11-25';
 const STOCK_FORM = { kind: 'STOCK_EXCHANGE', ticker: ' test11 ', name: 'Fundo Exemplo', savingsGoalId: '', indexer: 'CDI', rateText: '', maturityDate: '', openingDate: '2026-10-01', openingQuantityText: '10', openingPriceText: '10,5', openingCents: null };
 const FIXED_FORM = { kind: 'FIXED_INCOME', ticker: '', name: ' CDB Exemplo ', savingsGoalId: 'g-trip', indexer: 'CDI', rateText: '100', maturityDate: '2027-06-30', openingDate: '2026-10-01', openingQuantityText: '', openingPriceText: '', openingCents: 50000 };
 
+check('newPositionBody (P29): o tipo escolhido vai no corpo; sem tipo, fica de fora', () => {
+  const fii = I.newPositionBody({ ...STOCK_FORM, assetClass: 'REAL_ESTATE_FUND' }, TODAY);
+  assert.equal(fii.ok, true);
+  assert.equal(fii.body.assetClass, 'REAL_ESTATE_FUND');
+  const none = I.newPositionBody({ ...STOCK_FORM, assetClass: '' }, TODAY);
+  assert.equal('assetClass' in none.body, false);
+});
+
+check('assetClassOptions (P29): bolsa oferece FII, ação e outros; renda fixa oferece CDB/LCA/LCI, Tesouro e outros', () => {
+  assert.deepEqual(I.assetClassOptions('STOCK_EXCHANGE').map((o: { value: string }) => o.value), ['REAL_ESTATE_FUND', 'STOCK', 'OTHER']);
+  assert.deepEqual(I.assetClassOptions('FIXED_INCOME').map((o: { value: string }) => o.value), ['FIXED_INCOME', 'TREASURY', 'OTHER']);
+  assert.equal(I.assetClassOptions('FIXED_INCOME')[0].label, 'CDB, LCA ou LCI');
+});
+
 check('newPositionBody (bolsa): ticker em maiúsculas, abertura com quantidade e preço, meta vazia fica de fora', () => {
   assert.deepEqual(I.newPositionBody(STOCK_FORM, TODAY), {
     ok: true,
