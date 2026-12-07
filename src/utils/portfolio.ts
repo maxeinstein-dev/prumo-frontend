@@ -798,3 +798,87 @@ export function darfCategory(categories: ReadonlyArray<{ id: string; name: strin
   const own = (categories ?? []).find((c) => !c.isSystem && c.type === 'EXPENSE' && /\b(impostos?|tributos?|darf)\b/.test(plain(c.name)));
   return own ? `CUSTOM:${own.id}` : 'OTHER_EXPENSES';
 }
+
+/* ---------- L16a: quanto comprar ---------- */
+
+export interface ContributionAsset {
+  positionId: string;
+  ticker: string | null;
+  name: string;
+  rating: number | null;
+  priceCents: number | null;
+  quotas: number | null;
+  buyCents: number;
+}
+
+export interface ContributionClass {
+  assetClass: PlanClass;
+  plannedPct: number;
+  beforePct: number;
+  afterPct: number;
+  buyCents: number;
+  toChoose: boolean;
+  byRating: boolean;
+  assets: ContributionAsset[];
+  roundingLeftoverCents: number;
+}
+
+/** GET /investments/allocation/contribution (carteira L16): the split of the contribution, computed by the server. */
+export interface ContributionData {
+  hasPlan: boolean;
+  budgetCents: number | null;
+  amountCents: number;
+  unplacedCents: number;
+  classes: ContributionClass[];
+}
+
+const quotasText = (n: number): string => `${n} ${n === 1 ? 'cota' : 'cotas'}`;
+
+function assetDetail(a: ContributionAsset): string {
+  if (a.rating === null) return 'sem nota';
+  if (a.rating === 0) return 'nota 0 · não comprar mais';
+  if (a.quotas === null) return `nota ${a.rating} · sem cotação, em reais`;
+  return `nota ${a.rating} · ${quotasText(a.quotas)}`;
+}
+
+/**
+ * The "Quanto comprar" block: one line per type with its share today and after the contribution, the plan and what to
+ * buy; inside a type split by the user's ratings, its assets in whole quotas. It follows the user's plan and ratings and
+ * never names an asset the user does not have.
+ */
+export function contributionView(d: ContributionData, money: CentsFormatter) {
+  const rows = d.classes.map((c) => ({
+    key: c.assetClass,
+    label: CLASS_LABEL[c.assetClass],
+    line: `${pctText(c.beforePct)} hoje → ${pctText(c.afterPct)} depois · planejado ${planText(c.plannedPct)}`,
+    amount: c.buyCents > 0 ? money(c.buyCents) : '–',
+    detail: c.toChoose ? 'ativo a escolher' : null,
+    assets: c.assets.map((a) => ({ key: a.positionId, title: a.ticker ?? a.name, detail: assetDetail(a), amount: money(a.buyCents) })),
+    leftover: c.roundingLeftoverCents > 0 ? `Sobra do arredondamento: ${money(c.roundingLeftoverCents)} → vai para ${CLASS_LABEL.FIXED_INCOME}.` : null,
+  }));
+  return {
+    rows,
+    empty: d.hasPlan ? null : 'Salve a alocação planejada para ver quanto comprar.',
+    budget: d.budgetCents === null ? 'Sem orçamento de Investimentos neste mês.' : `Começa pelo orçamento de Investimentos do mês: ${money(d.budgetCents)}`,
+    note: 'Segue o seu plano e as suas notas: completa os tipos abaixo do planejado, na proporção do que falta. Nunca vende.',
+  };
+}
+
+/** What the user types as the contribution, in reais ('1.000,50'), to whole cents; '' is zero; null when it is not money. */
+export function amountCents(text: string): number | null {
+  const t = text.trim();
+  if (t === '') return 0;
+  if (!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(t)) return null;
+  const [whole, cents = ''] = t.replace(/\./g, '').split(',');
+  // Up to R$ 999.999.999,99: the server takes at most 11 digits of cents.
+  if (whole!.replace(/^0+/, '').length > 9) return null;
+  return Number(whole) * 100 + Number(cents.padEnd(2, '0'));
+}
+
+/** A contribution in cents as the user would type it ('1000', '1000,50'); '' for none. */
+export function amountInput(cents: number | null): string {
+  if (cents === null) return '';
+  const reais = Math.floor(cents / 100);
+  const rest = cents % 100;
+  return rest === 0 ? String(reais) : `${reais},${String(rest).padStart(2, '0')}`;
+}
