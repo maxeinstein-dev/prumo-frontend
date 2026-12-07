@@ -44,13 +44,15 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
-import { mobileInvoiceAction, previousOpenLine } from '../../utils/invoicePayment';
+import { coveredLabel, mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
+import { OVER_LIMIT_TEXT } from '../../utils/cardLimit';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
   available: number;
   limit: number;
   usagePercent: number;
+  overLimit?: boolean;
 }
 
 export interface MobileCreditCardsProps {
@@ -73,6 +75,8 @@ export interface MobileCreditCardsProps {
   hasPayments?: boolean;
   /** What is still open of the earlier invoices (reais); 0 hides the line. */
   previousOpenAmount?: number;
+  /** Months ('YYYY-MM') of the payments of other invoices that covered this one (it has no payment of its own to undo). */
+  coveredByMonths?: string[];
   /** Tap on that line: opens the previous invoice. */
   onGoToPreviousOpen?: () => void;
   /** Name of the account that paid this statement, when the backend says so. */
@@ -132,6 +136,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
     isPaid,
     hasPayments = false,
     previousOpenAmount = 0,
+    coveredByMonths = [],
     paidWithName,
     monthName,
     purchases,
@@ -295,6 +300,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                   <div className="shrink-0 text-right">
                     <div className="text-[11px]" style={{ color: soft }}>Limite</div>
                     <div className="text-sm font-medium tabular-nums">{figures ? money(figures.limit, baseCurrency) : '—'}</div>
+                    {figures?.overLimit && <div className="text-[11px] font-medium" style={{ color: soft }}>{OVER_LIMIT_TEXT}</div>}
                   </div>
                 </div>
                 <div
@@ -333,11 +339,23 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
               <p className="text-sm text-rc-ink2">Sem fatura neste mês para este cartão.</p>
             ) : statementView.state === 'paid' || isPaid ? (
               <div className="space-y-3">
-                <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(statementView.statementTotal, baseCurrency)}</p>
+                {(() => {
+                  const headline = paidInvoiceHeadline(statementView);
+                  return (
+                    <>
+                      <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(headline.amount, baseCurrency)}</p>
+                      {headline.caption && <p className="text-sm text-rc-ink2">{headline.caption}; esta fatura ({money(statementView.statementTotal, baseCurrency)}) está paga</p>}
+                    </>
+                  );
+                })()}
                 {paidWithName && <p className="text-sm text-rc-ink2">Paga com {paidWithName}</p>}
-                <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
-                  Desfazer pagamento
-                </button>
+                {hasPayments ? (
+                  <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
+                    Desfazer pagamento
+                  </button>
+                ) : (
+                  <p className="text-sm text-rc-ink2">{coveredLabel(coveredByMonths)}</p>
+                )}
               </div>
             ) : statementView.state === 'closed' ? (
               <div className="space-y-3">
@@ -802,7 +820,10 @@ function OptionsSheet({
                 </div>
                 <div>
                   <dt className="text-xs text-rc-ink2">Uso do limite</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{percentPt(limits.usagePercent)}</dd>
+                  <dd className="font-medium tabular-nums text-rc-ink">
+                    {percentPt(limits.usagePercent)}
+                    {limits.overLimit && <span className="ml-1 text-rc-red">{OVER_LIMIT_TEXT}</span>}
+                  </dd>
                 </div>
                 <div className="col-span-2">
                   <dt className="text-xs text-rc-ink2">Melhor dia para comprar</dt>

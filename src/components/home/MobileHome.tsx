@@ -154,7 +154,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   );
 
   const events = useMemo(() => (data ? allEvents(data) : []), [data]);
-  const bills = useMemo(() => (data && today ? buildBills(events, today, doneKeys) : []), [data, today, events, doneKeys]);
+  const bills = useMemo(() => (data && today ? buildBills(events, today, doneKeys, data.unassignedInvoices ?? []) : []), [data, today, events, doneKeys]);
   const negativeDate = useMemo(() => (data ? firstNegativeDate(buildDailySeries(data)) : null), [data]);
   const balances = useOpenFinanceBalances(householdId ?? undefined);
   const portfolios = useOpenFinancePortfolio(householdId ?? undefined);

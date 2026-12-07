@@ -25,8 +25,11 @@ import { EarlyDiscountNotice, PayNowButton, type usePayNow } from './EarlyDiscou
 import { ReserveDoneButton, type useKeepNow } from '../goals/KeepNow';
 import { reserveText } from '../../utils/savingsGoalsPlan';
 import { BalanceNoticeStrip } from '../BankNoticeStrip';
+import PayerChoice, { type PayerChoiceProps } from './PayerChoice';
 
 export interface MobileCashFlowProps {
+  /** Which account pays each card that has none (P30 L3); the page builds it with usePayerChoice. */
+  payerChoice?: PayerChoiceProps;
   /** Still waiting for the household or the projection. */
   loading: boolean;
   /** The projection failed (or came back empty). */
@@ -75,6 +78,7 @@ const moneyTone = (amount: number): string => (amount < 0 ? 'text-rc-red' : 'tex
  * only the facts of the warning. The data and the calculations come from the page (CashFlow.tsx); this only shows them.
  */
 export default function MobileCashFlow({
+  payerChoice,
   loading,
   failed,
   mismatch,
@@ -213,6 +217,7 @@ export default function MobileCashFlow({
           <section className={`${CARD} space-y-2`} aria-labelledby="cash-flow-unassigned-title">
             <h2 id="cash-flow-unassigned-title" className="text-sm font-semibold text-rc-ink">{tx('cashFlowUnassignedTitle')}</h2>
             <p className={`${MUTED} text-xs`}>{tx('cashFlowUnassignedIntro')}</p>
+            {payerChoice && <PayerChoice {...payerChoice} />}
             <ul className="divide-y divide-rc-line">
               {data.unassignedInvoices.map((invoice) => (
                 <li key={`${invoice.accountId}:${invoice.month}`} className="flex items-start justify-between gap-3 py-2">

@@ -837,6 +837,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       creditLimit: account.creditLimit,
       dueDay: account.dueDay,
       closingDay: account.closingDay,
+      // The account that pays the card's invoice (cards only)
+      linkedAccountId: account.linkedAccountId,
     });
 
     // A conta criada retorna com o householdId (que pode ter sido criado pelo backend)

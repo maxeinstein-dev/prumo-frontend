@@ -141,7 +141,7 @@ export interface Account {
   availableLimit?: number; // Limite disponível (totalLimit - dívida atual)
   dueDay?: number; // Dia de vencimento da fatura (1-31)
   closingDay?: number; // Dia de fechamento da fatura (1-31)
-  linkedAccountId?: string; // ID da conta bancária vinculada (para herdar cor)
+  linkedAccountId?: string; // Cartão: conta que paga a fatura (o Fluxo desconta a fatura dela; também dá a cor)
   // Campos para contas compartilhadas
   isPersonal?: boolean; // true se for conta pessoal compartilhada
   accountOwnerId?: string | null; // ID do dono da conta (null para contas da household, userId para contas compartilhadas)

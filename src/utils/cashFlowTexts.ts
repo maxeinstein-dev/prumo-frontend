@@ -70,7 +70,7 @@ export const CASH_FLOW_TEXTS_PT = {
 
   cashFlowUnassignedTitle: 'Faturas sem conta pagadora',
   cashFlowUnassignedIntro:
-    'Estas faturas não entraram no saldo, porque não há conta para pagá-las. Vincule uma conta ao cartão, ou pague uma fatura por uma conta, para ela passar a contar.',
+    'Estas faturas ainda não entraram no saldo, porque nenhuma conta foi escolhida para pagá-las. Escolha abaixo a conta de cada cartão, ou pague uma fatura por uma conta, para ela passar a contar.',
   cashFlowUnassignedLine: '{card}, fatura de {month}',
   cashFlowUnassignedNoDue: 'sem dia de vencimento',
   cashFlowUnassignedNoPayer: 'sem conta pagadora',

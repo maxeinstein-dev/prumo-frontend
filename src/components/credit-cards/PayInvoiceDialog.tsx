@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
-import { parsePaymentField, paymentFieldText, previousOpenLine } from '../../utils/invoicePayment';
+import { excessLine, excessOverOwed, parsePaymentField, paymentFieldText, previousOpenLine } from '../../utils/invoicePayment';
 import SelectCombobox from '../SelectCombobox';
 
 export interface PayInvoiceDialogProps {
@@ -16,18 +16,23 @@ export interface PayInvoiceDialogProps {
   /** Tap on that line: leaves the modal and opens the previous invoice. */
   onGoToPreviousOpen?: () => void;
   accounts: { id: string; name: string }[];
+  /** The account the dialog starts with (the card's paying account); empty or absent: none selected. */
+  defaultAccountId?: string;
   pending: boolean;
   onConfirm: (payment: { sourceAccountId: string; amount: number }) => void;
   onClose: () => void;
 }
 
 /** "Pagar fatura". Mounted only while open, so the field starts again from the suggestion each time. */
-export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previousOpenAmount, onGoToPreviousOpen, accounts, pending, onConfirm, onClose }: PayInvoiceDialogProps) {
+export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previousOpenAmount, onGoToPreviousOpen, accounts, defaultAccountId, pending, onConfirm, onClose }: PayInvoiceDialogProps) {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
-  const [sourceAccountId, setSourceAccountId] = useState('');
+  const [sourceAccountId, setSourceAccountId] = useState(() => (defaultAccountId && accounts.some((a) => a.id === defaultAccountId) ? defaultAccountId : ''));
   const [text, setText] = useState(() => paymentFieldText(suggestedAmount));
   const amount = parsePaymentField(text);
+  // Above what is owed (this invoice + the earlier open ones) the excess becomes credit on the card: ask first
+  const excess = excessOverOwed(amount, suggestedAmount, previousOpenAmount);
+  const [confirmingExcess, setConfirmingExcess] = useState(false);
   const tt = t as unknown as Record<string, string | undefined>;
 
   return createPortal(
@@ -76,7 +81,7 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
                 value={text}
                 // Typing over the suggestion replaces it, instead of landing in the middle of "1.214,80".
                 onFocus={(e) => e.target.select()}
-                onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, ''))}
+                onChange={(e) => { setConfirmingExcess(false); setText(e.target.value.replace(/[^\d.,]/g, '')); }}
                 placeholder={paymentFieldText(suggestedAmount)}
                 className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight"
               />
@@ -85,14 +90,24 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
               </p>
             </div>
 
+            {confirmingExcess && excess > 0 && (
+              <p role="alert" className="text-sm font-light text-amber-700 dark:text-amber-300">{excessLine(excess)}</p>
+            )}
+
             <div className="flex flex-col gap-3 pt-6 border-t border-gray-100 dark:border-gray-800">
               <button
                 type="button"
-                onClick={() => onConfirm({ sourceAccountId, amount })}
+                onClick={() => {
+                  if (excess > 0 && !confirmingExcess) {
+                    setConfirmingExcess(true);
+                    return;
+                  }
+                  onConfirm({ sourceAccountId, amount });
+                }}
                 disabled={!sourceAccountId || amount <= 0 || pending}
                 className="w-full px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed order-1"
               >
-                {tt.confirmInvoicePayment || 'Confirmar pagamento'}
+                {confirmingExcess && excess > 0 ? 'Pagar mesmo assim' : tt.confirmInvoicePayment || 'Confirmar pagamento'}
               </button>
               <button
                 type="button"

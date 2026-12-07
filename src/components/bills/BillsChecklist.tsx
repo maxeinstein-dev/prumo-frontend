@@ -58,7 +58,7 @@ export default function BillsChecklist({ householdId, accountId }: BillsChecklis
   const recurrences = useBillsRecurrences(householdId);
   const recurrenceById = useMemo(() => recurrenceMap(recurrences.data), [recurrences.data]);
 
-  const bills = useMemo(() => (data && today ? buildBills(allEvents(data), today, doneKeys) : []), [data, today, doneKeys]);
+  const bills = useMemo(() => (data && today ? buildBills(allEvents(data), today, doneKeys, data.unassignedInvoices ?? []) : []), [data, today, doneKeys]);
   const pills = useMemo(() => buildDayPills(bills), [bills]);
   const activeFilter = normalizeFilter(filter, bills);
   const visible = useMemo(() => filterBills(bills, activeFilter), [bills, activeFilter]);

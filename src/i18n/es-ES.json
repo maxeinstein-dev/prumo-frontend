@@ -120,8 +120,6 @@
   "confirmInvoicePayment": "Confirmar Pago",
 
   "invoicePaymentRecorded": "Pago registrado",
-
-  "cardTotalDebt": "Deuda total de la tarjeta",
   "undoInvoicePayment": "Deshacer Pago",
   "undoInvoicePaymentDescription": "¿Está seguro de que desea deshacer el pago de esta factura? Las transacciones de pago serán eliminadas.",
   "invoicePaymentUndone": "¡Pago deshecho con éxito!",

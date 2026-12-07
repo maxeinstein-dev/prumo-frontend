@@ -311,7 +311,6 @@ export interface Translations {
   paymentAmountHint: string;
   confirmInvoicePayment: string;
   invoicePaymentRecorded: string;
-  cardTotalDebt: string;
   undoInvoicePayment: string;
   undoInvoicePaymentDescription: string;
   invoicePaymentUndone: string;

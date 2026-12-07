@@ -124,8 +124,6 @@
   "confirmInvoicePayment": "Confirmar Pagamento",
 
   "invoicePaymentRecorded": "Pagamento registrado",
-
-  "cardTotalDebt": "Dívida total do cartão",
   "undoInvoicePayment": "Desfazer Pagamento",
   "undoInvoicePaymentDescription": "Tem certeza que deseja desfazer o pagamento desta fatura? As transações de pagamento serão excluídas.",
   "invoicePaymentUndone": "Pagamento desfeito com sucesso!",
@@ -1179,7 +1177,7 @@
   "cashFlowEstimatedMany": "{count} eventos são estimados: o valor não é firme.",
   "cashFlowNotIncluded": "Não inclui o gasto do dia a dia (mercado, combustível, lazer) nem entradas que não são recorrência, como um Pix avulso ou um reembolso.",
   "cashFlowUnassignedTitle": "Faturas sem conta pagadora",
-  "cashFlowUnassignedIntro": "Estas faturas não entraram no saldo, porque não há conta para pagá-las. Vincule uma conta ao cartão, ou pague uma fatura por uma conta, para ela passar a contar.",
+  "cashFlowUnassignedIntro": "Estas faturas ainda não entraram no saldo, porque nenhuma conta foi escolhida para pagá-las. Escolha abaixo a conta de cada cartão, ou pague uma fatura por uma conta, para ela passar a contar.",
   "cashFlowUnassignedLine": "{card}, fatura de {month}",
   "cashFlowUnassignedNoDue": "sem dia de vencimento",
   "cashFlowUnassignedNoPayer": "sem conta pagadora",

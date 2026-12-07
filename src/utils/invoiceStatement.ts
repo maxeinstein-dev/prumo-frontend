@@ -36,6 +36,9 @@ export interface InvoiceStatementDto {
   statementTotal?: number;
   outstandingFromPrevious?: number;
   debtTotal?: number;
+  /** P30: what is left to pay of this invoice and what the earlier ones still owe (the card debt is the sum). */
+  remainingToPay?: number;
+  previousOpenAmount?: number;
   closingDate?: string | null;
   dueDate?: string | null;
   state?: StatementState;
@@ -105,7 +108,12 @@ export function buildInvoiceStatement(dto: InvoiceStatementDto | null | undefine
   const outstandingC = noResidue(cents(dto.outstandingFromPrevious ?? dto.previousBalance));
   const paymentsC = noResidue(cents(dto.currentPayments));
   const debtRaw = dto.debtTotal !== undefined ? cents(dto.debtTotal) : Math.max(0, outstandingC + statementC - paymentsC);
-  const debtC = state === 'paid' ? 0 : noResidue(debtRaw);
+  // Each invoice is paid on its own (P30): the card owes what is left of this invoice plus what the earlier ones still owe,
+  // so a paid invoice with an earlier one open still has a debt. An older backend (no such fields) keeps the old rule.
+  const knowsOwn = dto.remainingToPay !== undefined && dto.previousOpenAmount !== undefined;
+  const debtC = knowsOwn
+    ? noResidue(cents(dto.remainingToPay) + noResidue(cents(dto.previousOpenAmount)))
+    : state === 'paid' ? 0 : noResidue(debtRaw);
 
   const closingLabel = dayMonthLabel(dto.closingDate) || null;
   const dueLabel = dayMonthLabel(dto.dueDate) || null;

@@ -9,6 +9,7 @@ import { useToastContext } from '../context/ToastContext';
 import { useCurrencyMask } from '../hooks/useCurrencyMask';
 import { Account } from '../types';
 import { AccountType } from '../lib/enums';
+import { payingAccountOptions } from '../utils/cardPayer';
 import { analyticsHelpers } from '../utils/analytics';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useHouseholds, useUpdateSharedAccountIds, useHouseholdMembers } from '../hooks/api/useHouseholds';
@@ -32,10 +33,12 @@ interface CreditCardFormData {
   creditLimit?: number;
   closingDay?: number;
   dueDay?: number;
+  linkedAccountId?: string;
 }
 
 export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
-  const { addAccount, updateAccount } = useTransactions();
+  const { accounts, addAccount, updateAccount } = useTransactions();
+  const payingAccounts = useMemo(() => payingAccountOptions(accounts, account?.id), [accounts, account?.id]);
   const { t } = useI18n();
   const { success, error: showError } = useToastContext();
   const { householdId: currentHouseholdId } = useDefaultHousehold();
@@ -89,6 +92,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
     creditLimit: z.number().positive(t.cardLimitMustBePositive).optional(),
     closingDay: z.preprocess((v) => (typeof v === 'number' && Number.isNaN(v) ? undefined : v), z.number().int().min(1).max(31).optional()),
     dueDay: z.number().int().min(1, t.dueDayMin).max(31, t.dueDayMax).optional(),
+    linkedAccountId: z.string().uuid().optional().nullable(),
   });
 
   const form = useForm<CreditCardFormData>({
@@ -100,6 +104,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
       creditLimit: undefined,
       closingDay: undefined,
       dueDay: undefined,
+      linkedAccountId: undefined,
     },
   });
 
@@ -114,6 +119,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
         creditLimit: account.creditLimit || undefined,
         closingDay: account.closingDay || undefined,
         dueDay: account.dueDay || undefined,
+        linkedAccountId: account.linkedAccountId || undefined,
       });
       creditLimitMask.setValue(account.creditLimit || 0);
     } else {
@@ -124,6 +130,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
         creditLimit: undefined,
         closingDay: undefined,
         dueDay: undefined,
+        linkedAccountId: undefined,
       });
       creditLimitMask.setValue(0);
       balanceMask.setValue(0);
@@ -147,7 +154,9 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
           creditLimit: data.creditLimit,
           closingDay: data.closingDay,
           dueDay: data.dueDay,
-        });
+          // Empty clears the paying account
+          linkedAccountId: data.linkedAccountId || null,
+        } as Partial<Account>);
         
         // Atualizar compartilhamento se necessário
         if (isInPersonalHousehold && sharedHousehold && isSharingAccount !== isAccountShared) {
@@ -181,6 +190,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
           creditLimit: data.creditLimit,
           closingDay: data.closingDay,
           dueDay: data.dueDay,
+          ...(data.linkedAccountId ? { linkedAccountId: data.linkedAccountId } : {}),
         } as Omit<Account, 'id' | 'userId'>);
         analyticsHelpers.logCreditCardCreated();
         success(t.accountCreated || 'Cartão criado com sucesso!');
@@ -222,6 +232,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
                 balanceMask={!account ? balanceMask : undefined}
                 setValue={setValue}
                 isCreation={!account}
+                payingAccounts={payingAccounts}
               />
 
               {/* Opção para compartilhar cartão com household compartilhada */}

@@ -56,7 +56,9 @@ import { AccountType, TransactionType } from "../lib/enums";
 import { TransactionActionsMenu } from "../components/TransactionActionsMenu";
 import PayInvoiceDialog from "../components/credit-cards/PayInvoiceDialog";
 import UndoPaymentDialog from "../components/credit-cards/UndoPaymentDialog";
-import { invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
+import { coveredLabel, invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
+import { cardLimitFigures, OVER_LIMIT_TEXT } from "../utils/cardLimit";
+import { defaultPayingAccountId, payingAccountOptions, previousOpenMonthKey } from "../utils/cardPayer";
 import { MonthNavigator } from "../components/shared";
 import {
   useCreditCardInvoice,
@@ -139,6 +141,11 @@ const CreditCards = () => {
   const loadMoreInvoiceMutation = useLoadMoreCreditCardInvoice();
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [isUndoModalOpen, setIsUndoModalOpen] = useState(false);
+  // A dialog of one invoice never stays open on another: leaving the month or the card closes the pay and undo dialogs
+  useEffect(() => {
+    setIsPayModalOpen(false);
+    setIsUndoModalOpen(false);
+  }, [selectedAccountId, selectedMonthKey]);
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   // "Revisar lançamentos sem comprovante" do cartão selecionado (a fila exige EDITOR ou mais).
@@ -208,6 +215,8 @@ const CreditCards = () => {
     }
   }, [creditCards, selectedAccountId, cardParam]);
 
+  // The accounts that can pay an invoice (never a card): the pay modal's choices
+  const payingAccounts = useMemo(() => payingAccountOptions(accounts, selectedAccountId ?? undefined), [accounts, selectedAccountId]);
   const selectedAccount = useMemo(() => {
     return creditCards.find((acc) => acc.id === selectedAccountId);
   }, [creditCards, selectedAccountId]);
@@ -356,6 +365,8 @@ const CreditCards = () => {
   // What the "Pagar fatura" modal pays: what is left of THIS invoice (never the debt of the whole card), and its payments.
   const paymentInfo = useMemo(() => paymentSuggestion(invoiceData), [invoiceData]);
   const paymentRows = useMemo(() => invoicePaymentRows(invoiceData), [invoiceData]);
+  // The months whose payment covered this invoice when it has none of its own
+  const coveredByMonths = (invoiceData as { coveredByMonths?: string[] } | undefined)?.coveredByMonths ?? [];
 
   // Statement view: invoice amount, open amount from earlier invoices, payments, debt, dates and forecast at closing
   const statementView = useMemo(() => buildInvoiceStatement(invoiceData), [invoiceData]);
@@ -467,47 +478,7 @@ const CreditCards = () => {
     // Buscar conta atualizada diretamente do array de accounts
     const currentAccount = accounts.find(acc => acc.id === accountId);
     if (!currentAccount) return null;
-
-    // Para cartões de crédito, o limite usado deve considerar:
-    // 1. Saldo atual (account.balance) - que reflete transações pagas
-    // 2. Transações não pagas - que também consomem o limite
-    const paidDebt = typeof currentAccount.balance === 'number' ? currentAccount.balance : 0;
-    
-      // Adicionar transações não pagas deste cartão
-      // Excluir transações de pagamento de fatura (elas têm attachmentUrl e são da conta bancária)
-      const unpaidTransactions = transactions.filter((trans) => {
-        if (!trans.accountId || trans.accountId !== accountId) return false;
-        if (trans.type === TransactionType.TRANSFER || trans.type === TransactionType.ALLOCATION) return false;
-        if (trans.attachmentUrl) return false; // Excluir pagamentos de fatura
-        return trans.paid === false;
-      });
-    
-    // Calculate unpaid debt: EXPENSE increases debt, INCOME decreases debt
-    const unpaidAmount = unpaidTransactions.reduce((acc, trans) => {
-      const amount = trans.amount || 0;
-      if (trans.type === TransactionType.EXPENSE) {
-        return acc + Math.abs(amount); // Expenses increase debt
-      } else if (trans.type === TransactionType.INCOME) {
-        return acc - Math.abs(amount); // Income decreases debt
-      }
-      return acc;
-    }, 0);
-    
-    // Dívida total = saldo atual (transações pagas) + transações não pagas
-    // Garantir que totalDebt nunca seja negativo
-    const totalDebt = Math.max(0, paidDebt + unpaidAmount);
-    
-    const limit = currentAccount.totalLimit || currentAccount.creditLimit || 0;
-    const available = Math.max(0, limit - totalDebt);
-    // Garantir que a porcentagem de uso não seja negativa (caso de pagamento antecipado/crédito)
-    const usagePercent = limit > 0 ? Math.max(0, Math.min(100, (totalDebt / limit) * 100)) : 0;
-
-    return {
-      totalDebt,
-      limit,
-      available,
-      usagePercent,
-    };
+    return cardLimitFigures(accountId, currentAccount, transactions);
   }, [accounts, transactions]);
 
   const cardDetails = useMemo(() => (selectedAccountId ? limitsOf(selectedAccountId) : null), [selectedAccountId, limitsOf]);
@@ -517,12 +488,12 @@ const CreditCards = () => {
     setSelectedMonth(month);
   };
 
-  // The earlier open invoices: a tap goes to the previous month (it shows its own earlier line if it is paid).
+  // The earlier open invoices: a tap goes to the oldest one still open (the route says which), else to the previous month.
   const goToPreviousOpen = () => {
     manualMonthRef.current = true;
-    const previous = subMonths(selectedMonth, 1);
-    setSelectedMonth(previous);
-    if (isMobileShell) setHeaderMonthKey(format(previous, "yyyy-MM"));
+    const targetKey = previousOpenMonthKey(selectedMonthKey, (invoiceData as { oldestOpenMonth?: string | null } | undefined)?.oldestOpenMonth);
+    setSelectedMonth(monthStartOf(targetKey));
+    if (isMobileShell) setHeaderMonthKey(targetKey);
     setIsPayModalOpen(false);
   };
 
@@ -718,9 +689,8 @@ const CreditCards = () => {
       suggestedAmount={paymentInfo.amount}
       previousOpenAmount={paymentInfo.previousOpen}
       onGoToPreviousOpen={goToPreviousOpen}
-      accounts={accounts
-        .filter((acc) => acc.type !== AccountType.CREDIT && acc.type !== "CREDIT")
-        .map((acc) => ({ id: acc.id || "", name: acc.name }))}
+      accounts={payingAccounts}
+      defaultAccountId={defaultPayingAccountId(selectedAccount, paymentRows, payingAccounts)}
       pending={payInvoiceMutation.isPending}
       onConfirm={handlePayInvoice}
       onClose={() => setIsPayModalOpen(false)}
@@ -854,6 +824,7 @@ const CreditCards = () => {
           isPaid={invoiceStats.isPaid}
           hasPayments={paymentRows.length > 0}
           previousOpenAmount={paymentInfo.previousOpen}
+          coveredByMonths={coveredByMonths}
           onGoToPreviousOpen={goToPreviousOpen}
           paidWithName={payerId ? accounts.find((a) => a.id === payerId)?.name ?? null : null}
           monthName={format(selectedMonth, "MMMM", { locale: currentLocale })}
@@ -1069,6 +1040,7 @@ const CreditCards = () => {
                     </span>
                     <span className="font-light text-gray-900 dark:text-white">
                       {cardDetails.usagePercent.toFixed(1)}%
+                      {cardDetails.overLimit && <span className="ml-2 text-red-600 dark:text-red-400">{OVER_LIMIT_TEXT}</span>}
                     </span>
                   </div>
                   <div className="h-1 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
@@ -1144,7 +1116,9 @@ const CreditCards = () => {
 
                 {/* Botão de Pagamento agora dentro do card */}
                 <div className="pt-6 border-t border-gray-100 dark:border-gray-800">
-                  {invoiceStats.isPaid ? (
+                  {invoiceStats.isPaid && paymentRows.length === 0 ? (
+                    <p className="text-sm font-light text-gray-500 dark:text-gray-400 text-center">{coveredLabel(coveredByMonths)}</p>
+                  ) : invoiceStats.isPaid ? (
                     <button
                       onClick={() => setIsUndoModalOpen(true)}
                       className="w-full py-2.5 px-6 text-sm font-light tracking-tight text-red-500 border border-red-300 dark:border-red-700 rounded-md hover:opacity-80 transition-opacity flex items-center justify-center gap-2"
