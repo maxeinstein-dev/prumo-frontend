@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
-import type { AssetClass, EvolutionData, IncomeData, PortfolioData } from '../../utils/portfolio';
+import type { AssetClass, BenchmarksData, EvolutionData, IncomeData, PortfolioData } from '../../utils/portfolio';
 
 // P29: the portfolio of a person (GET /investments/portfolio) and its evolution (GET /investments/portfolio/evolution).
 // Read only; every number comes calculated. The keys live under ['investments'] so any write on a position refreshes them.
@@ -58,6 +58,21 @@ export function usePortfolioIncome(scope: PortfolioScope & { assetClass?: AssetC
         clean({ householdId: scope.householdId, owner: scope.owner, accountId: scope.accountId, class: scope.assetClass, period: scope.period }),
       );
       if (!response.data) throw new Error('Empty income response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+}
+
+// P29 L14: the portfolio against the CDI and the IBOV (GET /investments/portfolio/benchmarks).
+export function usePortfolioBenchmarks(scope: PortfolioScope, enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'portfolio-benchmarks', scope.householdId ?? null, scope.owner ?? null, scope.accountId ?? null],
+    enabled: !!currentUser && enabled,
+    queryFn: async () => {
+      const response = await apiClient.get<BenchmarksData>('/investments/portfolio/benchmarks', clean({ householdId: scope.householdId, owner: scope.owner, accountId: scope.accountId }));
+      if (!response.data) throw new Error('Empty benchmarks response');
       return response.data;
     },
     refetchOnWindowFocus: false,

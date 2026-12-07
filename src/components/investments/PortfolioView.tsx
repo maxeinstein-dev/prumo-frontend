@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useI18n } from '../../context/I18nContext';
-import { usePortfolio, usePortfolioEvolution } from '../../hooks/api/usePortfolio';
+import { usePortfolio, usePortfolioBenchmarks, usePortfolioEvolution } from '../../hooks/api/usePortfolio';
 import { useAccountPositions } from '../../hooks/api/useInvestments';
 import { formatCurrency } from '../../utils/format';
 import { isLoadFailure } from '../../utils/loadFailure';
@@ -29,6 +29,7 @@ import { NewPositionDialog } from './InvestmentDialogs';
 import PortfolioEvolution from './PortfolioEvolution';
 import AllocationPlanDialog from './AllocationPlanDialog';
 import PortfolioIncomeSheet from './PortfolioIncomeSheet';
+import PortfolioReturnsDialog from './PortfolioReturnsDialog';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
@@ -63,9 +64,11 @@ export default function PortfolioView({
   const [creating, setCreating] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [incomeOpen, setIncomeOpen] = useState(false);
+  const [returnsOpen, setReturnsOpen] = useState(false);
   const scope = { householdId, owner, accountId };
   const query = usePortfolio(scope);
   const evo = usePortfolioEvolution({ ...scope, assetClass: filter === 'all' ? undefined : (filter as AssetClass), period: '12m' });
+  const bench = usePortfolioBenchmarks(scope);
   // The only account in scope takes "Nova posição" and the closed list (the portfolio lists open positions only).
   const single = accountId ?? (accounts.length === 1 ? accounts[0]!.id : undefined);
   const closedQuery = useAccountPositions(single);
@@ -77,7 +80,7 @@ export default function PortfolioView({
   }
   const p = query.data;
   const owners = ownerOptions(p);
-  const head = headerBlock(p, filter, evo.data ?? null, money);
+  const head = headerBlock(p, filter, evo.data ?? null, money, bench.data ?? null);
   const where = whereBlock(p, filter, money);
   const assets = assetsBlock(p, filter, money);
   const table = assetsTable(p, filter, money);
@@ -172,8 +175,8 @@ export default function PortfolioView({
                   );
                   return (
                     <li key={r.id} data-testid={`portfolio-row-${r.id}`}>
-                      {r.opens === 'income' ? (
-                        <button type="button" onClick={() => setIncomeOpen(true)} className="flex min-h-[44px] w-full items-center justify-between gap-3 py-2 text-left">{inner}</button>
+                      {r.opens ? (
+                        <button type="button" onClick={() => (r.opens === 'income' ? setIncomeOpen(true) : setReturnsOpen(true))} className="flex min-h-[44px] w-full items-center justify-between gap-3 py-2 text-left">{inner}</button>
                       ) : (
                         <div className="flex min-h-[44px] items-center justify-between gap-3 py-2">{inner}</div>
                       )}
@@ -389,6 +392,7 @@ export default function PortfolioView({
       {incomeOpen && <PortfolioIncomeSheet scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} onClose={() => setIncomeOpen(false)} />}
 
       {planning && <AllocationPlanDialog householdId={householdId} owner={owner} onClose={() => setPlanning(false)} />}
+      {returnsOpen && <PortfolioReturnsDialog scope={scope} onClose={() => setReturnsOpen(false)} />}
 
       {creating && single && <NewPositionDialog accountId={single} goals={goals} onClose={() => setCreating(false)} />}
     </div>
