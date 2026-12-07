@@ -253,10 +253,11 @@ export function createLiveUpdate(deps: LiveUpdateDeps) {
         await cleanOrphans(info.id, confirmed);
         return { kind: 'up-to-date' };
       }
-      // The registry (raw) still holds a package the plugin rolled back and deleted (status "deleted"): download()
+      // The registry (raw) still holds a package the plugin rolled back and deleted ("deleted"/"deleting"; not "error", which
+      // the plugin also writes for a download that failed on network, checksum or disk and that download() must redo): download()
       // would delete that entry and fetch the same version again, so a failed package is skipped here too.
       const { bundles } = await updater.list({ raw: true });
-      if (bundles.some((b) => b.version === manifest.version && ['error', 'deleted', 'deleting'].includes(b.status))) {
+      if (bundles.some((b) => b.version === manifest.version && ['deleted', 'deleting'].includes(b.status))) {
         skip({ version: manifest.version, commit: manifest.commit });
         return { kind: 'up-to-date' };
       }
