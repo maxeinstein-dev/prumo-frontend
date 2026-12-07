@@ -102,6 +102,7 @@ await import('./t90_enxugamento_l3.mts');
 await import('./t90_portfolio_income.mts');
 await import('./t91_enxugamento_l4.mts');
 await import('./t91_portfolio_benchmarks.mts');
+await import('./t93_portfolio_tax.mts');
 await import('./t88_invoice_payment.mts');
 await import('./t89_card_payer.mts');
 await import('./t89_portfolio_income_check.mts');
