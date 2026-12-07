@@ -150,6 +150,26 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
     assert.deepEqual(picked, ['acc-2', '']);
   });
 
+  as('PI8 paying above what is owed asks for a confirmation that says the excess becomes credit; confirming sends it', async () => {
+    const calls = [];
+    await mount(payDialog({ suggestedAmount: 700, previousOpenAmount: 300, defaultAccountId: 'acc-main', onConfirm: (p) => calls.push(p) }));
+    await typeReplacing(field(), '1500');
+    await click(btn(/^Confirmar pagamento$/i));
+    assert.deepEqual(calls, [], 'not sent yet');
+    assert.match(bodyText(), /R\$ 500\.00 a mais/);
+    assert.match(bodyText(), /crédito no cartão/);
+    await click(btn(/^Pagar mesmo assim$/i));
+    assert.deepEqual(calls, [{ sourceAccountId: 'acc-main', amount: 1500 }]);
+  });
+
+  as('PI9 paying exactly what is owed (invoice plus earlier ones) or less needs no confirmation', async () => {
+    const calls = [];
+    await mount(payDialog({ suggestedAmount: 700, previousOpenAmount: 300, defaultAccountId: 'acc-main', onConfirm: (p) => calls.push(p) }));
+    await typeReplacing(field(), '1000');
+    await click(btn(/^Confirmar pagamento$/i));
+    assert.deepEqual(calls, [{ sourceAccountId: 'acc-main', amount: 1000 }]);
+  });
+
   as('PC1 the Fluxo asks, for each card without a paying account, which account pays it', async () => {
     await mount(B.createElement(B.PayerChoice, { cards: [{ id: 'c1', name: 'Cartao A' }, { id: 'c2', name: 'Cartao B' }], accounts, busyCardId: null, onChoose: () => {} }));
     assert.match(bodyText(), /Cartao A/);

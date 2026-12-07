@@ -224,3 +224,29 @@ check('P30L3-w: the big number of a paid invoice on the phone is the debt when e
   assert.deepEqual(IP.paidInvoiceHeadline({ statementTotal: 729.9, debtTotal: 0 }), { amount: 729.9, caption: null });
   assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /paidInvoiceHeadline\(/);
 });
+
+console.log('\n[P30 L3] review: covered invoices, no undo without an own payment, paying above what is owed');
+
+check('P30L3-x: an invoice paid by the payment of another month offers no undo and says which month paid it', () => {
+  const covered = IP.mobileInvoiceAction({ state: 'paid', isPaid: true, amountToPay: 0, hasOwnPayment: false, coveredByMonths: ['2026-11'] });
+  assert.deepEqual(covered, { kind: 'covered', label: 'Paga pelo pagamento da fatura de novembro/2026' });
+  assert.deepEqual(IP.mobileInvoiceAction({ state: 'paid', isPaid: true, amountToPay: 0, hasOwnPayment: true }), { kind: 'undo' });
+  // an older caller that does not say: the old behaviour
+  assert.deepEqual(IP.mobileInvoiceAction({ state: 'paid', isPaid: true, amountToPay: 0 }), { kind: 'undo' });
+  assert.equal(IP.coveredLabel(['2026-10', '2026-11']), 'Paga pelo pagamento da fatura de outubro/2026 e novembro/2026');
+  assert.equal(IP.coveredLabel([]), 'Paga por um pagamento de outra fatura');
+});
+
+check('P30L3-y: paying above what the invoice and the earlier ones owe needs a confirmation that says how much becomes credit', () => {
+  assert.equal(IP.excessOverOwed(1000, 700, 300), 0);
+  assert.equal(IP.excessOverOwed(1000.01, 700, 300), 0.01);
+  assert.equal(IP.excessOverOwed(1500, 700, 300), 500);
+  assert.match(IP.excessLine(500), /R\$\s?500,00 a mais.*crédito no cartão/);
+});
+
+check('P30L3-z: the screens leave the pay and undo dialogs when the month or the card changes, and show the covered line', () => {
+  const page = read('pages/CreditCards.tsx');
+  assert.match(page, /setIsUndoModalOpen\(false\);[^}]*\}, \[selectedAccountId, selectedMonthKey\]/s);
+  assert.match(page, /coveredByMonths/);
+  assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /coveredLabel|coveredByMonths/);
+}); 
