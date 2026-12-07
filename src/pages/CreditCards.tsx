@@ -57,7 +57,7 @@ import { TransactionActionsMenu } from "../components/TransactionActionsMenu";
 import PayInvoiceDialog from "../components/credit-cards/PayInvoiceDialog";
 import UndoPaymentDialog from "../components/credit-cards/UndoPaymentDialog";
 import { invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
-import { cardLimitFigures } from "../utils/cardLimit";
+import { cardLimitFigures, OVER_LIMIT_TEXT } from "../utils/cardLimit";
 import { defaultPayingAccountId, payingAccountOptions, previousOpenMonthKey } from "../utils/cardPayer";
 import { MonthNavigator } from "../components/shared";
 import {
@@ -1032,6 +1032,7 @@ const CreditCards = () => {
                     </span>
                     <span className="font-light text-gray-900 dark:text-white">
                       {cardDetails.usagePercent.toFixed(1)}%
+                      {cardDetails.overLimit && <span className="ml-2 text-red-600 dark:text-red-400">{OVER_LIMIT_TEXT}</span>}
                     </span>
                   </div>
                   <div className="h-1 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">

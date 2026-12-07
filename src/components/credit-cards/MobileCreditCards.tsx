@@ -45,12 +45,14 @@ import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
 import { mobileInvoiceAction, previousOpenLine } from '../../utils/invoicePayment';
+import { OVER_LIMIT_TEXT } from '../../utils/cardLimit';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
   available: number;
   limit: number;
   usagePercent: number;
+  overLimit?: boolean;
 }
 
 export interface MobileCreditCardsProps {
@@ -295,6 +297,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                   <div className="shrink-0 text-right">
                     <div className="text-[11px]" style={{ color: soft }}>Limite</div>
                     <div className="text-sm font-medium tabular-nums">{figures ? money(figures.limit, baseCurrency) : '—'}</div>
+                    {figures?.overLimit && <div className="text-[11px] font-medium" style={{ color: soft }}>{OVER_LIMIT_TEXT}</div>}
                   </div>
                 </div>
                 <div
@@ -802,7 +805,10 @@ function OptionsSheet({
                 </div>
                 <div>
                   <dt className="text-xs text-rc-ink2">Uso do limite</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{percentPt(limits.usagePercent)}</dd>
+                  <dd className="font-medium tabular-nums text-rc-ink">
+                    {percentPt(limits.usagePercent)}
+                    {limits.overLimit && <span className="ml-1 text-rc-red">{OVER_LIMIT_TEXT}</span>}
+                  </dd>
                 </div>
                 <div className="col-span-2">
                   <dt className="text-xs text-rc-ink2">Melhor dia para comprar</dt>

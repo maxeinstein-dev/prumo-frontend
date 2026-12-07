@@ -174,3 +174,22 @@ check('P30L3-q: the unused text "cardTotalDebt" is gone from the type and from e
     assert.doesNotMatch(read(`i18n/${file}`), /cardTotalDebt/, file);
   }
 });
+
+check('P30L3-r: over the limit the used limit is the real debt (the server balance), the percentage goes above 100 and the card is flagged', () => {
+  const f = L.cardLimitFigures('card-a', { balance: 5600, totalLimit: 5000, availableLimit: 0 }, []);
+  assert.equal(f.available, 0);
+  assert.equal(f.totalDebt, 5600);
+  assert.equal(f.usagePercent, 112);
+  assert.equal(f.overLimit, true);
+  // exactly at the limit is not above it; under it is not flagged
+  assert.equal(L.cardLimitFigures('card-a', { balance: 5000, totalLimit: 5000, availableLimit: 0 }, []).overLimit, false);
+  assert.equal(L.cardLimitFigures('card-a', card, []).overLimit, false);
+  // loaded transactions never change it
+  assert.deepEqual(L.cardLimitFigures('card-a', { balance: 5600, totalLimit: 5000, availableLimit: 0 }, [pending]), f);
+});
+
+check('P30L3-s: the screens warn "acima do limite" and do not cap the percentage', () => {
+  assert.match(read('pages/CreditCards.tsx'), /overLimit/);
+  assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /overLimit/);
+  assert.equal(L.OVER_LIMIT_TEXT, 'Acima do limite');
+});

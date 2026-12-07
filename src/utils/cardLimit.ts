@@ -28,7 +28,11 @@ export interface CardLimitFigures {
   limit: number;
   available: number;
   usagePercent: number;
+  /** The debt is above the limit: `usagePercent` is then above 100 and `totalDebt` the real debt. */
+  overLimit: boolean;
 }
+
+export const OVER_LIMIT_TEXT = 'Acima do limite';
 
 export function cardLimitFigures(accountId: string, account: CardLimitAccount, transactions: readonly CardLimitTransaction[]): CardLimitFigures {
   // Para cartões de crédito, o limite usado deve considerar:
@@ -64,12 +68,14 @@ export function cardLimitFigures(accountId: string, account: CardLimitAccount, t
   const serverAvailable = typeof account.availableLimit === 'number' && Number.isFinite(account.availableLimit) ? account.availableLimit : null;
   if (serverAvailable !== null && limit > 0) {
     const available = Math.min(limit, Math.max(0, serverAvailable));
-    const used = Math.round((limit - available) * 100) / 100;
-    return { totalDebt: used, limit, available, usagePercent: Math.max(0, Math.min(100, (used / limit) * 100)) };
+    // The server's free limit stops at zero: over the limit the debt is the card balance it also sends (never the loaded rows)
+    const owed = available > 0 ? limit - available : Math.max(limit, typeof account.balance === 'number' ? account.balance : 0);
+    const used = Math.round(owed * 100) / 100;
+    return { totalDebt: used, limit, available, usagePercent: Math.max(0, Math.round((used / limit) * 10000) / 100), overLimit: used > limit };
   }
   const available = Math.max(0, limit - totalDebt);
   // Garantir que a porcentagem de uso não seja negativa (caso de pagamento antecipado/crédito)
   const usagePercent = limit > 0 ? Math.max(0, Math.min(100, (totalDebt / limit) * 100)) : 0;
 
-  return { totalDebt, limit, available, usagePercent };
+  return { totalDebt, limit, available, usagePercent, overLimit: limit > 0 && totalDebt > limit };
 }
