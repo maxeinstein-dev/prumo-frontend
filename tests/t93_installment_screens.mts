@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, checkAsync, frontSrc } from './harness.mts';
 
@@ -206,4 +207,24 @@ await checkAsync('deleteInstallmentScope: the row on screen is always deleted, e
   const emptySearch = async () => ({ data: [], pagination: { hasMore: false, nextCursor: null } });
   const result = await M.deleteInstallmentScope({ current: card.state.rows[0], scope: 'all', getPage: emptySearch, deleteOne: card.deleteOne });
   assert.deepEqual(result.deleted, ['q1']);
+});
+
+// ---- wiring guards: the screens use the rules above ---------------------------------------------------------------------
+const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf8');
+
+check('the Extrato row name carries the installment number (desktop list and mobile Extrato share the formatter)', () => {
+  const page = read('pages/Transactions.tsx');
+  const formatter = page.slice(page.indexOf('const formatTransactionDescription'), page.indexOf('const handleAdd'));
+  assert.match(formatter, /return describeInstallment\(transaction\.description \|\| t\.noDescription \|\| '', transaction\.installmentNumber, transaction\.totalInstallments\)/);
+  assert.match(page, /name: formatTransactionDescription\(tx\)/, 'the mobile Extrato row name comes from the same formatter');
+});
+
+check('the Extrato and the card screen ask what to delete for an installment, with the dialog that names it', () => {
+  for (const rel of ['pages/Transactions.tsx', 'pages/CreditCards.tsx']) {
+    const page = read(rel);
+    assert.match(page, /useInstallmentDelete\(/, `${rel} uses the delete flow`);
+    assert.match(page, /<InstallmentDeleteModal/, `${rel} renders the dialog`);
+    assert.match(page, /askInstallmentDelete\(/, `${rel} opens it for an installment`);
+    assert.doesNotMatch(page, /onDeleteOnly|handleDeleteSubsequent/, `${rel} no longer deletes only the rows it has loaded`);
+  }
 });
