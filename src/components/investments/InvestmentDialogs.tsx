@@ -12,6 +12,7 @@ import { assetClassOptions,
   apiErrorParts,
   INDEXERS,
   investmentErrorText,
+  manualQuoteBody,
   movementBody,
   movementTypeOptions,
   newPositionBody,
@@ -27,7 +28,7 @@ import { assetClassOptions,
   type Position,
   type PositionKind,
 } from '../../utils/investments';
-import { useCreateMovement, useCreatePosition, useUpdatePosition } from '../../hooks/api/useInvestments';
+import { useCreateMovement, useCreatePosition, useSaveQuote, useUpdatePosition } from '../../hooks/api/useInvestments';
 import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LABEL_CLS, MUTED_CLS } from '../people/ui';
 
 const FIELD = `${INPUT_CLS} min-h-[44px]`;
@@ -400,6 +401,64 @@ export function AnchorDialog({ position, onClose }: { position: Position; onClos
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" className={BTN_S} onClick={onClose} disabled={update.isPending}>{invText(t, 'invCancel')}</button>
           <button type="submit" className={BTN_P} disabled={update.isPending}>{update.isPending ? invText(t, 'invAnchorSaving') : invText(t, 'invAnchorSave')}</button>
+        </div>
+      </form>
+    </DialogShell>
+  );
+}
+
+/* ---------- informar cotação (carteira L8) ---------- */
+
+export function QuoteDialog({ position, onClose }: { position: Position; onClose: () => void }) {
+  const { t } = useI18n();
+  const { success } = useToastContext();
+  const save = useSaveQuote(position.id);
+  const sending = useRef(false);
+  const [date, setDate] = useState(todayIsoDate());
+  const [priceText, setPriceText] = useState('');
+  const [errors, setErrors] = useState<FormErrors<'date' | 'price'>>({});
+  const [apiError, setApiError] = useState<string | null>(null);
+  const err = (field: 'date' | 'price'): string | undefined => {
+    const code = errors[field];
+    return code ? invText(t, ERROR_TEXT[code]) : undefined;
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (sending.current) return;
+    const result = manualQuoteBody({ date, priceText }, todayIsoDate());
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    setErrors({});
+    setApiError(null);
+    sending.current = true;
+    try {
+      await save.mutateAsync(result.body);
+      success(invText(t, 'invQuoteSaved'));
+      onClose();
+    } catch (e) {
+      setApiError(investmentErrorText('quote', apiErrorParts(e)));
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  return (
+    <DialogShell open onClose={onClose} canClose={!save.isPending} titleId="inv-quote-title" title={invText(t, 'invQuoteTitle', { name: position.ticker ?? position.name })} widthClass="max-w-md">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <p className={`text-sm ${MUTED_CLS}`}>{invText(t, 'invQuoteIntro')}</p>
+        <Field id="inv-quote-date" label={invText(t, 'invQuoteDate')} error={err('date')}>
+          <input id="inv-quote-date" type="date" className={FIELD} value={date} max={todayIsoDate()} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field id="inv-quote-price" label={invText(t, 'invQuotePrice')} error={err('price')}>
+          <input id="inv-quote-price" className={FIELD} inputMode="decimal" autoComplete="off" placeholder="0,00" value={priceText} onChange={(e) => setPriceText(e.target.value)} aria-invalid={!!errors.price} />
+        </Field>
+        {apiError && <p role="alert" className={ERROR_CLS}>{apiError}</p>}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" className={BTN_S} onClick={onClose} disabled={save.isPending}>{invText(t, 'invCancel')}</button>
+          <button type="submit" className={BTN_P} disabled={save.isPending}>{save.isPending ? invText(t, 'invQuoteSaving') : invText(t, 'invQuoteSave')}</button>
         </div>
       </form>
     </DialogShell>

@@ -97,6 +97,18 @@ export function useUpdatePosition(positionId: string) {
   });
 }
 
+/** POST /investments/positions/:id/quote (carteira L8): the close the user types for a day; refreshes like any write. */
+export function useSaveQuote(positionId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async (body: { date: string; close: number }): Promise<{ ticker: string; date: string; close: number; source: string }> => {
+      const response = await apiClient.post<{ ticker: string; date: string; close: number; source: string }>(`/investments/positions/${positionId}/quote`, body);
+      return response.data!;
+    },
+    onSuccess: refresh,
+  });
+}
+
 export function useCreateMovement(positionId: string) {
   const refresh = useRefresh();
   return useMutation({
