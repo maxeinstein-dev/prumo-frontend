@@ -17,7 +17,7 @@ import {
 
 /**
  * The flow of the over-the-air update (P42 L1), with the plugin, the network, the clock and the storage passed in so it
- * runs under tsx (tests/t97_live_update_flow.mts). native/liveUpdate.ts wires the real ones. Nothing here throws to the
+ * runs under tsx (tests/t100_live_update_flow.mts). native/liveUpdate.ts wires the real ones. Nothing here throws to the
  * caller: a failed check leaves the screen in use as it is.
  */
 
