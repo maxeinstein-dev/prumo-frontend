@@ -25,6 +25,7 @@ import {
   accountsNotReadyError,
   accountsRowMessage,
   accountsRowState,
+  fullFormLabel,
   situationLabels,
   situationPaid,
   toFullFormPrefill,
@@ -461,7 +462,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           onClick={() => onOpenFullForm(toFullFormPrefill(state, new Date()))}
           className="mt-3 flex min-h-[48px] w-full items-center justify-between text-left text-[14px] font-semibold text-rc-accentInk"
         >
-          Parcelar, repetir ou dividir
+          {fullFormLabel(accounts.find((account) => account.id === state.accountId)?.type)}
           <span aria-hidden="true">›</span>
         </button>
 

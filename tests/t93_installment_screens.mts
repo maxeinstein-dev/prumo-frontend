@@ -238,3 +238,30 @@ check('the transaction form shows the preview under the installments field, with
   assert.match(block, /effectiveClosingDay\(/);
   assert.match(block, /watch\('installments'\)/);
 });
+
+// ---- "Parcelar, repetir ou dividir": the button says only what the full form offers for the account (decision 3) -------
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const Sheet: any = await import(pathToFileURL(frontSrc('utils/addSheet.ts')).href);
+
+check('fullFormOffers: installments only on a credit card; a recurrence on any account', () => {
+  assert.deepEqual(Sheet.fullFormOffers('CREDIT'), { installments: true, recurring: true });
+  for (const type of ['CHECKING', 'SAVINGS', 'CASH', undefined]) {
+    assert.deepEqual(Sheet.fullFormOffers(type), { installments: false, recurring: true }, String(type));
+  }
+});
+
+check('fullFormLabel: the card keeps "Parcelar, repetir ou dividir"; a bank account says only "Repetir"', () => {
+  assert.equal(Sheet.fullFormLabel('CREDIT'), 'Parcelar, repetir ou dividir');
+  assert.equal(Sheet.fullFormLabel('CHECKING'), 'Repetir');
+  assert.equal(Sheet.fullFormLabel('CASH'), 'Repetir');
+});
+
+check('the sheet button and the form read the same rule, so the label cannot promise what the form does not show', () => {
+  const sheet = read('components/mobile/AddTransactionSheet.tsx');
+  assert.match(sheet, /fullFormLabel\(/);
+  assert.doesNotMatch(sheet, /^\s*Parcelar, repetir ou dividir\s*$/m, 'no fixed text on the button');
+  const form = read('components/TransactionModal.tsx');
+  assert.match(form, /fullFormOffers\(/);
+  assert.match(form, /offers\.installments/);
+  assert.match(form, /offers\.recurring/);
+});

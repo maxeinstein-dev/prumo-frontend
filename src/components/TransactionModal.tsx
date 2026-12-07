@@ -10,6 +10,7 @@ import { useBackLayer } from '../hooks/useBackLayer';
 import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency, formatDateForAPI } from '../utils/format';
 import { effectiveClosingDay } from '../utils/closingDay';
+import { fullFormOffers } from '../utils/addSheet';
 import InstallmentPreviewNote from './transactions/InstallmentPreviewNote';
 import { amountChanged, followLastHint, recurrenceUpdatedMessage } from '../utils/recurringFollow';
 import { competenceToSend, defaultReferenceMonth, isMonthKey, offsetToSend } from '../utils/referenceMonth';
@@ -210,6 +211,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     }
     return isCreditCardContext;
   }, [selectedAccountId, accounts, isCreditCardContext]);
+
+  // What the form offers for the chosen account (the button of the add sheet reads the same rule)
+  const offers = fullFormOffers(isSelectedAccountCreditCard ? 'CREDIT' : undefined);
 
   // Filtrar contas baseado no contexto
   // Incluir CHECKING, SAVINGS, CREDIT, CASH (não INVESTMENT)
@@ -792,7 +796,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           currencyMask.setValue('');
           setValue('amount', 0);
         }
-      } else if (data.installments > 1 && (data.type === TransactionType.INCOME || data.type === TransactionType.EXPENSE)) {
+      } else if (offers.installments && data.installments > 1 && (data.type === TransactionType.INCOME || data.type === TransactionType.EXPENSE)) {
         // Criar parcelas (não permitido para transferências)
         // Installments are dated one per month: a single reference month would not fit them all.
         await createInstallments({ ...transactionData, competenceMonth: null }, data.installments);
@@ -993,22 +997,26 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               />
             )}
 
-            {!transaction && transactionType !== TransactionType.TRANSFER && isSelectedAccountCreditCard && (
+            {!transaction && transactionType !== TransactionType.TRANSFER && offers.recurring && (
               <>
-                <InstallmentsField
-                  register={register}
-                  errors={errors}
-                  disabled={readOnly}
-                />
+                {offers.installments && (
+                  <>
+                    <InstallmentsField
+                      register={register}
+                      errors={errors}
+                      disabled={readOnly}
+                    />
 
-                {!isRecurring && (
-                  <InstallmentPreviewNote
-                    total={Number(transactionAmount) || 0}
-                    installments={Number(watch('installments'))}
-                    date={transactionDate ? formatDateForAPI(transactionDate) : ''}
-                    closingDay={effectiveClosingDay(accounts.find((a) => a.id === selectedAccountId))}
-                    hasCard={!!selectedAccountId}
-                  />
+                    {!isRecurring && (
+                      <InstallmentPreviewNote
+                        total={Number(transactionAmount) || 0}
+                        installments={Number(watch('installments'))}
+                        date={transactionDate ? formatDateForAPI(transactionDate) : ''}
+                        closingDay={effectiveClosingDay(accounts.find((a) => a.id === selectedAccountId))}
+                        hasCard={!!selectedAccountId}
+                      />
+                    )}
+                  </>
                 )}
 
                 <div className="flex items-center">

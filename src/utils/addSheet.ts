@@ -130,6 +130,19 @@ export function toTransactionInput(state: AddSheetState, now: Date) {
   };
 }
 
+/**
+ * What the full form offers for the account (P31 L4, decision 3): installments only on a credit card, a recurrence on
+ * any account. The button of the sheet and the form read this, so the label cannot promise what the form does not show.
+ */
+export function fullFormOffers(accountType: string | undefined): { installments: boolean; recurring: boolean } {
+  return { installments: accountType === 'CREDIT', recurring: true };
+}
+
+/** The button that opens the full form: it names only what the form will offer for the account. */
+export function fullFormLabel(accountType: string | undefined): string {
+  return fullFormOffers(accountType).installments ? 'Parcelar, repetir ou dividir' : 'Repetir';
+}
+
 /** What the full form opens with when "Parcelar, repetir ou dividir" is chosen. */
 export function toFullFormPrefill(state: AddSheetState, now: Date) {
   return {
