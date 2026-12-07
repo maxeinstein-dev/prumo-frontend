@@ -157,6 +157,30 @@ check('invites are gone from the app: no dot on the avatar, no invites modal or 
   assert.deepEqual(offenders, []);
 });
 
+// ---- pt-BR e BRL valem sempre (P32 decisão 5, idioma só pt-BR): a conta salva não manda ---------------------------
+
+check('the app is pt-BR only: the provider fixes the locale and ignores the saved one (the other translations stay)', () => {
+  const src = read('context/I18nContext.tsx');
+  assert.ok(src.includes("export const APP_LOCALE: Locale = 'pt-BR';"), 'APP_LOCALE is not fixed to pt-BR');
+  assert.ok(!src.includes("localStorage.getItem('locale')"), 'the provider still reads the saved locale');
+  assert.ok(!src.includes('user?.locale') && !src.includes('useUser('), 'the provider still follows the account locale');
+  assert.ok(src.includes("ptBR from '../i18n/pt-BR.json'") && src.includes("enUS from '../i18n/en-US.json'"), 'the other translations left the code');
+});
+
+check('onboarding: the language and currency choices are shown fixed (disabled) and change nothing; the country stays', () => {
+  const src = read('components/OnboardingModal.tsx');
+  assert.ok(!src.includes('setBaseCurrency(') && !src.includes('setLocale(newLocale)') && !src.includes('setLocale(data.locale)'), 'the onboarding still changes the currency or the language');
+  assert.ok((src.match(/^\s*disabled\s*$/gm) ?? []).length >= 2, 'the two pickers are not disabled');
+  assert.ok(src.includes("value=\"pt-BR\""), 'the language picker is not fixed to pt-BR');
+  assert.ok(src.includes('APP_CURRENCY'), 'the onboarding does not save the fixed currency');
+});
+
+check('the app is BRL only: the currency provider fixes the currency and ignores the saved one', () => {
+  const src = read('context/CurrencyContext.tsx');
+  assert.ok(src.includes("export const APP_CURRENCY: CurrencyCode = 'BRL';"), 'APP_CURRENCY is not fixed to BRL');
+  assert.ok(!src.includes("localStorage.getItem('baseCurrency')") && !src.includes('user?.baseCurrency'), 'the provider still follows the saved currency');
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {

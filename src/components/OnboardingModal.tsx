@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
-import { useCurrency, CurrencyCode, CURRENCY_LIST } from '../context/CurrencyContext';
+import { CurrencyCode, CURRENCY_LIST, APP_CURRENCY } from '../context/CurrencyContext';
 import { useTransactions } from '../context/TransactionsContext';
 import { useReferral } from '../hooks/useReferral';
 import { useCurrencyMask } from '../hooks/useCurrencyMask';
@@ -18,7 +18,7 @@ import { ChevronRight, ChevronLeft, Sun, Moon } from 'lucide-react';
 import SelectCombobox from './SelectCombobox';
 import { useTheme } from '../context/ThemeContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
-import { COUNTRIES, COUNTRY_CURRENCY_MAP, LANGUAGES } from '../utils/onboardingData';
+import { COUNTRIES, LANGUAGES } from '../utils/onboardingData';
 import { getCategoriesByType, getCategoryDisplayName, CategoryType } from '../lib/enums';
 import { createSchemas, LocaleFormData, NameFormData, CountryCurrencyFormData, OnboardingAccountFormData, OnboardingRecurringFormData, OnboardingBudgetFormData } from '../schemas';
 import { getAccountTypeLabel as getAccountTypeLabelHelper } from '../constants/accountTypes';
@@ -40,11 +40,10 @@ type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProps) => {
   const { currentUser } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { setBaseCurrency, baseCurrency } = useCurrency();
   const { addAccount, addRecurringTransaction, addBudget, accounts, recurringTransactions, budgets, customCategories } = useTransactions();
   const { getInviteLink, referralCode, loading: referralLoading } = useReferral();
   const { success, error: showError } = useToastContext();
-  const { locale, setLocale, t } = useI18n();
+  const { locale, t } = useI18n();
   const { showConfetti } = useConfetti();
   const { data: user } = useUser();
   const updatePreferences = useUpdateUserPreferences();
@@ -168,9 +167,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
   const budgetCurrencyMask = useCurrencyMask();
 
   // useWatch para performance - evita re-render do componente todo quando os campos mudam
-  const watchedLocale = useWatch({ control: localeForm.control, name: 'locale' });
   const watchedCountry = useWatch({ control: countryForm.control, name: 'country' });
-  const watchedCurrency = useWatch({ control: countryForm.control, name: 'currency' });
 
   // Categorias disponíveis para o onboarding (apenas categorias de despesa, já que orçamentos são sempre EXPENSE)
   const onboardingCategoryOptions = useMemo(() => {
@@ -273,13 +270,9 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
     }
     
     // Carregar country e currency
+    countryForm.setValue('currency', APP_CURRENCY, { shouldValidate: true, shouldDirty: false });
     if (user.country) {
       countryForm.setValue('country', user.country, { shouldValidate: true, shouldDirty: false });
-      const currency = COUNTRY_CURRENCY_MAP[user.country] || user.baseCurrency || 'BRL';
-      countryForm.setValue('currency', currency as CurrencyCode, { shouldValidate: true, shouldDirty: false });
-    } else if (user.baseCurrency) {
-      // Se não tem country mas tem currency, usar a currency
-      countryForm.setValue('currency', user.baseCurrency as CurrencyCode, { shouldValidate: true, shouldDirty: false });
     }
     
     // Carregar displayName
@@ -304,9 +297,8 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
       hasLoadedUserData.current = false; // Resetar após primeira execução
       return;
     }
-    if (watchedCountry && COUNTRY_CURRENCY_MAP[watchedCountry]) {
-      const currency = COUNTRY_CURRENCY_MAP[watchedCountry];
-      countryForm.setValue('currency', currency);
+    if (watchedCountry) {
+      countryForm.setValue('currency', APP_CURRENCY);
     }
   }, [watchedCountry, countryForm]);
 
@@ -371,7 +363,6 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
     try {
       // Só atualizar se o locale realmente mudou
       if (data.locale !== user?.locale) {
-        setLocale(data.locale);
         await updatePreferences.mutateAsync({ locale: data.locale });
       }
       
@@ -393,15 +384,14 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
     
     try {
       // Só atualizar se realmente mudou
-      const hasChanges = data.country !== user?.country || data.currency !== user?.baseCurrency;
+      const hasChanges = data.country !== user?.country || APP_CURRENCY !== user?.baseCurrency;
       if (hasChanges) {
         await updatePreferences.mutateAsync({
           country: data.country,
-          currency: data.currency,
+          currency: APP_CURRENCY,
         });
       }
       
-      setBaseCurrency(data.currency);
       analyticsHelpers.logOnboardingStepCompleted(3, 'country_currency');
       handleStepChange(4);
     } catch (error: unknown) {
@@ -741,17 +731,14 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
                   {t.onboardingStep1Description}
                 </p>
                 <div className="animate-fade-in-up animate-delay-200">
+                    {/* P32 L4: the app is pt-BR only; the choice is shown and cannot change */}
                     <SelectCombobox
-                      value={watchedLocale}
-                      onValueChange={(value) => {
-                        const newLocale = value as Locale;
-                        localeForm.setValue('locale', newLocale, { shouldValidate: true });
-                        // Atualizar o idioma imediatamente
-                        setLocale(newLocale);
-                      }}
+                      value="pt-BR"
+                      onValueChange={() => {}}
                       options={LANGUAGES.map(lang => ({ value: lang.code, label: lang.name }))}
                       placeholder={t.selectLanguage}
                       searchable={true}
+                      disabled
                     />
                   {localeForm.formState.errors.locale && (
                     <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
@@ -862,15 +849,17 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
                       {t.currencyLabel}
                     </label>
                     <div className="animate-fade-in-up animate-delay-300">
+                      {/* P32 L4: the app is BRL only; the choice is shown and cannot change */}
                       <SelectCombobox
-                        value={watchedCurrency}
-                        onValueChange={(value) => countryForm.setValue('currency', value as CurrencyCode, { shouldValidate: true })}
+                        value={APP_CURRENCY}
+                        onValueChange={() => {}}
                         options={CURRENCY_LIST.map(currency => ({ 
                           value: currency.code, 
                           label: `${currency.symbol} - ${currency.name} (${currency.code})` 
                         }))}
                         placeholder={t.selectCurrency}
                         searchable={true}
+                        disabled
                       />
                       {countryForm.formState.errors.currency && (
                         <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
