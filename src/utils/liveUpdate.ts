@@ -190,9 +190,11 @@ export interface DecideInput {
 }
 
 /**
- * What to do with the manifest the site published. Order: rollback, disabled, same commit, skipped, APK too old,
- * older version. The screen embedded in the APK has no version, so it is compared by its build stamp: an APK built
- * after the published screen is not "updated" to it.
+ * What to do with the manifest the site published. Order: rollback, disabled, same commit, skipped, APK too old. The
+ * published manifest is the source of truth: with a downloaded screen in use, a different commit is downloaded even when
+ * its version is older (that is what a rollback in the Cloudflare panel publishes). The one protection by age is for the
+ * screen embedded in the APK, which has no version: it is compared by its build stamp, so an APK built after the
+ * published screen is not "updated" to an older one (it stays on the APK's screen until the next deploy).
  */
 export function decideUpdate({ manifest, currentCommit, currentVersion, nativeVersionCode: apkCode, skipped, builtinStamp = '' }: DecideInput): UpdateDecision {
   if (manifest.rollback === 'builtin') return { action: 'reset' };
@@ -203,10 +205,7 @@ export function decideUpdate({ manifest, currentCommit, currentVersion, nativeVe
   if (currentVersion === BUILTIN_VERSION) {
     const published = versionStamp(manifest.version);
     if (builtinStamp && published && published < builtinStamp) return { action: 'none', reason: 'older' };
-    return { action: 'download' };
   }
-  const order = compareVersions(manifest.version, currentVersion);
-  if (order !== null && order < 0) return { action: 'none', reason: 'older' };
   return { action: 'download' };
 }
 
