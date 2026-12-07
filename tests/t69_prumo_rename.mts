@@ -101,7 +101,7 @@ const walk = (dir: string): string[] =>
 // - recta.app, recta-backend-app (CSP), r/RectaApp, recta-selfhosted, recta-public: endereços do projeto original.
 // - "Recta/tools": caminho da pasta no disco citado em comentários.
 const ALLOWED_FILES = new Set(['src/utils/storageRename.ts']);
-const ALLOWED_TEXT = [/recta-api/g, /recta.maxsueleinstein.dev/g, /recta-backend-app/g, /recta\.app/g, /r\/RectaApp/g, /recta-selfhosted/g, /recta-public/g, /Recta\/tools/g];
+const ALLOWED_TEXT = [/recta-api/g, /recta\.maxsueleinstein\.dev/g, /recta-backend-app/g, /recta\.app/g, /r\/RectaApp/g, /recta-selfhosted/g, /recta-public/g, /Recta\/tools/g];
 
 /**
  * "recta" como nome: no começo de palavra (Recta, recta_token, rectaCents) ou como parte de camelCase (ResetRecta).
