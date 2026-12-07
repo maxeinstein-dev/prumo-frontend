@@ -57,6 +57,7 @@ import { TransactionActionsMenu } from "../components/TransactionActionsMenu";
 import PayInvoiceDialog from "../components/credit-cards/PayInvoiceDialog";
 import UndoPaymentDialog from "../components/credit-cards/UndoPaymentDialog";
 import { invoicePaymentRows, paymentSuggestion, previousOpenLine } from "../utils/invoicePayment";
+import { cardLimitFigures } from "../utils/cardLimit";
 import { MonthNavigator } from "../components/shared";
 import {
   useCreditCardInvoice,
@@ -467,47 +468,7 @@ const CreditCards = () => {
     // Buscar conta atualizada diretamente do array de accounts
     const currentAccount = accounts.find(acc => acc.id === accountId);
     if (!currentAccount) return null;
-
-    // Para cartões de crédito, o limite usado deve considerar:
-    // 1. Saldo atual (account.balance) - que reflete transações pagas
-    // 2. Transações não pagas - que também consomem o limite
-    const paidDebt = typeof currentAccount.balance === 'number' ? currentAccount.balance : 0;
-    
-      // Adicionar transações não pagas deste cartão
-      // Excluir transações de pagamento de fatura (elas têm attachmentUrl e são da conta bancária)
-      const unpaidTransactions = transactions.filter((trans) => {
-        if (!trans.accountId || trans.accountId !== accountId) return false;
-        if (trans.type === TransactionType.TRANSFER || trans.type === TransactionType.ALLOCATION) return false;
-        if (trans.attachmentUrl) return false; // Excluir pagamentos de fatura
-        return trans.paid === false;
-      });
-    
-    // Calculate unpaid debt: EXPENSE increases debt, INCOME decreases debt
-    const unpaidAmount = unpaidTransactions.reduce((acc, trans) => {
-      const amount = trans.amount || 0;
-      if (trans.type === TransactionType.EXPENSE) {
-        return acc + Math.abs(amount); // Expenses increase debt
-      } else if (trans.type === TransactionType.INCOME) {
-        return acc - Math.abs(amount); // Income decreases debt
-      }
-      return acc;
-    }, 0);
-    
-    // Dívida total = saldo atual (transações pagas) + transações não pagas
-    // Garantir que totalDebt nunca seja negativo
-    const totalDebt = Math.max(0, paidDebt + unpaidAmount);
-    
-    const limit = currentAccount.totalLimit || currentAccount.creditLimit || 0;
-    const available = Math.max(0, limit - totalDebt);
-    // Garantir que a porcentagem de uso não seja negativa (caso de pagamento antecipado/crédito)
-    const usagePercent = limit > 0 ? Math.max(0, Math.min(100, (totalDebt / limit) * 100)) : 0;
-
-    return {
-      totalDebt,
-      limit,
-      available,
-      usagePercent,
-    };
+    return cardLimitFigures(accountId, currentAccount, transactions);
   }, [accounts, transactions]);
 
   const cardDetails = useMemo(() => (selectedAccountId ? limitsOf(selectedAccountId) : null), [selectedAccountId, limitsOf]);
