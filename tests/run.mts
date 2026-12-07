@@ -98,6 +98,7 @@ await import('./t87_offline_cache.mts');
 await import('./t88_portfolio_screen.mts');
 await import('./t88_enxugamento_l1.mts');
 await import('./t89_enxugamento_l2.mts');
+await import('./t90_enxugamento_l3.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');

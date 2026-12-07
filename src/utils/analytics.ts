@@ -97,14 +97,6 @@ export enum AnalyticsEvent {
   ONBOARDING_COMPLETED = 'onboarding_completed',
   ONBOARDING_SKIPPED = 'onboarding_skipped',
   
-  // Landing Page
-  LANDING_CTA_CLICKED = 'landing_cta_clicked',
-  LANDING_SECTION_VIEWED = 'landing_section_viewed',
-  LANDING_PLAN_CLICKED = 'landing_plan_clicked',
-  LANDING_SCROLL_DEPTH = 'landing_scroll_depth',
-  LANDING_THEME_TOGGLED = 'landing_theme_toggled',
-  LANDING_NAV_CLICKED = 'landing_nav_clicked',
-  
   // PWA / Instalação
   PWA_INSTALL_PROMPT_SHOWN = 'pwa_install_prompt_shown',
   PWA_INSTALL_ACCEPTED = 'pwa_install_accepted',
@@ -371,44 +363,6 @@ export const analyticsHelpers = {
     logAnalyticsEvent(AnalyticsEvent.CATEGORY_DELETED);
   },
   
-  // Landing Page
-  logLandingCtaClicked: (ctaLocation: string, userAuthenticated: boolean) => {
-    logAnalyticsEvent(AnalyticsEvent.LANDING_CTA_CLICKED, {
-      cta_location: ctaLocation, // 'hero', 'features', 'pricing', 'final_cta'
-      user_authenticated: userAuthenticated,
-    });
-  },
-  
-  logLandingSectionViewed: (sectionName: string) => {
-    logAnalyticsEvent(AnalyticsEvent.LANDING_SECTION_VIEWED, {
-      section_name: sectionName, // 'features', 'widget_demo', 'security', 'pricing', 'cta'
-    });
-  },
-  
-  logLandingPlanClicked: (planName: string) => {
-    logAnalyticsEvent(AnalyticsEvent.LANDING_PLAN_CLICKED, {
-      plan_name: planName, // 'gratis', 'premium_individual', 'premium_familia'
-    });
-  },
-  
-  logLandingScrollDepth: (scrollPercentage: number) => {
-    logAnalyticsEvent(AnalyticsEvent.LANDING_SCROLL_DEPTH, {
-      scroll_percentage: scrollPercentage, // 25, 50, 75, 100
-    });
-  },
-  
-  logLandingThemeToggled: (newTheme: 'light' | 'dark') => {
-    logAnalyticsEvent(AnalyticsEvent.LANDING_THEME_TOGGLED, {
-      theme: newTheme,
-    });
-  },
-  
-  logLandingNavClicked: (navItem: string) => {
-    logAnalyticsEvent(AnalyticsEvent.LANDING_NAV_CLICKED, {
-      nav_item: navItem, // 'logo', 'login', 'go_to_app'
-    });
-  },
-
   // Onboarding
   logOnboardingStarted: () => {
     logAnalyticsEvent(AnalyticsEvent.ONBOARDING_STARTED);
@@ -453,19 +407,19 @@ export const analyticsHelpers = {
     logAnalyticsEvent(AnalyticsEvent.PWA_ALREADY_INSTALLED);
   },
 
-  logPWAInfoModalShown: (source: 'landing_page' | 'dashboard') => {
+  logPWAInfoModalShown: (source: 'dashboard') => {
     logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_SHOWN, {
       source,
     });
   },
 
-  logPWAInfoModalClosed: (source: 'landing_page' | 'dashboard') => {
+  logPWAInfoModalClosed: (source: 'dashboard') => {
     logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_CLOSED, {
       source,
     });
   },
 
-  logPWAInfoModalDontShowAgain: (source: 'landing_page' | 'dashboard') => {
+  logPWAInfoModalDontShowAgain: (source: 'dashboard') => {
     logAnalyticsEvent(AnalyticsEvent.PWA_INFO_MODAL_DONT_SHOW_AGAIN, {
       source,
     });

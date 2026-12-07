@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { analyticsHelpers } from '../utils/analytics';
 
 const pageNameMap: Record<string, string> = {
-  '/': 'landing',
   '/app': 'dashboard',
   '/app/': 'dashboard',
   '/app/transactions': 'transactions',
