@@ -275,6 +275,33 @@ check('onboarding: the keys only the removed steps used are gone from the interf
   assert.deepEqual(left, []);
 });
 
+// ---- arquivos do Cursor (pedido do usuário): o projeto não usa o Cursor --------------------------------------------------
+
+check('the Cursor rules folder is gone and .cursor/ and .cursorrules are ignored by git', () => {
+  assert.equal(existsSync(join(import.meta.dirname, '..', '.cursor')), false, '.cursor/ still exists');
+  const ignore = readFileSync(join(import.meta.dirname, '..', '.gitignore'), 'utf8').split(/\r?\n/);
+  assert.ok(ignore.includes('.cursor/'), '.gitignore does not ignore .cursor/');
+  assert.ok(ignore.includes('.cursorrules'), '.gitignore does not ignore .cursorrules');
+});
+
+check('nothing in the repository reads the Cursor rules (no code, script or test names .cursor/ or .cursorrules)', () => {
+  const root = join(import.meta.dirname, '..');
+  const hits: string[] = [];
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (name === 'node_modules' || name === '.git' || name === 'dist') continue;
+      if (statSync(path).isDirectory()) { walk(path); continue; }
+      if (!/\.(ts|tsx|js|mjs|mts|json|md|yml|yaml|sh|ps1)$/.test(name)) continue;
+      if (path.endsWith('t91_enxugamento_l4.mts')) continue; // this check names the paths on purpose
+      const text = readFileSync(path, 'utf8');
+      if (text.includes('.cursor/') || text.includes('.cursorrules')) hits.push(path.slice(root.length));
+    }
+  };
+  walk(root);
+  assert.deepEqual(hits, []);
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {
