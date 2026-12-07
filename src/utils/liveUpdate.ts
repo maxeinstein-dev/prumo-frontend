@@ -2,7 +2,7 @@
  * Over-the-air screen updates of the Android app (P42, specs/atualizacao-pelo-ar.md). The pure rules: reading the
  * manifest the site publishes, comparing versions, deciding whether to download, the 10-minute interval, when to show
  * "Tela atualizada" and the gate that says the new screen is healthy (notifyAppReady). No React, no Capacitor and no
- * `import.meta`, so tests/t93_live_update_rules.mts runs it under tsx.
+ * `import.meta`, so tests/t96_live_update_rules.mts runs it under tsx.
  */
 
 /** The site that serves /app-update/ (Cloudflare Pages). Downloads are accepted only from this origin, over https. */
