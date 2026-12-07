@@ -6,7 +6,7 @@
  * one-decimal percentages; this file only turns them into text. The planned share is the user's plan, never advice.
  */
 import type { CentsFormatter } from './homeMobile';
-import { indexerText, investmentsPath, type Indexer, type PositionKind } from './investments';
+import { indexerText, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
 
 export type AssetClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK' | 'OTHER';
 export type PortfolioGroupId = 'FIXED_INCOME' | 'VARIABLE_INCOME' | 'OTHER';
@@ -269,6 +269,11 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
 
 /* ---------- ativos ---------- */
 
+/** A bolsa asset whose last close is old on the day of the figures (the server's asOf), as on the detail. */
+const staleOf = (x: PortfolioPosition, asOf: string): boolean =>
+  // The portfolio lists open positions only; its valueMark is a plain string, so "closed" is read from it here.
+  x.valueMark !== 'CLOSED' && quoteIsStale({ kind: x.kind, closedAt: null, valueMark: 'MARKET', lastQuote: x.lastQuote }, asOf);
+
 const quantityText = (q: number): string => q.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
 
 function positionSub(x: PortfolioPosition, money: CentsFormatter): string {
@@ -308,6 +313,7 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
         share: `${pctText(x.sharePct)} da carteira`,
         estimated: x.estimated,
         noQuote: x.noQuote,
+        staleQuote: staleOf(x, p.asOf),
         to: investmentsPath(x.accountId, x.id),
       })),
     }));
@@ -323,7 +329,7 @@ const toned = (n: number | null) => ({ text: pctText(n, { sign: true }), tone: t
 const priceText = (price: number | null | undefined, money: CentsFormatter): string =>
   price === null || price === undefined ? DASH : money(Math.round(price * 100));
 
-function tableRow(x: PortfolioPosition, money: CentsFormatter) {
+function tableRow(x: PortfolioPosition, money: CentsFormatter, asOf: string) {
   const market = x.kind === 'STOCK_EXCHANGE';
   // Tesouro: up to two decimals on the screen (spec 5); the stock market keeps its fractions.
   const quantity = x.quantity === null || x.quantity === undefined
@@ -344,6 +350,7 @@ function tableRow(x: PortfolioPosition, money: CentsFormatter) {
     share: pctText(x.sharePct),
     estimated: x.estimated,
     noQuote: x.noQuote,
+    staleQuote: staleOf(x, asOf),
     to: investmentsPath(x.accountId, x.id),
   };
 }
@@ -378,7 +385,7 @@ export function assetsTable(p: PortfolioData, filter: Filter, money: CentsFormat
           // Its own line under the situation, so the column stays narrow.
           missing: below && c.missingCents > 0 ? `faltam ${money(c.missingCents)}` : null,
           below,
-          rows: c.positions.map((x) => tableRow(x, money)),
+          rows: c.positions.map((x) => tableRow(x, money, p.asOf)),
         };
       }),
   };

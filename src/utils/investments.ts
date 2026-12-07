@@ -128,15 +128,34 @@ export function indexerText(indexer: Indexer | null | undefined, rate: number | 
   }
 }
 
-export type PositionMark = 'estimated' | 'noQuote' | 'ratesCarried' | 'ratesMissing';
+export type PositionMark = 'estimated' | 'noQuote' | 'staleQuote' | 'ratesCarried' | 'ratesMissing';
 
 const isClosed = (p: Pick<Position, 'closedAt' | 'valueMark'>): boolean => !!p.closedAt || p.valueMark === 'CLOSED';
 
+/**
+ * Days after which the last close of a bolsa position is old on the screen. A typed quote (carteira L8) for a ticker
+ * brapi does not know is never refreshed: without this the position would keep that price for weeks with no warning.
+ * Looser than the daily routine's alarm (4 days, backend investments.staleness.ts), so a long holiday is not flagged.
+ */
+export const STALE_QUOTE_DAYS = 7;
+
+const minusDays = (day: string, n: number): string => new Date(Date.parse(`${day}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
+/** True for an open bolsa position whose last close is more than STALE_QUOTE_DAYS before [today] (YYYY-MM-DD). */
+export function quoteIsStale(p: Pick<Position, 'kind' | 'closedAt' | 'valueMark' | 'lastQuote'>, today: string): boolean {
+  if (p.kind !== 'STOCK_EXCHANGE' || isClosed(p) || !p.lastQuote) return false;
+  return p.lastQuote.date < minusDays(today, STALE_QUOTE_DAYS);
+}
+
 /** The marks the screen shows next to a value: "sem cotação" (bolsa), "estimado" (renda fixa) and the rate warnings. */
-export function positionMarks(p: Pick<Position, 'closedAt' | 'valueMark' | 'estimated' | 'noQuote' | 'ratesCarried' | 'ratesMissing'>): PositionMark[] {
+export function positionMarks(
+  p: Pick<Position, 'kind' | 'closedAt' | 'valueMark' | 'estimated' | 'noQuote' | 'ratesCarried' | 'ratesMissing' | 'lastQuote'>,
+  today?: string,
+): PositionMark[] {
   if (isClosed(p)) return [];
   const marks: PositionMark[] = [];
   if (p.noQuote) marks.push('noQuote');
+  if (today && quoteIsStale(p, today)) marks.push('staleQuote');
   if (p.estimated) marks.push('estimated');
   if (p.ratesCarried) marks.push('ratesCarried');
   if (p.ratesMissing) marks.push('ratesMissing');
@@ -465,11 +484,16 @@ export function manualQuoteBody(form: { date: string; priceText: string }, today
 
 /**
  * Whether the detail offers "Informar cotação" (carteira L8): 'suggest' on an open bolsa position worth only what was paid
- * (no quote), 'offer' on any other open bolsa position, null otherwise (fixed income, closed, no ticker).
+ * (no quote), 'stale' when its last close is old (quoteIsStale, needs [today]), 'offer' on any other open bolsa position,
+ * null otherwise (fixed income, closed, no ticker).
  */
-export function quoteAction(p: Pick<Position, 'kind' | 'ticker' | 'closedAt' | 'noQuote'>): 'suggest' | 'offer' | null {
+export function quoteAction(
+  p: Pick<Position, 'kind' | 'ticker' | 'closedAt' | 'noQuote' | 'valueMark' | 'lastQuote'>,
+  today?: string,
+): 'suggest' | 'stale' | 'offer' | null {
   if (p.kind !== 'STOCK_EXCHANGE' || !p.ticker || p.closedAt) return null;
-  return p.noQuote ? 'suggest' : 'offer';
+  if (p.noQuote) return 'suggest';
+  return today && quoteIsStale(p, today) ? 'stale' : 'offer';
 }
 
 export const clearAnchorBody = (): { anchor: null } => ({ anchor: null });

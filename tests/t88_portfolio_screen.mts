@@ -406,3 +406,18 @@ check('planBody: a sum other than 100 says how much it is; a bad number says whi
 check('planTotal: the running sum shown while typing', () => {
   assert.equal(P.planTotal({ TREASURY: '20', FIXED_INCOME: '35,5', REAL_ESTATE_FUND: 'x', STOCK: '' }), '55,5%');
 });
+
+check('cotação antiga na lista (asOf do servidor menos 7 dias): selo no ativo de bolsa parado, nunca na renda fixa', () => {
+  const old = position({ id: 'p-old', ticker: 'VELH11', lastQuote: { price: 90, date: '2026-11-29' }, valueDate: '2026-11-29' });
+  const p = portfolio({ groups: [
+    { group: 'FIXED_INCOME', valueCents: 0, sharePct: 0, plannedPct: null, classes: [klass('FIXED_INCOME', [cdb])] },
+    { group: 'VARIABLE_INCOME', valueCents: 0, sharePct: 0, plannedPct: null, classes: [klass('REAL_ESTATE_FUND', [old, position()])] },
+  ] });
+  const block = P.assetsBlock(p, 'all', money);
+  assert.deepEqual(block[1].positions.map((x: { staleQuote: boolean }) => x.staleQuote), [true, false]); // 29/11 tem 8 dias; 04/12 tem 3
+  assert.equal(block[0].positions[0].staleQuote, false);
+  const table = P.assetsTable(p, 'all', money);
+  const rows = table.groups.flatMap((g: { rows: Array<{ title: string; staleQuote: boolean }> }) => g.rows);
+  assert.equal(rows.find((r: { title: string }) => r.title === 'VELH11')!.staleQuote, true);
+  assert.equal(rows.find((r: { title: string }) => r.title === 'TEST11')!.staleQuote, false);
+});
