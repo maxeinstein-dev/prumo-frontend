@@ -4,10 +4,10 @@
 // states instead of by editing files: a change in what is compiled into the APK needs a higher versionCode, because
 // the screens published over the air (minNative in the manifest) only run on an APK that has that native code.
 
-// Native code: @capacitor/* and Capgo's Capacitor plugins (@capgo/capacitor-*). @capgo/cli and its helper packages
-// are build tools that run on the machine that builds the site; they put nothing in the APK.
-const NATIVE_PACKAGE = /^@(?:capacitor\/|capgo\/capacitor-)/;
-const NATIVE_LOCK_ENTRY = /^node_modules\/(@(?:capacitor\/|capgo\/capacitor-)[^/]+)$/;
+// Native code: @capacitor/* and Capgo's Capacitor plugins (@capgo/capacitor-*). @capacitor/cli, @capgo/cli and its helper
+// packages are build tools that run on the machine that builds the site; they put nothing in the APK.
+const NATIVE_PACKAGE = /^@(?:capacitor\/(?!cli$)|capgo\/capacitor-)/;
+const NATIVE_LOCK_ENTRY = /^node_modules\/(@(?:capacitor\/(?!cli$)|capgo\/capacitor-)[^/]+)$/;
 
 /** Declared native dependencies of package.json (name -> range). */
 export function nativeDeclared(packageJson) {
