@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
 import type { AssetClass, BenchmarksData, EvolutionData, IncomeData, PortfolioData } from '../../utils/portfolio';
+import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
 
 // P29: the portfolio of a person (GET /investments/portfolio) and its evolution (GET /investments/portfolio/evolution).
 // Read only; every number comes calculated. The keys live under ['investments'] so any write on a position refreshes them.
@@ -108,6 +109,41 @@ export function useSaveAllocation(scope: Pick<PortfolioScope, 'householdId' | 'o
       return response.data;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['investments'] });
+    },
+  });
+}
+
+// P29 L11: income checked against Open Finance. GET asks Pluggy, which updates once a day, so the answer is kept for 12
+// hours; a launch refreshes it and the portfolio (the keys under ['investments']).
+const incomeCheckKey = (householdId: string | undefined) => ['investments', 'income-check', householdId ?? null];
+
+export function usePortfolioIncomeCheck(householdId: string | undefined) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: incomeCheckKey(householdId),
+    enabled: !!currentUser,
+    queryFn: async () => {
+      const response = await apiClient.get<IncomeCheckData>('/open-finance/investments/income', clean({ householdId }));
+      return response.data ?? null;
+    },
+    staleTime: 12 * 60 * 60 * 1000,
+    gcTime: 12 * 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+}
+
+export function useLaunchPortfolioIncome(householdId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (transactionIds: string[]) => {
+      const qs = householdId ? `?householdId=${encodeURIComponent(householdId)}` : '';
+      const response = await apiClient.post<LaunchAnswer>(`/open-finance/investments/income/launch${qs}`, { transactionIds });
+      if (!response.data) throw new Error('Empty launch response');
+      return response.data;
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['investments'] });
     },
   });

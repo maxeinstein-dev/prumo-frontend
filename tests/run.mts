@@ -104,6 +104,7 @@ await import('./t91_enxugamento_l4.mts');
 await import('./t91_portfolio_benchmarks.mts');
 await import('./t88_invoice_payment.mts');
 await import('./t89_card_payer.mts');
+await import('./t89_portfolio_income_check.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');
