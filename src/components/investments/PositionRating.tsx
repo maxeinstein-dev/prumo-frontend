@@ -59,7 +59,12 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
             <li key={q.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0 text-sm text-rc-ink">
                 {q.text}
-                {q.missing && <span className="block text-xs font-semibold text-rc-amber">sem resposta</span>}
+                {/* L19: where the answer came from (public data, or the user until the next informe), or why it is pending. */}
+                {q.note ? (
+                  <span className={`block text-xs ${q.missing ? 'font-semibold text-rc-amber' : 'text-rc-ink3'}`}>{q.note}</span>
+                ) : (
+                  q.missing && <span className="block text-xs font-semibold text-rc-amber">sem resposta</span>
+                )}
               </span>
               <span className="flex flex-none gap-1" role="group" aria-label={q.text}>
                 {([true, false] as const).map((yes) => (

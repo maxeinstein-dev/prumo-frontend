@@ -997,7 +997,143 @@ export interface PositionRatingData {
   questionsCount: number;
   /** Questions still to answer to close the rating (L16c); absent from an older server. */
   pending?: number;
-  questions: Array<{ id: string; text: string; yes: boolean | null }>;
+  /** rule, origin and auto come from L19 (absent from an older server): yes is the answer used. */
+  questions: Array<{ id: string; text: string; yes: boolean | null; rule?: QuestionRule | null; origin?: 'AUTO' | 'MANUAL' | null; auto?: AutoAnswer | null }>;
+}
+
+/* ---------- L19: respostas automáticas pelos dados públicos (CVM e B3) ---------- */
+
+export type RuleIndicator =
+  | 'NET_WORTH'
+  | 'AVG_DAILY_LIQUIDITY'
+  | 'MONTHS_WITH_INCOME_12M'
+  | 'PRICE_TO_BOOK'
+  | 'FUND_AGE_YEARS'
+  | 'HOLDERS'
+  | 'EQUITY_RETURN_12M'
+  | 'TOP_PROPERTY_REVENUE';
+export type RuleOp = '>=' | '<=' | '>' | '<';
+export interface QuestionRule {
+  indicator: RuleIndicator;
+  op: RuleOp;
+  limit: number;
+}
+export interface AutoAnswer {
+  yes: boolean | null;
+  value: number | null;
+  /** 'YYYY-MM' of the informe (or of the B3 file), or the end of the quarter 'YYYY-MM-DD'. */
+  ref: string | null;
+  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | null;
+}
+
+/**
+ * What a question of FIIs can be linked to: only what the public data answers exactly (specs fase 2, section 8d).
+ * Rates, a stable income and the vacancy of a fund of properties are not here: they stay manual.
+ */
+export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: string; short: string }> = [
+  { value: 'NET_WORTH', label: 'Patrimônio líquido (R$), último informe', short: 'Patrimônio líquido (R$)' },
+  { value: 'AVG_DAILY_LIQUIDITY', label: 'Liquidez média diária no último mês (R$), da B3', short: 'Liquidez média diária (R$)' },
+  { value: 'MONTHS_WITH_INCOME_12M', label: 'Meses com rendimento nos últimos 12 informes', short: 'Meses com rendimento em 12' },
+  { value: 'PRICE_TO_BOOK', label: 'P/VP (cotação ÷ valor patrimonial da cota)', short: 'P/VP' },
+  { value: 'FUND_AGE_YEARS', label: 'Anos de funcionamento do fundo', short: 'Anos de funcionamento' },
+  { value: 'HOLDERS', label: 'Número de cotistas, último informe', short: 'Cotistas' },
+  { value: 'EQUITY_RETURN_12M', label: 'Rentabilidade patrimonial em 12 meses (%)', short: 'Rentabilidade patrimonial em 12 meses (%)' },
+  { value: 'TOP_PROPERTY_REVENUE', label: 'Maior imóvel, em % da receita (informe trimestral)', short: 'Maior imóvel (% da receita)' },
+];
+export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
+  { value: '>', label: '>' },
+  { value: '>=', label: '≥' },
+  { value: '<', label: '<' },
+  { value: '<=', label: '≤' },
+];
+
+const MONTH_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const monthLabel = (ref: string): string => `${MONTH_ABBR[Number(ref.slice(5, 7)) - 1] ?? '?'}/${ref.slice(0, 4)}`;
+const br = (n: number, digits: number, min = 0): string =>
+  new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: min }).format(n);
+
+/** R$ in billions, millions or thousands: "R$ 1,3 bi", "R$ 850 mi". */
+function reaisShort(v: number): string {
+  const abs = Math.abs(v);
+  if (abs >= 1e9) return `R$ ${br(v / 1e9, 2)} bi`;
+  if (abs >= 1e6) return `R$ ${br(v / 1e6, 2)} mi`;
+  if (abs >= 1e3) return `R$ ${br(v / 1e3, 2)} mil`;
+  return `R$ ${br(v, 2)}`;
+}
+
+export function ruleText(rule: QuestionRule): string {
+  const short = RULE_INDICATORS.find((i) => i.value === rule.indicator)?.short ?? rule.indicator;
+  const op = RULE_OPS.find((o) => o.value === rule.op)?.label ?? rule.op;
+  return `${short} ${op} ${br(rule.limit, 6)}`;
+}
+
+function sourceOf(indicator: RuleIndicator, ref: string | null): string | null {
+  if (!ref) return null;
+  if (indicator === 'AVG_DAILY_LIQUIDITY') return `B3, ${monthLabel(ref)}`;
+  if (indicator === 'TOP_PROPERTY_REVENUE') return `informe trimestral de ${monthLabel(ref)}`;
+  return `informe de ${monthLabel(ref)}`;
+}
+
+function valueOf(indicator: RuleIndicator, v: number): string {
+  switch (indicator) {
+    case 'NET_WORTH':
+      return `PL ${reaisShort(v)}`;
+    case 'AVG_DAILY_LIQUIDITY':
+      return `${reaisShort(v)} por dia`;
+    case 'MONTHS_WITH_INCOME_12M':
+      return `rendimento em ${v} de 12 meses`;
+    case 'PRICE_TO_BOOK':
+      return `P/VP ${br(v, 2, 2)}`;
+    case 'FUND_AGE_YEARS':
+      return `${br(v, 1)} anos de funcionamento`;
+    case 'HOLDERS':
+      return `${br(v, 0)} cotistas`;
+    case 'EQUITY_RETURN_12M':
+      return `rentabilidade patrimonial de ${br(v, 2, 2)}% em 12 meses`;
+    case 'TOP_PROPERTY_REVENUE':
+      return `maior imóvel com ${br(v, 1, 1)}% da receita`;
+  }
+}
+
+function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string {
+  const where = sourceOf(indicator, a.ref);
+  switch (a.missing) {
+    case 'not_filled':
+      return where ? `o fundo não preencheu esse dado (${where})` : 'o fundo não preencheu esse dado';
+    case 'missing_months':
+      return 'faltam informes dos últimos 12 meses';
+    case 'no_quote':
+      return 'sem cotação do ativo';
+    default:
+      return 'sem dados públicos deste fundo';
+  }
+}
+
+const yesNo = (yes: boolean): string => (yes ? 'sim' : 'não');
+
+/**
+ * Where the answer of a question came from (L19): "sim · informe de out/2026: PL R$ 1,3 bi"; why a rule is pending;
+ * or that the user changed it until the next informe. Null for a question without a rule.
+ */
+export function answerNote(q: PositionRatingData['questions'][number]): string | null {
+  const a = q.auto;
+  if (!q.rule || !a) return null;
+  const where = sourceOf(q.rule.indicator, a.ref);
+  const detail = a.value !== null && where ? `${where}: ${valueOf(q.rule.indicator, a.value)}` : (where ?? '');
+  if (a.yes === null) return `${q.origin === 'MANUAL' ? 'você respondeu' : 'sem resposta'} · ${autoMissingText(q.rule.indicator, a)}`;
+  if (q.origin === 'MANUAL' && q.yes !== null) return `você respondeu ${yesNo(q.yes)} · os dados dizem ${yesNo(a.yes)} (${detail}); vale até o próximo informe`;
+  return `${yesNo(a.yes)} · ${detail}`;
+}
+
+/** A limit typed in Brazilian numbers ("1.000.000.000", "1,05", "-2"); null when it is not a number. */
+export function parseLimit(text: string | number): number | null {
+  if (typeof text === 'number') return Number.isFinite(text) ? text : null;
+  let t = text.trim().replace(/\s/g, '');
+  if (t === '') return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
 }
 
 const RATING_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -1006,7 +1142,8 @@ const RATING_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 export function ratingView(r: PositionRatingData) {
   const byAnswers = r.questions.some((q) => q.yes !== null);
   let source: string;
-  if (byAnswers) source = `${r.yesCount} de ${r.questionsCount} "sim" nas suas perguntas`;
+  const autoCount = r.questions.filter((q) => q.origin === 'AUTO').length;
+  if (byAnswers) source = `${r.yesCount} de ${r.questionsCount} "sim" nas suas perguntas${autoCount > 0 ? ` (${autoCount} pelos dados públicos)` : ''}`;
   else if (r.rating === null) source = 'sem nota: este ativo não entra na divisão';
   else if (r.rating === 0) source = 'nota 0: não comprar mais';
   else source = 'nota digitada';
@@ -1022,16 +1159,25 @@ export function ratingView(r: PositionRatingData) {
           ? 'Falta 1 resposta para fechar a nota: enquanto isso, conta como "não".'
           : `Faltam ${pending} respostas para fechar a nota: enquanto isso, contam como "não".`,
     options: RATING_OPTIONS,
-    questions: r.questions.map((q) => ({ id: q.id, text: q.text, yes: q.yes, missing: q.yes === null, answer: q.yes === null ? 'sem resposta' : q.yes ? 'sim' : 'não' })),
+    questions: r.questions.map((q) => ({
+      id: q.id,
+      text: q.text,
+      yes: q.yes,
+      missing: q.yes === null,
+      answer: q.yes === null ? 'sem resposta' : q.yes ? 'sim' : 'não',
+      /** Answered by the public data (L19). */
+      auto: q.origin === 'AUTO',
+      note: answerNote(q),
+    })),
   };
 }
 
 /** The body of PUT /investments/rating-questions: the lines the user wrote, trimmed; empty ones dropped. */
 export function questionsBody(
   assetClass: PlanClass,
-  lines: ReadonlyArray<{ id?: string; text: string }>,
-): { ok: true; body: { assetClass: PlanClass; questions: Array<{ id?: string; text: string }> } } | { ok: false; error: string } {
-  const questions: Array<{ id?: string; text: string }> = [];
+  lines: ReadonlyArray<{ id?: string; text: string; rule?: { indicator: RuleIndicator; op: RuleOp; limit: string | number } | null }>,
+): { ok: true; body: { assetClass: PlanClass; questions: Array<{ id?: string; text: string; rule?: QuestionRule }> } } | { ok: false; error: string } {
+  const questions: Array<{ id?: string; text: string; rule?: QuestionRule }> = [];
   const seen = new Set<string>();
   for (const l of lines) {
     const text = l.text.trim();
@@ -1040,7 +1186,14 @@ export function questionsBody(
     const key = text.toLocaleLowerCase('pt-BR');
     if (seen.has(key)) return { ok: false, error: `A pergunta "${text}" está repetida.` };
     seen.add(key);
-    questions.push(l.id ? { id: l.id, text } : { text });
+    const q: { id?: string; text: string; rule?: QuestionRule } = l.id ? { id: l.id, text } : { text };
+    // L19: the rule is sent only when there is one (an older server refuses the field; left out = manual).
+    if (l.rule) {
+      const limit = parseLimit(l.rule.limit);
+      if (limit === null) return { ok: false, error: `Escreva o limite da pergunta ${questions.length + 1} em número.` };
+      q.rule = { indicator: l.rule.indicator, op: l.rule.op, limit };
+    }
+    questions.push(q);
   }
   if (questions.length > 20) return { ok: false, error: 'São até 20 perguntas por tipo.' };
   return { ok: true, body: { assetClass, questions } };
