@@ -28,6 +28,7 @@ import PortfolioDonut, { CLASS_FILL, SHADE_OPACITY, type DonutPart } from './Por
 import { NewPositionDialog } from './InvestmentDialogs';
 import PortfolioEvolution from './PortfolioEvolution';
 import AllocationPlanDialog from './AllocationPlanDialog';
+import PortfolioIncomeSheet from './PortfolioIncomeSheet';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
@@ -61,6 +62,7 @@ export default function PortfolioView({
   const [owner, setOwner] = useState<string | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [incomeOpen, setIncomeOpen] = useState(false);
   const scope = { householdId, owner, accountId };
   const query = usePortfolio(scope);
   const evo = usePortfolioEvolution({ ...scope, assetClass: filter === 'all' ? undefined : (filter as AssetClass), period: '12m' });
@@ -155,15 +157,29 @@ export default function PortfolioView({
               <p className={MUTED}>{head.empty}</p>
             ) : (
               <ul className="divide-y divide-rc-line">
-                {head.rows.map((r) => (
-                  <li key={r.id} className="flex min-h-[44px] items-center justify-between gap-3 py-2" data-testid={`portfolio-row-${r.id}`}>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-rc-ink">{r.title}</span>
-                      {r.detail && <span className="block text-xs tabular-nums text-rc-ink2">{r.detail}</span>}
-                    </span>
-                    <span className={`flex-none text-sm font-semibold tabular-nums ${TONE[r.tone]}`}>{r.amount}</span>
-                  </li>
-                ))}
+                {head.rows.map((r) => {
+                  const inner = (
+                    <>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-rc-ink">{r.title}</span>
+                        {r.detail && <span className="block text-xs tabular-nums text-rc-ink2">{r.detail}</span>}
+                      </span>
+                      <span className="flex flex-none items-center gap-1">
+                        <span className={`text-sm font-semibold tabular-nums ${TONE[r.tone]}`}>{r.amount}</span>
+                        {r.opens && <ChevronRight className="h-4 w-4 text-rc-ink3" aria-hidden="true" />}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={r.id} data-testid={`portfolio-row-${r.id}`}>
+                      {r.opens === 'income' ? (
+                        <button type="button" onClick={() => setIncomeOpen(true)} className="flex min-h-[44px] w-full items-center justify-between gap-3 py-2 text-left">{inner}</button>
+                      ) : (
+                        <div className="flex min-h-[44px] items-center justify-between gap-3 py-2">{inner}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {head.note && <p className="text-xs text-rc-ink3">{head.note}</p>}
@@ -369,6 +385,8 @@ export default function PortfolioView({
           </ul>
         </details>
       )}
+
+      {incomeOpen && <PortfolioIncomeSheet scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} onClose={() => setIncomeOpen(false)} />}
 
       {planning && <AllocationPlanDialog householdId={householdId} owner={owner} onClose={() => setPlanning(false)} />}
 

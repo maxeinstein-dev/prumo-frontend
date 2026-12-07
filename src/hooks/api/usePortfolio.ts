@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
-import type { AssetClass, EvolutionData, PortfolioData } from '../../utils/portfolio';
+import type { AssetClass, EvolutionData, IncomeData, PortfolioData } from '../../utils/portfolio';
 
 // P29: the portfolio of a person (GET /investments/portfolio) and its evolution (GET /investments/portfolio/evolution).
 // Read only; every number comes calculated. The keys live under ['investments'] so any write on a position refreshes them.
@@ -40,6 +40,24 @@ export function usePortfolioEvolution(scope: PortfolioScope & { assetClass?: Ass
         clean({ householdId: scope.householdId, owner: scope.owner, accountId: scope.accountId, class: scope.assetClass, period: scope.period }),
       );
       if (!response.data) throw new Error('Empty evolution response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+}
+
+// P29 L13: income month by month and the map of the last 12 months (GET /investments/portfolio/income).
+export function usePortfolioIncome(scope: PortfolioScope & { assetClass?: AssetClass; period: string }, enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'portfolio-income', scope.householdId ?? null, scope.owner ?? null, scope.accountId ?? null, scope.assetClass ?? null, scope.period],
+    enabled: !!currentUser && enabled,
+    queryFn: async () => {
+      const response = await apiClient.get<IncomeData>(
+        '/investments/portfolio/income',
+        clean({ householdId: scope.householdId, owner: scope.owner, accountId: scope.accountId, class: scope.assetClass, period: scope.period }),
+      );
+      if (!response.data) throw new Error('Empty income response');
       return response.data;
     },
     refetchOnWindowFocus: false,
