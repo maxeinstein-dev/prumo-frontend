@@ -1067,23 +1067,10 @@ export interface Translations {
   obviousFakeEmailError: string;
   
   // Allocation
-  allocateBalance: string;
-  deallocateBalance: string;
-  allocateToCard: string;
-  deallocate: string;
   accountAndCreditCardRequired: string;
   insufficientAvailableBalance: string;
-  insufficientAllocatedBalance: string;
-  allocationSuccess: string;
-  deallocationSuccess: string;
-  errorProcessingAllocation: string;
-  valueToAllocate: string;
-  valueToDeallocate: string;
   maximumAvailable: string;
-  maximumAllocated: string;
-  maximumAllocatedInCard: string;
   processing: string;
-  allocate: string;
   totalBalance: string;
   allocatedBalance: string;
   selectType: string;

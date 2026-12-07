@@ -120,11 +120,6 @@ export enum AnalyticsEvent {
   VERSION_UPDATE_DETECTED = 'version_update_detected',
   VERSION_UPDATE_RELOADED = 'version_update_reloaded',
   
-  // Alocação de Saldo
-  ALLOCATION_MODAL_OPENED = 'allocation_modal_opened',
-  ALLOCATION_CREATED = 'allocation_created',
-  DEALLOCATION_CREATED = 'deallocation_created',
-  
   // Modais Importantes
   WHATS_NEW_MODAL_OPENED = 'whats_new_modal_opened',
   WHATS_NEW_MODAL_CLOSED = 'whats_new_modal_closed',
@@ -490,29 +485,6 @@ export const analyticsHelpers = {
 
   logVersionUpdateReloaded: () => {
     logAnalyticsEvent(AnalyticsEvent.VERSION_UPDATE_RELOADED);
-  },
-
-  // Alocação de Saldo
-  logAllocationModalOpened: (mode: 'allocate' | 'deallocate') => {
-    logAnalyticsEvent(AnalyticsEvent.ALLOCATION_MODAL_OPENED, {
-      mode,
-    });
-  },
-
-  logAllocationCreated: (amount: number, accountId: string, creditCardId: string) => {
-    logAnalyticsEvent(AnalyticsEvent.ALLOCATION_CREATED, {
-      amount,
-      account_id: accountId,
-      credit_card_id: creditCardId,
-    });
-  },
-
-  logDeallocationCreated: (amount: number, accountId: string, creditCardId: string) => {
-    logAnalyticsEvent(AnalyticsEvent.DEALLOCATION_CREATED, {
-      amount,
-      account_id: accountId,
-      credit_card_id: creditCardId,
-    });
   },
 
   // Modais Importantes

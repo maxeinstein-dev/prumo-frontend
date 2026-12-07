@@ -97,9 +97,15 @@ await import('./t87_capture_bill_payment.mts');
 await import('./t87_offline_cache.mts');
 await import('./t88_portfolio_screen.mts');
 await import('./t88_enxugamento_l1.mts');
+await import('./t89_enxugamento_l2.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');
 await import('./t44_home_mobile.mts');
 await import('./t48_savings_goals.mts');
 summary();
+// The coordinator saw the suite end by itself on fork/main; on the lote branches the process stayed alive for ~5 minutes after the summary:
+// 142 query-cache timers (gcTime, 300000 ms) left by a combination of modules between t50 and t98. Bisection: each half
+// alone (t50-t74, t75-t98, t50-t86, t87-t98) ends on its own; the full t50-t98 range keeps them. The cause is OPEN; this
+// exit makes the run end with the summary's exit code. Remove it when the leaking test is found.
+process.exit();
