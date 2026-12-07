@@ -9,7 +9,7 @@ import { useCommandMenu } from '../../context/CommandMenuContext';
 /**
  * The windows that open once on the desktop Início: the news of a release (after the onboarding, until dismissed) and
  * the monthly recap. They lived in the old panel of widgets; since P27 L9 they open from the new Início (desktop only,
- * as before), and the old panel at /app/reports/classic no longer shows them.
+ * as before). The old panel of widgets left the app (P32 L1), so nothing else shows them.
  */
 export default function StartupNotices() {
   const { currentUser } = useAuth();

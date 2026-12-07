@@ -58,9 +58,6 @@ export function desktopUsesMonthSelector(screen: ScreenId | null): boolean {
   return screen !== null && DESKTOP_MONTH_SELECTOR_SCREENS.has(screen);
 }
 
-/** Where the panel of widgets that used to be the Início on desktop waits, behind "Mais relatórios", until it is cut. */
-export const CLASSIC_DASHBOARD_PATH = '/app/reports/classic';
-
 /** The way to the import on the desktop Cartões: the same words as the phone's "Opções do cartão". */
 export const DESKTOP_CARD_IMPORT_LABEL = 'Importar a fatura deste cartão';
 

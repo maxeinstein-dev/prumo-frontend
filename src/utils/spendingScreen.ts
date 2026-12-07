@@ -14,7 +14,6 @@ import { KIND_ORDER, type ReviewSuggestion } from './review';
 import { monthLabelPt } from './mobileShell';
 
 export const SPENDING_PATH = '/app/spending';
-export const REPORTS_PATH = '/app/reports';
 export const BUDGETS_PATH = '/app/budgets';
 
 /** The ceiling of specs/redesign-enxuto.md, rule 1: no screen has more than five blocks. */

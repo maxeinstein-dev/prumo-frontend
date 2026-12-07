@@ -831,6 +831,7 @@ export interface Translations {
   commandMenuNavigationGroup: string;
   commandMenuFunGroup: string;
   commandMenuShowConfetti: string;
+  commandMenuMonthlyRecap: string;
   commandMenuNewSavingsGoal: string;
   
   // Reports

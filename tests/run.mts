@@ -21,7 +21,6 @@ await import('./t11_recurring_detect.mts');
 await import('./t12_recurring_status.mts');
 await import('./t13_closing_review.mts');
 await import('./t14_queue_nothing.mts');
-await import('./t15_pie_labels.mts');
 await import('./t16_closing_day.mts');
 await import('./t17_advance_payment.mts');
 await import('./t18_invoice_statement.mts');
@@ -97,6 +96,7 @@ await import('./t86_person_is_me.mts');
 await import('./t87_capture_bill_payment.mts');
 await import('./t87_offline_cache.mts');
 await import('./t88_portfolio_screen.mts');
+await import('./t88_enxugamento_l1.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');

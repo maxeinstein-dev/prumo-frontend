@@ -591,6 +591,7 @@
   "commandMenuNavigationGroup": "Navigation",
   "commandMenuFunGroup": "Fun",
   "commandMenuShowConfetti": "Show Confetti",
+  "commandMenuMonthlyRecap": "Month summary",
   "commandMenuNewSavingsGoal": "New Savings Goal",
   "commandMenuDescription": "Use arrows to navigate and Enter to select a command.",
   "reportType": "Report Type",

@@ -4,7 +4,6 @@ import CommandMenu from '../components/CommandMenu';
 interface CommandMenuContextType {
   registerHandler: (key: string, handler: () => void) => void;
   unregisterHandler: (key: string) => void;
-  registerConfettiHandler: (onConfetti: () => void) => void;
   setDisabled: (disabled: boolean) => void;
 }
 
@@ -18,7 +17,6 @@ interface CommandMenuProviderProps {
 
 export const CommandMenuProvider: React.FC<CommandMenuProviderProps> = ({ children }) => {
   const [handlers, setHandlers] = useState<Record<string, () => void>>({});
-  const [confettiHandler, setConfettiHandler] = useState<(() => void) | null>(null);
   const [isDisabled, setIsDisabled] = useState(false);
 
   const registerHandler = useCallback((key: string, handler: () => void) => {
@@ -37,16 +35,12 @@ export const CommandMenuProvider: React.FC<CommandMenuProviderProps> = ({ childr
     });
   }, []);
 
-  const registerConfettiHandler = useCallback((onConfetti: () => void) => {
-    setConfettiHandler(() => onConfetti);
-  }, []);
-
   const setDisabled = useCallback((disabled: boolean) => {
     setIsDisabled(disabled);
   }, []);
 
   return (
-    <CommandMenuContext.Provider value={{ registerHandler, unregisterHandler, registerConfettiHandler, setDisabled }}>
+    <CommandMenuContext.Provider value={{ registerHandler, unregisterHandler, setDisabled }}>
       {children}
       <CommandMenu
         onNewTransaction={() => handlers.newTransaction?.()}
@@ -54,8 +48,6 @@ export const CommandMenuProvider: React.FC<CommandMenuProviderProps> = ({ childr
         onNewBudget={() => handlers.newBudget?.()}
         onNewAccount={() => handlers.newAccount?.()}
         onNewGoal={() => handlers.newGoal?.()}
-        onRestartOnboarding={handlers.restartOnboarding ? () => handlers.restartOnboarding() : undefined}
-        onShowConfetti={confettiHandler || undefined}
         onShowMonthlyRecap={handlers.showMonthlyRecap ? () => handlers.showMonthlyRecap() : undefined}
         disabled={isDisabled}
       />

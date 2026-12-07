@@ -11,7 +11,6 @@ const pageNameMap: Record<string, string> = {
   '/app/recurring': 'recurring_transactions',
   '/app/accounts': 'accounts',
   '/app/goals': 'savings_goals',
-  '/app/reports': 'reports',
   '/app/settings': 'settings',
   '/login': 'login',
   // Legacy routes (for backwards compatibility)
@@ -20,7 +19,6 @@ const pageNameMap: Record<string, string> = {
   '/recurring': 'recurring_transactions',
   '/accounts': 'accounts',
   '/goals': 'savings_goals',
-  '/reports': 'reports',
   '/settings': 'settings',
 };
 

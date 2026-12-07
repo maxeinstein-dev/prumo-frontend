@@ -95,7 +95,7 @@ check('month of the URL: a valid month up to the current one, otherwise the curr
   assert.equal(R.reviewMonthFromParam('2027-01', '2026-12-10'), '2026-12');
   assert.equal(R.reviewMonthFromParam('2026-13', '2026-12-10'), '2026-12');
   assert.equal(R.reviewMonthFromParam(null, '2026-12-10'), '2026-12');
-  assert.equal(R.reviewHref('2026-11'), '/app/review?month=2026-11');
+  assert.equal(R.reviewHref('2026-11'), '/app/spending?month=2026-11#spending-cut');
 });
 
 check('"Cancelei" is offered only for the last 12 months (the server refuses older ones)', () => {

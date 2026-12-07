@@ -9,20 +9,33 @@ import {
   FileText,
   BarChart3,
   Calendar,
-  Sparkles,
   Sun,
   Moon,
-  RefreshCcw,
-  Download,
-  Trophy
+  Trophy,
+  House,
+  TrendingUp,
+  PiggyBank,
+  ClipboardCheck,
+  Users,
+  Settings,
 } from 'lucide-react';
 import { useI18n } from '../context/I18nContext';
 import { useTheme } from '../context/ThemeContext';
-import { useDemoBlur } from '../context/DemoBlurContext';
-import { Eye, EyeOff } from 'lucide-react';
-import { usePWAInstall } from '../hooks/usePWAInstall';
-import { useToastContext } from '../context/ToastContext';
 import { analyticsHelpers } from '../utils/analytics';
+import { commandDestinations } from '../utils/commandDestinations';
+
+/** The icon of each destination of the menu (the same destinations as the phone's and the desktop's menu). */
+const DESTINATION_ICONS: Record<string, typeof FileText> = {
+  '/app': House,
+  '/app/cash-flow': TrendingUp,
+  '/app/credit-cards': CreditCard,
+  '/app/transactions': FileText,
+  '/app/savings': PiggyBank,
+  '/app/spending': BarChart3,
+  '/app/month-close': ClipboardCheck,
+  '/app/people': Users,
+  '/app/settings': Settings,
+};
 
 interface CommandMenuProps {
   onNewTransaction: () => void;
@@ -30,8 +43,6 @@ interface CommandMenuProps {
   onNewBudget: () => void;
   onNewAccount: () => void;
   onNewGoal: () => void;
-  onRestartOnboarding?: () => void;
-  onShowConfetti?: () => void;
   onShowMonthlyRecap?: () => void;
   disabled?: boolean;
 }
@@ -42,8 +53,6 @@ const CommandMenu = ({
   onNewBudget,
   onNewAccount,
   onNewGoal,
-  onRestartOnboarding,
-  onShowConfetti,
   onShowMonthlyRecap,
   disabled = false,
 }: CommandMenuProps) => {
@@ -51,9 +60,6 @@ const CommandMenu = ({
   const navigate = useNavigate();
   const { t } = useI18n();
   const { theme, toggleTheme } = useTheme();
-  const { isBlurred, toggleBlur } = useDemoBlur();
-  const { install, isInstalled, canInstall } = usePWAInstall();
-  const { success, error: showError } = useToastContext();
 
   // Toggle the menu when Cmd+K (Mac) or Ctrl+K (Windows/Linux) is pressed
   useEffect(() => {
@@ -223,81 +229,31 @@ const CommandMenu = ({
           </Command.Group>
 
           <Command.Group heading={t.commandMenuNavigationGroup} className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <BarChart3 className="mr-2 h-4 w-4" />
-              <span>{t.dashboard}</span>
-            </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/transactions'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <FileText className="mr-2 h-4 w-4" />
-              <span>{t.transactions}</span>
-            </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/budgets'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <Target className="mr-2 h-4 w-4" />
-              <span>{t.budgets}</span>
-            </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/recurring'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <Calendar className="mr-2 h-4 w-4" />
-              <span>{t.recurring}</span>
-            </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/credit-cards'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <CreditCard className="mr-2 h-4 w-4" />
-              <span>{t.creditCards}</span>
-            </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/accounts'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <Wallet className="mr-2 h-4 w-4" />
-              <span>{t.accounts}</span>
-            </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/goals'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <Target className="mr-2 h-4 w-4" />
-              <span>{t.goals}</span>
-            </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/reports'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <BarChart3 className="mr-2 h-4 w-4" />
-              <span>{t.reports}</span>
-            </Command.Item>
+            {commandDestinations().map((destination) => {
+              const Icon = DESTINATION_ICONS[destination.path] ?? FileText;
+              return (
+                <Command.Item
+                  key={destination.path}
+                  onSelect={() => runCommand(() => navigate(destination.path))}
+                  className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
+                >
+                  <Icon className="mr-2 h-4 w-4" />
+                  <span>{destination.label}</span>
+                </Command.Item>
+              );
+            })}
             {onShowMonthlyRecap && (
               <Command.Item 
                 onSelect={() => runCommand(onShowMonthlyRecap, 'showMonthlyRecap')}
                 className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
               >
                 <Trophy className="mr-2 h-4 w-4" />
-                <span>Monthly Recap</span>
+                <span>{t.commandMenuMonthlyRecap || 'Resumo do mês'}</span>
               </Command.Item>
             )}
           </Command.Group>
 
           <Command.Group heading={t.commandMenuManagementGroup} className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            <Command.Item 
-              onSelect={() => runCommand(() => navigate('/app/settings'))}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              <FileText className="mr-2 h-4 w-4" />
-              <span>{t.settings}</span>
-            </Command.Item>
             <Command.Item 
               onSelect={() => runCommand(toggleTheme)}
               className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
@@ -309,56 +265,8 @@ const CommandMenu = ({
               )}
               <span>{theme === 'dark' ? t.lightMode : t.darkMode}</span>
             </Command.Item>
-            <Command.Item 
-              onSelect={() => runCommand(toggleBlur)}
-              className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-            >
-              {isBlurred ? (
-                <EyeOff className="mr-2 h-4 w-4" />
-              ) : (
-                <Eye className="mr-2 h-4 w-4" />
-              )}
-              <span>{isBlurred ? t.showValuesBlur : t.hideValuesBlur}</span>
-            </Command.Item>
-            {onRestartOnboarding && (
-              <Command.Item 
-                onSelect={() => runCommand(onRestartOnboarding)}
-                className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-              >
-                <RefreshCcw className="mr-2 h-4 w-4" />
-                <span>{t.restartOnboarding}</span>
-              </Command.Item>
-            )}
-            {!isInstalled && (
-              <Command.Item 
-                onSelect={async () => {
-                  setOpen(false);
-                  const installed = await install();
-                  if (installed) {
-                    success(t.installApp || 'App instalado com sucesso!');
-                  } else if (!canInstall) {
-                    showError(t.pwaInstallNotAvailable || 'Instalação não disponível no momento. Verifique as instruções nas configurações.');
-                  }
-                }}
-                className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-              >
-                <Download className="mr-2 h-4 w-4" />
-                <span>{t.installApp || 'Instalar App'}</span>
-              </Command.Item>
-            )}
           </Command.Group>
 
-          {onShowConfetti && (
-            <Command.Group heading={t.commandMenuFunGroup} className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-              <Command.Item 
-                onSelect={() => runCommand(onShowConfetti)}
-                className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
-              >
-                <Sparkles className="mr-2 h-4 w-4" />
-                <span>{t.commandMenuShowConfetti}</span>
-              </Command.Item>
-            </Command.Group>
-          )}
         </Command.List>
       </div>
     </Command.Dialog>
