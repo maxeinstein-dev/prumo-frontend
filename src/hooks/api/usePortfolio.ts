@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
-import type { AssetClass, BenchmarksData, ContributionData, EvolutionData, IncomeData, PortfolioData } from '../../utils/portfolio';
+import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData } from '../../utils/portfolio';
 import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
 
 // P29: the portfolio of a person (GET /investments/portfolio) and its evolution (GET /investments/portfolio/evolution).
@@ -166,5 +166,98 @@ export function useContribution(scope: Pick<PortfolioScope, 'householdId' | 'own
     },
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
+  });
+}
+
+// P29 L16b: the user's own yes/no questions per type, the rating of an asset, and the registered contributions. Every
+// write refreshes the keys under ['investments'] (the split of "Quanto comprar" depends on the ratings).
+export interface RatingQuestionsData {
+  ownerUserId: string;
+  classes: Array<{ assetClass: PlanClass; questions: Array<{ id: string; text: string }> }>;
+}
+
+const scopeQs = (scope: Pick<PortfolioScope, 'householdId' | 'owner'>): string => {
+  const qs = new URLSearchParams(clean({ householdId: scope.householdId, owner: scope.owner }) as Record<string, string>).toString();
+  return qs ? `?${qs}` : '';
+};
+
+export function useRatingQuestions(scope: Pick<PortfolioScope, 'householdId' | 'owner'>, enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'rating-questions', scope.householdId ?? null, scope.owner ?? null],
+    enabled: !!currentUser && enabled,
+    queryFn: async () => {
+      const response = await apiClient.get<RatingQuestionsData>('/investments/rating-questions', clean({ householdId: scope.householdId, owner: scope.owner }));
+      if (!response.data) throw new Error('Empty questions response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSaveRatingQuestions(scope: Pick<PortfolioScope, 'householdId' | 'owner'>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { assetClass: PlanClass; questions: Array<{ id?: string; text: string }> }) => {
+      const response = await apiClient.put(`/investments/rating-questions${scopeQs(scope)}`, body);
+      return response.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
+  });
+}
+
+export function usePositionRating(positionId: string, owner?: string) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'position-rating', positionId, owner ?? null],
+    enabled: !!currentUser,
+    queryFn: async () => {
+      const response = await apiClient.get<PositionRatingData>(`/investments/positions/${positionId}/rating`, clean({ owner }));
+      if (!response.data) throw new Error('Empty rating response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSavePositionRating(positionId: string, owner?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { rating?: number | null; answers?: Array<{ questionId: string; yes: boolean | null }> }) => {
+      const qs = owner ? `?owner=${encodeURIComponent(owner)}` : '';
+      const response = await apiClient.put<PositionRatingData>(`/investments/positions/${positionId}/rating${qs}`, body);
+      return response.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
+  });
+}
+
+export function useContributions(scope: Pick<PortfolioScope, 'householdId' | 'owner'>, enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'contributions', scope.householdId ?? null, scope.owner ?? null],
+    enabled: !!currentUser && enabled,
+    queryFn: async () => {
+      const response = await apiClient.get<ContributionRecord[]>('/investments/allocation/contributions', clean({ householdId: scope.householdId, owner: scope.owner }));
+      return response.data ?? [];
+    },
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useRegisterContribution(scope: Pick<PortfolioScope, 'householdId' | 'owner'>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: {
+      date: string;
+      amountCents: number;
+      split: Array<{ assetClass: PlanClass; amountCents: number }>;
+      purchases: Array<{ positionId: string; quantity: number | null; amountCents: number }>;
+    }) => {
+      const response = await apiClient.post<{ id: string; created: number; skipped: number }>(`/investments/allocation/contributions${scopeQs(scope)}`, body);
+      if (!response.data) throw new Error('Empty register response');
+      return response.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
   });
 }

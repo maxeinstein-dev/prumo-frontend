@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useContribution } from '../../hooks/api/usePortfolio';
-import { amountCents, amountInput, contributionView } from '../../utils/portfolio';
-import { ERROR_CLS, INPUT_CLS } from '../people/ui';
+import { useContribution, useContributions, usePortfolio, useRatingQuestions } from '../../hooks/api/usePortfolio';
+import { amountCents, amountInput, CLASS_LABEL, contributionHistory, contributionView, type PlanClass } from '../../utils/portfolio';
+import { BTN_PRIMARY, ERROR_CLS, INPUT_CLS, LINK_CLS } from '../people/ui';
+import RatingQuestionsDialog from './RatingQuestionsDialog';
+import RegisterContributionDialog from './RegisterContributionDialog';
+
+/** The types whose assets are rated (by a typed rating or by the user's questions). */
+const RATED: readonly PlanClass[] = ['REAL_ESTATE_FUND', 'STOCK'];
 
 const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
 /** Wait this long after the last key before asking the server for a new split. */
@@ -17,6 +22,11 @@ export default function ContributionSection({ householdId, owner, money }: { hou
   const [asked, setAsked] = useState<number | undefined>(undefined);
   const typed = text === null ? undefined : amountCents(text);
   const query = useContribution({ householdId, owner }, asked);
+  const portfolio = usePortfolio({ householdId, owner });
+  const questions = useRatingQuestions({ householdId, owner });
+  const history = useContributions({ householdId, owner });
+  const [registering, setRegistering] = useState(false);
+  const [asking, setAsking] = useState<PlanClass | null>(null);
 
   // The first answer brings the budget: it fills the field once.
   useEffect(() => {
@@ -88,7 +98,59 @@ export default function ContributionSection({ householdId, owner, money }: { hou
             ))}
           </ul>
           <p className="text-xs text-rc-ink3">{v.note}</p>
+          {d && d.amountCents > 0 && (
+            <div className="space-y-1">
+              <button type="button" className={`${BTN_PRIMARY} w-full`} onClick={() => setRegistering(true)} disabled={query.isFetching || !portfolio.data}>
+                Registrar compras
+              </button>
+              <p className="text-xs text-rc-ink3">Depois de comprar na corretora: cria as compras de uma vez (data de hoje, dá para editar antes).</p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-x-4">
+            {RATED.map((c) => {
+              const n = questions.data?.classes.find((x) => x.assetClass === c)?.questions.length ?? 0;
+              return (
+                <button key={c} type="button" className={`${LINK_CLS} min-h-[44px]`} onClick={() => setAsking(c)}>
+                  {`Perguntas de ${CLASS_LABEL[c]}${n > 0 ? ` (${n})` : ''}`}
+                </button>
+              );
+            })}
+          </div>
+          {(history.data?.length ?? 0) > 0 && (
+            <div className="space-y-1">
+              <h4 className={BLOCK_TITLE}>Aportes calculados</h4>
+              <ul className="divide-y divide-rc-line">
+                {contributionHistory(history.data!, money).map((h) => (
+                  <li key={h.key} className="flex items-start justify-between gap-3 py-2">
+                    <span className="min-w-0">
+                      <span className="block text-sm text-rc-ink">{h.title}</span>
+                      <span className="block text-xs text-rc-ink3">{h.detail}</span>
+                    </span>
+                    <span className="flex-none text-sm tabular-nums text-rc-ink">{h.amount}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
+      )}
+      {registering && d && portfolio.data && (
+        <RegisterContributionDialog
+          householdId={householdId}
+          owner={owner}
+          contribution={d}
+          positions={portfolio.data.groups.flatMap((g) => g.classes).flatMap((c) => c.positions)}
+          onClose={() => setRegistering(false)}
+        />
+      )}
+      {asking && (
+        <RatingQuestionsDialog
+          householdId={householdId}
+          owner={owner}
+          assetClass={asking}
+          initial={questions.data?.classes.find((x) => x.assetClass === asking)?.questions ?? []}
+          onClose={() => setAsking(null)}
+        />
       )}
     </section>
   );
