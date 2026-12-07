@@ -340,6 +340,17 @@ check('members modal: no invite form is drawn nor wired (the invite comes back w
   assert.ok(read('components/HouseholdSelector.tsx').includes('HouseholdMembersModal'), 'the selector no longer opens the members modal');
 });
 
+// ---- service worker (revisão independente): a tela de relatórios saiu, a lista não a cita mais --------------------------
+
+check('service worker: /app/reports is out of SENSITIVE_ENDPOINTS; the screens that stay keep their entries', () => {
+  const sw = read('../public/sw.js');
+  const list = sw.slice(sw.indexOf('const SENSITIVE_ENDPOINTS = ['), sw.indexOf('];', sw.indexOf('const SENSITIVE_ENDPOINTS = [')));
+  assert.ok(!list.includes("'/app/reports'"), '/app/reports is still a sensitive endpoint');
+  for (const kept of ['/app/transactions', '/app/accounts', '/app/budgets', '/app/goals', '/app/recurring', '/app/credit-cards', '/app/settings']) {
+    assert.ok(list.includes(`'${kept}'`), `${kept} left the list`);
+  }
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {

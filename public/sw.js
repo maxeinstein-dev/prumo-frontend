@@ -12,7 +12,6 @@ const SENSITIVE_ENDPOINTS = [
   '/app/goals',
   '/app/recurring',
   '/app/credit-cards',
-  '/app/reports',
   '/app/settings',
   // Firestore endpoints
   'firestore.googleapis.com',
