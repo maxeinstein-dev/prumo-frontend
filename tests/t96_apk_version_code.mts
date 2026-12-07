@@ -64,7 +64,7 @@ const git = (args: string[]): string =>
   execFileSync('git', args, { cwd: root, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 function baseRef(): string {
-  const candidates = process.env.GITHUB_BASE_REF ? [`origin/${process.env.GITHUB_BASE_REF}`] : ['fork/main', 'origin/main'];
+  const candidates: string[] = G.baseCandidates(process.env);
   for (const c of candidates) {
     try {
       git(['rev-parse', '--verify', '--quiet', `${c}^{commit}`]);
@@ -73,7 +73,7 @@ function baseRef(): string {
       // próxima candidata
     }
   }
-  throw new Error(`sem base para comparar (${candidates.join(', ')}): faça git fetch da base (no CI, fetch-depth: 0)`);
+  throw new Error(`sem base para comparar (${candidates.join(', ')}): faça git fetch da base (no CI, fetch-depth: 0; no push, o commit anterior)`);
 }
 
 const showAt = (base: string, rel: string): string | null => {
@@ -84,35 +84,14 @@ const showAt = (base: string, rel: string): string | null => {
   }
 };
 
-// Arquivos nativos: tudo em android/ (menos version.properties), capacitor.config.ts e as dependências nativas do
-// package.json. Inclui arquivos novos ainda não rastreados.
-const isNativeDep = (name: string) => name.startsWith('@capacitor/') || name.startsWith('@capgo/');
-
-function nativeDeps(json: string | null): Map<string, string> {
-  const out = new Map<string, string>();
-  if (!json) return out;
-  const pkg = JSON.parse(json);
-  for (const section of ['dependencies', 'devDependencies']) {
-    for (const [name, version] of Object.entries<string>(pkg[section] ?? {})) {
-      if (isNativeDep(name)) out.set(name, String(version));
-    }
-  }
-  return out;
-}
-
-function nativeChanges(base: string): string[] {
+// Arquivos nativos: tudo em android/ (menos version.properties) e capacitor.config.ts, mais as dependências nativas do
+// package.json e as versões resolvidas de @capacitor/* e @capgo/* no package-lock.json. Inclui arquivos novos ainda
+// não rastreados. A regra em si está em scripts/native-guard.mjs (provada mais abaixo com cenários).
+function changedNativeFiles(base: string): string[] {
   const pathspec = ['android', 'capacitor.config.ts', ':(exclude)android/version.properties'];
   const tracked = git(['diff', '--name-only', base, '--', ...pathspec]).split('\n');
   const untracked = git(['ls-files', '--others', '--exclude-standard', '--', ...pathspec]).split('\n');
-  const files = [...tracked, ...untracked].filter(Boolean);
-
-  const before = nativeDeps(showAt(base, 'package.json'));
-  const now = nativeDeps(read('package.json'));
-  const names = new Set([...before.keys(), ...now.keys()]);
-  for (const name of names) {
-    if (before.get(name) !== now.get(name)) files.push(`package.json (${name})`);
-  }
-  return [...new Set(files)];
+  return [...new Set([...tracked, ...untracked].filter(Boolean))];
 }
 
 function baseVersionCode(base: string): number {
@@ -125,15 +104,73 @@ function baseVersionCode(base: string): number {
   return Number(m[1]);
 }
 
+// ---- a guarda provada sem editar arquivo: função pura com cenários de exemplo ----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const G: any = await import(pathToFileURL(root + 'scripts/native-guard.mjs').href);
+const lock = (versions: Record<string, string>) =>
+  JSON.stringify({ packages: { '': {}, ...Object.fromEntries(Object.entries(versions).map(([n, v]) => [`node_modules/${n}`, { version: v }])), 'node_modules/react': { version: '18.3.1' } } });
+const pkg = (deps: Record<string, string>) => JSON.stringify({ dependencies: deps });
+const scenario = (over: Record<string, unknown> = {}) => ({
+  changedFiles: [] as string[],
+  packageBefore: pkg({ '@capacitor/core': '^8.6.0' }), packageNow: pkg({ '@capacitor/core': '^8.6.0' }),
+  lockBefore: lock({ '@capacitor/core': '8.6.0', '@capacitor/android': '8.6.0' }), lockNow: lock({ '@capacitor/core': '8.6.0', '@capacitor/android': '8.6.0' }),
+  codeBefore: 2, codeNow: 2, ...over,
+});
+
+check('guarda (cenário): sem mudança nativa passa', () => {
+  assert.deepEqual(G.nativeGuard(scenario()), { ok: true, changed: [] });
+});
+check('guarda (cenário): arquivo de android/ mudou e o versionCode ficou igual: falha e diz qual arquivo', () => {
+  const r = G.nativeGuard(scenario({ changedFiles: ['android/app/src/main/AndroidManifest.xml'] }));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /AndroidManifest\.xml/);
+  assert.match(r.message, /versionCode/);
+});
+check('guarda (cenário): a mesma mudança com o versionCode maior passa', () => {
+  assert.equal(G.nativeGuard(scenario({ changedFiles: ['android/app/build.gradle'], codeNow: 3 })).ok, true);
+});
+check('guarda (cenário): o versionCode diminuiu: falha', () => {
+  const r = G.nativeGuard(scenario({ codeBefore: 5, codeNow: 4 }));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /diminuiu/);
+});
+check('guarda (cenário): versão resolvida de @capacitor/* no package-lock mudou com o package.json igual: falha e diz o pacote', () => {
+  const r = G.nativeGuard(scenario({ lockNow: lock({ '@capacitor/core': '8.7.0', '@capacitor/android': '8.6.0' }) }));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /@capacitor\/core/);
+});
+check('guarda (cenário): versão resolvida de @capgo/* no package-lock mudou: falha; pacote que não é nativo não conta', () => {
+  const r = G.nativeGuard(scenario({ lockBefore: lock({ '@capgo/capacitor-updater': '8.54.2' }), lockNow: lock({ '@capgo/capacitor-updater': '8.55.0' }) }));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /@capgo\/capacitor-updater/);
+  const other = G.nativeGuard(scenario({ lockBefore: JSON.stringify({ packages: { 'node_modules/react': { version: '18.3.1' } } }), lockNow: JSON.stringify({ packages: { 'node_modules/react': { version: '18.3.2' } } }) }));
+  assert.equal(other.ok, true);
+});
+check('guarda (cenário): dependência nativa nova ou removida no package.json: falha', () => {
+  const r = G.nativeGuard(scenario({ packageNow: pkg({ '@capacitor/core': '^8.6.0', '@capgo/capacitor-updater': '^8.54.2' }) }));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /@capgo\/capacitor-updater/);
+});
+check('guarda (cenário): lock ausente em um dos lados não derruba a guarda (compara só o que existe)', () => {
+  assert.equal(G.nativeGuard(scenario({ lockBefore: null })).ok, true);
+});
+
+check('base de comparação: no pull request é origin/<base>; no push para o main é o commit anterior; local é fork/main depois origin/main', () => {
+  assert.deepEqual(G.baseCandidates({ GITHUB_BASE_REF: 'main', GITHUB_ACTIONS: 'true' }), ['origin/main']);
+  assert.deepEqual(G.baseCandidates({ GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push' }), ['HEAD~1']);
+  assert.deepEqual(G.baseCandidates({}), ['fork/main', 'origin/main']);
+});
+
 check('guarda: mudança nativa desde a base exige versionCode maior, e o versionCode nunca diminui', () => {
   const base = git(['merge-base', baseRef(), 'HEAD']).trim();
-  const changed = nativeChanges(base);
-  const before = baseVersionCode(base);
-  const now = versionCodeIn(currentProps());
-  assert.ok(now >= before, `versionCode diminuiu (${before} -> ${now}) em ${PROPS}`);
-  if (changed.length === 0) return;
-  assert.ok(
-    now > before,
-    `mudou ${changed.join(', ')} sem subir o versionCode (base ${before}, agora ${now}): suba ${PROPS}`,
-  );
+  const result = G.nativeGuard({
+    changedFiles: changedNativeFiles(base),
+    packageBefore: showAt(base, 'package.json'),
+    packageNow: read('package.json'),
+    lockBefore: showAt(base, 'package-lock.json'),
+    lockNow: existsSync(root + 'package-lock.json') ? read('package-lock.json') : null,
+    codeBefore: baseVersionCode(base),
+    codeNow: versionCodeIn(currentProps()),
+  });
+  assert.ok(result.ok, result.message);
 });
