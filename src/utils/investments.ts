@@ -449,6 +449,29 @@ export function anchorBody(form: { date: string; cents: number | null }, today: 
   return { ok: true, body: { anchor: { amount: (form.cents as number) / 100, date: form.date } } };
 }
 
+/**
+ * The body of POST .../positions/:id/quote (carteira L8): the close the user types for a day, when the bolsa has no quote
+ * for the ticker. Price with comma or dot, up to six decimals, greater than zero.
+ */
+export function manualQuoteBody(form: { date: string; priceText: string }, today: string): FormResult<{ date: string; close: number }, 'date' | 'price'> {
+  const errors: FormErrors<'date' | 'price'> = {};
+  const dErr = dateError(form.date, today);
+  if (dErr) errors.date = dErr;
+  const close = parseDecimal(form.priceText, 6);
+  if (close === null || close <= 0) errors.price = 'price';
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, body: { date: form.date, close: close as number } };
+}
+
+/**
+ * Whether the detail offers "Informar cotação" (carteira L8): 'suggest' on an open bolsa position worth only what was paid
+ * (no quote), 'offer' on any other open bolsa position, null otherwise (fixed income, closed, no ticker).
+ */
+export function quoteAction(p: Pick<Position, 'kind' | 'ticker' | 'closedAt' | 'noQuote'>): 'suggest' | 'offer' | null {
+  if (p.kind !== 'STOCK_EXCHANGE' || !p.ticker || p.closedAt) return null;
+  return p.noQuote ? 'suggest' : 'offer';
+}
+
 export const clearAnchorBody = (): { anchor: null } => ({ anchor: null });
 export const goalLinkBody = (goalId: string | null | undefined): { savingsGoalId: string | null } => ({ savingsGoalId: goalId ? goalId : null });
 export const closeBody = (): { closed: true } => ({ closed: true });
@@ -485,7 +508,7 @@ export function movementEffect(type: MovementType): 'in' | 'out' | 'none' {
 
 /* ---------- API errors ---------- */
 
-export type ErrorContext = 'close' | 'deleteMovement' | 'movement' | 'createPosition' | 'link' | 'anchor' | 'generic';
+export type ErrorContext = 'close' | 'deleteMovement' | 'movement' | 'createPosition' | 'link' | 'anchor' | 'quote' | 'generic';
 
 export const CLOSE_REFUSED_TEXT =
   'Não dá para encerrar: a posição ainda tem cotas ou valor aplicado. Venda ou resgate tudo antes (lance a venda ou o resgate) e encerre depois.';
@@ -507,6 +530,7 @@ export function investmentErrorText(context: ErrorContext, err: { status?: numbe
   if (status === 400) {
     if (context === 'close') return CLOSE_REFUSED_TEXT;
     if (context === 'deleteMovement') return DELETE_REFUSED_TEXT;
+    if (context === 'quote' && /stock exchange|closed/i.test(message)) return 'Só posição de bolsa aberta recebe cotação.';
     if (/sell more|more than|exceed|insufficient/i.test(message)) return 'A venda é maior do que a quantidade que a posição tem.';
     if (/closed/i.test(message)) return 'Esta posição está encerrada: reabra para lançar movimentos.';
     if (/inactive/i.test(message)) return 'A conta está inativa: reative a conta para mexer nos investimentos.';

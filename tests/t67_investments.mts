@@ -291,6 +291,32 @@ check('anchorBody: valor informado numa data (não pode ser zero nem futuro) ou 
   assert.deepEqual(I.clearAnchorBody(), { anchor: null });
 });
 
+check('manualQuoteBody (carteira L8): data até hoje e preço maior que zero, com até 6 casas e vírgula', () => {
+  assert.deepEqual(I.manualQuoteBody({ date: '2026-11-20', priceText: '12,345678' }, TODAY), { ok: true, body: { date: '2026-11-20', close: 12.345678 } });
+  assert.deepEqual(I.manualQuoteBody({ date: '2026-11-20', priceText: '1.234,5' }, TODAY), { ok: true, body: { date: '2026-11-20', close: 1234.5 } });
+  assert.deepEqual(I.manualQuoteBody({ date: '2026-11-20', priceText: '0' }, TODAY), { ok: false, errors: { price: 'price' } });
+  assert.deepEqual(I.manualQuoteBody({ date: '2026-11-20', priceText: '' }, TODAY), { ok: false, errors: { price: 'price' } });
+  assert.deepEqual(I.manualQuoteBody({ date: '2026-11-20', priceText: '1,1234567' }, TODAY), { ok: false, errors: { price: 'price' } });
+  assert.deepEqual(I.manualQuoteBody({ date: '2026-11-20', priceText: 'abc' }, TODAY), { ok: false, errors: { price: 'price' } });
+  assert.deepEqual(I.manualQuoteBody({ date: '2026-11-26', priceText: '10' }, TODAY), { ok: false, errors: { date: 'future' } });
+  assert.deepEqual(I.manualQuoteBody({ date: 'x', priceText: '' }, TODAY), { ok: false, errors: { date: 'date', price: 'price' } });
+});
+
+check('quoteAction (carteira L8): sugere informar a cotação na bolsa sem cotação; oferece na bolsa com cotação; nada no resto', () => {
+  assert.equal(I.quoteAction(stock({ noQuote: true, valueMark: 'NO_QUOTE', lastQuote: null })), 'suggest');
+  assert.equal(I.quoteAction(stock()), 'offer');
+  assert.equal(I.quoteAction(stock({ closedAt: '2026-11-20' })), null);
+  assert.equal(I.quoteAction(stock({ ticker: null })), null);
+  assert.equal(I.quoteAction(fixed()), null);
+});
+
+check('investmentErrorText da cotação (carteira L8): posição que não aceita cotação e data futura', () => {
+  assert.equal(I.investmentErrorText('quote', { status: 400, message: 'Only a stock exchange position has a quote' }), 'Só posição de bolsa aberta recebe cotação.');
+  assert.equal(I.investmentErrorText('quote', { status: 400, message: 'The position is closed' }), 'Só posição de bolsa aberta recebe cotação.');
+  assert.equal(I.investmentErrorText('quote', { status: 400, message: 'The date cannot be in the future' }), 'A data não pode ser futura.');
+  assert.equal(I.investmentErrorText('quote', { status: 403 }), 'Só quem é editor da casa pode alterar investimentos.');
+});
+
 check('corpos de ligar/desligar meta e de encerrar posição', () => {
   assert.deepEqual(I.goalLinkBody('g-trip'), { savingsGoalId: 'g-trip' });
   assert.deepEqual(I.goalLinkBody(''), { savingsGoalId: null });

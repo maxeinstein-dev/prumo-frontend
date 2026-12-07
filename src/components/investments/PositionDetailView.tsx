@@ -19,6 +19,7 @@ import {
   investmentsPath,
   movementEffect,
   movementTypeLabel,
+  quoteAction,
   reopenBody,
   resultTone,
   type GoalRef,
@@ -27,7 +28,7 @@ import {
 import { useDeleteMovement, usePositionDetail, useUpdatePosition } from '../../hooks/api/useInvestments';
 import LoadFailureNotice from '../LoadFailureNotice';
 import { isLoadFailure } from '../../utils/loadFailure';
-import { AnchorDialog, ConfirmDialog, MovementDialog } from './InvestmentDialogs';
+import { AnchorDialog, ConfirmDialog, MovementDialog, QuoteDialog } from './InvestmentDialogs';
 import PositionMarks from './PositionMarks';
 import PositionInPortfolio from './PositionInPortfolio';
 import { TONE_CLS, signedMoney } from './PositionCard';
@@ -56,7 +57,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
   const update = useUpdatePosition(positionId);
   const del = useDeleteMovement(positionId);
   const sending = useRef(false);
-  const [dialog, setDialog] = useState<'movement' | 'anchor' | null>(null);
+  const [dialog, setDialog] = useState<'movement' | 'anchor' | 'quote' | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [closeError, setCloseError] = useState<string | null>(null);
   const money = (v: number) => formatCurrency(v, baseCurrency);
@@ -85,6 +86,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
   const isClosed = !!p.closedAt;
   const tone = resultTone(p.result);
   const label = stock ? (p.ticker ?? p.name) : p.name;
+  const quote = quoteAction(p);
   const currentGoal = goals.find((g) => g.id === p.savingsGoalId) ?? null;
 
   /** Runs one write with the double-tap guard; the error goes to the toast (or [onError]) in Portuguese. */
@@ -164,6 +166,14 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
             </>
           )}
         </dl>
+        {quote === 'suggest' && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-rc-amberSoft px-3 py-2">
+            <p className="min-w-0 flex-1 text-sm text-rc-amber">{invText(t, 'invMarkNoQuoteHint')}</p>
+            <button type="button" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-rc-accentInk underline-offset-2 hover:underline" onClick={() => setDialog('quote')}>
+              {invText(t, 'invQuoteButton')}
+            </button>
+          </div>
+        )}
         {!stock && <p className="text-xs text-rc-ink3">{invText(t, 'invGrossNotice')}</p>}
         {!stock && p.anchor && <p className="text-xs text-rc-ink2">{invText(t, 'invAnchorCurrent', { amount: money(p.anchor.amount), date: fmtDate(p.anchor.date) })}</p>}
       </section>
@@ -181,6 +191,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
       {!isClosed && (
         <div className="flex flex-wrap gap-2">
           <button type="button" className={BTN_P} onClick={() => setDialog('movement')}>{invText(t, 'invNewMovement')}</button>
+          {quote === 'offer' && <button type="button" className={BTN_S} onClick={() => setDialog('quote')}>{invText(t, 'invQuoteButton')}</button>}
           {!stock && <button type="button" className={BTN_S} onClick={() => setDialog('anchor')}>{invText(t, 'invAnchorButton')}</button>}
           {!stock && p.anchor && (
             <button
@@ -256,6 +267,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
 
       {dialog === 'movement' && <MovementDialog position={p} onClose={() => setDialog(null)} />}
       {dialog === 'anchor' && <AnchorDialog position={p} onClose={() => setDialog(null)} />}
+      {dialog === 'quote' && <QuoteDialog position={p} onClose={() => setDialog(null)} />}
       {pending?.kind === 'delete' && (
         <ConfirmDialog
           title={invText(t, 'invMovementDeleteTitle')}
