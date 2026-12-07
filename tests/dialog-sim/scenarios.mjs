@@ -1402,6 +1402,13 @@ if (B.AdjustDialog) {
   registerAdjustScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
 }
 
+// ---- Pagar fatura / desfazer pagamento (P30 L2) ----------------------------------------------------------------------
+// Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
+{
+  const { registerPayInvoiceScenarios } = await import('./pay-invoice-scenarios.mjs');
+  registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, bodyText, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

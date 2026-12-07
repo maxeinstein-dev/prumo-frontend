@@ -25,6 +25,7 @@ const STUBS = {
   'context/I18nContext': 'I18nContext.ts',
   'utils/format': 'format.ts',
   'utils/api': 'api.ts',
+  'components/SelectCombobox': 'SelectCombobox.tsx',
 };
 
 // A srcRoot (e.g. a worktree of another branch) may lack some of the files the entry imports: those imports and their
@@ -103,6 +104,13 @@ fs.appendFileSync(entryPath, dropMissingImports(`
 import AdjustDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/accounts/AdjustBalanceDialog.tsx')))};
 import * as AdjustLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/adjustBalance.ts')))};
 export { AdjustDialog, AdjustLogic };
+`));
+
+// P30 L2 (pay-invoice and undo-payment dialogs): appended as its own block.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import PayInvoiceDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/credit-cards/PayInvoiceDialog.tsx')))};
+import UndoPaymentDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/credit-cards/UndoPaymentDialog.tsx')))};
+export { PayInvoiceDialog, UndoPaymentDialog };
 `));
 
 const stubPlugin = {
