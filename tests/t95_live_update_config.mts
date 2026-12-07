@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { check, frontSrc } from './harness.mts';
+import { check, checkAsync, frontSrc } from './harness.mts';
 
 // Atualização pelo ar do app (P42 L1): a configuração em volta do módulo. O CSP do index.html precisa deixar o app
 // (origem https://localhost) buscar o manifesto no site; o plugin entra em modo manual; nada da configuração do ensaio
@@ -53,4 +53,17 @@ check('capacitor.config.ts: modo manual, sem estatísticas, https obrigatório, 
 check('o plugin fica na linha 8, só no package.json', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.dependencies['@capgo/capacitor-updater'], /^\^8\./);
+});
+
+// O site na web não muda: fora do app nativo o módulo não roda e as telas não o mostram.
+await checkAsync('fora do app nativo getLiveUpdate() é null (o plugin nem é chamado)', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const native: any = await import(pathToFileURL(frontSrc('native/liveUpdate.ts')).href);
+  assert.equal(native.getLiveUpdate(), null);
+});
+check('Ajustes só mostra "Sobre o app" de atualização quando getLiveUpdate() existe; o gancho fica no App', () => {
+  const settings = read('src/pages/Settings.tsx');
+  assert.match(settings, /\{liveUpdate && <LiveUpdateAbout controller=\{liveUpdate\} \/>\}/);
+  assert.match(read('src/App.tsx'), /useLiveUpdate\(\);/);
+  assert.match(read('src/hooks/useLiveUpdate.ts'), /if \(!liveUpdate\) return;/);
 });

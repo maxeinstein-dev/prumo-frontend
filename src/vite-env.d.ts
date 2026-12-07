@@ -11,6 +11,7 @@ interface ImportMetaEnv {
   readonly VITE_AUTH_MODE?: 'local' | 'firebase'
   readonly VITE_API_BASE_URL?: string
   readonly VITE_NEW_USERS_PREMIUM?: string
+  readonly VITE_APP_COMMIT?: string
 }
 
 interface ImportMeta {

@@ -34,6 +34,8 @@ import SpendingGroupsManager from "../components/spending-groups/SpendingGroupsM
 import CaptureDiagnostics from "../components/capture/CaptureDiagnostics";
 import CaptureRulesCard from "../components/capture/CaptureRulesCard";
 import CaptureReaderCard from "../components/capture/CaptureReaderCard";
+import LiveUpdateAbout from "../components/liveUpdate/LiveUpdateAbout";
+import { getLiveUpdate } from "../native/liveUpdate";
 import CaptureDevicesCard from "../components/capture/CaptureDevicesCard";
 import OpenFinanceCard from "../components/openFinance/OpenFinanceCard";
 import { canWritePeople } from "../utils/people";
@@ -272,6 +274,9 @@ const SettingsPage = () => {
     [currentUser, resetUserAccount, showError]
   );
 
+  // Only inside the Android app: null in the browser and the PWA (native/liveUpdate.ts).
+  const liveUpdate = getLiveUpdate();
+
   function renderBlock(id: SettingsBlockId): ReactNode {
     switch (id) {
     case 'profile':
@@ -453,6 +458,7 @@ const SettingsPage = () => {
               </span>
             </div>
           </div>
+          {liveUpdate && <LiveUpdateAbout controller={liveUpdate} />}
         </div>
       );
     }

@@ -10,6 +10,7 @@ import { CurrencyProvider } from './context/CurrencyContext';
 import { I18nProvider } from './context/I18nContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useNativeBackBridge } from './native/nativeBack';
+import { useLiveUpdate } from './hooks/useLiveUpdate';
 import { DemoBlurProvider } from './context/DemoBlurContext';
 import { OfflineCacheBoundary, OfflineCardPrefetch } from './components/OfflineCache';
 import { queryClient } from './lib/queryClient';
@@ -177,6 +178,8 @@ function AppRoutes() {
   const { isMaintenanceMode, endTime } = useMaintenanceMode();
   // The Android back button goes to Início and shows "toque de novo para sair" (see native/nativeBack.ts).
   useNativeBackBridge();
+  // Over-the-air screen updates, only inside the Android app (P42; hooks/useLiveUpdate.ts).
+  useLiveUpdate();
 
   // Em manutenção, o modal cobre todas as rotas (a landing page saiu, P32 L3)
   if (isMaintenanceMode) {
