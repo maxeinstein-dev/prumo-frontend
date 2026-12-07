@@ -16,7 +16,7 @@ function Row({ card, accounts, busy, onChoose }: { card: { id: string; name: str
   const [accountId, setAccountId] = useState('');
   return (
     <li className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <span className="text-sm text-gray-900 dark:text-white sm:w-48">Cartão {card.name}: qual conta paga a fatura?</span>
+      <span className="text-sm text-gray-900 dark:text-white sm:w-48">{card.name}: qual conta paga a fatura?</span>
       <div className="flex-1 min-w-0">
         <SelectCombobox
           value={accountId}

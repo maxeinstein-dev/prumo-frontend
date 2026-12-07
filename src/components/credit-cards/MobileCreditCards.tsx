@@ -44,7 +44,7 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
-import { mobileInvoiceAction, previousOpenLine } from '../../utils/invoicePayment';
+import { mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
 import { OVER_LIMIT_TEXT } from '../../utils/cardLimit';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
@@ -336,7 +336,15 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
               <p className="text-sm text-rc-ink2">Sem fatura neste mês para este cartão.</p>
             ) : statementView.state === 'paid' || isPaid ? (
               <div className="space-y-3">
-                <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(statementView.statementTotal, baseCurrency)}</p>
+                {(() => {
+                  const headline = paidInvoiceHeadline(statementView);
+                  return (
+                    <>
+                      <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(headline.amount, baseCurrency)}</p>
+                      {headline.caption && <p className="text-sm text-rc-ink2">{headline.caption}; esta fatura ({money(statementView.statementTotal, baseCurrency)}) está paga</p>}
+                    </>
+                  );
+                })()}
                 {paidWithName && <p className="text-sm text-rc-ink2">Paga com {paidWithName}</p>}
                 <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
                   Desfazer pagamento

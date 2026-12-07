@@ -126,3 +126,11 @@ export function mobileInvoiceAction(args: { state: 'open' | 'closed' | 'paid' | 
   if (args.amountToPay > 0) return { kind: 'pay', label: PAY_INVOICE_LABEL };
   return { kind: 'none' };
 }
+
+/**
+ * The big number of a paid invoice on the phone: when earlier invoices are still open the card still owes, so it is that
+ * debt (captioned); otherwise the amount of the invoice that was paid.
+ */
+export function paidInvoiceHeadline(view: { statementTotal: number; debtTotal: number }): { amount: number; caption: string | null } {
+  return view.debtTotal > 0 ? { amount: view.debtTotal, caption: 'Dívida total do cartão' } : { amount: view.statementTotal, caption: null };
+}
