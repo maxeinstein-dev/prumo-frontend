@@ -302,6 +302,31 @@ check('nothing in the repository reads the Cursor rules (no code, script or test
   assert.deepEqual(hits, []);
 });
 
+// ---- texto do passo de país (revisão independente): sem moeda em nenhum idioma ----------------------------------------
+
+check('onboarding country step: title and description do not mention currency in any locale; pt-BR asks the country', () => {
+  const CURRENCY_WORDS: Record<string, string[]> = {
+    'pt-BR': ['moeda'], 'en-US': ['currency'], 'es-ES': ['moneda'], 'fr-FR': ['devise'], 'ja-JP': ['通貨'],
+    'ru-RU': ['валют'], 'zh-CN': ['货币'], 'ar-SA': ['العملة'],
+  };
+  const dir = frontSrc('i18n');
+  const problems: string[] = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+    const data = JSON.parse(readFileSync(join(dir, file), 'utf8')) as Record<string, string>;
+    const locale = file.replace('.json', '');
+    for (const key of ['onboardingStep3Title', 'onboardingStep3Description']) {
+      const text = data[key];
+      if (text === undefined) continue;
+      for (const word of CURRENCY_WORDS[locale] ?? []) {
+        if (text.toLowerCase().includes(word.toLowerCase())) problems.push(`${locale}:${key} says "${word}"`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+  const pt = JSON.parse(readFileSync(join(dir, 'pt-BR.json'), 'utf8')) as Record<string, string>;
+  assert.equal(pt.onboardingStep3Title, 'Qual o seu país?');
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {
