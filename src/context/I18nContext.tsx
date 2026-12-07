@@ -295,7 +295,6 @@ export interface Translations {
   predictedBalance: string;
   creditCards: string;
   creditCardsDescription: string;
-  totalCreditLimit: string;
   allCreditCards: string;
   invoice: string;
   invoicePeriod: string;
@@ -606,10 +605,7 @@ export interface Translations {
   nextStep: string;
   step: string;
   preferences: string;
-  baseCurrency: string;
   language: string;
-  baseCurrencyDescription: string;
-  languageDescription: string;
   
   // Onboarding
   welcome: string;
@@ -662,10 +658,6 @@ export interface Translations {
   countryLabel: string;
   currencyLabel: string;
   country: string;
-  restartOnboarding: string;
-  restartOnboardingDescription: string;
-  restartOnboardingButton: string;
-  onboardingRestarted: string;
   youAlreadyHaveAccounts: string;
   youCanAddMoreAccounts: string;
   youAlreadyHaveRecurring: string;
@@ -720,8 +712,6 @@ export interface Translations {
   processRecurringNote: string;
   processRecurringNoteText: string;
   processRecurringConfirm: string;
-  currencyChanged: string;
-  languageChanged: string;
   installmentsCreated: string;
   
   // Errors
@@ -785,15 +775,6 @@ export interface Translations {
   
   // Accounts
   accountsDescription: string;
-  accountsHelperTitle: string;
-  accountsHelper1: string;
-  accountsHelper2: string;
-  accountsHelper3: string;
-  accountsHelper4: string;
-  accountsHelper5: string;
-  accountsHelper6: string;
-  accountsHelper7: string;
-  accountsHelper8: string;
   goalsDescription: string;
   budgetsDescription: string;
   creditCardInitialDebtHint: string;
@@ -807,9 +788,6 @@ export interface Translations {
   appVersion: string;
   profile: string;
   name: string;
-  avatar: string;
-  privacyNotice: string;
-  privacyNoticeDescription: string;
   appearance: string;
   theme: string;
   lightMode: string;
@@ -828,7 +806,6 @@ export interface Translations {
   commandMenuManagementGroup: string;
   commandMenuNavigationGroup: string;
   commandMenuFunGroup: string;
-  commandMenuShowConfetti: string;
   commandMenuMonthlyRecap: string;
   commandMenuNewSavingsGoal: string;
   
@@ -918,11 +895,6 @@ export interface Translations {
   mobileBannerMessage: string;
   
   // Referrals
-  copyInviteLink: string;
-  referralCount: string;
-  referralCountDescription: string;
-  yourInviteLink: string;
-  noReferralsYet: string;
   
   // Schema validation
   nameRequired: string;
@@ -977,7 +949,6 @@ export interface Translations {
   pwaInfoBenefit: string;
   dontShowAgain: string;
   gotIt: string;
-  pwaInstalled: string;
   pwaInstallNotAvailable: string;
 
   // Verification
@@ -1027,7 +998,6 @@ export interface Translations {
   feedbackError: string;
   
   // What's New Modal
-  whatsNewTitle: string;
   whatsNewIntro: string;
   whatsNewTransactionsTitle: string;
   whatsNewTransactions1: string;
@@ -1055,18 +1025,7 @@ export interface Translations {
   whatsNewMigrationTitle: string;
   whatsNewMigrationText: string;
   whatsNewMigrationRecommendation: string;
-  whatsNewUnderstand: string;
-  whatsNewContinue: string;
   // What's New - v0.5.0
-  whatsNewV05CardsTitle: string;
-  whatsNewV05Cards1: string;
-  whatsNewV05Cards2: string;
-  whatsNewV05BudgetsTitle: string;
-  whatsNewV05Budgets1: string;
-  whatsNewV05Budgets2: string;
-  whatsNewV05Budgets3: string;
-  whatsNewV05ForecastTitle: string;
-  whatsNewV05ForecastText: string;
 
   // UI Labels
   appNameWithBeta: string;
@@ -1096,15 +1055,10 @@ export interface Translations {
   splitInsufficientBalance: string;
   youDontHavePersonalAccounts: string;
   currentPlanSupportsUpTo: string;
-  youWereAddedToHousehold: string;
-  youHaveNoUnreadNotifications: string;
-  youHaveNoPendingInvites: string;
   youCanInviteAnotherPerson: string;
   selectAccountOrCreateBeforeRecurring: string;
   notifications: string;
   markAllAsRead: string;
-  noNotifications: string;
-  noInvitesFound: string;
   planLimitReached: string;
   sharePersonalAccounts: string;
   sharePersonalAccountsDescription: string;
@@ -1114,7 +1068,6 @@ export interface Translations {
   inviteCancelled: string;
   inviteSent: string;
   memberRemoved: string;
-  inviteRejected: string;
   inviteRemoved: string;
   inviteAccepted: string;
   inviteResolved: string;
@@ -1135,8 +1088,6 @@ export interface Translations {
   errorUpdatingPermission: string;
   errorUpdatingSharedAccounts: string;
   errorCancellingInvite: string;
-  errorAcceptingInvite: string;
-  errorRejectingInvite: string;
   errorCreatingSharedHousehold: string;
   errorDeletingHousehold: string;
   formValidationError: string;
@@ -1167,7 +1118,6 @@ export interface Translations {
   creating: string;
 
   // Invites
-  myInvites: string;
   confirmCancelInvite: string;
 
   // Maintenance
@@ -1184,18 +1134,12 @@ export interface Translations {
   closeModal: string;
 
   // WhatsNew
-  pleaseScrollToEndToContinue: string;
 
   destructiveAction: string;
   dangerZone: string;
   typeEmailToConfirm: string;
   emailNotAvailable: string;
 
-  invitesPending: string;
-  invitesAccepted: string;
-  invitesRejected: string;
-  accept: string;
-  reject: string;
   noMembersFound: string;
   noBudgetForThisMonth: string;
 

@@ -181,6 +181,28 @@ check('the app is BRL only: the currency provider fixes the currency and ignores
   assert.ok(!src.includes("localStorage.getItem('baseCurrency')") && !src.includes('user?.baseCurrency'), 'the provider still follows the saved currency');
 });
 
+
+// ---- chaves e eventos que só os itens removidos usavam (P32 L4 e itens 1 e 2 do coordenador) -------------------------
+
+const L4_KEYS = ['accept', 'accountsHelper1', 'accountsHelper2', 'accountsHelper3', 'accountsHelper4', 'accountsHelper5', 'accountsHelper6', 'accountsHelper7', 'accountsHelper8', 'accountsHelperTitle', 'avatar', 'baseCurrency', 'baseCurrencyDescription', 'copyInviteLink', 'currencyChanged', 'errorAcceptingInvite', 'errorRejectingInvite', 'inviteRejected', 'invitesAccepted', 'invitesPending', 'invitesRejected', 'languageChanged', 'languageDescription', 'myInvites', 'noInvitesFound', 'noNotifications', 'noReferralsYet', 'onboardingRestarted', 'pleaseScrollToEndToContinue', 'privacyNotice', 'privacyNoticeDescription', 'pwaInstalled', 'referralCount', 'referralCountDescription', 'reject', 'restartOnboarding', 'restartOnboardingButton', 'restartOnboardingDescription', 'totalCreditLimit', 'whatsNewContinue', 'whatsNewTitle', 'whatsNewUnderstand', 'whatsNewV05Budgets1', 'whatsNewV05Budgets2', 'whatsNewV05Budgets3', 'whatsNewV05BudgetsTitle', 'whatsNewV05Cards1', 'whatsNewV05Cards2', 'whatsNewV05CardsTitle', 'whatsNewV05ForecastText', 'whatsNewV05ForecastTitle', 'youHaveNoPendingInvites', 'youHaveNoUnreadNotifications', 'youWereAddedToHousehold', 'yourInviteLink', 'commandMenuShowConfetti'];
+
+check('the translation keys only the removed items used are gone from the interface and the eight locales', () => {
+  const dir = frontSrc('i18n');
+  const files = [frontSrc('context/I18nContext.tsx'), ...readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => join(dir, f))];
+  const declares = (text: string, k: string): boolean =>
+    text.split('\n').some((line) => {
+      const t = line.trim();
+      return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
+    });
+  const left = files.flatMap((file) => L4_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  assert.deepEqual(left, []);
+});
+
+check('analytics: the events for language, currency and country changes (only the removed settings used them) are gone', () => {
+  const analytics = read('utils/analytics.ts');
+  for (const gone of ['logLanguageChanged', 'logCurrencyChanged', 'logCountryChanged']) assert.ok(!analytics.includes(gone), gone);
+});
+
 // ---- o que sai não aparece em nenhuma tela ou link ---------------------------------------------------------------
 
 check('no file of the app still names the removed pieces (the translation files keep the words)', () => {

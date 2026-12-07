@@ -165,9 +165,6 @@ export enum AnalyticsEvent {
   
   // Preferências
   THEME_CHANGED = 'theme_changed',
-  LANGUAGE_CHANGED = 'language_changed',
-  CURRENCY_CHANGED = 'currency_changed',
-  COUNTRY_CHANGED = 'country_changed',
   DISPLAY_NAME_UPDATED = 'display_name_updated',
 }
 
@@ -439,8 +436,6 @@ export const analyticsHelpers = {
     logAnalyticsEvent(AnalyticsEvent.VERSION_UPDATE_RELOADED);
   },
 
-    });
-  },
 
   logCreditCardCreated: () => {
     logAnalyticsEvent(AnalyticsEvent.CREDIT_CARD_CREATED);
@@ -621,24 +616,6 @@ export const analyticsHelpers = {
   logThemeChanged: (theme: 'light' | 'dark') => {
     logAnalyticsEvent(AnalyticsEvent.THEME_CHANGED, {
       theme,
-    });
-  },
-  
-  logLanguageChanged: (language: string) => {
-    logAnalyticsEvent(AnalyticsEvent.LANGUAGE_CHANGED, {
-      language,
-    });
-  },
-  
-  logCurrencyChanged: (currency: string) => {
-    logAnalyticsEvent(AnalyticsEvent.CURRENCY_CHANGED, {
-      currency,
-    });
-  },
-  
-  logCountryChanged: (country: string) => {
-    logAnalyticsEvent(AnalyticsEvent.COUNTRY_CHANGED, {
-      country,
     });
   },
   
