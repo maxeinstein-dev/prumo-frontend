@@ -50,7 +50,7 @@ const STACK = [
   'Leitura das notificações dos bancos em Kotlin',
   'API em Fastify com Prisma e PostgreSQL',
   'Open Finance pelo Pluggy e importação de OFX e planilhas',
-  // Medido no CI do main em 08/12/2026: 5.013 na API (prumo-backend, passo "Rodar testes") e 2.313 no app (1.967 em
+  // Medido no CI do main em 08/12/2026: 5.013 na API (prumo-backend, passo "Rodar testes") e 2.319 no app (1.973 em
   // "Testes de lógica" + 346 em "Simulação dos diálogos"). Um piso arredondado, para não envelhecer a cada teste novo;
   // como medir de novo está nos READMEs dos dois repositórios, na seção de testes.
   'Mais de 7 mil testes automatizados (API e app) e CI no GitHub Actions',

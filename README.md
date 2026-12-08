@@ -93,14 +93,14 @@ Output is in `dist/`. Serve with any static server (Nginx, Vercel, etc.) and set
 
 ## Tests
 
-Measured on the CI of `main` on 08/12/2026 (run 48095325783, commit `7fb5d68`): **2,313 tests** in this repository.
+Measured on the CI of `main` on 08/12/2026 (run 48103337567, commit `244ccdf`): **2,319 tests** in this repository.
 
 | CI step | Command | Tests |
 |---------|---------|-------|
-| Testes de lógica | `npm test` | 1,967 passed |
+| Testes de lógica | `npm test` | 1,973 passed |
 | Simulação dos diálogos | `npm run test:sim` | 346 passed (2 pending) |
 
-With the API ([prumo-backend](https://github.com/maxeinstein-dev/prumo-backend), 5,013), Prumo has 7,326 automated tests.
+With the API ([prumo-backend](https://github.com/maxeinstein-dev/prumo-backend), 5,013), Prumo has 7,332 automated tests.
 To measure again, run both commands (or open the latest CI run) and read the `passed` line each one prints last.
 The presentation page (`src/pages/Apresentacao.tsx`) says "mais de 7 mil": update it if the total drops below that.
 
