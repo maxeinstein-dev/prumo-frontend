@@ -105,6 +105,7 @@ await import('./t93_portfolio_tax.mts');
 await import('./t94_portfolio_contribution.mts');
 await import('./t95_portfolio_ratings.mts');
 await import('./t95b_rating_auto_answers.mts');
+await import('./t95c_stock_auto_answers.mts');
 await import('./t95c_study_list.mts');
 await import('./t97_portfolio_sectors.mts');
 await import('./t97b_sector_suggestion.mts');

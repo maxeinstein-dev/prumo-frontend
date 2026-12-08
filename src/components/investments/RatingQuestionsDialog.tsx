@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSaveRatingQuestions } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
-import { CLASS_LABEL, questionsBody, RULE_INDICATORS, RULE_OPS, type PlanClass, type QuestionRule, type RuleIndicator, type RuleOp } from '../../utils/portfolio';
+import { CLASS_LABEL, questionsBody, ruleIndicatorsFor, RULE_OPS, type PlanClass, type QuestionRule, type RuleIndicator, type RuleOp } from '../../utils/portfolio';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LINK_CLS } from '../people/ui';
 
 type LineRule = { indicator: RuleIndicator; op: RuleOp; limit: string };
@@ -38,7 +38,9 @@ export default function RatingQuestionsDialog({
       ? initial.map((q) => ({ key: q.id, id: q.id, text: q.text, rule: q.rule ? { indicator: q.rule.indicator, op: q.rule.op, limit: limitText(q.rule.limit) } : null }))
       : [{ key: 'new-0', text: '', rule: null }],
   );
-  const canUseData = assetClass === 'REAL_ESTATE_FUND';
+  // FIIs (L19) and stocks (L21) have public data, each with its own indicators.
+  const indicators = ruleIndicatorsFor(assetClass);
+  const canUseData = indicators.length > 0;
   const patch = (key: string, change: Partial<Line>) => setLines((all) => all.map((x) => (x.key === key ? { ...x, ...change } : x)));
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
@@ -73,7 +75,7 @@ export default function RatingQuestionsDialog({
         </p>
         {canUseData && (
           <p className="text-xs text-rc-ink3">
-            Uma pergunta pode ser respondida pelos dados públicos (informes da CVM e cotações da B3), e a nota se atualiza a cada informe. Só responde quando o dado responde exatamente o que você escolheu; senão, fica para você responder.
+            Uma pergunta pode ser respondida pelos dados públicos ({assetClass === 'STOCK' ? 'demonstrações e cadastro da CVM e cotações da B3' : 'informes da CVM e cotações da B3'}), e a nota se atualiza a cada dado novo. Só responde quando o dado responde exatamente o que você escolheu; senão, fica para você responder.
           </p>
         )}
         <ol className="space-y-2">
@@ -98,7 +100,7 @@ export default function RatingQuestionsDialog({
                 <button
                   type="button"
                   className={`${LINK_CLS} min-h-[44px] text-xs`}
-                  onClick={() => patch(l.key, { rule: { indicator: 'NET_WORTH', op: '>', limit: '' } })}
+                  onClick={() => patch(l.key, { rule: { indicator: indicators[0]!.value, op: '>', limit: '' } })}
                 >
                   Responder pelos dados públicos
                 </button>
@@ -113,7 +115,7 @@ export default function RatingQuestionsDialog({
                     value={l.rule.indicator}
                     onChange={(e) => patch(l.key, { rule: { ...l.rule!, indicator: e.target.value as RuleIndicator } })}
                   >
-                    {RULE_INDICATORS.map((o) => (
+                    {indicators.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
                     ))}
                   </select>
