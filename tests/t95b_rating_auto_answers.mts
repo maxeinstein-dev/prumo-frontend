@@ -29,6 +29,8 @@ check('the origin of an automatic answer: the answer, the informe and the value'
   // L19b
   assert.equal(note('ADMIN_FEE_12M', 0.8512), 'sim · informe de out/2026: despesa de administração de 0,85% do patrimônio em 12 meses');
   assert.equal(note('DY_MIN_OVER_AVG_12M', 91.234), 'sim · informe de out/2026: menor yield do período em 91,2% da média');
+  // L20: DY sobre o preço (rendimento por cota dos informes ÷ cotação)
+  assert.equal(note('DY_12M_ON_PRICE', 7.4321), 'sim · informe de out/2026: DY de 7,43% em 12 meses sobre a cotação');
 });
 
 check('concentração conforme o tipo: the note says which measure answered', () => {
@@ -75,7 +77,7 @@ check('ratingView: an automatic answer counts as answered, and the source says h
 check('ruleText and the indicators the user can pick (only what the data answers exactly)', () => {
   assert.deepEqual(P.RULE_INDICATORS.map((i: { value: string }) => i.value), [
     'NET_WORTH', 'AVG_DAILY_LIQUIDITY', 'MONTHS_WITH_INCOME_12M', 'PRICE_TO_BOOK', 'FUND_AGE_YEARS', 'HOLDERS', 'EQUITY_RETURN_12M', 'TOP_PROPERTY_REVENUE',
-    'ADMIN_FEE_12M', 'DY_MIN_OVER_AVG_12M', 'CONCENTRATION_BY_TYPE',
+    'ADMIN_FEE_12M', 'DY_MIN_OVER_AVG_12M', 'CONCENTRATION_BY_TYPE', 'DY_12M_ON_PRICE',
   ]);
   assert.equal(P.ruleText({ indicator: 'NET_WORTH', op: '>', limit: 1_000_000_000 }), 'Patrimônio líquido (R$) > 1.000.000.000');
   assert.equal(P.ruleText({ indicator: 'PRICE_TO_BOOK', op: '<=', limit: 1.05 }), 'P/VP ≤ 1,05');
