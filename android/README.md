@@ -24,12 +24,12 @@ installed by USB. There is no release signing and no Play Store build here.
 
 ## Build and install
 
-From the frontend folder (`recta-selfhosted-frontend`):
+From the frontend folder:
 
     npm run android:sync          # builds the web app with the API address baked in and copies it into android/
     npm run android:open          # opens the project in Android Studio (or open the android/ folder yourself)
 
-`android:sync` uses `https://recta-api.maxsueleinstein.dev` unless `VITE_API_BASE_URL` is set (it must be https).
+`android:sync` uses `https://prumo-api.maxsueleinstein.dev` unless `VITE_API_BASE_URL` is set (it must be https).
 
 In Android Studio, run the `app` configuration on the connected phone. Or from a terminal, with Studio's JDK 21 as
 `JAVA_HOME` and the SDK path in `android/local.properties` (`sdk.dir=...`, a file that is not committed):

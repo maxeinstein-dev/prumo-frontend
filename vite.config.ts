@@ -7,6 +7,10 @@ import { LIVE_UPDATE_SITE } from './src/utils/liveUpdate'
 const packageJson = JSON.parse(readFileSync('./package.json', 'utf-8'))
 const APP_VERSION = packageJson.version
 
+// Troca o CACHE_NAME do sw.js ("prumo-v1" em public/) pela versão do app, para cada versão ter um cache próprio.
+export const injectServiceWorkerVersion = (swContent: string, version: string): string =>
+  swContent.replace(/const CACHE_NAME = ['"]prumo-[^'"]+['"];?/, `const CACHE_NAME = 'prumo-${version}';`)
+
 // Plugin para injetar versão no Service Worker durante o build
 const serviceWorkerVersionPlugin = () => {
   return {
@@ -17,10 +21,7 @@ const serviceWorkerVersionPlugin = () => {
       try {
         let swContent = readFileSync(swDistPath, 'utf-8')
         // Substituir qualquer versão (v1, v2, etc) pela versão atual do app
-        swContent = swContent.replace(
-          /const CACHE_NAME = ['"]recta-[^'"]+['"];?/,
-          `const CACHE_NAME = 'recta-${APP_VERSION}';`
-        )
+        swContent = injectServiceWorkerVersion(swContent, APP_VERSION)
         writeFileSync(swDistPath, swContent, 'utf-8')
       } catch (error) {
         // Arquivo pode não existir ainda, ignorar silenciosamente

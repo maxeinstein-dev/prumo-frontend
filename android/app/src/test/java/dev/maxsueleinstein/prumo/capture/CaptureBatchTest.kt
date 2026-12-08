@@ -71,14 +71,14 @@ class CaptureBatchTest {
 
     @Test
     fun acceptsOnlyHttpsApiUrlsAndNormalizesThem() {
-        assertEquals("https://recta-api.example.dev", CaptureEndpoint.normalizeApiUrl("https://recta-api.example.dev/"))
-        assertEquals("https://recta-api.example.dev", CaptureEndpoint.normalizeApiUrl("  https://recta-api.example.dev  "))
+        assertEquals("https://prumo-api.example.dev", CaptureEndpoint.normalizeApiUrl("https://prumo-api.example.dev/"))
+        assertEquals("https://prumo-api.example.dev", CaptureEndpoint.normalizeApiUrl("  https://prumo-api.example.dev  "))
         assertEquals("https://host.example:8443/api", CaptureEndpoint.normalizeApiUrl("HTTPS://Host.Example:8443/api/"))
-        assertNull(CaptureEndpoint.normalizeApiUrl("http://recta-api.example.dev"))
-        assertNull(CaptureEndpoint.normalizeApiUrl("ftp://recta-api.example.dev"))
-        assertNull(CaptureEndpoint.normalizeApiUrl("https://user:secret@recta-api.example.dev"))
-        assertNull(CaptureEndpoint.normalizeApiUrl("https://recta-api.example.dev?x=1"))
-        assertNull(CaptureEndpoint.normalizeApiUrl("https://recta-api.example.dev#frag"))
+        assertNull(CaptureEndpoint.normalizeApiUrl("http://prumo-api.example.dev"))
+        assertNull(CaptureEndpoint.normalizeApiUrl("ftp://prumo-api.example.dev"))
+        assertNull(CaptureEndpoint.normalizeApiUrl("https://user:secret@prumo-api.example.dev"))
+        assertNull(CaptureEndpoint.normalizeApiUrl("https://prumo-api.example.dev?x=1"))
+        assertNull(CaptureEndpoint.normalizeApiUrl("https://prumo-api.example.dev#frag"))
         assertNull(CaptureEndpoint.normalizeApiUrl("not a url"))
         assertNull(CaptureEndpoint.normalizeApiUrl("https://"))
         assertNull(CaptureEndpoint.normalizeApiUrl(""))
@@ -87,7 +87,7 @@ class CaptureBatchTest {
 
     @Test
     fun buildsTheCapturesUrl() {
-        assertEquals("https://recta-api.example.dev/captures", CaptureEndpoint.capturesUrl("https://recta-api.example.dev"))
+        assertEquals("https://prumo-api.example.dev/captures", CaptureEndpoint.capturesUrl("https://prumo-api.example.dev"))
         assertEquals("https://h.example/api/captures", CaptureEndpoint.capturesUrl("https://h.example/api/"))
     }
 

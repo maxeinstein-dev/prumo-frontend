@@ -1,14 +1,9 @@
-# Recta Web
+# Prumo — web e app
 
-Web frontend for Recta — personal finance manager with household support. **Open source & self-hostable.**
+Frontend do Prumo, gerenciador de finanças pessoais com suporte a casa compartilhada: site em React e app Android (Capacitor).
 
-## About this project
-
-Recta is an open source personal finance manager. This repository is the public web app: **anyone can self-host it**, fork it, submit pull requests, or build on top of it. Submitting PRs or contributing does **not** guarantee that any feature or change will be incorporated into the hosted product at [recta.app](https://recta.app). The maintainers decide what is merged here or can be shipped on recta.app.
-
-This project is maintained by [PrimoDev](https://www.oprimo.dev).
-
-**Other part of the project:** [recta-selfhosted-backend](https://github.com/oprimodev/recta-selfhosted-backend) — API (Node.js/Fastify).
+- Site: https://prumo.maxsueleinstein.dev
+- API: [prumo-backend](https://github.com/maxeinstein-dev/prumo-backend) (Node.js/Fastify)
 
 ## Tech stack
 
@@ -35,7 +30,7 @@ Use the same Firebase project as your backend and restrict allowed domains in th
 ### Prerequisites
 
 - Node.js 20+
-- Recta backend running (e.g. from `recta-public-backend` or your own deploy)
+- Prumo backend running ([prumo-backend](https://github.com/maxeinstein-dev/prumo-backend) or your own deploy)
 - Firebase project with Authentication enabled (same project as the backend)
 
 ### 1. Install dependencies

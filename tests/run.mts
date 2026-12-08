@@ -71,7 +71,6 @@ await import('./t65_account_labels.mts');
 await import('./t66_capture_installments.mts');
 await import('./t67_investments.mts');
 await import('./t68_goal_positions.mts');
-await import('./t69_prumo_rename.mts');
 await import('./t25_generic_import.mts');
 await import('./t70_capture_investment.mts');
 await import('./t71_public_safe_area.mts');
@@ -126,6 +125,7 @@ await import('./t102_apk_version_code.mts');
 await import('./t103_app_update_bundle.mts');
 await import('./t104_offline_economias.mts');
 await import('./t105_prumo_domain.mts');
+await import('./t106_sem_nome_antigo.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

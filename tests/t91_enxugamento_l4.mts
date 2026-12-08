@@ -365,7 +365,7 @@ check('index.html: no marketing left (JSON-LD, FAQ, canonical, og and twitter, k
   assert.ok(description.length > 0 && description.length <= 120, `description is not short (${description.length} chars)`);
 });
 
-check('coming-soon.html is gone and the Vercel rule that served it for the root of recta.app is gone too', () => {
+check('coming-soon.html is gone and the Vercel rule that served it for the site root is gone too', () => {
   assert.equal(existsSync(join(import.meta.dirname, '..', 'public', 'coming-soon.html')), false, 'coming-soon.html');
   const vercel = readFileSync(join(import.meta.dirname, '..', 'vercel.json'), 'utf8');
   assert.ok(!vercel.includes('coming-soon'), 'vercel.json still points to coming-soon.html');
