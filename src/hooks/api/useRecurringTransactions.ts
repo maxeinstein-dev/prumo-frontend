@@ -40,6 +40,8 @@ export interface RecurringTransaction {
   earlyDiscount?: { limitDate: string; fullAmount: number; discountedAmount: number; savings: number } | null;
   /** What the next occurrence is expected to carry and how it was reached (list only). */
   forecast?: ForecastDetail | null;
+  /** P34 L3: due dates the user skipped ("Pular este mês"), newest first; absent on an older server. */
+  skippedDates?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -249,5 +251,52 @@ export function usePayNextOccurrence() {
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }); // cash flow, bills, home
       queryClient.invalidateQueries({ queryKey: ['people'] }); // P19: the occurrence may carry the default split
     },
+  });
+}
+
+
+const refreshAfterOccurrenceAction = (queryClient: ReturnType<typeof useQueryClient>) => {
+  queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] });
+  queryClient.invalidateQueries({ queryKey: ['transactions'] });
+  queryClient.invalidateQueries({ queryKey: ['accounts'] });
+  queryClient.invalidateQueries({ queryKey: ['dashboard'] }); // cash flow, bills, home
+};
+
+/** P34 L3: the entries the adoption rule takes for the next occurrence of a recurrence (read-only), asked when the dialog opens. */
+export function useOccurrenceCandidates(recurringId: string | null) {
+  return useQuery({
+    queryKey: ['recurring-transactions', 'occurrence-candidates', recurringId],
+    enabled: !!recurringId,
+    staleTime: 0,
+    queryFn: async () => {
+      const response = await apiClient.get<{ dueDate: string; candidates: import('../../utils/recurrenceOccurrence').OccurrenceCandidate[] }>(
+        `/recurring-transactions/${recurringId}/occurrence-candidates`,
+      );
+      return response.data!;
+    },
+  });
+}
+
+/** P34 L3: "Já paguei" with an entry that already exists: it becomes the next occurrence and the recurrence moves on. */
+export function useLinkOccurrenceTransaction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ recurringId, transactionId }: { recurringId: string; transactionId: string }) => {
+      const response = await apiClient.post<{ transaction: { id: string }; nextRunAt: string }>(`/recurring-transactions/${recurringId}/link-transaction`, { transactionId });
+      return response.data!;
+    },
+    onSettled: () => refreshAfterOccurrenceAction(queryClient), // a 409 means the screen is stale: refreshed either way
+  });
+}
+
+/** P34 L3: "Pular este mês": the recurrence moves on without creating an entry; `dueDate` guards against a second tap. */
+export function useSkipOccurrence() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ recurringId, dueDate }: { recurringId: string; dueDate?: string }) => {
+      const response = await apiClient.post<{ skippedDate: string; nextRunAt: string }>(`/recurring-transactions/${recurringId}/skip`, dueDate ? { dueDate } : {});
+      return response.data!;
+    },
+    onSettled: () => refreshAfterOccurrenceAction(queryClient),
   });
 }

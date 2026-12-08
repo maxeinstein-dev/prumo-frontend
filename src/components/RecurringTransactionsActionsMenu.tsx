@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MoreHorizontal, Edit, Trash2, Play, Pause } from 'lucide-react';
+import { MoreHorizontal, Edit, Trash2, Play, Pause, CheckCircle2, SkipForward } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
 import { useI18n } from '../context/I18nContext';
 import { RecurringTransaction } from '../types';
@@ -11,6 +11,9 @@ interface RecurringTransactionsActionsMenuProps {
   onDelete: (id: string) => void;
   onToggleActive: (recurring: RecurringTransaction) => void;
   isToggling?: boolean;
+  /** P34 L3: "Já paguei" and "Pular este mês" on the next occurrence; absent = not offered. */
+  onMarkPaid?: (recurring: RecurringTransaction) => void;
+  onSkip?: (recurring: RecurringTransaction) => void;
 }
 
 export const RecurringTransactionsActionsMenu = ({
@@ -19,6 +22,8 @@ export const RecurringTransactionsActionsMenu = ({
   onDelete,
   onToggleActive,
   isToggling = false,
+  onMarkPaid,
+  onSkip,
 }: RecurringTransactionsActionsMenuProps) => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -40,6 +45,16 @@ export const RecurringTransactionsActionsMenu = ({
   const handleToggleActive = () => {
     analyticsHelpers.logRecurringTransactionMenuAction('toggle', recurring.isActive);
     onToggleActive(recurring);
+    setOpen(false);
+  };
+
+  const handleMarkPaid = () => {
+    onMarkPaid?.(recurring);
+    setOpen(false);
+  };
+
+  const handleSkip = () => {
+    onSkip?.(recurring);
     setOpen(false);
   };
 
@@ -68,6 +83,24 @@ export const RecurringTransactionsActionsMenu = ({
           align="end"
         >
           <div className="py-1">
+            {onMarkPaid && (
+              <button
+                onClick={handleMarkPaid}
+                className="w-full flex items-center px-4 py-2 text-sm font-light text-gray-900 dark:text-white hover:bg-gray-50/50 dark:hover:bg-gray-900/50 rounded-sm focus:outline-none transition-colors"
+              >
+                <CheckCircle2 className="h-4 w-4 mr-3" aria-hidden="true" />
+                <span>Já paguei</span>
+              </button>
+            )}
+            {onSkip && (
+              <button
+                onClick={handleSkip}
+                className="w-full flex items-center px-4 py-2 text-sm font-light text-gray-900 dark:text-white hover:bg-gray-50/50 dark:hover:bg-gray-900/50 rounded-sm focus:outline-none transition-colors"
+              >
+                <SkipForward className="h-4 w-4 mr-3" aria-hidden="true" />
+                <span>Pular este mês</span>
+              </button>
+            )}
             <button
               onClick={handleToggleActive}
               disabled={isToggling}

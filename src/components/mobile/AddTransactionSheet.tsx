@@ -7,6 +7,7 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useTransactions } from '../../context/TransactionsContext';
+import { createdNotice } from '../../utils/recurrenceOccurrence';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useFormAccounts } from '../../hooks/useFormAccounts';
 import { useAuthUser } from '../../hooks/api/useAuth';
@@ -69,8 +70,8 @@ const pillClass = (selected: boolean) =>
 const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetProps) => {
   const { t } = useI18n();
   const { getCurrencyInfo } = useCurrency();
-  const { success, error: showError } = useToastContext();
-  const { addTransaction } = useTransactions();
+  const { success, successWithAction, error: showError } = useToastContext();
+  const { addTransaction, addTransactionLinked, unlinkRecurrence } = useTransactions();
   const { householdId } = useDefaultHousehold();
   const { accounts, accountsLoading } = useFormAccounts();
   const { data: authUser } = useAuthUser();
@@ -283,7 +284,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     const shares = quickSplitBody(split, splitPerson, state.type);
     setSaving(true);
     try {
-      const createdId = await addTransaction(reviewing.payload);
+      const { id: createdId, linked } = await addTransactionLinked(reviewing.payload);
       remember(state.category, state.accountId);
       if (shares && splitPerson) {
         // The transaction exists: a failed split is told apart, so the user divides it from the statement instead
@@ -297,7 +298,16 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           return;
         }
       }
-      success(t.transactionCreated);
+      // P34 L3: an entry the server took as the occurrence of a recurrence says so, and can be let go
+      const notice = createdNotice(t.transactionCreated, linked);
+      if (notice.undo && createdId) {
+        successWithAction(notice.message, {
+          label: notice.undo.label,
+          onClick: () => void unlinkRecurrence(createdId).catch((err: unknown) => showError(err instanceof Error ? err.message : t.error)),
+        });
+      } else {
+        success(notice.message);
+      }
       onClose();
     } catch (err: unknown) {
       showError(err instanceof Error ? err.message : t.error);

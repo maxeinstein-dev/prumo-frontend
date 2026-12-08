@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { check, frontSrc } from './harness.mts';
+
+// P34 L3: the notice of an entry linked to a recurrence ("ligado a Aluguel (recorrente)", with "Desfazer"), the actions on
+// ONE occurrence ("Já paguei", "Pular este mês"), the history of the skips and the frequency the edit form opens with.
+// src/utils/recurrenceOccurrence.ts is pure; RECURRENCE_OCCURRENCE_MODULE points at a mutated copy for the bite-checks.
+// Invented data only.
+const modPath = process.env.RECURRENCE_OCCURRENCE_MODULE || frontSrc('utils/recurrenceOccurrence.ts');
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const M: any = await import(pathToFileURL(modPath).href);
+const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf8');
+
+console.log('\n[recurrence occurrence] utils/recurrenceOccurrence.ts');
+
+check('linkedRecurringOf: reads the answer of POST /transactions, null when the entry was not linked or the answer is odd', () => {
+  assert.deepEqual(M.linkedRecurringOf({ id: 't1', linkedRecurring: { id: 'r1', description: 'Aluguel', differentAccount: false } }), { id: 'r1', description: 'Aluguel', differentAccount: false });
+  assert.equal(M.linkedRecurringOf({ id: 't1', linkedRecurring: null }), null);
+  assert.equal(M.linkedRecurringOf({ id: 't1' }), null);
+  assert.equal(M.linkedRecurringOf(undefined), null);
+  assert.equal(M.linkedRecurringOf({ linkedRecurring: { description: 'Sem id' } }), null);
+  assert.equal(M.linkedRecurringOf({ linkedRecurring: { id: 'r1', description: null, differentAccount: true } }).description, 'recorrência');
+  assert.equal(M.linkedRecurringOf({ linkedRecurring: { id: 'r1', description: 'Aluguel' } }).differentAccount, false, 'absent means the same account');
+});
+
+check('createdNotice: an entry not linked keeps the ordinary text and has no undo', () => {
+  const notice = M.createdNotice('Transação criada com sucesso!', null);
+  assert.deepEqual(notice, { message: 'Transação criada com sucesso!', undo: null });
+});
+
+check('createdNotice: linked says "ligado a <descrição> (recorrente)" and offers Desfazer', () => {
+  const notice = M.createdNotice('Transação criada com sucesso!', { id: 'r1', description: 'Aluguel', differentAccount: false });
+  assert.equal(notice.message, 'Lançamento criado, ligado a Aluguel (recorrente)');
+  assert.equal(notice.undo.label, 'Desfazer');
+});
+
+check('createdNotice: charged on another account adds "cobrado em outra conta"', () => {
+  const notice = M.createdNotice('Transação criada com sucesso!', { id: 'r1', description: 'Servico Mensal', differentAccount: true });
+  assert.equal(notice.message, 'Lançamento criado, ligado a Servico Mensal (recorrente), cobrado em outra conta');
+});
+
+check('unlinkBody: the undo is PATCH with recurringTransactionId null (nothing else)', () => {
+  assert.deepEqual(M.UNLINK_BODY, { recurringTransactionId: null });
+});
+
+const REC = { isActive: true, nextRunAt: '2026-12-08T00:00:00.000Z', endDate: null };
+
+check('occurrenceActions: only the next occurrence of an active recurrence can be marked paid or skipped', () => {
+  assert.deepEqual(M.occurrenceActions(REC, '2026-12-08'), { canMarkPaid: true, canSkip: true });
+  assert.deepEqual(M.occurrenceActions(REC, '2027-01-08'), { canMarkPaid: false, canSkip: false }, 'a later month waits its turn');
+  assert.deepEqual(M.occurrenceActions({ ...REC, isActive: false }, '2026-12-08'), { canMarkPaid: false, canSkip: false });
+  assert.deepEqual(M.occurrenceActions(undefined, '2026-12-08'), { canMarkPaid: false, canSkip: false });
+  assert.deepEqual(M.occurrenceActions({ ...REC, endDate: '2026-12-07' }, '2026-12-08'), { canMarkPaid: false, canSkip: false }, 'ended before the occurrence');
+  assert.deepEqual(M.occurrenceActions({ ...REC, endDate: '2026-12-08' }, '2026-12-08'), { canMarkPaid: true, canSkip: true }, 'the last day still counts');
+});
+
+check('candidateLine: description, day, account and "outra conta" for a charge on another account', () => {
+  const money = (n: number) => `R$ ${n.toFixed(2).replace('.', ',')}`;
+  const own = M.candidateLine({ transactionId: 't1', description: 'Aluguel', amount: 1500, date: '2026-12-08', paid: false, accountName: 'Conta', differentAccount: false }, money);
+  assert.equal(own.title, 'Aluguel');
+  assert.equal(own.detail, '08/12 · R$ 1500,00 · Conta · pendente');
+  const other = M.candidateLine({ transactionId: 't2', description: null, amount: 40, date: '2026-12-09', paid: true, accountName: 'Cartao', differentAccount: true }, money);
+  assert.equal(other.title, 'Sem descrição');
+  assert.equal(other.detail, '09/12 · R$ 40,00 · Cartao (outra conta) · pago');
+});
+
+check('skippedHistoryText: the dates skipped, newest first; nothing when there are none', () => {
+  assert.equal(M.skippedHistoryText([]), null);
+  assert.equal(M.skippedHistoryText(undefined), null);
+  assert.equal(M.skippedHistoryText(['2026-12-08']), 'Pulado em 08/12/2026');
+  assert.equal(M.skippedHistoryText(['2027-01-08', '2026-12-08']), 'Pulado em 08/01/2027, 08/12/2026');
+});
+
+check('skipConfirmText: says which bill and which day moves on', () => {
+  assert.equal(M.skipConfirmText('Servico Mensal', '2026-12-08', '2027-01-08'), 'Pular Servico Mensal de 08/12/2026? Nenhum lançamento é criado e a próxima data passa para 08/01/2027.');
+});
+
+check('nextOccurrenceAfter: the day the recurrence moves to when an occurrence is skipped', () => {
+  assert.equal(M.nextOccurrenceAfter('2026-12-08', 'MONTHLY'), '2027-01-08');
+  assert.equal(M.nextOccurrenceAfter('2026-12-08', 'monthly'), '2027-01-08');
+  assert.equal(M.nextOccurrenceAfter('2027-01-31', 'MONTHLY'), '2027-02-28', 'a short month clamps');
+  assert.equal(M.nextOccurrenceAfter('2026-12-08', 'WEEKLY'), '2026-12-15');
+  assert.equal(M.nextOccurrenceAfter('2026-12-08', 'BIWEEKLY'), '2026-12-22');
+  assert.equal(M.nextOccurrenceAfter('2026-12-31', 'DAILY'), '2027-01-01');
+  assert.equal(M.nextOccurrenceAfter('2026-12-08', 'YEARLY'), '2027-12-08');
+});
+
+check('frequencyFormValue: the edit form opens with the frequency of the recurrence, in the value its options use', () => {
+  for (const raw of ['MONTHLY', 'monthly', 'Monthly']) assert.equal(M.frequencyFormValue(raw), 'MONTHLY');
+  for (const raw of ['DAILY', 'WEEKLY', 'BIWEEKLY', 'YEARLY']) assert.equal(M.frequencyFormValue(raw.toLowerCase()), raw);
+  assert.equal(M.frequencyFormValue(undefined), 'MONTHLY', 'a new recurrence starts monthly');
+  assert.equal(M.frequencyFormValue('fortnightly'), 'MONTHLY');
+  assert.deepEqual(M.FREQUENCY_OPTION_VALUES, ['DAILY', 'WEEKLY', 'BIWEEKLY', 'MONTHLY', 'YEARLY']);
+});
+
+check('the Recurrences page: the frequency box has options whose values are the ones the form is filled with', () => {
+  const page = read('pages/RecurringTransactions.tsx');
+  assert.ok(page.includes('FREQUENCY_OPTION_VALUES'), 'the options come from the list that the form values belong to');
+  assert.ok(!/\{ value: 'monthly', label: t\.monthly \}/.test(page), 'no lowercase option left next to an uppercase form value');
+  assert.ok(page.includes('frequencyFormValue('), 'the edit reset goes through the helper');
+});
+
+check('the screens that create an entry show the linked notice with Desfazer', () => {
+  const sheet = read('components/mobile/AddTransactionSheet.tsx');
+  const modal = read('components/TransactionModal.tsx');
+  for (const [name, src] of [['sheet', sheet], ['full form', modal]] as const) {
+    assert.ok(src.includes('createdNotice('), `${name}: the notice is built by createdNotice`);
+    assert.ok(src.includes('successWithAction('), `${name}: the notice carries the Desfazer action`);
+  }
+});
+

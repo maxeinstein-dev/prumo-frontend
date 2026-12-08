@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTransactions } from '../context/TransactionsContext';
 import { useCurrencyMask } from '../hooks/useCurrencyMask';
 import { useToastContext } from '../context/ToastContext';
+import { createdNotice } from '../utils/recurrenceOccurrence';
 import { useI18n } from '../context/I18nContext';
 import { useBackLayer } from '../hooks/useBackLayer';
 import { useToday } from '../hooks/useToday';
@@ -70,8 +71,8 @@ interface TransactionModalProps {
 }
 
 const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill }: TransactionModalProps) => {
-  const { addTransaction, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
-  const { success, error: showError } = useToastContext();
+  const { addTransactionLinked, unlinkRecurrence, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
+  const { success, successWithAction, error: showError } = useToastContext();
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const currencyMask = useCurrencyMask();
@@ -869,8 +870,17 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         }
       } else {
         // Criar transação simples
-        await addTransaction(transactionData);
-        success(t.transactionCreated);
+        const { id: createdId, linked } = await addTransactionLinked(transactionData);
+        // P34 L3: an entry the server took as the occurrence of a recurrence says so, and can be let go
+        const notice = createdNotice(t.transactionCreated, linked);
+        if (notice.undo && createdId) {
+          successWithAction(notice.message, {
+            label: notice.undo.label,
+            onClick: () => void unlinkRecurrence(createdId).catch((err: unknown) => showError(err instanceof Error ? err.message : t.error)),
+          });
+        } else {
+          success(notice.message);
+        }
         if (!shouldCreateNew) {
           onClose();
         } else {

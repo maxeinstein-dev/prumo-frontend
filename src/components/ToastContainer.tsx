@@ -32,6 +32,17 @@ const ToastItem = ({ toast, onRemove }: { toast: Toast; onRemove: (id: string) =
     >
       <Icon className="h-5 w-5 mr-3 flex-shrink-0 mt-0.5" />
       <div className="flex-1 text-sm font-medium">{toast.message}</div>
+      {toast.action && (
+        <button
+          onClick={() => {
+            toast.action?.onClick();
+            onRemove(toast.id);
+          }}
+          className="ml-3 flex-shrink-0 text-sm font-semibold underline underline-offset-2 hover:opacity-80"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         onClick={() => onRemove(toast.id)}
         aria-label="Fechar notificação"

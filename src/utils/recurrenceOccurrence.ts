@@ -1,0 +1,131 @@
+import { dayMonth, dayMonthYear } from './locale';
+
+/**
+ * P34 L3, pure: the notice of an entry that the server linked to a recurrence, the actions on ONE occurrence of a
+ * recurrence ("Já paguei", "Pular este mês"), the history of the skips, and the frequency the edit form opens with.
+ * No React, so tests/t123_recurrence_occurrence.mts runs it under tsx. The texts are Portuguese constants
+ * (like recurringFollow.ts): the translation of the screens is another lote.
+ */
+
+/** What POST /transactions answers when the new entry was taken as the occurrence of a recurrence (P34 L1). */
+export interface LinkedRecurring {
+  id: string;
+  description: string;
+  /** The entry sits on another account than the recurrence's. */
+  differentAccount: boolean;
+}
+
+export const LINKED_UNDO_LABEL = 'Desfazer';
+/** The undo of the link: PATCH /transactions/:id with exactly this body. */
+export const UNLINK_BODY = { recurringTransactionId: null } as const;
+
+export function linkedRecurringOf(created: unknown): LinkedRecurring | null {
+  const raw = (created as { linkedRecurring?: unknown } | null | undefined)?.linkedRecurring as
+    | { id?: unknown; description?: unknown; differentAccount?: unknown }
+    | null
+    | undefined;
+  if (!raw || typeof raw.id !== 'string' || !raw.id) return null;
+  return {
+    id: raw.id,
+    description: typeof raw.description === 'string' && raw.description.trim() ? raw.description : 'recorrência',
+    differentAccount: raw.differentAccount === true,
+  };
+}
+
+export interface CreatedNotice {
+  message: string;
+  /** Present only when the entry was linked: the button of the notice. */
+  undo: { label: string } | null;
+}
+
+/** The notice after an entry is created: the ordinary text, or "ligado a X (recorrente)" with Desfazer. */
+export function createdNotice(baseText: string, linked: LinkedRecurring | null): CreatedNotice {
+  if (!linked) return { message: baseText, undo: null };
+  const other = linked.differentAccount ? ', cobrado em outra conta' : '';
+  return { message: `Lançamento criado, ligado a ${linked.description} (recorrente)${other}`, undo: { label: LINKED_UNDO_LABEL } };
+}
+
+const day10 = (value: string): string => value.slice(0, 10);
+
+export interface OccurrenceActions {
+  canMarkPaid: boolean;
+  canSkip: boolean;
+}
+
+/**
+ * The routes act on the NEXT occurrence of the recurrence (its nextRunAt): only that one can be marked paid or skipped,
+ * and only while the recurrence is active and has not ended before it. A later occurrence waits for its turn.
+ */
+export function occurrenceActions(
+  recurrence: { isActive?: boolean; nextRunAt: string; endDate?: string | null } | undefined,
+  dueDate: string,
+): OccurrenceActions {
+  const none = { canMarkPaid: false, canSkip: false };
+  if (!recurrence || recurrence.isActive === false) return none;
+  if (day10(recurrence.nextRunAt) !== dueDate) return none;
+  if (recurrence.endDate && day10(recurrence.endDate) < dueDate) return none;
+  return { canMarkPaid: true, canSkip: true };
+}
+
+/** 'YYYY-MM-DD' as 'DD/MM' or, with `withYear`, 'DD/MM/YYYY'. */
+const shortDay = (day: string, withYear = false): string => (withYear ? dayMonthYear(day) : dayMonth(day));
+
+export interface OccurrenceCandidate {
+  transactionId: string;
+  description: string | null;
+  amount: number;
+  date: string;
+  paid: boolean;
+  accountName?: string | null;
+  differentAccount?: boolean;
+}
+
+/** One line of the short list of entries that may be the occurrence. */
+export function candidateLine(candidate: OccurrenceCandidate, money: (value: number) => string): { title: string; detail: string } {
+  const account = candidate.accountName ? `${candidate.accountName}${candidate.differentAccount ? ' (outra conta)' : ''}` : candidate.differentAccount ? 'outra conta' : '';
+  const parts = [shortDay(day10(candidate.date)), money(candidate.amount), account, candidate.paid ? 'pago' : 'pendente'].filter(Boolean);
+  return { title: candidate.description?.trim() || 'Sem descrição', detail: parts.join(' · ') };
+}
+
+/** The history of "Pular este mês" on a recurrence (dates newest first); null when it was never skipped. */
+export function skippedHistoryText(dates: readonly string[] | undefined | null): string | null {
+  if (!dates || dates.length === 0) return null;
+  return `Pulado em ${dates.map((d) => shortDay(day10(d), true)).join(', ')}`;
+}
+
+export function skipConfirmText(description: string, dueDate: string, nextRunAt: string): string {
+  return `Pular ${description} de ${shortDay(dueDate, true)}? Nenhum lançamento é criado e a próxima data passa para ${shortDay(day10(nextRunAt), true)}.`;
+}
+
+/** The values of the frequency box of the recurrence form: the ones its field holds (the API's enum). */
+export const FREQUENCY_OPTION_VALUES = ['DAILY', 'WEEKLY', 'BIWEEKLY', 'MONTHLY', 'YEARLY'] as const;
+export type FrequencyFormValue = (typeof FREQUENCY_OPTION_VALUES)[number];
+
+/** The frequency the form shows for a stored recurrence (any case); an unknown or absent one starts monthly. */
+export function frequencyFormValue(raw: unknown): FrequencyFormValue {
+  const upper = typeof raw === 'string' ? raw.toUpperCase() : '';
+  return (FREQUENCY_OPTION_VALUES as readonly string[]).includes(upper) ? (upper as FrequencyFormValue) : 'MONTHLY';
+}
+
+const pad = (n: number, size = 2): string => String(n).padStart(size, '0');
+const utcDay = (y: number, m: number, d: number): string => {
+  const x = new Date(Date.UTC(y, m, d));
+  return `${pad(x.getUTCFullYear(), 4)}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
+};
+
+/** The day a recurrence moves to after the occurrence of `day` (the server's rule; a short month clamps to its last day). */
+export function nextOccurrenceAfter(day: string, frequency: string): string {
+  const y = Number(day.slice(0, 4));
+  const m = Number(day.slice(5, 7)) - 1;
+  const d = Number(day.slice(8, 10));
+  switch (frequency.toUpperCase()) {
+    case 'DAILY': return utcDay(y, m, d + 1);
+    case 'WEEKLY': return utcDay(y, m, d + 7);
+    case 'BIWEEKLY': return utcDay(y, m, d + 14);
+    case 'YEARLY': return utcDay(y + 1, m, Math.min(d, new Date(Date.UTC(y + 1, m + 1, 0)).getUTCDate()));
+    default: return utcDay(y, m + 1, Math.min(d, new Date(Date.UTC(y, m + 2, 0)).getUTCDate()));
+  }
+}
+
+/** A 'YYYY-MM-DD' day with the year, in the language in effect. */
+export const dayWithYear = (day: string): string => dayMonthYear(day);
