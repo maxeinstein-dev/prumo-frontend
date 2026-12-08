@@ -26,6 +26,18 @@ check('the origin of an automatic answer: the answer, the informe and the value'
   assert.equal(note('HOLDERS', 523456), 'sim · informe de out/2026: 523.456 cotistas');
   assert.equal(note('EQUITY_RETURN_12M', -1.234), 'sim · informe de out/2026: rentabilidade patrimonial de -1,23% em 12 meses');
   assert.equal(note('TOP_PROPERTY_REVENUE', 40, '2026-09-30'), 'sim · informe trimestral de set/2026: maior imóvel com 40,0% da receita');
+  // L19b
+  assert.equal(note('ADMIN_FEE_12M', 0.8512), 'sim · informe de out/2026: despesa de administração de 0,85% do patrimônio em 12 meses');
+  assert.equal(note('DY_MIN_OVER_AVG_12M', 91.234), 'sim · informe de out/2026: menor yield do período em 91,2% da média');
+});
+
+check('concentração conforme o tipo: the note says which measure answered', () => {
+  const rule = { indicator: 'CONCENTRATION_BY_TYPE', op: '<=', limit: 30 };
+  const by = (basis: string, value: number) => P.answerNote(q({ rule, yes: true, origin: 'AUTO', auto: auto({ value, ref: '2026-09-30', basis }) }));
+  assert.equal(by('asset_share', 12.34), 'sim · informe trimestral de set/2026: fundo sem imóveis, maior ativo com 12,3% dos ativos');
+  assert.equal(by('property_revenue', 40), 'sim · informe trimestral de set/2026: fundo com imóveis, maior imóvel com 40,0% da receita');
+  const blank = P.answerNote(q({ rule, auto: auto({ yes: null, ref: '2026-09-30', missing: 'not_filled', basis: 'property_revenue' }) }));
+  assert.equal(blank, 'sem resposta · o fundo não preencheu esse dado (informe trimestral de set/2026)');
 });
 
 check('a rule without exact data stays pending and says why', () => {
@@ -63,6 +75,7 @@ check('ratingView: an automatic answer counts as answered, and the source says h
 check('ruleText and the indicators the user can pick (only what the data answers exactly)', () => {
   assert.deepEqual(P.RULE_INDICATORS.map((i: { value: string }) => i.value), [
     'NET_WORTH', 'AVG_DAILY_LIQUIDITY', 'MONTHS_WITH_INCOME_12M', 'PRICE_TO_BOOK', 'FUND_AGE_YEARS', 'HOLDERS', 'EQUITY_RETURN_12M', 'TOP_PROPERTY_REVENUE',
+    'ADMIN_FEE_12M', 'DY_MIN_OVER_AVG_12M', 'CONCENTRATION_BY_TYPE',
   ]);
   assert.equal(P.ruleText({ indicator: 'NET_WORTH', op: '>', limit: 1_000_000_000 }), 'Patrimônio líquido (R$) > 1.000.000.000');
   assert.equal(P.ruleText({ indicator: 'PRICE_TO_BOOK', op: '<=', limit: 1.05 }), 'P/VP ≤ 1,05');
