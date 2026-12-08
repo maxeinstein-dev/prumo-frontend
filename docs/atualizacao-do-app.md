@@ -16,7 +16,7 @@ novo. **Mudança de tela não pede APK.** Não gere nem sugira instalar APK para
    atualizada".
 4. Sem internet, o app abre com a última tela baixada.
 
-Para conferir: `curl https://recta.maxsueleinstein.dev/app-update/manifest.json` mostra o commit publicado; no app,
+Para conferir: `curl https://prumo.maxsueleinstein.dev/app-update/manifest.json` mostra o commit publicado; no app,
 Ajustes › Avançado › Sobre o app mostra a versão do APK e a da tela, e tem "Procurar atualização".
 
 ## Quando ainda é preciso APK

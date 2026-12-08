@@ -6,7 +6,7 @@
  */
 
 /** The site that serves /app-update/ (Cloudflare Pages). Downloads are accepted only from this origin, over https. */
-export const LIVE_UPDATE_SITE = 'https://recta.maxsueleinstein.dev';
+export const LIVE_UPDATE_SITE = 'https://prumo.maxsueleinstein.dev';
 export const MANIFEST_PATH = '/app-update/manifest.json';
 /** At most one check in this interval (opening the app and coming back from the background). */
 export const CHECK_INTERVAL_MS = 10 * 60_000;

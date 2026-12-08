@@ -2,7 +2,7 @@
 
 // Publishes the screen package of the Android app next to the site (P42 L2). "npm run build" runs it right after the
 // site's "vite build", so Cloudflare Pages publishes dist/app-update/ with the site, with no extra service:
-//   dist/app-update/<version>.zip      the app build (API https://recta-api.maxsueleinstein.dev), zipped by @capgo/cli
+//   dist/app-update/<version>.zip      the app build (API https://prumo-api.maxsueleinstein.dev), zipped by @capgo/cli
 //   dist/app-update/manifest.json      version, commit, builtAt, url, checksum, minNative, disabled
 // It runs under tsx because it reads the site origin and the app id from TypeScript files. Only the production build of
 // Cloudflare Pages (CF_PAGES_BRANCH=main) publishes it, and there any failure fails the site build (so a broken package
@@ -19,7 +19,7 @@ import capacitorConfig from '../capacitor.config.ts';
 import { createAppUpdate, publishDecision, readMinNative, resolveCommit } from './app-update-lib.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const APP_API = 'https://recta-api.maxsueleinstein.dev';
+const APP_API = 'https://prumo-api.maxsueleinstein.dev';
 
 const gitHead = () => {
   try {

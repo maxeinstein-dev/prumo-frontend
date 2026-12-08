@@ -117,7 +117,7 @@ check('o manifesto tem os campos da spec e passa no parseManifest do app', () =>
     minNative: 2,
   });
   assert.deepEqual(Object.keys(manifest).sort(), ['builtAt', 'checksum', 'commit', 'disabled', 'minNative', 'url', 'version']);
-  assert.equal(manifest.url, `${L.LIVE_UPDATE_SITE}/app-update/0.5.0-b20261207153000.zip`);
+  assert.equal(manifest.url, '/app-update/0.5.0-b20261207153000.zip');
   assert.equal(manifest.disabled, false);
   const parsed = L.parseManifest(JSON.parse(JSON.stringify(manifest)));
   assert.ok(parsed, 'parseManifest recusou o manifesto gerado');
@@ -149,7 +149,7 @@ check('o manifesto não sai com checksum fora de hex minúsculo, commit vazio ne
   assert.throws(() => B.buildManifest({ ...base, checksum: 'A'.repeat(64) }), /checksum/i);
   assert.throws(() => B.buildManifest({ ...base, checksum: 'abc' }), /checksum/i);
   assert.throws(() => B.buildManifest({ ...base, commit: '' }), /commit/i);
-  assert.throws(() => B.buildManifest({ ...base, siteOrigin: 'http://recta.maxsueleinstein.dev' }), /https/i);
+  assert.throws(() => B.buildManifest({ ...base, siteOrigin: 'http://prumo.maxsueleinstein.dev' }), /https/i);
 });
 
 const options = (work: string, dist: string) => ({

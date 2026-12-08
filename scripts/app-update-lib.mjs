@@ -83,7 +83,9 @@ export function buildManifest({ version, commit, builtAt, siteOrigin, zipName, c
     version,
     commit: requireCommit(commit),
     builtAt,
-    url: `${siteOrigin.replace(/\/+$/, '')}/app-update/${zipName}`,
+    // Relative: each app resolves it against the site it read the manifest from (parseManifest), so the same deploy
+    // serves an app that still reads the old address and one that already reads the new one.
+    url: `/app-update/${zipName}`,
     checksum,
     minNative,
     disabled: emergency.disabled,
