@@ -13,7 +13,7 @@ Rules:
   It still runs: a failure prints `pend` with the reason; a pass fails the suite until the entry is removed.
 - A branch that changes behavior changes its tests in the same branch. Never edit tests in a folder shared by branches.
 
-The notes below come from the time these tests lived outside the repository (`Recta/tools/fe-tests`); `FRONTEND_DIR`
+The notes below come from the time these tests lived outside the repository (a project folder outside the repository); `FRONTEND_DIR`
 still points a run at another checkout, and the `bite-*.mjs` scripts still make one mutant per guard.
 
     npx tsx tests/run.mts
@@ -57,7 +57,7 @@ queue, `O*` onboarding step) drives the real `ImportHubDialog`, the queue mode o
 `ImportTransactionsDialog` (`initialFiles`) and the real `OnboardingStep5Accounts`. `dialog-sim/bite-unified-import.mjs` makes
 one mutant per guard (scratch copies in `mut-unified/`) and checks that the named test fails.
 
-Against another checkout or git worktree: `FRONTEND_DIR=<absolute path> ../../recta-selfhosted-backend/node_modules/.bin/tsx.cmd run.mts`
+Against another checkout or git worktree: `FRONTEND_DIR=<absolute path> npx tsx run.mts`
 and `FRONTEND_DIR=<absolute path> SIM_VARIANT=<name> dialog-sim/run.sh` (the bundle is `out/<name>.mjs`, so two runs do not clash).
 `build.mjs` leaves out the entry imports whose files that checkout does not have (the scenarios check `B.<Export>` first).
 
@@ -122,7 +122,7 @@ copy of `src`) and checks the named scenario fails. The real-Postgres merge smok
 Reference month (competencia) and "Confirmar recebimento / pagamento": `t21_reference_month.mts` covers `src/utils/referenceMonth.ts` (effective month,
 the "ref. MM/YYYY" chip, +-24 months rule, offsets of a recurrence) and `src/utils/confirmReceipt.ts` (what can be confirmed, the "A confirmar" list,
 prefill, the cents mask, the patch that sends the amount only when it changed, the difference hint, 409 text, `expectedAmountFor`); run it alone with
-`FRONTEND_DIR=<abs path> ../../recta-selfhosted-backend/node_modules/.bin/tsx.cmd run-reference.mts`. `REFERENCE_MONTH_MODULE` / `CONFIRM_RECEIPT_MODULE` point at
+`FRONTEND_DIR=<abs path> npx tsx run-reference.mts`. `REFERENCE_MONTH_MODULE` / `CONFIRM_RECEIPT_MODULE` point at
 mutated copies. `dialog-sim/run-confirm.sh` (own build `build-confirm.mjs` -> `out/confirm.mjs`, own runner `confirm-scenarios.mjs`, names `CF*`) drives the real
 `ConfirmReceiptDialog` against a stateful fake of PATCH /transactions/:id (balance moved once, 409 on demand, follow-last recurrence);
 `dialog-sim/bite-confirm.mjs` makes one mutant per guard and checks that the named scenario fails. Not simulated: the page wiring (`DueToConfirmPanel`, menu item,
@@ -136,4 +136,4 @@ remembering `registrationEnabled`. Needs the frontend's `node_modules` (`FRONTEN
 
 `t29_card_commitment.mts` covers the card commitment panel (`src/utils/cardCommitment.ts`, `cardCommitmentTexts.ts`): month choices, rows in cents, installments / recurrences / purchases split, heaviest and over-income marks, the rise warning, empty state and the i18n keys. `CARD_COMMITMENT_MODULE` points it at a mutated copy. Run with `FRONTEND_DIR=<frontend checkout or worktree>` to test a branch other than the default sibling checkout.
 
-Early-payment discount (lote DE2): `t43_early_discount.mts` covers `src/utils/earlyDiscount.ts` (discounted amount with percent rounded up, typed value, draft validation mirroring the backend, what the form sends on create and update, the "Pague até {data} e economize" notice and its highlight on the three days before the limit and the limit day, the `canPayNow` button rule, 409/400 messages) and the bills side of `src/utils/billsChecklist.ts` (`payNext` action, discount kept on the bill, the paid counter by reference month so a bill paid on 28/11 for December counts once, in December, `paidWindowStart`). `EARLY_DISCOUNT_MODULE` / `BILLS_CHECKLIST_MODULE` point at mutated copies. Run with `FRONTEND_DIR=<worktree> ../../recta-selfhosted-backend/node_modules/.bin/tsx.cmd t43_early_discount.mts`. The fake API `../fe-mock/server.mjs` has `MOCK_FLOW=discount` (events with `earlyDiscount`, `GET/POST/PATCH /recurring-transactions`, `POST .../pay-next` with a 409 for `rec-conflict`). Not simulated: the dialogs and rows themselves (checked in the real UI at 360 and 1366 px).
+Early-payment discount (lote DE2): `t43_early_discount.mts` covers `src/utils/earlyDiscount.ts` (discounted amount with percent rounded up, typed value, draft validation mirroring the backend, what the form sends on create and update, the "Pague até {data} e economize" notice and its highlight on the three days before the limit and the limit day, the `canPayNow` button rule, 409/400 messages) and the bills side of `src/utils/billsChecklist.ts` (`payNext` action, discount kept on the bill, the paid counter by reference month so a bill paid on 28/11 for December counts once, in December, `paidWindowStart`). `EARLY_DISCOUNT_MODULE` / `BILLS_CHECKLIST_MODULE` point at mutated copies. Run with `FRONTEND_DIR=<worktree> npx tsx t43_early_discount.mts`. The fake API `../fe-mock/server.mjs` has `MOCK_FLOW=discount` (events with `earlyDiscount`, `GET/POST/PATCH /recurring-transactions`, `POST .../pay-next` with a 409 for `rec-conflict`). Not simulated: the dialogs and rows themselves (checked in the real UI at 360 and 1366 px).

@@ -13,7 +13,7 @@ const D: any = await import(pathToFileURL(devicePath).href);
 const T: any = await import(pathToFileURL(textsPath).href);
 
 const TOKEN = 'rdt_' + 'A'.repeat(43);
-const API = 'https://recta-api.example.test';
+const API = 'https://prumo-api.example.test';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function fakePlugin(over: Record<string, any> = {}): any {
@@ -35,10 +35,10 @@ function fakePlugin(over: Record<string, any> = {}): any {
 console.log('\n[capture reader] utils/captureDevice.ts');
 
 check('normalizeApiUrl: https only, no credentials/query/fragment, no trailing slash', () => {
-  assert.equal(D.normalizeApiUrl('https://recta-api.example.test/'), 'https://recta-api.example.test');
-  assert.equal(D.normalizeApiUrl('  https://recta-api.example.test  '), 'https://recta-api.example.test');
+  assert.equal(D.normalizeApiUrl('https://prumo-api.example.test/'), 'https://prumo-api.example.test');
+  assert.equal(D.normalizeApiUrl('  https://prumo-api.example.test  '), 'https://prumo-api.example.test');
   assert.equal(D.normalizeApiUrl('https://h.example.test:8443/api/'), 'https://h.example.test:8443/api');
-  for (const bad of ['http://recta-api.example.test', 'ftp://x.example.test', 'https://u:p@h.example.test', 'https://h.example.test?x=1', 'https://h.example.test#f', 'nope', '', '   ', null, undefined]) {
+  for (const bad of ['http://prumo-api.example.test', 'ftp://x.example.test', 'https://u:p@h.example.test', 'https://h.example.test?x=1', 'https://h.example.test#f', 'nope', '', '   ', null, undefined]) {
     assert.equal(D.normalizeApiUrl(bad), null, String(bad));
   }
 });
@@ -66,7 +66,7 @@ await checkAsync('linkDevice hands the normalized URL, the token and the device 
 
 await checkAsync('linkDevice refuses a cleartext URL or a malformed token before calling the plugin', async () => {
   const plugin = fakePlugin();
-  await assert.rejects(() => D.linkDevice(plugin, { apiBaseUrl: 'http://recta-api.example.test', token: TOKEN, deviceId: 'd' }), (e: Error & { code?: string }) => e.code === 'invalid-api-url');
+  await assert.rejects(() => D.linkDevice(plugin, { apiBaseUrl: 'http://prumo-api.example.test', token: TOKEN, deviceId: 'd' }), (e: Error & { code?: string }) => e.code === 'invalid-api-url');
   await assert.rejects(() => D.linkDevice(plugin, { apiBaseUrl: undefined, token: TOKEN, deviceId: 'd' }), (e: Error & { code?: string }) => e.code === 'invalid-api-url');
   await assert.rejects(() => D.linkDevice(plugin, { apiBaseUrl: API, token: 'eyJ.jwt.value', deviceId: 'd' }), (e: Error & { code?: string }) => e.code === 'invalid-token');
   assert.deepEqual(plugin.calls, []);

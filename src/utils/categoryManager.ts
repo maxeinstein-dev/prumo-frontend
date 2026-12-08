@@ -1,5 +1,5 @@
 // Pure rules of the category manager (Settings), the merge dialog and the inline "Criar" option of the category
-// combobox. No React here: the logic is tested on its own (Recta/tools/fe-tests/t20_categories.mts).
+// combobox. No React here: the logic is tested on its own (tests/t20_categories.mts).
 
 export type CategoryKind = 'INCOME' | 'EXPENSE';
 
