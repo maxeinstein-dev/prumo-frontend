@@ -97,14 +97,14 @@ check('no source of the landing page is left in analytics; the PWA modal file is
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const R: any = await import(pathToFileURL(frontSrc('utils/landingRoute.ts')).href);
 
-check('publicHomeTarget: signed in goes to /app and signed out goes to /login, on the site and in the app', () => {
+check('publicHomeTarget: signed in goes to /app; signed out sees the presentation on the site and the login in the app', () => {
   assert.equal(R.publicHomeTarget({ signedIn: true, native: false }), '/app');
   assert.equal(R.publicHomeTarget({ signedIn: true, native: true }), '/app');
-  assert.equal(R.publicHomeTarget({ signedIn: false, native: false }), '/login');
+  assert.equal(R.publicHomeTarget({ signedIn: false, native: false }), 'presentation');
   assert.equal(R.publicHomeTarget({ signedIn: false, native: true }), '/login');
 });
 
-check('App.tsx: "/" asks publicHomeTarget and renders no page of its own', () => {
+check('App.tsx: "/" asks publicHomeTarget (the presentation page is the only page it renders itself)', () => {
   const app = read('App.tsx');
   assert.ok(app.includes('publicHomeTarget('), 'the root route uses publicHomeTarget');
   assert.ok(app.includes('<Route path="/" element={<HomeRedirect />} />'), 'the root route is the redirect');

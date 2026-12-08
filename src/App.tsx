@@ -24,7 +24,9 @@ import { useMaintenanceMode } from './hooks/useMaintenanceMode';
 import { publicHomeTarget } from './utils/landingRoute';
 
 // Lazy load pages for better code splitting and initial bundle size
+import { isNativeApp } from './native/captureReader';
 const Login = lazy(() => import('./pages/Login'));
+const Apresentacao = lazy(() => import('./pages/Apresentacao'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
 const Budgets = lazy(() => import('./pages/Budgets'));
@@ -153,7 +155,9 @@ class LazyLoadErrorBoundary extends Component<
 // "/" goes to the login, or to the app when signed in (P32 L3: the marketing page left the app).
 const HomeRedirect = () => {
   const { currentUser } = useAuth();
-  return <Navigate to={publicHomeTarget({ signedIn: !!currentUser })} replace />;
+  const target = publicHomeTarget({ signedIn: !!currentUser, native: isNativeApp() });
+  if (target === 'presentation') return <Apresentacao />;
+  return <Navigate to={target} replace />;
 };
 
 // Legacy route redirect component that preserves query strings

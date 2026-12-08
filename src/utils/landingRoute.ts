@@ -1,7 +1,9 @@
 /**
- * Where "/" sends the visitor (P32 L3: the landing page left the app). Signed in: the app. Signed out: the login.
- * Covered by tests/t71_public_safe_area.mts and tests/t90_enxugamento_l3.mts.
+ * What "/" shows. Signed in: the app. Signed out on the site: the presentation page (pages/Apresentacao.tsx), which
+ * leads to the demo and to the login. Signed out in the Android app: the login (the app is not a place for a pitch).
+ * Covered by tests/t71_public_safe_area.mts, tests/t90_enxugamento_l3.mts and tests/t108_apresentacao.mts.
  */
-export function publicHomeTarget({ signedIn }: { signedIn: boolean }): '/app' | '/login' {
-  return signedIn ? '/app' : '/login';
+export function publicHomeTarget({ signedIn, native = false }: { signedIn: boolean; native?: boolean }): '/app' | '/login' | 'presentation' {
+  if (signedIn) return '/app';
+  return native ? '/login' : 'presentation';
 }

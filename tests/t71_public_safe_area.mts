@@ -12,11 +12,11 @@ const R: any = await import(pathToFileURL(frontSrc('utils/landingRoute.ts')).hre
 
 console.log('\n[public pages + status bar] utils/landingRoute.ts, LandingPage.tsx, Login.tsx');
 
-check('publicHomeTarget: signed in goes to /app; signed out goes to /login, on the site and in the app (P32 L3)', () => {
+check('publicHomeTarget: signed in goes to /app; signed out sees the presentation on the site and the login in the app', () => {
   assert.equal(R.publicHomeTarget({ signedIn: true, native: false }), '/app');
   assert.equal(R.publicHomeTarget({ signedIn: true, native: true }), '/app');
   assert.equal(R.publicHomeTarget({ signedIn: false, native: true }), '/login');
-  assert.equal(R.publicHomeTarget({ signedIn: false, native: false }), '/login');
+  assert.equal(R.publicHomeTarget({ signedIn: false, native: false }), 'presentation');
 });
 
 check('App.tsx: the "/" route asks publicHomeTarget (the native check is not needed any more)', () => {

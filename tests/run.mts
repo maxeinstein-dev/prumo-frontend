@@ -127,6 +127,7 @@ await import('./t104_offline_economias.mts');
 await import('./t105_prumo_domain.mts');
 await import('./t106_sem_nome_antigo.mts');
 await import('./t107_demo_mode.mts');
+await import('./t108_apresentacao.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
