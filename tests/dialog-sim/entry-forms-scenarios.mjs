@@ -387,4 +387,55 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.equal(modalInput('description'), null, 'closed');
     assert.equal(layerInHistory(), null);
   });
+
+  // ---- "has typed data" in the full form: the amount, the refund mark, the reference month and the recurrence count ----
+  const amountInput = () => document.querySelector('form input[inputmode="numeric"]');
+  const tickBox = async (selector) => { await B.act(async () => { document.querySelector(selector).click(); }); await flush(10); };
+  const STORED = { id: 'tx-1', householdId: 'h1', description: 'Compra inventada', amount: 120, type: 'EXPENSE', categoryName: 'GROCERIES', category: 'GROCERIES',
+    accountId: 'acc-main', date: new Date(2026, 11, 5), paid: true, createdAt: new Date(2026, 11, 5), updatedAt: new Date(2026, 11, 5) };
+
+  as('P33-H1 a new full form with only the amount typed asks before closing', async () => {
+    await mountModal();
+    await typeInto(amountInput(), '5'); // one key: the first digit of the amount
+    await click(btn(/^Cancelar$/));
+    assert.equal(closes.n, 0, 'not closed');
+    assert.ok(confirmShown(), 'the amount alone counts as typed data');
+  });
+
+  as('P33-H2 editing a launch from 120,00 to another amount and cancelling asks; opened and cancelled untouched it does not', async () => {
+    await mountModal({ transaction: STORED });
+    await click(btn(/^Cancelar$/));
+    assert.equal(closes.n, 1, 'untouched: closes at once');
+    await unmount();
+    await mountModal({ transaction: STORED });
+    await typeInto(amountInput(), `${amountInput().value}5`); // one more key after 120,00: the amount changes
+    await click(btn(/^Cancelar$/));
+    assert.equal(closes.n, 0);
+    assert.ok(confirmShown(), 'a changed amount asks');
+  });
+
+  as('P33-H3 only "É estorno" ticked asks before closing', async () => {
+    await mountModal({ prefill: { type: 'INCOME' } });
+    await tickBox('#refund-toggle');
+    await click(btn(/^Cancelar$/));
+    assert.equal(closes.n, 0);
+    assert.ok(confirmShown());
+  });
+
+  as('P33-H4 only the reference month turned on asks before closing', async () => {
+    await mountModal();
+    assert.ok(document.querySelector('#reference-month-toggle'), 'the reference month switch is drawn');
+    await tickBox('#reference-month-toggle');
+    await click(btn(/^Cancelar$/));
+    assert.equal(closes.n, 0);
+    assert.ok(confirmShown());
+  });
+
+  as('P33-H5 only the recurrence box ticked asks before closing', async () => {
+    await mountModal();
+    await tickBox('#isRecurring');
+    await click(btn(/^Cancelar$/));
+    assert.equal(closes.n, 0);
+    assert.ok(confirmShown());
+  });
 }

@@ -190,7 +190,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
 
   // Closing with typed data asks first; a stored lançamento only when it was changed, a read-only one never.
   const prefillHasData = !transaction && !!prefill && ((prefill.amount ?? 0) > 0 || !!prefill.description?.trim());
-  const hasTypedData = !readOnly && (isDirty || prefillHasData);
+  // What the form keeps outside react-hook-form (the refund mark, the reference month, the split, the recurrence), against
+  // the value it opens with: a stored lançamento opens with its own marks, a new one with none.
+  const externalChanged =
+    isRefund !== (transaction?.isRefund === true) ||
+    refEnabled !== (transaction ? isMonthKey(transaction.competenceMonth) : false) ||
+    isSplit !== (transaction?.isSplit === true) ||
+    (!transaction && isRecurring);
+  const hasTypedData = !readOnly && (isDirty || prefillHasData || externalChanged);
   const [confirmingClose, setConfirmingClose] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   // Returns false when it only asked: the Android back layer then stays armed for the next back (useBackLayer).

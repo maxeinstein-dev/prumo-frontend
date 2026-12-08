@@ -103,7 +103,7 @@ export const TransactionBasicFields = ({
             if (!disabled) {
               currencyMask.onChange(e);
               const numericValue = parseCurrencyValue(e.target.value);
-              setValue('amount', numericValue, { shouldValidate: true });
+              setValue('amount', numericValue, { shouldValidate: true, shouldDirty: true });
             }
           }}
           placeholder={t.currencyPlaceholder}
