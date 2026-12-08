@@ -42,11 +42,17 @@ export function demoSessionSeed(now: Date): Record<string, string> {
   };
 }
 
+/** The screen a link to the demo asks for (/demo?tela=/app/transactions); only paths of the app, else the Início. */
+export function demoStartPath(search: string): string {
+  const asked = new URLSearchParams(search).get('tela') ?? '';
+  return /^\/app(\/[a-z0-9-]+)*$/i.test(asked) ? asked : '/app';
+}
+
 interface DemoWindow {
   localStorage: Storage;
   sessionStorage: Storage;
   fetch: typeof fetch;
-  location: { pathname: string };
+  location: { pathname: string; search?: string };
   history: { replaceState: (state: unknown, title: string, url: string) => void };
 }
 
@@ -85,7 +91,7 @@ export function installDemo(win: DemoWindow, options: { apiBaseUrl: string; now?
   Object.defineProperty(win, 'fetch', { value: demoFetch, configurable: true, writable: true });
 
   const { entering } = decideDemo({ pathname: win.location.pathname, flag: '1', native: false });
-  if (entering) win.history.replaceState(null, '', '/app');
+  if (entering) win.history.replaceState(null, '', demoStartPath(win.location.search ?? ''));
 }
 
 /** Leaves the demo: forgets the mark of the tab and opens the site again, with the real storage. */
