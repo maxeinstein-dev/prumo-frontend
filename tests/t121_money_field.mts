@@ -59,3 +59,14 @@ check('MF-g: a digit typed after the old text is the concatenation bug (120,00 +
   for (const key of ['0', '0', '0', '0']) text = M.maskMoneyText(typeOver(text, text.length, text.length, key));
   assert.equal(text, '500,00');
 });
+
+check('MF-h: a pasted text is read as money with the parser the screens already used, not as keystrokes', () => {
+  assert.equal(M.maskPastedMoney('1.214'), '1.214,00', 'dot thousands, an integer');
+  assert.equal(M.maskPastedMoney('1.214,80'), '1.214,80');
+  assert.equal(M.maskPastedMoney('1214,8'), '1.214,80', 'one decimal digit');
+  assert.equal(M.maskPastedMoney('R$ 50'), '50,00', 'symbol and space');
+  assert.equal(M.maskPastedMoney('1214.8'), '1.214,80', 'dot decimal');
+  assert.equal(M.maskPastedMoney('50'), '50,00');
+  assert.equal(M.maskPastedMoney('0,00'), '');
+  assert.equal(M.maskPastedMoney('abc'), '');
+});

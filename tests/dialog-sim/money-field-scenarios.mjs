@@ -59,6 +59,52 @@ export function registerMoneyFieldScenarios({ B, w, scenario, flush, all, btn, c
     assert.equal(sent(), '500');
   });
 
+  as('MF2c the WebView places the caret after the focus: the tap (pointerup/click) selects everything again, until the user types', async () => {
+    await mount(B.createElement(B.MoneyFieldHarness, { initial: 120 }));
+    const field = amountField();
+    await B.act(async () => { field.blur(); field.focus(); });
+    await flush(2);
+    field.setSelectionRange(2, 2); // the WebView's own caret placement, after focus
+    await B.act(async () => { field.dispatchEvent(new w.Event('pointerup', { bubbles: true })); });
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [0, field.value.length], 'pointerup reselects');
+    field.setSelectionRange(2, 2);
+    await B.act(async () => { field.dispatchEvent(new w.Event('click', { bubbles: true })); });
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [0, field.value.length], 'click reselects');
+    await B.act(async () => {
+      field.setRangeText('5', field.selectionStart, field.selectionEnd, 'end');
+      field.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+    field.setSelectionRange(2, 2); // the user moves the caret on purpose while typing
+    await B.act(async () => { field.dispatchEvent(new w.Event('click', { bubbles: true })); });
+    assert.deepEqual([field.selectionStart, field.selectionEnd], [2, 2], 'after typing, a tap only places the caret');
+  });
+
+  async function pasteInto(el, text) {
+    await B.act(async () => { el.blur(); el.focus(); });
+    await flush(2);
+    const event = new w.Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } });
+    await B.act(async () => {
+      el.dispatchEvent(event);
+      // What a browser does when nobody cancelled the paste: the text lands in the selection and an input event fires.
+      if (!event.defaultPrevented) {
+        el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
+        el.dispatchEvent(new w.Event('input', { bubbles: true }));
+      }
+    });
+    await flush(2);
+  }
+
+  as('MF2b pasting a value replaces the field and is read as money: 1.214 is 1.214,00, 1214,8 is 1.214,80, R$ 50 is 50,00', async () => {
+    await mount(B.createElement(B.MoneyFieldHarness, { initial: 120 }));
+    const field = amountField();
+    for (const [text, shown, wire] of [['1.214', '1.214,00', '1214'], ['1214,8', '1.214,80', '1214.8'], ['R$ 50', '50,00', '50'], ['1214.8', '1.214,80', '1214.8']]) {
+      await pasteInto(field, text);
+      assert.ok(field.value.endsWith(shown) && !/\d$/.test(field.value.slice(0, field.value.length - shown.length)), `pasted ${text}: ${field.value}`);
+      assert.equal(sent(), wire, `sent after pasting ${text}`);
+    }
+  });
+
   const payDialog = (over = {}) => B.createElement(B.PayInvoiceDialog, {
     monthLabel: 'novembro/2026', suggestedAmount: 1214.8, previousOpenAmount: 0, accounts: [{ id: 'acc-main', name: 'Conta Principal' }], pending: false,
     onConfirm: () => {}, onClose: () => {}, ...over,
