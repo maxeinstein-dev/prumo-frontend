@@ -17,6 +17,41 @@ import kotlinx.coroutines.launch
  *
  * The capture it creates is real (on the server of the build); dismiss it after the test.
  */
+/** What the receiver needs of [BroadcastReceiver.PendingResult]; a fake stands in for it in DebugCaptureResultTest. */
+internal interface PendingDebugResult {
+    fun setResultData(data: String)
+    fun finish()
+}
+
+/**
+ * The order of the calls of the trigger, apart from Android so it can be tested: answer "rejected" when the filter
+ * refused the notification; otherwise go async, answer "queued" through the pending result, run [work] and finish the
+ * broadcast afterwards.
+ */
+internal fun handleDebugCapture(
+    accepted: Boolean,
+    setResult: (String) -> Unit,
+    goAsync: () -> PendingDebugResult,
+    launch: (suspend () -> Unit) -> Unit,
+    work: suspend () -> Unit,
+) {
+    if (!accepted) {
+        setResult("rejected")
+        return
+    }
+    // After goAsync() the result belongs to the pending result: setting it on the receiver throws
+    // "Call while result is not pending" and kills the process.
+    val pending = goAsync()
+    pending.setResultData("queued")
+    launch {
+        try {
+            work()
+        } finally {
+            pending.finish()
+        }
+    }
+}
+
 class DebugCaptureReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val item = NotificationFilter.build(
@@ -27,20 +62,22 @@ class DebugCaptureReceiver : BroadcastReceiver() {
             lines = null,
             postTimeMillis = System.currentTimeMillis(),
         )
-        if (item == null) {
-            resultData = "rejected"
-            return
-        }
         val appContext = context.applicationContext
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                CaptureRepository.enqueue(appContext, item)
+        handleDebugCapture(
+            accepted = item != null,
+            setResult = { resultData = it },
+            goAsync = {
+                val pending = goAsync()
+                object : PendingDebugResult {
+                    override fun setResultData(data: String) { pending.resultData = data }
+                    override fun finish() = pending.finish()
+                }
+            },
+            launch = { block -> CoroutineScope(Dispatchers.IO).launch { block() } },
+            work = {
+                CaptureRepository.enqueue(appContext, item!!)
                 UploadScheduler.enqueue(appContext, manual = true)
-            } finally {
-                pending.finish()
-            }
-        }
-        resultData = "queued"
+            },
+        )
     }
 }
