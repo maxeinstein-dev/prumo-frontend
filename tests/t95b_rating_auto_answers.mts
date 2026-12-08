@@ -49,6 +49,7 @@ check('a rule without exact data stays pending and says why', () => {
   assert.equal(pending('no_data', null), 'sem resposta · sem dados públicos deste fundo');
   assert.equal(pending('missing_months'), 'sem resposta · faltam informes dos últimos 12 meses');
   assert.equal(pending('no_quote'), 'sem resposta · sem cotação do ativo');
+  assert.equal(pending('split'), 'sem resposta · cotas desdobradas ou agrupadas no período: a conta não fecha exata');
 });
 
 check('a change by the user says it lasts until the next informe; a manual question has no note', () => {
