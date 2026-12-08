@@ -173,5 +173,5 @@ check('os dois formulários passam o tipo a addTransaction e o contexto manda re
   assert.ok(/const \{ installments: _installments, fromAccountId: _from, toAccountId: _to, \.\.\.data \} = parsed\.data/.test(sheet), 'a folha repassa o formulário lido, com o tipo');
   assert.ok(/state\.type === 'INCOME' && isRefund && \{ isRefund: true \}/.test(sheet), 'a folha só marca estorno em receita');
   assert.ok(/type: data\.type,/.test(read('components/TransactionModal.tsx')), 'o modal passa o tipo');
-  assert.ok(/transaction\.isRefund && \{ type: TransactionType\.INCOME, isRefund: true \}/.test(read('context/TransactionsContext.tsx')), 'o contexto manda receita com o estorno');
+  assert.ok(/transaction\.isRefund && \{\s*isRefund: true,[\s\S]*?\? \{ type: TransactionType\.INCOME \}/.test(read('context/TransactionsContext.tsx')), 'o contexto manda receita com o estorno (despesa com estorno não é convertida)');
 });
