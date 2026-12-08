@@ -7,6 +7,7 @@
  */
 import { DEMO_EMAIL, DEMO_HOUSEHOLD_ID, DEMO_USER_ID } from './demoData';
 import { DEMO_READ_ONLY_MESSAGE, handleDemoRequest } from './demoApi';
+import { LOCALE_STORAGE_KEY } from '../utils/locale';
 
 export const DEMO_FLAG = 'prumo_demo';
 export const DEMO_PATH = '/demo';
@@ -70,7 +71,16 @@ export function installDemo(win: DemoWindow, options: { apiBaseUrl: string; now?
   } catch {
     // Storage blocked: the demo lasts while the page is open.
   }
-  const memory = createMemoryStorage(demoSessionSeed(clock()));
+  // The language picked on the presentation page (real storage) carries into the demo; nothing else is read.
+  let chosenLocale: string | null = null;
+  try {
+    chosenLocale = win.localStorage.getItem(LOCALE_STORAGE_KEY);
+  } catch {
+    chosenLocale = null;
+  }
+  const seed = demoSessionSeed(clock());
+  if (chosenLocale) seed[LOCALE_STORAGE_KEY] = chosenLocale;
+  const memory = createMemoryStorage(seed);
   Object.defineProperty(win, 'localStorage', { value: memory, configurable: true, writable: true });
 
   const base = options.apiBaseUrl.replace(/\/+$/, '');

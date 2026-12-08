@@ -49,8 +49,15 @@ check('a página existe, leva à demonstração e ao login, e os prints que ela 
   const images = [...src.matchAll(/["'`](\/apresentacao\/[^"'`]+)["'`]/g)].map((m) => m[1]);
   assert.ok(images.length >= 3, `poucos prints: ${images.join(', ')}`);
   for (const img of images) assert.ok(existsSync(root + 'public' + img), `print ausente: ${img}`);
-  // Cada print vem com um texto alternativo de verdade, e a imagem usa esse texto.
-  for (const img of images) assert.match(src, new RegExp(`image: '${img}',\\s*alt: '[^']{20,}'`), `print sem texto alternativo: ${img}`);
+  // Cada print vem com um texto alternativo de verdade nos dois idiomas, e a imagem usa esse texto.
+  for (const img of images) {
+    const key = new RegExp(`image: '${img}', alt: t\\.([A-Za-z]+)`).exec(src)?.[1];
+    assert.ok(key, `print sem texto alternativo: ${img}`);
+    for (const lang of ['pt-BR', 'en-US']) {
+      const text = JSON.parse(readFileSync(frontSrc(`i18n/${lang}.json`), 'utf8'))[key];
+      assert.ok(typeof text === 'string' && text.length >= 20, `${key} curto ou ausente em ${lang}`);
+    }
+  }
   assert.match(src, /alt=\{f\.alt\}/, 'a imagem não usa o texto alternativo');
 });
 

@@ -48,6 +48,8 @@ import {
   demoPortfolio,
   demoPositionDetail,
 } from './demoMore';
+import { localizeDemo } from './demoEnglish';
+import { currentLocale, type AppLocale } from '../utils/locale';
 
 export { DEMO_HOUSEHOLD_ID };
 
@@ -583,7 +585,12 @@ function compileRoute(pattern: string): RegExp {
 const COMPILED = DEMO_ROUTES.map((route) => ({ route, regex: compileRoute(route.pattern) }));
 
 /** Answers one request of the demo at `now`. */
-export function handleDemoRequest(req: DemoRequest, now: Date): DemoResponse {
+export function handleDemoRequest(req: DemoRequest, now: Date, locale: AppLocale = currentLocale()): DemoResponse {
+  const { status, body } = answerDemoRequest(req, now);
+  return { status, body: localizeDemo(body, locale) };
+}
+
+function answerDemoRequest(req: DemoRequest, now: Date): DemoResponse {
   const { method, path, query } = parseRequest(req);
   if (method !== 'get' && method !== 'head') {
     if (HARMLESS_WRITES.some((rule) => rule.test(`${method} ${path}`))) {
