@@ -353,9 +353,10 @@ check('service worker: /app/reports is out of SENSITIVE_ENDPOINTS; the screens t
 
 // ---- marketing que sobrou (revisão independente): index.html só com o que o app e o PWA precisam -----------------------
 
-check('index.html: no marketing left (JSON-LD, FAQ, canonical, og and twitter, keywords); title, short description, icons and manifest stay', () => {
+// The presentation page brought the share preview back (og, twitter, canonical, JSON-LD): tests/t110_seo.mts pins it.
+check('index.html: no old marketing left (FAQ, keywords); title, short description, icons and manifest stay', () => {
   const html = readFileSync(join(import.meta.dirname, '..', 'index.html'), 'utf8');
-  for (const gone of ['application/ld+json', 'FAQPage', 'rel="canonical"', 'property="og:', 'name="twitter:', 'name="keywords"']) {
+  for (const gone of ['FAQPage', 'name="keywords"']) {
     assert.ok(!html.includes(gone), `index.html still has ${gone}`);
   }
   for (const kept of ['<title>Prumo', 'rel="manifest"', 'rel="apple-touch-icon"', 'rel="icon"', 'name="theme-color"', 'name="viewport"']) {
