@@ -39,7 +39,7 @@ const DiscardConfirm = ({ onKeep, onDiscard }: DiscardConfirmProps) => {
             type="button"
             autoFocus
             onClick={onKeep}
-            className="min-h-[44px] w-full rounded-xl bg-primary-600 px-4 text-sm font-medium text-white sm:w-auto"
+            className="min-h-[44px] w-full rounded-xl bg-rc-accent px-4 text-sm font-medium text-rc-onAccent sm:w-auto"
           >
             Continuar editando
           </button>
