@@ -96,6 +96,12 @@ Output is in `dist/`. Serve with any static server (Nginx, Vercel, etc.) and set
 | `npm run preview` | Preview production build locally |
 | `npm run lint` | Lint |
 
+## Android app updates
+
+The Android app (Capacitor) gets screen changes over the air: a merge to `main` publishes the app screen package and
+`/app-update/manifest.json` with the site, and the app downloads it by itself. A new APK is only needed for native
+changes (bump `android/version.properties`). See [`docs/atualizacao-do-app.md`](docs/atualizacao-do-app.md).
+
 ## Features
 
 - Dashboard with charts and summaries
