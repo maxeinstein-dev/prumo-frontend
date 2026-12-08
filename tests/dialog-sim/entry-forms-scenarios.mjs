@@ -348,4 +348,43 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.ok(confirmShown(), 'the question is on screen');
     assert.ok(modalInput('description'), 'the form is still open');
   });
+
+  // ---- the Android back button on the full form and the recurrence form (375 px) ----
+  as('P33-B4 full form with typed data: back asks, back again keeps editing, back asks again; the form never closes by itself', async () => {
+    await mountModal();
+    await typeInto(document.querySelector('input[name="description"]'), 'Anotei algo');
+    await pressBack();
+    assert.ok(confirmShown(), 'first back: the question');
+    await pressBack();
+    assert.equal(confirmShown(), false);
+    await pressBack();
+    assert.ok(confirmShown(), 'second back: the question again');
+    assert.equal(closes.n, 0, 'the form is still open');
+    assert.equal(document.querySelector('input[name="description"]').value, 'Anotei algo');
+  });
+
+  as('P33-B5 recurrence form with typed data: the back button asks first instead of leaving the screen', async () => {
+    w.localStorage.setItem('recurringTransactionsHelpSeen', 'true');
+    await mountRecurring();
+    await openNewRecurring();
+    await typeInto(modalInput('description'), 'Aluguel inventado');
+    await pressBack();
+    assert.ok(confirmShown(), 'the question is on screen');
+    assert.ok(modalInput('description'), 'the form is still open');
+    await pressBack();
+    assert.equal(confirmShown(), false, 'back on the question is "continuar editando"');
+    await pressBack();
+    assert.ok(confirmShown(), 'asks again');
+    assert.equal(modalInput('description').value, 'Aluguel inventado');
+  });
+
+  as('P33-B6 recurrence form with nothing typed: the back button closes it and leaves no entry', async () => {
+    w.localStorage.setItem('recurringTransactionsHelpSeen', 'true');
+    await mountRecurring();
+    await openNewRecurring();
+    assert.ok(layerInHistory(), 'the open form owns an entry');
+    await pressBack();
+    assert.equal(modalInput('description'), null, 'closed');
+    assert.equal(layerInHistory(), null);
+  });
 }

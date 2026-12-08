@@ -15,6 +15,7 @@ import DetectRecurringDialog from '../components/DetectRecurringDialog';
 import { canWritePeople, shareFailureMessage } from '../utils/people';
 import ConfirmModal from '../components/ConfirmModal';
 import DiscardConfirm from '../components/DiscardConfirm';
+import { useBackLayer } from '../hooks/useBackLayer';
 import { scrollToFirstError } from '../utils/scrollToError';
 import { RecurringTransactionsActionsMenu } from '../components/RecurringTransactionsActionsMenu';
 import { RecurringTransaction } from '../types';
@@ -73,7 +74,7 @@ const RecurringTransactions = () => {
   const [togglingRecurringId, setTogglingRecurringId] = useState<string | null>(null);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState<boolean>(false);
   const [confirmingClose, setConfirmingClose] = useState(false);
-  const requestCloseModalRef = useRef<() => void>(() => {});
+  const requestCloseModalRef = useRef<() => void | false>(() => {});
   const formRef = useRef<HTMLFormElement>(null);
   const currencyMask = useCurrencyMask();
   const confirmReceipt = useConfirmReceipt();
@@ -156,11 +157,18 @@ const RecurringTransactions = () => {
     setEditingRecurring(null);
   };
   // Closing with typed data asks first (X, backdrop, Esc); a form nobody touched closes at once.
-  requestCloseModalRef.current = () => {
-    if (confirmingClose) return;
-    if (isDirty) setConfirmingClose(true);
-    else closeModal();
+  // Returns false when it only asked: the Android back layer then stays armed for the next back (useBackLayer).
+  requestCloseModalRef.current = (): void | false => {
+    if (confirmingClose) return false;
+    if (isDirty) {
+      setConfirmingClose(true);
+      return false;
+    }
+    closeModal();
+    return undefined;
   };
+  // Mobile only (below 768 px): the Android back button asks about the typed data, or closes, before it leaves the screen.
+  useBackLayer(isModalOpen, () => requestCloseModalRef.current());
 
   // The form is filled when it opens: a stored recurrence for editing, empty for a new one (it used to keep the last one).
   useEffect(() => {

@@ -193,10 +193,15 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const hasTypedData = !readOnly && (isDirty || prefillHasData);
   const [confirmingClose, setConfirmingClose] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const requestClose = () => {
-    if (confirmingClose) return;
-    if (hasTypedData) setConfirmingClose(true);
-    else onClose();
+  // Returns false when it only asked: the Android back layer then stays armed for the next back (useBackLayer).
+  const requestClose = (): void | false => {
+    if (confirmingClose) return false;
+    if (hasTypedData) {
+      setConfirmingClose(true);
+      return false;
+    }
+    onClose();
+    return undefined;
   };
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
