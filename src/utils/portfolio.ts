@@ -1033,7 +1033,7 @@ export interface AutoAnswer {
   value: number | null;
   /** 'YYYY-MM' of the informe (or of the B3 file), or the end of the quarter 'YYYY-MM-DD'. */
   ref: string | null;
-  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | null;
+  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | 'split' | null;
   /** CONCENTRATION_BY_TYPE (L19b): which measure answered, by the properties in the latest informe trimestral. */
   basis?: 'property_revenue' | 'asset_share';
 }
@@ -1133,6 +1133,8 @@ function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string {
       return 'faltam informes dos últimos 12 meses';
     case 'no_quote':
       return 'sem cotação do ativo';
+    case 'split':
+      return 'cotas desdobradas ou agrupadas no período: a conta não fecha exata';
     default:
       return 'sem dados públicos deste fundo';
   }
