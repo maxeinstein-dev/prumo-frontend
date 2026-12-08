@@ -1024,15 +1024,15 @@ export type RuleIndicator =
   | 'DY_12M_ON_PRICE'
   // L21: stocks
   | 'PROFIT_YEARS_5Y'
-  | 'ROE_LAST_YEAR'
-  | 'NET_DEBT_TO_EBIT'
+  | 'ROE_12M'
+  | 'NET_DEBT_TO_EBIT_12M'
   | 'DIVIDEND_YEARS_5Y'
   | 'REVENUE_GROWTH_5Y'
-  | 'NET_MARGIN'
+  | 'NET_MARGIN_12M'
   | 'NOVO_MERCADO'
   | 'STOCK_LIQUIDITY'
   | 'LISTED_YEARS'
-  | 'PE_WITH_PROFIT';
+  | 'PE_12M_WITH_PROFIT';
 export type RuleOp = '>=' | '<=' | '>' | '<';
 export interface QuestionRule {
   indicator: RuleIndicator;
@@ -1045,7 +1045,7 @@ export interface AutoAnswer {
   /** 'YYYY-MM' of the informe (or of the B3 file), or the end of the quarter 'YYYY-MM-DD'. */
   ref: string | null;
   missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | 'split' | 'missing_years' | 'not_applicable' | null;
-  /** CONCENTRATION_BY_TYPE (L19b): which measure answered; loss: PE_WITH_PROFIT of a company with a loss (L21). */
+  /** CONCENTRATION_BY_TYPE (L19b): which measure answered; loss: PE_12M_WITH_PROFIT of a company with a loss (L21). */
   basis?: 'property_revenue' | 'asset_share' | 'loss';
 }
 
@@ -1075,15 +1075,23 @@ export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: strin
 /** L21: what a question of stocks can be linked to (DFP and FCA of the CVM, COTAHIST of the B3). */
 export const STOCK_RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: string; short: string }> = [
   { value: 'PROFIT_YEARS_5Y', label: 'Anos com lucro líquido entre os 5 últimos exercícios', short: 'Anos com lucro em 5' },
-  { value: 'ROE_LAST_YEAR', label: 'ROE do último exercício (lucro ÷ patrimônio líquido no fim do ano, %)', short: 'ROE (%)' },
-  { value: 'NET_DEBT_TO_EBIT', label: 'Dívida líquida ÷ EBIT do último exercício (empréstimos menos caixa e aplicações)', short: 'Dívida líquida ÷ EBIT' },
+  { value: 'ROE_12M', label: 'ROE de 12 meses (lucro dos últimos 12 meses ÷ patrimônio líquido no fim do período, %)', short: 'ROE de 12 meses (%)' },
+  {
+    value: 'NET_DEBT_TO_EBIT_12M',
+    label: 'Dívida líquida no fim do período ÷ EBIT dos últimos 12 meses (empréstimos menos caixa e aplicações)',
+    short: 'Dívida líquida ÷ EBIT de 12 meses',
+  },
   { value: 'DIVIDEND_YEARS_5Y', label: 'Anos com dividendos ou JCP entre os 5 últimos exercícios', short: 'Anos com dividendos em 5' },
   { value: 'REVENUE_GROWTH_5Y', label: 'Receita do último exercício sobre a de 5 anos antes (% de variação)', short: 'Variação da receita em 5 anos (%)' },
-  { value: 'NET_MARGIN', label: 'Margem líquida do último exercício (lucro ÷ receita, %)', short: 'Margem líquida (%)' },
+  { value: 'NET_MARGIN_12M', label: 'Margem líquida de 12 meses (lucro ÷ receita dos últimos 12 meses, %)', short: 'Margem líquida de 12 meses (%)' },
   { value: 'NOVO_MERCADO', label: 'No Novo Mercado (1 = sim, 0 = não)', short: 'Novo Mercado' },
   { value: 'STOCK_LIQUIDITY', label: 'Liquidez média diária no último mês (R$), da B3', short: 'Liquidez média diária (R$)' },
   { value: 'LISTED_YEARS', label: 'Anos de listagem na bolsa', short: 'Anos de listagem' },
-  { value: 'PE_WITH_PROFIT', label: 'P/L com lucro (cotação ÷ lucro por ação do último exercício; com prejuízo responde não)', short: 'P/L com lucro' },
+  {
+    value: 'PE_12M_WITH_PROFIT',
+    label: 'P/L de 12 meses com lucro (cotação ÷ lucro por ação dos últimos 12 meses; com prejuízo responde não)',
+    short: 'P/L de 12 meses com lucro',
+  },
 ];
 
 /** The indicators a question of this type can use; none for the other types. */
@@ -1091,7 +1099,9 @@ export function ruleIndicatorsFor(assetClass: string): ReadonlyArray<{ value: Ru
   return assetClass === 'REAL_ESTATE_FUND' ? RULE_INDICATORS : assetClass === 'STOCK' ? STOCK_RULE_INDICATORS : [];
 }
 
-const STOCK_DFP: readonly RuleIndicator[] = ['PROFIT_YEARS_5Y', 'ROE_LAST_YEAR', 'NET_DEBT_TO_EBIT', 'DIVIDEND_YEARS_5Y', 'REVENUE_GROWTH_5Y', 'NET_MARGIN', 'PE_WITH_PROFIT'];
+const STOCK_DFP: readonly RuleIndicator[] = ['PROFIT_YEARS_5Y', 'DIVIDEND_YEARS_5Y', 'REVENUE_GROWTH_5Y'];
+/** L21b: twelve months up to the latest quarter (ITR) or fiscal year (DFP); the ref is the end of the period. */
+const STOCK_12M: readonly RuleIndicator[] = ['ROE_12M', 'NET_DEBT_TO_EBIT_12M', 'NET_MARGIN_12M', 'PE_12M_WITH_PROFIT'];
 const isStockIndicator = (i: RuleIndicator): boolean => STOCK_RULE_INDICATORS.some((x) => x.value === i);
 
 export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
@@ -1125,6 +1135,7 @@ function sourceOf(indicator: RuleIndicator, ref: string | null): string | null {
   if (!ref) return null;
   if (indicator === 'AVG_DAILY_LIQUIDITY' || indicator === 'STOCK_LIQUIDITY') return `B3, ${monthLabel(ref)}`;
   if (STOCK_DFP.includes(indicator)) return `DFP de ${ref.slice(0, 4)}`;
+  if (STOCK_12M.includes(indicator)) return `12 meses até ${monthLabel(ref)}`;
   if (indicator === 'NOVO_MERCADO' || indicator === 'LISTED_YEARS') return `FCA de ${ref.slice(0, 4)}`;
   if (indicator === 'TOP_PROPERTY_REVENUE' || indicator === 'CONCENTRATION_BY_TYPE') return `informe trimestral de ${monthLabel(ref)}`;
   return `informe de ${monthLabel(ref)}`;
@@ -1158,15 +1169,15 @@ function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis'
       return basis === 'property_revenue' ? `fundo com imóveis, maior imóvel com ${br(v, 1, 1)}% da receita` : `fundo sem imóveis, maior ativo com ${br(v, 1, 1)}% dos ativos`;
     case 'PROFIT_YEARS_5Y':
       return `lucro em ${v} de 5 anos`;
-    case 'ROE_LAST_YEAR':
+    case 'ROE_12M':
       return `ROE de ${br(v, 1, 1)}%`;
-    case 'NET_DEBT_TO_EBIT':
+    case 'NET_DEBT_TO_EBIT_12M':
       return `dívida líquida de ${br(v, 2, 2)} ${Math.abs(v) < 2 ? 'vez' : 'vezes'} o EBIT`;
     case 'DIVIDEND_YEARS_5Y':
       return `dividendos ou JCP em ${v} de 5 anos`;
     case 'REVENUE_GROWTH_5Y':
       return `receita ${br(Math.abs(v), 1, 1)}% ${v >= 0 ? 'maior' : 'menor'} que a de 5 anos antes`;
-    case 'NET_MARGIN':
+    case 'NET_MARGIN_12M':
       return `margem líquida de ${br(v, 1, 1)}%`;
     case 'NOVO_MERCADO':
       return v >= 1 ? 'no Novo Mercado' : 'fora do Novo Mercado';
@@ -1174,7 +1185,7 @@ function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis'
       return `${reaisShort(v)} por dia`;
     case 'LISTED_YEARS':
       return `listada há ${br(v, 1)} anos`;
-    case 'PE_WITH_PROFIT':
+    case 'PE_12M_WITH_PROFIT':
       return `P/L ${br(v, 1, 1)}`;
   }
 }
@@ -1211,7 +1222,7 @@ export function answerNote(q: PositionRatingData['questions'][number]): string |
   if (!q.rule || !a) return null;
   const where = sourceOf(q.rule.indicator, a.ref);
   const detail =
-    a.basis === 'loss' && where ? `${where}: prejuízo no último ano` : a.value !== null && where ? `${where}: ${valueOf(q.rule.indicator, a.value, a.basis)}` : (where ?? '');
+    a.basis === 'loss' && where ? `${where}: prejuízo nos últimos 12 meses` : a.value !== null && where ? `${where}: ${valueOf(q.rule.indicator, a.value, a.basis)}` : (where ?? '');
   if (a.yes === null) return `${q.origin === 'MANUAL' ? 'você respondeu' : 'sem resposta'} · ${autoMissingText(q.rule.indicator, a)}`;
   if (q.origin === 'MANUAL' && q.yes !== null) return `você respondeu ${yesNo(q.yes)} · os dados dizem ${yesNo(a.yes)} (${detail}); vale até o próximo informe`;
   return `${yesNo(a.yes)} · ${detail}`;
