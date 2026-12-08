@@ -1017,7 +1017,10 @@ export type RuleIndicator =
   | 'FUND_AGE_YEARS'
   | 'HOLDERS'
   | 'EQUITY_RETURN_12M'
-  | 'TOP_PROPERTY_REVENUE';
+  | 'TOP_PROPERTY_REVENUE'
+  | 'ADMIN_FEE_12M'
+  | 'DY_MIN_OVER_AVG_12M'
+  | 'CONCENTRATION_BY_TYPE';
 export type RuleOp = '>=' | '<=' | '>' | '<';
 export interface QuestionRule {
   indicator: RuleIndicator;
@@ -1030,6 +1033,8 @@ export interface AutoAnswer {
   /** 'YYYY-MM' of the informe (or of the B3 file), or the end of the quarter 'YYYY-MM-DD'. */
   ref: string | null;
   missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | null;
+  /** CONCENTRATION_BY_TYPE (L19b): which measure answered, by the properties in the latest informe trimestral. */
+  basis?: 'property_revenue' | 'asset_share';
 }
 
 /**
@@ -1045,6 +1050,13 @@ export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: strin
   { value: 'HOLDERS', label: 'Número de cotistas, último informe', short: 'Cotistas' },
   { value: 'EQUITY_RETURN_12M', label: 'Rentabilidade patrimonial em 12 meses (%)', short: 'Rentabilidade patrimonial em 12 meses (%)' },
   { value: 'TOP_PROPERTY_REVENUE', label: 'Maior imóvel, em % da receita (informe trimestral)', short: 'Maior imóvel (% da receita)' },
+  { value: 'ADMIN_FEE_12M', label: 'Despesa com taxa de administração em 12 meses (% do patrimônio, soma dos meses)', short: 'Despesa de administração em 12 meses (%)' },
+  { value: 'DY_MIN_OVER_AVG_12M', label: 'Menor dividend yield dos 12 meses, em % da média deles', short: 'Menor yield em % da média' },
+  {
+    value: 'CONCENTRATION_BY_TYPE',
+    label: 'Concentração conforme o tipo (%): com imóveis, maior imóvel na receita; sem imóveis, maior ativo nos ativos',
+    short: 'Concentração conforme o tipo (%)',
+  },
 ];
 export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
   { value: '>', label: '>' },
@@ -1076,11 +1088,11 @@ export function ruleText(rule: QuestionRule): string {
 function sourceOf(indicator: RuleIndicator, ref: string | null): string | null {
   if (!ref) return null;
   if (indicator === 'AVG_DAILY_LIQUIDITY') return `B3, ${monthLabel(ref)}`;
-  if (indicator === 'TOP_PROPERTY_REVENUE') return `informe trimestral de ${monthLabel(ref)}`;
+  if (indicator === 'TOP_PROPERTY_REVENUE' || indicator === 'CONCENTRATION_BY_TYPE') return `informe trimestral de ${monthLabel(ref)}`;
   return `informe de ${monthLabel(ref)}`;
 }
 
-function valueOf(indicator: RuleIndicator, v: number): string {
+function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis']): string {
   switch (indicator) {
     case 'NET_WORTH':
       return `PL ${reaisShort(v)}`;
@@ -1098,6 +1110,12 @@ function valueOf(indicator: RuleIndicator, v: number): string {
       return `rentabilidade patrimonial de ${br(v, 2, 2)}% em 12 meses`;
     case 'TOP_PROPERTY_REVENUE':
       return `maior imóvel com ${br(v, 1, 1)}% da receita`;
+    case 'ADMIN_FEE_12M':
+      return `despesa de administração de ${br(v, 2, 2)}% do patrimônio em 12 meses`;
+    case 'DY_MIN_OVER_AVG_12M':
+      return `menor yield do período em ${br(v, 1, 1)}% da média`;
+    case 'CONCENTRATION_BY_TYPE':
+      return basis === 'property_revenue' ? `fundo com imóveis, maior imóvel com ${br(v, 1, 1)}% da receita` : `fundo sem imóveis, maior ativo com ${br(v, 1, 1)}% dos ativos`;
   }
 }
 
@@ -1125,7 +1143,7 @@ export function answerNote(q: PositionRatingData['questions'][number]): string |
   const a = q.auto;
   if (!q.rule || !a) return null;
   const where = sourceOf(q.rule.indicator, a.ref);
-  const detail = a.value !== null && where ? `${where}: ${valueOf(q.rule.indicator, a.value)}` : (where ?? '');
+  const detail = a.value !== null && where ? `${where}: ${valueOf(q.rule.indicator, a.value, a.basis)}` : (where ?? '');
   if (a.yes === null) return `${q.origin === 'MANUAL' ? 'você respondeu' : 'sem resposta'} · ${autoMissingText(q.rule.indicator, a)}`;
   if (q.origin === 'MANUAL' && q.yes !== null) return `você respondeu ${yesNo(q.yes)} · os dados dizem ${yesNo(a.yes)} (${detail}); vale até o próximo informe`;
   return `${yesNo(a.yes)} · ${detail}`;
