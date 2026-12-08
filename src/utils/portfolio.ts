@@ -906,6 +906,8 @@ export interface ContributionAsset {
   buyCents: number;
   /** Questions of the type still to answer to close the rating (L16c); absent from an older server. */
   pendingAnswers?: number;
+  /** L20: an asset of the user's study list, not held yet; absent from an older server. */
+  study?: boolean;
 }
 
 export interface ContributionClass {
@@ -934,6 +936,10 @@ const quotasText = (n: number): string => `${n} ${n === 1 ? 'cota' : 'cotas'}`;
 const missingText = (n: number): string => (n === 1 ? 'falta 1 resposta' : `faltam ${n} respostas`);
 
 function assetDetail(a: ContributionAsset): string {
+  return a.study ? `em estudo · ${ratingDetail(a)}` : ratingDetail(a);
+}
+
+function ratingDetail(a: ContributionAsset): string {
   const pending = (a.pendingAnswers ?? 0) > 0 ? ` · ${missingText(a.pendingAnswers!)}` : '';
   if (a.rating === null) return `sem nota${pending}`;
   if (a.rating === 0) return `nota 0 · não comprar mais${pending}`;
@@ -944,7 +950,7 @@ function assetDetail(a: ContributionAsset): string {
 /**
  * The "Quanto comprar" block: one line per type with its share today and after the contribution, the plan and what to
  * buy; inside a type split by the user's ratings, its assets in whole quotas. It follows the user's plan and ratings and
- * never names an asset the user does not have.
+ * never names an asset the user did not choose (held, or in the study list with a rating: L20).
  */
 export function contributionView(d: ContributionData, money: CentsFormatter) {
   const rows = d.classes.map((c) => ({
@@ -1313,4 +1319,73 @@ export function contributionHistory(list: readonly ContributionRecord[], money: 
     detail: c.split.filter((s) => s.amountCents > 0).map((s) => `${CLASS_CHIP[s.assetClass]} ${money(s.amountCents)}`).join(' · '),
     amount: money(c.amountCents),
   }));
+}
+
+/* ---------- L20: lista de estudo ---------- */
+
+/** GET /investments/study: the FIIs and stocks the user typed to weigh before buying (they count in nothing). */
+export interface StudyListData {
+  ownerUserId: string;
+  accounts: Array<{ id: string; name: string }>;
+  assets: Array<{
+    positionId: string;
+    accountId: string;
+    ticker: string | null;
+    name: string;
+    assetClass: 'REAL_ESTATE_FUND' | 'STOCK';
+    rating: number | null;
+    pending: number;
+    priceCents: number | null;
+    quoteDate: string | null;
+  }>;
+}
+
+export const MAX_STUDY_ASSETS = 20;
+const STUDY_KIND: Record<'REAL_ESTATE_FUND' | 'STOCK', string> = { REAL_ESTATE_FUND: 'FII', STOCK: 'Ação' };
+
+function studyRating(rating: number | null, pending: number): string {
+  const missing = pending > 0 ? ` · ${missingText(pending)}` : '';
+  if (rating === null) return `sem nota: não entra no Quanto comprar${missing}`;
+  if (rating === 0) return `nota 0: não comprar${missing}`;
+  return `nota ${rating}${missing}`;
+}
+
+/** The sheet of the study list: one row per asset (kind, name when typed, rating, missing answers) and its last quote. */
+export function studyListView(d: StudyListData, money: CentsFormatter) {
+  return {
+    rows: d.assets.map((a) => {
+      const title = a.ticker ?? a.name;
+      const name = a.name && a.name !== title ? ` · ${a.name}` : '';
+      return {
+        key: a.positionId,
+        positionId: a.positionId,
+        title,
+        detail: `${STUDY_KIND[a.assetClass]}${name} · ${studyRating(a.rating, a.pending)}`,
+        price: a.priceCents === null ? 'sem cotação ainda' : money(a.priceCents),
+      };
+    }),
+    empty: d.assets.length === 0 ? 'Nenhum ativo em estudo. Adicione os tickers que você quer avaliar.' : null,
+    full: d.assets.length >= MAX_STUDY_ASSETS,
+    chooseAccount: d.accounts.length > 1,
+    note: 'Os ativos são os que você escolheu. O Prumo não sugere nem compara fundos. Com nota, entram no "Quanto comprar" marcados "em estudo"; a primeira compra tira da lista e mantém as respostas. Não contam no patrimônio.',
+  };
+}
+
+/** The ticker the user typed: four letters and one or two digits of the B3 (TEST11, TEST4). */
+export function studyTicker(text: string): { ok: true; ticker: string } | { ok: false; error: string } {
+  const ticker = text.trim().toUpperCase();
+  return /^[A-Z]{4}\d{1,2}$/.test(ticker) ? { ok: true, ticker } : { ok: false, error: 'Digite o código da B3, como TEST11.' };
+}
+
+export const studyLinkText = (n: number): string => (n > 0 ? `Lista de estudo (${n})` : 'Lista de estudo');
+
+/** What the server refused when adding to the study list, in Portuguese (the server answers in English). */
+export function studyAddError(message: string | undefined): string {
+  const m = message ?? '';
+  if (/already held/i.test(m)) return 'Você já tem esse ativo na carteira.';
+  if (/already in the study list/i.test(m)) return 'Esse ticker já está na lista.';
+  if (/At most \d+/i.test(m)) return `A lista tem no máximo ${MAX_STUDY_ASSETS} ativos.`;
+  if (/Choose the investment account/i.test(m)) return 'Escolha a conta de investimento.';
+  if (/needs an investment account/i.test(m)) return 'Cadastre uma conta de investimento antes.';
+  return 'Não deu para adicionar. Tente de novo.';
 }

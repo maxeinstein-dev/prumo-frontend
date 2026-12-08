@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useContribution, useContributions, usePortfolio, useRatingQuestions } from '../../hooks/api/usePortfolio';
-import { amountCents, amountInput, CLASS_LABEL, contributionHistory, contributionView, type PlanClass } from '../../utils/portfolio';
+import { useContribution, useContributions, usePortfolio, useRatingQuestions, useStudyList } from '../../hooks/api/usePortfolio';
+import { amountCents, amountInput, CLASS_LABEL, contributionHistory, contributionView, studyLinkText, type PlanClass } from '../../utils/portfolio';
 import { BTN_PRIMARY, ERROR_CLS, INPUT_CLS, LINK_CLS } from '../people/ui';
 import RatingQuestionsDialog from './RatingQuestionsDialog';
 import RegisterContributionDialog from './RegisterContributionDialog';
+import StudyListDialog from './StudyListDialog';
 
 /** The types whose assets are rated (by a typed rating or by the user's questions). */
 const RATED: readonly PlanClass[] = ['REAL_ESTATE_FUND', 'STOCK'];
@@ -27,6 +28,8 @@ export default function ContributionSection({ householdId, owner, money }: { hou
   const history = useContributions({ householdId, owner });
   const [registering, setRegistering] = useState(false);
   const [asking, setAsking] = useState<PlanClass | null>(null);
+  const study = useStudyList({ householdId, owner });
+  const [studying, setStudying] = useState(false);
 
   // The first answer brings the budget: it fills the field once.
   useEffect(() => {
@@ -116,6 +119,9 @@ export default function ContributionSection({ householdId, owner, money }: { hou
                 </button>
               );
             })}
+            <button type="button" className={`${LINK_CLS} min-h-[44px]`} onClick={() => setStudying(true)}>
+              {studyLinkText(study.data?.assets.length ?? 0)}
+            </button>
           </div>
           {(history.data?.length ?? 0) > 0 && (
             <div className="space-y-1">
@@ -144,6 +150,7 @@ export default function ContributionSection({ householdId, owner, money }: { hou
           onClose={() => setRegistering(false)}
         />
       )}
+      {studying && <StudyListDialog householdId={householdId} owner={owner} money={money} onClose={() => setStudying(false)} />}
       {asking && (
         <RatingQuestionsDialog
           householdId={householdId}
