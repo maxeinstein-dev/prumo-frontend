@@ -38,3 +38,9 @@ export function useAvailableAccounts(householdId: string, includeInactive = fals
     staleTime: 0,
   });
 }
+
+// P33: the accounts mutations the transactions context asks of this module; the scenarios never call them.
+const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
+export const useCreateAccount = useIdleMutation;
+export const useUpdateAccount = useIdleMutation;
+export const useDeleteAccount = useIdleMutation;

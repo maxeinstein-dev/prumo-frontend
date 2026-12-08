@@ -166,3 +166,12 @@ check('edição no cartão: o modal calcula o tipo inicial pelo helper e o envio
   // com o tipo INCOME e isRefund no estado, o envio manda os dois (refundToSend só devolve valor para INCOME)
   assert.equal(R.refundToSend(R.initialFormType({ isCreditCardContext: true, type: 'INCOME', isRefund: true }), true), true);
 });
+
+// P33 L1: the two forms hand the context the type with the refund; the context sends it on (tests/dialog-sim/refund-scenarios.mjs drives that part).
+check('os dois formulários passam o tipo a addTransaction e o contexto manda receita com o estorno', () => {
+  const sheet = read('components/mobile/AddTransactionSheet.tsx');
+  assert.ok(/const \{ installments: _installments, fromAccountId: _from, toAccountId: _to, \.\.\.data \} = parsed\.data/.test(sheet), 'a folha repassa o formulário lido, com o tipo');
+  assert.ok(/state\.type === 'INCOME' && isRefund && \{ isRefund: true \}/.test(sheet), 'a folha só marca estorno em receita');
+  assert.ok(/type: data\.type,/.test(read('components/TransactionModal.tsx')), 'o modal passa o tipo');
+  assert.ok(/transaction\.isRefund && \{\s*isRefund: true,[\s\S]*?\? \{ type: TransactionType\.INCOME \}/.test(read('context/TransactionsContext.tsx')), 'o contexto manda receita com o estorno (despesa com estorno não é convertida)');
+});

@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { apiClient } from './api';
 // Stand-in for hooks/api/useTransactions (the real one pulls the auth context). The settlement dialog only lists
 // candidates: `globalThis.__transactionsFor(params)` answers like the server ({ data: Transaction[], pagination }).
 export function useTransactions(params: { householdId?: string; type?: string; search?: string; limit?: number }) {
@@ -13,3 +14,20 @@ export function useTransactions(params: { householdId?: string; type?: string; s
     },
   });
 }
+
+// P33: the add-transaction mutation of the real hook (same request), so a scenario can read the body the context built.
+export function useCreateTransaction() {
+  return useMutation({
+    mutationFn: async (data: unknown) => {
+      const response: any = await apiClient.post('/transactions', data);
+      return response.data;
+    },
+  });
+}
+
+// The rest of what the transactions context asks of this module: mutations the scenarios never call.
+const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
+export const useUpdateTransaction = useIdleMutation;
+export const useDeleteTransaction = useIdleMutation;
+export const useCreateInstallmentPurchase = useIdleMutation;
+export const useCreateTransfer = useIdleMutation;

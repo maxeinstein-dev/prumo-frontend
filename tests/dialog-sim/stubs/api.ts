@@ -63,6 +63,11 @@ export const apiClient = {
       g.__fake.calls.push({ kind: 'adjust', url, payload });
       return g.__fake.adjust(url, payload);
     }
+    // P33: POST /transactions (the add-transaction hook); the scenario reads the body the context sent.
+    if (url === '/transactions') {
+      g.__fake.calls.push({ kind: 'create-transaction', url, payload });
+      return { data: { id: 't-new' } };
+    }
     if (isPeopleUrl(url)) return (await people('POST', url, payload)).body;
     if (url.startsWith('/recurring-transactions/detect')) {
       g.__fake.calls.push({ kind: 'recurring', method: 'POST', url, payload });

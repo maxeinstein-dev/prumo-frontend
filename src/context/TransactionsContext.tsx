@@ -558,7 +558,12 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       ...(transaction.installmentNumber && { installmentNumber: transaction.installmentNumber }),
       ...(transaction.totalInstallments && { totalInstallments: transaction.totalInstallments }),
       ...(transaction.competenceMonth && { competenceMonth: transaction.competenceMonth }),
-      ...(transaction.isRefund && { isRefund: true }),
+      // A refund is an income in the category of the purchase: say so, or the server reads the category as an expense.
+      // An expense marked as refund is not converted: the server refuses it with its own message.
+      ...(transaction.isRefund && {
+        isRefund: true,
+        ...(!transaction.type || transaction.type === TransactionType.INCOME ? { type: TransactionType.INCOME } : {}),
+      }),
     });
 
     analyticsHelpers.logTransactionCreated(
