@@ -254,3 +254,17 @@ check('fluxo: com uma entrada no período, diz quanto dá para gastar até ela (
   assert.equal(spend.amount, Math.max(0, Math.min(flow.startingBalance, ...before)));
   assert.equal(spend.balance, 'free');
 });
+
+check('economia do mês corrente: é a previsão do mês inteiro (estimada), não só o que entrou até hoje', () => {
+  const month = '2026-12';
+  const home = body('/dashboard/home', { householdId: A.DEMO_HOUSEHOLD_ID, month }).data;
+  const tx = body('/transactions', { householdId: A.DEMO_HOUSEHOLD_ID, startDate: `${month}-01`, endDate: `${month}-31`, limit: 500 }).data;
+  const soFar = tx.reduce((s: number, t: { type: string; amount: number }) => s + (t.type === 'INCOME' ? t.amount : t.type === 'EXPENSE' ? -t.amount : 0), 0);
+  assert.equal(home.savings.estimated, true, 'o mês corrente é previsão');
+  assert.ok(home.savings.savedCents < Math.round(soFar * 100), `previsão ${home.savings.savedCents} não é menor que o saldo até hoje ${Math.round(soFar * 100)}`);
+  assert.ok(home.savings.savedCents > 0, 'a casa de exemplo guarda dinheiro no mês');
+  const previous = body('/dashboard/home', { householdId: A.DEMO_HOUSEHOLD_ID, month: '2026-11' }).data;
+  assert.equal(previous.savings.estimated, false, 'mês fechado é real');
+  const screen = body('/dashboard/savings', { householdId: A.DEMO_HOUSEHOLD_ID, month }).data;
+  assert.equal(screen.savings.savedCents, home.savings.savedCents, 'Início e Economias mostram o mesmo número');
+});

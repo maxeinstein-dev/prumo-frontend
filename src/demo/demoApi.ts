@@ -4,6 +4,7 @@
  * Pure: no React, no storage, no network (tests/t107_demo_mode.mts).
  */
 import {
+  DEMO_BROKER_ID,
   DEMO_CARD_ID,
   DEMO_CASH_ACCOUNT_IDS,
   DEMO_CHECKING_ID,
@@ -28,13 +29,25 @@ import type { Household } from '../hooks/api/useHouseholds';
 import type { AccountsListResponse } from '../hooks/api/useAccounts';
 import type { CreditCardInvoiceResponse, DashboardOverviewData, Transaction } from '../hooks/api/useTransactions';
 import type { RecurringTransaction } from '../hooks/api/useRecurringTransactions';
-import type { SavingsGoal } from '../hooks/api/useSavingsGoals';
 import type { CashFlowResponse } from '../utils/cashFlow';
 import type { HomeSummaryData } from '../utils/homeMobile';
 import type { SavingsScreenData } from '../utils/savingsScreen';
 import type { CardCommitmentResponse } from '../utils/cardCommitment';
 import type { CashFlowEvent } from '../utils/cashFlow';
 import { CategoryName, RecurrenceFrequency } from '../lib/enums';
+import {
+  DEMO_PORTFOLIO_VALUE,
+  demoAccountPositions,
+  demoBenchmarks,
+  demoEvolution,
+  demoGoals,
+  demoGoalsSummary,
+  demoLedger,
+  demoPeople,
+  demoPeopleBalances,
+  demoPortfolio,
+  demoPositionDetail,
+} from './demoMore';
 
 export { DEMO_HOUSEHOLD_ID };
 
@@ -98,13 +111,6 @@ function accountsList(w: DemoWorld): AccountsListResponse {
   };
 }
 
-function savingsGoals(w: DemoWorld): SavingsGoal[] {
-  const stamp = `${w.today}T12:00:00.000Z`;
-  return [{
-    id: 'demo-meta-viagem', householdId: DEMO_HOUSEHOLD_ID, name: 'Viagem de férias', targetAmount: 8000, currentAmount: 3200,
-    targetDate: `${addMonths(w.month, 7)}-01`, createdAt: stamp, updatedAt: stamp,
-  }];
-}
 
 function page<T>(items: T[], query: Record<string, string>, fallbackLimit: number): { data: T[]; pagination: { nextCursor: string | null; hasMore: boolean; total: number } } {
   const limit = Math.max(1, Number(query.limit) || fallbackLimit);
@@ -201,9 +207,19 @@ function elapsedShare(world: DemoWorld, key: string): number {
   return Number(world.today.slice(8, 10)) / days;
 }
 
+/**
+ * What the month keeps. A closed month: what really came in minus what went out. The current month: the whole month
+ * as the demo expects it (every line of the month happens), marked as an estimate; the money that came in so far alone
+ * would look like a huge saving at the start of the month, when the salary is in and most bills are not.
+ */
 function savingsOf(world: DemoWorld, key: string): HomeSummaryData['savings'] {
-  const s = summaryOf(world.transactions.filter((t) => inMonth(t, key)));
-  return { savedCents: Math.round(s.balance * 100), goalCents: 150000, accumulatedCents: 1820000, estimated: false };
+  const base = { goalCents: 150000, accumulatedCents: 1820000 };
+  if (key !== world.month) {
+    const s = summaryOf(world.transactions.filter((t) => inMonth(t, key)));
+    return { ...base, savedCents: Math.round(s.balance * 100), estimated: false };
+  }
+  const expected = DEMO_TEMPLATES.filter((t) => !t.skip?.includes(0)).reduce((sum, t) => sum + (t.type === 'INCOME' ? t.amount : -t.amount), 0);
+  return { ...base, savedCents: Math.round(expected * 100), estimated: true };
 }
 
 function home(world: DemoWorld, key: string): HomeSummaryData {
@@ -222,14 +238,15 @@ function home(world: DemoWorld, key: string): HomeSummaryData {
 }
 
 function savingsScreen(world: DemoWorld, key: string): SavingsScreenData {
+  const goals = demoGoals(world);
   const income = sum(world.transactions.filter((t) => inMonth(t, key) && t.type === 'INCOME'));
   return {
     month: key,
     savings: savingsOf(world, key),
     accumulated: {
-      totalCents: 1820000 + 640000 + 320000,
-      goals: { cents: 320000, count: 1 },
-      investments: { cents: 640000, estimated: false },
+      totalCents: 1820000 + Math.round(DEMO_PORTFOLIO_VALUE * 100) + Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100),
+      goals: { cents: Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100), count: goals.length },
+      investments: { cents: Math.round(DEMO_PORTFOLIO_VALUE * 100), estimated: false },
       otherAssets: { cents: 0, estimated: false },
       debt: null,
     },
@@ -444,7 +461,24 @@ export const DEMO_ROUTES: DemoRoute[] = [
   },
   { pattern: '/budgets', sample: '/budgets', answer: () => ok([]) },
   { pattern: '/recurring-transactions', sample: '/recurring-transactions', answer: (w, q) => ok(recurring(w, q)) },
-  { pattern: '/savings-goals', sample: '/savings-goals', answer: (w) => ok(savingsGoals(w)) },
+  { pattern: '/savings-goals', sample: '/savings-goals', answer: (w) => ok(demoGoals(w)) },
+  { pattern: '/savings-goals/summary', sample: '/savings-goals/summary', answer: (w) => ok(demoGoalsSummary(w)) },
+  { pattern: '/investments/portfolio', sample: '/investments/portfolio', answer: (w) => ok(demoPortfolio(w)) },
+  { pattern: '/investments/portfolio/evolution', sample: '/investments/portfolio/evolution', answer: (w) => ok(demoEvolution(w)) },
+  { pattern: '/investments/portfolio/benchmarks', sample: '/investments/portfolio/benchmarks', answer: (w) => ok(demoBenchmarks(w)) },
+  {
+    pattern: '/investments/accounts/:p/positions',
+    sample: `/investments/accounts/${DEMO_BROKER_ID}/positions`,
+    answer: (w, _q, [account]) => (account === DEMO_BROKER_ID ? ok(demoAccountPositions(w)) : fail(404, 'NOT_FOUND', 'Conta não encontrada')),
+  },
+  {
+    pattern: '/investments/positions/:p',
+    sample: '/investments/positions/demo-pos-cdb',
+    answer: (w, _q, [id]) => {
+      const detail = demoPositionDetail(w, id);
+      return detail ? ok(detail) : fail(404, 'NOT_FOUND', 'Posição não encontrada');
+    },
+  },
   { pattern: '/captures/count', sample: '/captures/count', answer: () => ok({ count: 0 }) },
   { pattern: '/captures', sample: '/captures', answer: () => ok([], { pagination: { nextCursor: null, hasMore: false } }) },
   { pattern: '/open-finance/balances', sample: '/open-finance/balances', answer: () => ok({ balances: [] }) },
@@ -458,7 +492,16 @@ export const DEMO_ROUTES: DemoRoute[] = [
     sample: '/dashboard/cash-flow',
     answer: (w, q) => ok(cashFlow(w, Math.min(90, Math.max(1, Number(q.days) || 30)))),
   },
-  { pattern: '/people', sample: '/people', answer: () => ok([]) },
+  { pattern: '/people', sample: '/people', answer: () => ok(demoPeople()) },
+  { pattern: '/people/balances', sample: '/people/balances', answer: (w) => ok(demoPeopleBalances(w)) },
+  {
+    pattern: '/people/:p/ledger',
+    sample: '/people/demo-pessoa-julia/ledger',
+    answer: (w, q, [id]) => {
+      const p = page(demoLedger(w, id), q, 25);
+      return ok(p.data, { pagination: p.pagination });
+    },
+  },
   { pattern: '/notifications/unread/count', sample: '/notifications/unread/count', answer: () => ok({ count: 0 }) },
   { pattern: '/notifications', sample: '/notifications', answer: () => ok([]) },
 ];
@@ -497,15 +540,10 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/households/:p': 'configuração da casa: a casa de exemplo não se edita',
   '/households/:p/invites': 'convites da casa: a casa de exemplo não convida ninguém',
   '/households/:p/members': 'membros da casa: a casa de exemplo não convida ninguém',
-  '/investments/accounts/:p/positions': INVEST,
   '/investments/allocation': INVEST,
   '/investments/allocation/contribution': INVEST,
   '/investments/allocation/contributions': INVEST,
-  '/investments/portfolio': INVEST,
-  '/investments/portfolio/benchmarks': INVEST,
-  '/investments/portfolio/evolution': INVEST,
   '/investments/portfolio/income': INVEST,
-  '/investments/positions/:p': INVEST,
   '/investments/positions/:p/rating': INVEST,
   '/investments/rating-questions': INVEST,
   '/investments/study': INVEST,
@@ -517,16 +555,13 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/payroll/employments/:p': PAYROLL,
   '/payroll/employments/:p/events': PAYROLL,
   '/payroll/events': PAYROLL,
-  '/people/:p/ledger': PEOPLE,
   '/people/:p/settlements': PEOPLE,
-  '/people/balances': PEOPLE,
   '/recurring-transactions/:p': EDIT,
   '/recurring-transactions/due': 'recorrências a lançar: a demonstração não lança nada',
   '/review': 'revisão de gastos: tela fora das cinco abas',
   '/review/reductions': 'revisão de gastos: tela fora das cinco abas',
   '/savings-goals/:p': EDIT,
   '/savings-goals/:p/contributions': 'aportes de uma meta: tela de metas fora da demonstração',
-  '/savings-goals/summary': 'resumo das metas: tela de metas fora da demonstração',
   '/transactions/:p': EDIT,
   '/transactions/:p/shares': PEOPLE,
   '/transactions/:p/splits': PEOPLE,
