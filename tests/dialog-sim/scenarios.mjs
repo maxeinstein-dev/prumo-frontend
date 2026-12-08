@@ -1451,6 +1451,12 @@ if (B.AdjustDialog) {
   registerFutureDateScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
 }
 
+// ---- P33 L3: the money fields of the transaction form, the pay-invoice dialog and the salary simulator ----------------
+{
+  const { registerMoneyFieldScenarios } = await import('./money-field-scenarios.mjs');
+  registerMoneyFieldScenarios({ B, w, scenario, flush, all, btn, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

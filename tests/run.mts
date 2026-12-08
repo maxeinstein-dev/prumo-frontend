@@ -137,6 +137,7 @@ await import('./t113_idioma.mts');
 await import('./t114_formatacao.mts');
 await import('./t115_telas_ingles.mts');
 await import('./t120_future_date_paid.mts');
+await import('./t121_money_field.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

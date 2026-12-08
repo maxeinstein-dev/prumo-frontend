@@ -59,7 +59,7 @@ check('P30-n: the earlier open invoices line sits in the modal, the desktop invo
   assert.doesNotMatch(read('components/credit-cards/PayInvoiceDialog.tsx'), /Dívida total do cartão/, 'redundant with the earlier line');
 });
 
-check('P30-f: the value field: focusing selects all, so typing 500 over "1.214,80" gives 500,00', () => {
+check('P30-f: the value field: focusing selects all, so typing 50000 over "1.214,80" gives 500,00 (the shared money field)', () => {
   // The field is free text parsed as an amount (the old mask read "1.214,80" + 5 as 12.148,05).
   assert.equal(P.parsePaymentField('1.214,80'), 1214.8);
   assert.equal(P.parsePaymentField('500'), 500);
@@ -67,8 +67,10 @@ check('P30-f: the value field: focusing selects all, so typing 500 over "1.214,8
   assert.equal(P.parsePaymentField(''), 0);
   assert.equal(P.parsePaymentField('abc'), 0);
   assert.equal(P.paymentFieldText(1214.8), '1214,80');
+  // P33 L3: the field is the shared money field, which selects all on focus (utils/moneyField.ts, t112).
   const src = read('components/credit-cards/PayInvoiceDialog.tsx');
-  assert.match(src, /onFocus=\{\(e\) => e\.target\.select\(\)\}/, 'the field selects all on focus');
+  assert.match(src, /<MoneyInput/, 'the field is the shared money field');
+  assert.match(read('components/MoneyInput.tsx'), /selectAllOnFocus\(/, 'which selects all on focus');
 });
 
 const two = [

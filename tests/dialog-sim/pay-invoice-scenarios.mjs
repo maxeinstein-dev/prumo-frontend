@@ -61,18 +61,18 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
     assert.equal(went, 1);
   });
 
-  as('PI3 focusing the field selects all: typing 500 over "1.214,80" sends 500, not 12.148,05', async () => {
+  as('PI3 focusing the field selects all: typing 500,00 over "1.214,80" sends 500, not 12.148,05', async () => {
     const calls = [];
     await mount(payDialog({ suggestedAmount: 1214.8, previousOpenAmount: 0, onConfirm: (p) => calls.push(p) }));
     const el = field();
-    assert.equal(el.value, '1214,80');
+    assert.equal(el.value, '1.214,80');
     await B.act(async () => { el.focus(); });
     await flush(2);
     assert.equal(el.selectionStart, 0, 'selection starts at 0');
     assert.equal(el.selectionEnd, el.value.length, 'everything is selected');
     // Typing over a full selection replaces the whole text.
-    await typeReplacing(el, '500');
-    assert.equal(el.value, '500');
+    await typeReplacing(el, '500,00');
+    assert.equal(el.value, '500,00');
     await choose(document.querySelector('select'), 'acc-main');
     await click(btn(/^Confirmar pagamento$/i));
     assert.deepEqual(calls, [{ sourceAccountId: 'acc-main', amount: 500 }]);
@@ -153,7 +153,7 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
   as('PI8 paying above what is owed asks for a confirmation that says the excess becomes credit; confirming sends it', async () => {
     const calls = [];
     await mount(payDialog({ suggestedAmount: 700, previousOpenAmount: 300, defaultAccountId: 'acc-main', onConfirm: (p) => calls.push(p) }));
-    await typeReplacing(field(), '1500');
+    await typeReplacing(field(), '150000');
     await click(btn(/^Confirmar pagamento$/i));
     assert.deepEqual(calls, [], 'not sent yet');
     assert.match(bodyText(), /R\$\s?500,00 a mais/);
@@ -165,7 +165,7 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
   as('PI9 paying exactly what is owed (invoice plus earlier ones) or less needs no confirmation', async () => {
     const calls = [];
     await mount(payDialog({ suggestedAmount: 700, previousOpenAmount: 300, defaultAccountId: 'acc-main', onConfirm: (p) => calls.push(p) }));
-    await typeReplacing(field(), '1000');
+    await typeReplacing(field(), '100000');
     await click(btn(/^Confirmar pagamento$/i));
     assert.deepEqual(calls, [{ sourceAccountId: 'acc-main', amount: 1000 }]);
   });
