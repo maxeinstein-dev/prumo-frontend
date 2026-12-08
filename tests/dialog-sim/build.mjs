@@ -20,6 +20,9 @@ const STUBS = {
   'hooks/api/useCaptures': 'useCaptures.ts',
   'hooks/api/useCategories': 'useCategories.ts',
   'hooks/api/useTransactions': 'useTransactions.ts',
+  'hooks/api/useBudgets': 'useBudgets.ts',
+  'hooks/api/useRecurringTransactions': 'useRecurringTransactions.ts',
+  'hooks/api/useSavingsGoals': 'useSavingsGoals.ts',
   'hooks/useDefaultHousehold': 'useDefaultHousehold.ts',
   'context/ToastContext': 'ToastContext.ts',
   'context/CurrencyContext': 'CurrencyContext.ts',
@@ -149,6 +152,12 @@ import CaptureConfirmModal from ${JSON.stringify(posix(path.join(srcRoot, 'compo
 export { CaptureConfirmModal };
 `));
 
+// P33 L1: the transactions context with the add-transaction request simulated (what the forms hand to addTransaction).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import { TransactionsProvider, useTransactions as useTransactionsContext } from ${JSON.stringify(posix(path.join(srcRoot, 'context/TransactionsContext.tsx')))};
+export { TransactionsProvider, useTransactionsContext };
+`));
+
 const stubPlugin = {
   name: 'stubs',
   setup(build) {
@@ -178,4 +187,3 @@ await esbuild.build({
   absWorkingDir: here,
 });
 console.log(`built ${variant} from ${srcRoot}`);
-

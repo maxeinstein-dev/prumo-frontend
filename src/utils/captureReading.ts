@@ -42,6 +42,8 @@ export interface CaptureReading {
   warning: CaptureWarning | null;
   /** A notice or promotion with no transaction (reader kind IGNORE): the server dismisses it by itself. */
   notice: boolean;
+  /** The reader took the capture for a refund (kind REFUND): the server confirms it as an income that cancels an expense. */
+  refund: boolean;
 }
 
 const field = (parsed: unknown, key: string): unknown =>
@@ -67,6 +69,7 @@ export function readingOf(item: Pick<CaptureItem, 'parsed'> & { suggestion: Read
     method: nonEmpty(field(item.parsed, 'method')),
     installments: typeof installments === 'number' && Number.isInteger(installments) && installments > 0 ? installments : null,
     notice: field(item.parsed, 'kind') === 'IGNORE',
+    refund: field(item.parsed, 'kind') === 'REFUND',
     warning: (CAPTURE_WARNINGS as readonly string[]).includes(s.warning ?? '') ? (s.warning as CaptureWarning) : null,
   };
 }

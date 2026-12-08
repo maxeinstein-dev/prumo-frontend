@@ -511,6 +511,7 @@ export function useCreateTransaction() {
       attachmentUrl?: string;
       competenceMonth?: string | null; // Reference month (INCOME/EXPENSE); null/absent = the month of the date
       isRefund?: boolean; // Estorno (INCOME only)
+      type?: 'INCOME' | 'EXPENSE'; // Sent with a refund; otherwise the server infers it from the category
     }) => {
       const response = await apiClient.post<Transaction>('/transactions', data);
       return response.data!;

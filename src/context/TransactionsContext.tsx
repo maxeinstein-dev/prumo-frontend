@@ -558,7 +558,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       ...(transaction.installmentNumber && { installmentNumber: transaction.installmentNumber }),
       ...(transaction.totalInstallments && { totalInstallments: transaction.totalInstallments }),
       ...(transaction.competenceMonth && { competenceMonth: transaction.competenceMonth }),
-      ...(transaction.isRefund && { isRefund: true }),
+      // A refund is an income in the category of the purchase: say so, or the server reads the category as an expense.
+      ...(transaction.isRefund && { type: TransactionType.INCOME, isRefund: true }),
     });
 
     analyticsHelpers.logTransactionCreated(

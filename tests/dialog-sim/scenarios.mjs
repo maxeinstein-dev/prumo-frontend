@@ -1439,6 +1439,12 @@ if (B.AdjustDialog) {
   registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
 }
 
+// ---- P33 L1: the manual refund and the refund capture ----
+{
+  const { registerRefundScenarios } = await import('./refund-scenarios.mjs');
+  registerRefundScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

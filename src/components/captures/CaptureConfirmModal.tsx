@@ -31,6 +31,7 @@ import { confirmExtras, quickSplitPerson, readLastSplitPerson, writeLastSplitPer
 import { installmentHint, installmentOptions, installmentsAllowed, openingInstallments, withInstallments } from '../../utils/captureInstallments';
 import { initialSelection, paymentBody, type PaymentAmounts, type PaymentMissing } from '../../utils/captureBillPayment';
 import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
+import { RefundField } from '../transactions/RefundField';
 
 /** The touch target the phone needs (WCAG 2.5.5 and the Android guideline). */
 const TOUCH = 'min-h-[44px]';
@@ -263,6 +264,9 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
             {typeButton('EXPENSE', tx('captureFormExpense'))}
           </div>
         </div>}
+
+        {/* The server confirms a REFUND capture as a refund unless the user turns it into an expense */}
+        {!asBills && reading.refund && draft.type !== 'EXPENSE' && <RefundField checked onChange={() => undefined} disabled />}
 
         {!asBills && <div>
           <label htmlFor="capture-amount" className={LABEL_CLS}>{tx('captureFormAmount')}</label>
