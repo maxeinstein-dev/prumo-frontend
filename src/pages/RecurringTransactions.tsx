@@ -618,7 +618,7 @@ const RecurringTransactions = () => {
                   )}
                 />
                 {errors.type && (
-                  <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.type.message}</p>
+                  <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.type.message}</p>
                 )}
               </div>
 
@@ -634,7 +634,7 @@ const RecurringTransactions = () => {
                   }`}
                 />
                 {errors.description && (
-                  <p className="mt-1 text-sm text-red-600">{errors.description.message}</p>
+                  <p data-field-error className="mt-1 text-sm text-red-600">{errors.description.message}</p>
                 )}
               </div>
 
@@ -662,7 +662,7 @@ const RecurringTransactions = () => {
                   })}
                 />
                 {errors.amount && (
-                  <p className="mt-1 text-sm text-red-600">{errors.amount.message}</p>
+                  <p data-field-error className="mt-1 text-sm text-red-600">{errors.amount.message}</p>
                 )}
               </div>
 
@@ -678,7 +678,7 @@ const RecurringTransactions = () => {
                   allowCreate
                 />
                 {errors.category && (
-                  <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>
+                  <p data-field-error className="mt-1 text-sm text-red-600">{errors.category.message}</p>
                 )}
               </div>
 
@@ -705,7 +705,7 @@ const RecurringTransactions = () => {
                   )}
                 />
                 {errors.frequency && (
-                  <p className="mt-1 text-sm text-red-600">{errors.frequency.message}</p>
+                  <p data-field-error className="mt-1 text-sm text-red-600">{errors.frequency.message}</p>
                 )}
               </div>
 
@@ -728,7 +728,7 @@ const RecurringTransactions = () => {
                   })}
                 />
                 {errors.startDate && (
-                  <p className="mt-1 text-sm text-red-600">{errors.startDate.message}</p>
+                  <p data-field-error className="mt-1 text-sm text-red-600">{errors.startDate.message}</p>
                 )}
               </div>
 
@@ -770,7 +770,7 @@ const RecurringTransactions = () => {
                   })}
                 />
                 {errors.nextDueDate && (
-                  <p className="mt-1 text-sm text-red-600">{errors.nextDueDate.message}</p>
+                  <p data-field-error className="mt-1 text-sm text-red-600">{errors.nextDueDate.message}</p>
                 )}
               </div>
 

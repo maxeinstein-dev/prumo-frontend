@@ -267,6 +267,16 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.match(scrolled[0].textContent ?? '', /Categoria é obrigatória/, 'it scrolled to the error message');
   });
 
+  as('P33-E14b the insufficient-balance warning above the first error is not what the form scrolls to', async () => {
+    await mountModal({ prefill: { type: 'EXPENSE', amount: 6000, description: 'x'.repeat(501), category: 'GROCERIES', accountId: 'acc-main', paid: true } });
+    await submitCreate();
+    const text = document.body.textContent ?? '';
+    assert.match(text, /insuficiente|Saldo/i, 'the balance warning is drawn');
+    assert.ok(scrolled.length > 0, 'the form scrolled');
+    assert.doesNotMatch(scrolled[0].textContent ?? '', /insuficiente|Saldo/i, 'not to the balance warning');
+    assert.ok(scrolled[0].hasAttribute('data-field-error'), 'it is a marked validation error');
+  });
+
   as('P33-E15 a valid form does not scroll', async () => {
     await mountModal({ prefill: { type: 'EXPENSE', amount: 50, description: 'Conta inventada', category: 'GROCERIES', accountId: 'acc-main' } });
     await submitCreate();

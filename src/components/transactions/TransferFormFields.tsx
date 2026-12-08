@@ -92,7 +92,7 @@ export const TransferFormFields = ({
           )}
         />
         {errors.fromAccountId && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.fromAccountId.message}</p>
+          <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.fromAccountId.message}</p>
         )}
       </div>
 
@@ -126,7 +126,7 @@ export const TransferFormFields = ({
           )}
         />
         {errors.toAccountId && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.toAccountId.message}</p>
+          <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.toAccountId.message}</p>
         )}
       </div>
 
