@@ -70,6 +70,18 @@ export function registerRefundScenarios({ B, w, fake, scenario, flush, btn, clic
     assert.ok(!('isRefund' in income), 'no refund mark on an income');
   });
 
+  scenario('P33-R3b an expense marked as refund is not turned into an income: the server refuses it in Portuguese', async () => {
+    const [sent] = await addThroughContext({ ...base, type: 'EXPENSE', accountId: 'acc-main', isRefund: true });
+    assert.notEqual(sent.type, 'INCOME', 'type EXPENSE with the refund mark must not become INCOME');
+    assert.equal(sent.isRefund, true, 'the mark goes on so the server can refuse it');
+  });
+
+  scenario('P33-R3c a refund with no type (what the income sheet hands over) still goes as INCOME', async () => {
+    const [sent] = await addThroughContext({ ...base, accountId: 'acc-main', isRefund: true });
+    assert.equal(sent.type, 'INCOME');
+    assert.equal(sent.isRefund, true);
+  });
+
   // ---- the capture dialog ----
   const capture = (kind, type) => ({
     id: 'cap-p33', package: 'com.nu.production', title: 'Compra estornada', text: 'texto inventado',
