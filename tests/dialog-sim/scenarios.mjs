@@ -1457,6 +1457,12 @@ if (B.AdjustDialog) {
   registerMoneyFieldScenarios({ B, w, scenario, flush, all, btn, click });
 }
 
+// ---- P33 L4: the add sheet and the full form (suggested account, footer, scroll to error, confirm before closing) ----
+{
+  const { registerEntryFormScenarios } = await import('./entry-forms-scenarios.mjs');
+  registerEntryFormScenarios({ B, w, fake, scenario, flush, all, btn, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

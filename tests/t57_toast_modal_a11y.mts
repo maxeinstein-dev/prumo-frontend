@@ -31,7 +31,8 @@ check('modal: o painel tem role="dialog", aria-modal e aria-labelledby apontando
 });
 
 check('modal: continua usando useBackLayer', () => {
-  assert.ok(/useBackLayer\(true, onClose\)/.test(read('components/TransactionModal.tsx')));
+  // P33 L4: the back button goes through the "discard what you typed?" question (requestClose) before onClose.
+  assert.ok(/useBackLayer\(true, \(\) => requestCloseRef\.current\(\)\)/.test(read('components/TransactionModal.tsx')));
 });
 
 check('DialogShell: o voltar do Android fecha o diálogo aberto (useBackLayer), não a tela de baixo', () => {
