@@ -139,7 +139,7 @@ check('the sheet keeps the bank check and the limit and dates (they moved in P27
   const at = source.indexOf('function OptionsSheet');
   assert.ok(at > 0, 'OptionsSheet');
   const sheet = source.slice(at);
-  assert.ok(sheet.includes('<CardBankCheck') && sheet.includes('aria-label="Limite e datas"'), 'the sheet lost a section');
+  assert.ok(sheet.includes('<CardBankCheck') && sheet.includes("aria-label={cx('cardsLimitAndDates')}"), 'the sheet lost a section');
 });
 
 // ---- convites: saem das telas, o backend fica (P32 decisão 4) --------------------------------------------------

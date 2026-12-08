@@ -1,7 +1,9 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { useSpendingByMethod } from '../../hooks/api/useSpendingByMethod';
 import { creditShareLine } from '../../utils/creditVsDebit';
+import { useI18n } from '../../context/I18nContext';
 import { appLocale } from '../../utils/locale';
+import { homeTx } from '../../utils/homeTexts';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 
@@ -12,6 +14,8 @@ const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
  * secondary line, the rest of the Início does not wait for it.
  */
 export default function MobileCreditShare({ householdId, monthKey }: { householdId: string | undefined; monthKey: string }) {
+  const { t } = useI18n();
+  const hx = homeTx(t);
   const query = useSpendingByMethod({ householdId, to: monthKey, months: 4 });
   const line = creditShareLine(query.data, appLocale());
   if (!line) return null;
@@ -19,15 +23,15 @@ export default function MobileCreditShare({ householdId, monthKey }: { household
 
   return (
     <section className={CARD} aria-labelledby="home-credit-share-title" data-testid="home-credit-share">
-      <h2 id="home-credit-share-title" className="text-sm font-semibold text-rc-ink">No cartão de crédito</h2>
+      <h2 id="home-credit-share-title" className="text-sm font-semibold text-rc-ink">{hx('homeCreditTitle')}</h2>
       <div className="mt-1 flex items-baseline gap-2">
         <span className="text-2xl font-semibold tabular-nums text-rc-ink">{line.current.percent}</span>
-        <span className="text-sm text-rc-ink2">do que você gastou em {line.current.label}</span>
+        <span className="text-sm text-rc-ink2">{hx('homeCreditOfSpent', { month: line.current.label })}</span>
       </div>
       {line.trend && line.trend !== 'same' && before && (
         <p className={`mt-1 flex items-center gap-1 text-xs font-medium ${line.trend === 'down' ? 'text-rc-green' : 'text-rc-amber'}`}>
           {line.trend === 'down' ? <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />}
-          {line.trend === 'down' ? `Menos que em ${before.label} (${before.percent})` : `Mais que em ${before.label} (${before.percent})`}
+          {hx(line.trend === 'down' ? 'homeCreditLess' : 'homeCreditMore', { month: before.label, percent: before.percent })}
         </p>
       )}
       {line.previous.length > 0 && (

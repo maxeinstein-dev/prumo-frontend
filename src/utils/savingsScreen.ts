@@ -7,7 +7,8 @@
  * (decision of 02/12/2026): the total is the Início's (investments plus reserves); other assets and the debt are
  * listed beside it.
  */
-import { MONTH_NAMES_PT } from './mobileShell';
+import { monthNameOf } from './mobileShell';
+import { homeCount, homeTextPt, type HomeTx } from './homeTexts';
 import { savingsView, type CentsFormatter, type HomeSummaryData } from './homeMobile';
 import { portfolioMismatches, type PortfolioCheck } from './openFinancePortfolio';
 
@@ -38,7 +39,7 @@ export const SAVINGS_MAX_BLOCKS = 5;
 /** Confirmed savings listed in the block; the rest is "e mais N" and the Revisão has all. */
 export const CONFIRMED_ITEMS_SHOWN = 3;
 
-export const UNAVAILABLE = 'Não deu para calcular';
+export const UNAVAILABLE: string = homeTextPt('savingsUnavailable');
 
 /** The blocks to draw, in order. The confirmed savings are left out while there is none (see `hasConfirmed`). */
 export function savingsBlocks(input: { hasConfirmed: boolean }): SavingsBlock[] {
@@ -53,8 +54,8 @@ export function hasConfirmed(confirmed: SavingsScreenData['confirmed']): boolean
 /* ---------- guardado no mês ---------- */
 
 /** "Guardado em <mês>": saved against the month goal. The saving comes from transfers to investments. */
-export function savedBlock(s: SavingsScreenData['savings'], money: CentsFormatter) {
-  return { ...savingsView(s, money), to: '/app/investments' };
+export function savedBlock(s: SavingsScreenData['savings'], money: CentsFormatter, tx: HomeTx = homeTextPt) {
+  return { ...savingsView(s, money, tx), to: '/app/investments' };
 }
 
 /* ---------- acumulado ---------- */
@@ -72,13 +73,12 @@ export interface AccumulatedRow {
 
 const approx = (estimated: boolean, text: string): string => (estimated ? `≈ ${text}` : text);
 
-function investmentsDetail(estimated: boolean, portfolio: { profitCents: number; positionsCount: number } | null, money: CentsFormatter): string | null {
+function investmentsDetail(estimated: boolean, portfolio: { profitCents: number; positionsCount: number } | null, money: CentsFormatter, tx: HomeTx): string | null {
   const parts: string[] = [];
-  if (estimated) parts.push('Valor estimado');
+  if (estimated) parts.push(tx('savingsDetailEstimated'));
   if (portfolio) {
-    const n = portfolio.positionsCount;
-    parts.push(`rendeu ${portfolio.profitCents > 0 ? '+' : ''}${money(portfolio.profitCents)}`);
-    parts.push(`${n} ${n === 1 ? 'ativo' : 'ativos'}`);
+    parts.push(tx('savingsProfit', { amount: `${portfolio.profitCents > 0 ? '+' : ''}${money(portfolio.profitCents)}` }));
+    parts.push(homeCount(tx, 'savingsAssets', portfolio.positionsCount));
   }
   return parts.length > 0 ? parts.join(' · ') : null;
 }
@@ -89,6 +89,7 @@ export function accumulatedBlock(
   portfolios: readonly PortfolioCheck[],
   /** P29: the profit and the number of assets of the portfolio of who looks; null while unknown. */
   portfolio: { profitCents: number; positionsCount: number } | null = null,
+  tx: HomeTx = homeTextPt,
 ): { total: string; note: string; rows: AccumulatedRow[] } {
   // The bank-versus-Prumo warning belongs to the Investimentos line only (P25 L5: quantity or asset on one side).
   const divergent = portfolios.some((p) => portfolioMismatches(p).length > 0);
@@ -96,8 +97,8 @@ export function accumulatedBlock(
   const rows: AccumulatedRow[] = [
     {
       id: 'goals',
-      title: 'Metas e cofrinhos',
-      detail: `${goalsCount} ${goalsCount === 1 ? 'meta' : 'metas'}`,
+      title: tx('savingsRowGoals'),
+      detail: homeCount(tx, 'savingsGoals', goalsCount),
       amount: money(a.goals.cents),
       negative: false,
       warning: null,
@@ -105,32 +106,32 @@ export function accumulatedBlock(
     },
     {
       id: 'investments',
-      title: 'Investimentos',
-      detail: investmentsDetail(a.investments.estimated, portfolio, money),
+      title: tx('savingsInvestments'),
+      detail: investmentsDetail(a.investments.estimated, portfolio, money, tx),
       amount: approx(a.investments.estimated, money(a.investments.cents)),
       negative: false,
-      warning: divergent ? 'Carteira diferente do banco' : null,
+      warning: divergent ? tx('savingsWarnPortfolio') : null,
       to: '/app/investments',
     },
     {
       id: 'otherAssets',
-      title: 'Outros bens',
-      detail: a.otherAssets.estimated ? 'FGTS, valor estimado' : 'FGTS',
+      title: tx('savingsRowOther'),
+      detail: a.otherAssets.estimated ? tx('savingsOtherEstimated') : 'FGTS',
       amount: approx(a.otherAssets.estimated, money(a.otherAssets.cents)),
       negative: false,
       warning: null,
       to: '/app/net-worth',
     },
-    debtRow(a.debt, money),
+    debtRow(a.debt, money, tx),
   ];
-  return { total: money(a.totalCents), note: 'Soma de investimentos e reservas. Outros bens e débito ficam de fora.', rows };
+  return { total: money(a.totalCents), note: tx('savingsNote'), rows };
 }
 
-function debtRow(debt: SavingsScreenData['accumulated']['debt'], money: CentsFormatter): AccumulatedRow {
-  const base = { id: 'debt' as const, title: 'Débito a quitar', warning: null, to: '/app/credit-cards' };
-  if (debt === null) return { ...base, detail: UNAVAILABLE, amount: null, negative: false };
+function debtRow(debt: SavingsScreenData['accumulated']['debt'], money: CentsFormatter, tx: HomeTx): AccumulatedRow {
+  const base = { id: 'debt' as const, title: tx('savingsRowDebt'), warning: null, to: '/app/credit-cards' };
+  if (debt === null) return { ...base, detail: tx('savingsUnavailable'), amount: null, negative: false };
   const left = Math.max(0, Math.floor(debt.installmentInvoices));
-  const detail = left === 0 ? null : left === 1 ? 'Falta 1 parcela' : `Faltam ${left} parcelas`;
+  const detail = left === 0 ? null : left === 1 ? tx('savingsDebtLeftOne') : tx('savingsDebtLeftOther', { count: left });
   // A zero debt is a plain zero, not "-R$ 0,00".
   if (debt.cents <= 0) return { ...base, detail, amount: money(0), negative: false };
   return { ...base, detail, amount: money(-debt.cents), negative: true };
@@ -138,14 +139,14 @@ function debtRow(debt: SavingsScreenData['accumulated']['debt'], money: CentsFor
 
 /* ---------- renda do mês ---------- */
 
-export function incomeBlock(income: SavingsScreenData['income'], money: CentsFormatter) {
+export function incomeBlock(income: SavingsScreenData['income'], money: CentsFormatter, tx: HomeTx = homeTextPt) {
   return {
     received: money(income.receivedCents),
-    expected: income.expectedCents === null ? null : `de ${money(income.expectedCents)} previstos`,
+    expected: income.expectedCents === null ? null : tx('savingsExpected', { amount: money(income.expectedCents) }),
     links: [
-      { label: 'Vínculos', to: '/app/income' },
-      { label: 'Simulador', to: '/app/income/simulator' },
-      { label: 'Calendário', to: '/app/income/calendar' },
+      { label: tx('savingsLinkLinks'), to: '/app/income' },
+      { label: tx('savingsLinkSimulator'), to: '/app/income/simulator' },
+      { label: tx('savingsLinkCalendar'), to: '/app/income/calendar' },
     ],
   };
 }
@@ -161,18 +162,18 @@ export interface ConfirmedItem {
 
 const monthName = (key: string | null): string | null => {
   const m = key && /^\d{4}-(0[1-9]|1[0-2])$/.test(key) ? Number(key.slice(5, 7)) : 0;
-  return m ? MONTH_NAMES_PT[m - 1] : null;
+  return m ? monthNameOf(m) : null;
 };
 
 /** "Cancelado em outubro, 2 meses sem cobrança". */
-function confirmedDetail(decidedMonth: string | null, months: number): string {
+function confirmedDetail(decidedMonth: string | null, months: number, tx: HomeTx): string {
   const name = monthName(decidedMonth);
-  const head = name ? `Cancelado em ${name}` : 'Cancelado';
+  const head = name ? tx('savingsCanceledIn', { month: name }) : tx('savingsCanceled');
   const n = Math.max(0, Math.floor(months));
-  return n === 0 ? head : `${head}, ${n} ${n === 1 ? 'mês' : 'meses'} sem cobrança`;
+  return n === 0 ? head : head + homeCount(tx, 'savingsNoCharge', n);
 }
 
-export function confirmedBlock(confirmed: SavingsScreenData['confirmed'], money: CentsFormatter) {
+export function confirmedBlock(confirmed: SavingsScreenData['confirmed'], money: CentsFormatter, tx: HomeTx = homeTextPt) {
   if (confirmed === null) return { unavailable: true, total: null, items: [] as ConfirmedItem[], more: null, to: '/app/spending' };
   const shown = confirmed.items.slice(0, CONFIRMED_ITEMS_SHOWN);
   const rest = confirmed.count - shown.length;
@@ -182,10 +183,10 @@ export function confirmedBlock(confirmed: SavingsScreenData['confirmed'], money:
     items: shown.map((i): ConfirmedItem => ({
       key: i.key,
       title: i.label,
-      detail: confirmedDetail(i.decidedMonth, i.confirmedMonths),
+      detail: confirmedDetail(i.decidedMonth, i.confirmedMonths, tx),
       amount: money(i.realizedCents),
     })),
-    more: rest > 0 ? `e mais ${rest}` : null,
+    more: rest > 0 ? tx('homeAndMore', { count: rest }) : null,
     to: '/app/spending',
   };
 }

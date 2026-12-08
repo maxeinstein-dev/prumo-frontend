@@ -1,21 +1,20 @@
 /**
  * Pure logic of the mobile Extrato (below 768 px, lote R1): the month's period, the day headers and their totals, the
- * short filter pills and the preview of the capture box. No React and no imports from the app, so
+ * short filter pills and the preview of the capture box. No React and no imports from the app (only the texts), so
  * tools/fe-tests/t36_extrato_mobile.mts runs it under tsx (EXTRATO_MOBILE_MODULE points it at a mutated copy).
  */
+
+import { STATEMENT_TEXTS_PT, statementTextPt, type StatementTextFn, type StatementTextKey } from './statementTexts';
 
 export type ShortFilter = 'todos' | 'despesas' | 'receitas' | 'cartao';
 
 /** The pills of the Extrato, in order. */
-export const SHORT_FILTERS: readonly { id: ShortFilter; label: string }[] = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'despesas', label: 'Despesas' },
-  { id: 'receitas', label: 'Receitas' },
-  { id: 'cartao', label: 'No cartão' },
+export const SHORT_FILTERS: readonly { id: ShortFilter; label: string; textKey: StatementTextKey }[] = [
+  { id: 'todos', label: STATEMENT_TEXTS_PT.statementFilterAll, textKey: 'statementFilterAll' },
+  { id: 'despesas', label: STATEMENT_TEXTS_PT.statementFilterExpenses, textKey: 'statementFilterExpenses' },
+  { id: 'receitas', label: STATEMENT_TEXTS_PT.statementFilterIncome, textKey: 'statementFilterIncome' },
+  { id: 'cartao', label: STATEMENT_TEXTS_PT.statementFilterOnCard, textKey: 'statementFilterOnCard' },
 ];
-
-const WEEKDAYS_PT = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'] as const;
-const MONTHS_SHORT_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 
 /** The first and last instant of a month key ('YYYY-MM'), in local time. The last one is 23:59:59.999 of the last day. */
 export function monthBounds(monthKey: string): { startDate: Date; endDate: Date } {
@@ -44,13 +43,17 @@ function previousDayKey(dayKey: string): string {
  * The header of a day group: "Hoje", "Ontem", or the weekday and the day with its month ("terça, 10 nov"). The
  * weekday comes from the calendar day itself, so it does not shift with the time zone.
  */
-export function dayLabel(dayKey: string, todayKey: string): string {
-  if (dayKey === todayKey) return 'Hoje';
-  if (dayKey === previousDayKey(todayKey)) return 'Ontem';
+export function dayLabel(dayKey: string, todayKey: string, text: StatementTextFn = statementTextPt): string {
+  if (dayKey === todayKey) return text('statementToday');
+  if (dayKey === previousDayKey(todayKey)) return text('statementYesterday');
   const [y, m, d] = dayKey.split('-').map(Number);
-  const weekday = WEEKDAYS_PT[new Date(y, m - 1, d).getDay()];
+  const weekday = text(`statementWeekday${new Date(y, m - 1, d).getDay()}` as StatementTextKey);
   // Only the first letter is capital (the header does not use CSS capitalize, which would also capitalize "nov")
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${d} ${MONTHS_SHORT_PT[m - 1]}`;
+  return text('statementDayFormat', {
+    weekday: `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}`,
+    day: d,
+    month: text(`statementMonthShort${m}` as StatementTextKey),
+  });
 }
 
 /** The effect of a transaction on the day's total: income adds, expense takes away, transfers and allocations are 0. */

@@ -8,6 +8,7 @@
  * Days are 'YYYY-MM-DD' strings and are compared as text; months are 'YYYY-MM'.
  */
 import type { IncomeTextKey } from './incomeTexts';
+import { dayMonth, dayMonthYear } from './locale';
 
 // ---- Shapes of the API (the backend serializes money in reais; see payroll.service.ts) ---------------------------
 
@@ -290,10 +291,10 @@ export function monthRange(month: string): { from: string; to: string } {
 }
 
 /** 'dd/mm' of a day ('' for anything else): cut from the string, no Date, so no time zone shift. */
-export const shortDay = (day: string | null | undefined): string => (isDayKey(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}` : '');
+export const shortDay = (day: string | null | undefined): string => (isDayKey(day) ? `${dayMonth(day)}` : '');
 
 /** 'dd/mm/yyyy' of a day ('' for anything else). */
-export const longDay = (day: string | null | undefined): string => (isDayKey(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '');
+export const longDay = (day: string | null | undefined): string => (isDayKey(day) ? `${dayMonthYear(day)}` : '');
 
 // ---- Money -------------------------------------------------------------------------------------------------------
 

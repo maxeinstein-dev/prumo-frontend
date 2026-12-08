@@ -5,6 +5,8 @@ import { formatCurrency } from '../../utils/format';
 import type { CashFlowResponse } from '../../utils/cashFlow';
 import type { CashFlowTextKey } from '../../utils/cashFlowTexts';
 import { spendableLines, spendableView } from '../../utils/spendable';
+import { useI18n } from '../../context/I18nContext';
+import { purchaseSimulatorText } from '../../utils/purchaseSimulatorTexts';
 
 interface SpendableCardProps {
   data: Pick<CashFlowResponse, 'period' | 'summary'> | null | undefined;
@@ -48,6 +50,7 @@ const STYLE = {
  */
 export default function SpendableCard({ data, currency, tx, variant, testId = 'spendable-card', simulator = false }: SpendableCardProps) {
   const [simulating, setSimulating] = useState(false);
+  const { t } = useI18n();
   const view = spendableView(data);
   if (!view) return null;
   const lines = spendableLines(view, tx, (cents) => formatCurrency(cents / 100, currency));
@@ -69,7 +72,7 @@ export default function SpendableCard({ data, currency, tx, variant, testId = 's
       {simulator && (
         <>
           <button type="button" onClick={() => setSimulating(true)} className={s.button} data-testid={`${testId}-simulate`}>
-            Simular compra
+            {purchaseSimulatorText(t, 'statementSimTitle')}
           </button>
           <PurchaseSimulator open={simulating} onClose={() => setSimulating(false)} currency={currency} />
         </>

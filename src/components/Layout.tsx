@@ -18,6 +18,7 @@ import { useNativeOpenRequests } from "../native/nativeOpen";
 import MobileShell from "./mobile/MobileShell";
 import MonthSelector from "./mobile/MonthSelector";
 import DesktopNav from "./DesktopNav";
+import { shellText } from "../utils/shellTexts";
 import { screenForPath } from "../utils/mobileShell";
 import { AVATAR_PATH, desktopUsesMonthSelector } from "../utils/desktopShell";
 import { SelectedMonthProvider } from "../context/SelectedMonthContext";
@@ -157,7 +158,7 @@ const Layout = () => {
     <div className="h-screen bg-gray-50 dark:bg-gray-900 flex overflow-hidden">
       {/* Sidebar */}
       <aside
-        aria-label={t.landingNavAriaLabel || "Navegação principal"}
+        aria-label={t.landingNavAriaLabel || shellText(t, 'shellMainNav')}
         className={`
           fixed inset-y-0 left-0 z-50 bg-white dark:bg-gray-800 border-r border-gray-100 dark:border-gray-800 transform transition-all duration-300 ease-in-out h-screen
           ${sidebarCollapsed ? 'w-20' : 'w-64'}
@@ -182,9 +183,9 @@ const Layout = () => {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                aria-label={sidebarCollapsed ? "Expandir menu" : "Colapsar menu"}
+                aria-label={sidebarCollapsed ? shellText(t, 'shellExpandMenu') : shellText(t, 'shellCollapseMenu')}
                 className="hidden xl:flex text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1.5"
-                title={sidebarCollapsed ? "Expandir menu" : "Colapsar menu"}
+                title={sidebarCollapsed ? shellText(t, 'shellExpandMenu') : shellText(t, 'shellCollapseMenu')}
               >
                 {sidebarCollapsed ? (
                   <ChevronRight className="h-4 w-4" />
@@ -203,7 +204,7 @@ const Layout = () => {
           </div>
 
           {/* Navigation: the five destinations and the Mais, the same lists as the phone (DesktopNav) */}
-          <nav aria-label="Navegação principal" className={`flex-1 py-6 overflow-y-auto ${sidebarCollapsed ? 'px-2' : 'px-4'}`}>
+          <nav aria-label={shellText(t, 'shellMainNav')} className={`flex-1 py-6 overflow-y-auto ${sidebarCollapsed ? 'px-2' : 'px-4'}`}>
             <DesktopNav pendingCaptures={pendingCaptures ?? 0} collapsed={sidebarCollapsed} onNavigate={() => setSidebarOpen(false)} />
           </nav>
 

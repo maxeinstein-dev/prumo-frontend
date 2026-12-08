@@ -143,10 +143,15 @@ check('the desktop Início is the phone Início (same component, same homeBlocks
 
 check('Cartões on desktop opens the import with the selected card, by the same words as the phone', () => {
   assert.equal(D.DESKTOP_CARD_IMPORT_LABEL, 'Importar a fatura deste cartão');
-  assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /Importar a fatura deste cartão/);
+  assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /cx\('cardsImportInvoice'\)/);
   const source = read('pages/CreditCards.tsx');
   const desktop = from(source, 'if (loading) return <AccountsSkeleton />;');
-  assert.match(desktop, /DESKTOP_CARD_IMPORT_LABEL/);
+  // English phase 3: the button reads the translations; desktop and phone say the same in both languages.
+  assert.match(desktop, /shellText\(t, 'shellCardImport'\)/);
+  for (const lang of ['pt-BR', 'en-US']) {
+    const dict = JSON.parse(read(`i18n/${lang}.json`));
+    assert.equal(dict.shellCardImport, dict.cardsImportInvoice, lang);
+  }
   assert.match(desktop, /setIsImportOpen\(true\)/);
   assert.match(source, /defaultAccountId=\{selectedAccountId \|\| null\}/);
 });

@@ -8,6 +8,7 @@
  */
 import type { CashFlowTextKey } from './cashFlowTexts';
 import type { CashFlowEarlyDiscount } from './earlyDiscount';
+import { dayMonth, dayMonthYear } from './locale';
 
 /**
  * 'payroll': 13th, vacation and birthday FGTS withdrawal forecast by a CLT employment (an entry, never a bill).
@@ -120,12 +121,12 @@ export function addDays(day: string, n: number): string {
 
 /** 'YYYY-MM-DD' as 'dd/MM' (cut from the string, no Date, so no time zone shift); '' for anything else. */
 export function shortDate(day: string | null | undefined): string {
-  return isDayKey(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}` : '';
+  return isDayKey(day) ? `${dayMonth(day)}` : '';
 }
 
 /** 'YYYY-MM-DD' as 'dd/MM/yyyy'; '' for anything else. */
 export function longDate(day: string | null | undefined): string {
-  return isDayKey(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : '';
+  return isDayKey(day) ? `${dayMonthYear(day)}` : '';
 }
 
 /** Invoice month 'YYYY-MM' as 'MM/yyyy'; '' for anything else. */

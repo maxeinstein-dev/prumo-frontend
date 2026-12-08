@@ -6,6 +6,7 @@ import { CreditCard } from 'lucide-react';
 import { referenceChip } from '../../utils/referenceMonth';
 import { confirmCopy, isConfirmable } from '../../utils/confirmReceipt';
 import type React from 'react';
+import { statementText } from '../../utils/statementTexts';
 
 interface TransactionItemProps {
   transaction: Transaction;
@@ -80,7 +81,7 @@ export const TransactionItem = ({
                 {referenceChip(transaction) && (
                   <span
                     data-testid="reference-chip"
-                    title={t.referenceMonthChipTitle || 'Conta para outro mês: o saldo muda na data, os relatórios do mês usam este mês.'}
+                    title={t.referenceMonthChipTitle}
                     className="inline-flex items-center px-2.5 py-0.5 text-xs font-light text-blue-600 dark:text-blue-400 border border-blue-300 dark:border-blue-700 rounded-full"
                   >
                     {referenceChip(transaction)}
@@ -88,7 +89,7 @@ export const TransactionItem = ({
                 )}
                 {isOverdue && (
                   <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-light text-red-600 dark:text-red-400 border border-red-300 dark:border-red-700 rounded-full">
-                    {t.overdue || 'Atrasado'}
+                    {t.overdue}
                   </span>
                 )}
                 {onConfirm && !readOnly && isOverdue && isConfirmable({ id: transaction.id, type: transaction.type, paid: transaction.paid }) && (
@@ -99,7 +100,7 @@ export const TransactionItem = ({
                     aria-label={confirmCopy(transaction.type).action}
                     className="inline-flex items-center min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-0.5 text-xs font-light text-primary-600 dark:text-primary-400 border border-primary-300 dark:border-primary-700 rounded-full hover:opacity-70 transition-opacity"
                   >
-                    {t.confirmShort || 'Confirmar'}
+                    {t.confirmShort}
                   </button>
                 )}
               </div>
@@ -122,9 +123,9 @@ export const TransactionItem = ({
                   return null;
                 })()}
                 {isInvoicePayment && (
-                  <div className="flex items-center gap-1.5" title="Pagamento de fatura de cartão de crédito">
+                  <div className="flex items-center gap-1.5" title={statementText(t, 'statementInvoicePaymentTitle')}>
                     <CreditCard className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
-                    <span className="text-xs font-light text-primary-600 dark:text-primary-400">Fatura</span>
+                    <span className="text-xs font-light text-primary-600 dark:text-primary-400">{statementText(t, 'statementInvoiceBadge')}</span>
                   </div>
                 )}
               </div>

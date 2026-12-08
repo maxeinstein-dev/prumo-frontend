@@ -3,6 +3,7 @@
  * same due day (GET /open-finance/cards). A closed bill that differs by more than R$ 1 warns; the bank limit is shown
  * only as information, because the bank changes it over time.
  */
+import { dayMonth } from './locale';
 
 export interface CardBillLine {
   /** 'YYYY-MM-DD' */
@@ -69,7 +70,6 @@ export function brlCents(cents: number): string {
   return `R$ ${reais},${String(abs % 100).padStart(2, '0')}`;
 }
 
-const dayMonth = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 
 /** "Fatura de novembro", or the due day when Prumo has no invoice with it. */
 export function billLabel(line: CardBillLine): string {

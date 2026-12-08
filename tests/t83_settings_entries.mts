@@ -127,7 +127,7 @@ check('the import left the header of the Extrato and of the Cartões', () => {
 
 check('the card keeps one discreet way to import the invoice of the selected card (its own Mais sheet)', () => {
   const m = read('components/credit-cards/MobileCreditCards.tsx');
-  assert.ok(m.includes('Importar a fatura deste cartão'));
+  assert.ok(m.includes("cx('cardsImportInvoice')"));
   assert.ok(read('pages/CreditCards.tsx').includes('defaultAccountId'));
 });
 

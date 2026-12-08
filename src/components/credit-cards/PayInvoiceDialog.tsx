@@ -4,6 +4,7 @@ import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
 import { excessLine, excessOverOwed, parsePaymentField, paymentFieldText, previousOpenLine } from '../../utils/invoicePayment';
+import { makeCardsTx } from '../../utils/cardsTexts';
 import SelectCombobox from '../SelectCombobox';
 
 export interface PayInvoiceDialogProps {
@@ -33,18 +34,19 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
   // Above what is owed (this invoice + the earlier open ones) the excess becomes credit on the card: ask first
   const excess = excessOverOwed(amount, suggestedAmount, previousOpenAmount);
   const [confirmingExcess, setConfirmingExcess] = useState(false);
+  const cx = makeCardsTx(t);
   const tt = t as unknown as Record<string, string | undefined>;
 
   return createPortal(
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="fixed inset-0 bg-black/40 transition-opacity" onClick={onClose} aria-hidden="true" />
       <div className="flex min-h-full items-center justify-center p-4">
-        <div role="dialog" aria-modal="true" aria-label="Pagar fatura" className="relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800">
+        <div role="dialog" aria-modal="true" aria-label={tt.payInvoice || cx('cardsPayInvoice')} className="relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800">
           <h3 className="text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 pb-4 border-b border-gray-100 dark:border-gray-800">
-            {tt.payInvoice || 'Pagar fatura'}
+            {tt.payInvoice || cx('cardsPayInvoice')}
           </h3>
           <p className="text-sm font-light text-gray-600 dark:text-gray-400 mb-2">
-            {tt.payInvoiceDescription || 'Selecione a conta de onde sairá o dinheiro para pagar esta fatura de'} {monthLabel}:{' '}
+            {tt.payInvoiceDescription || cx('cardsPayDescription')} {monthLabel}:{' '}
             <span className="font-light text-gray-900 dark:text-white">{formatCurrency(suggestedAmount, baseCurrency)}</span>.
           </p>
           {previousOpenAmount > 0 && (
@@ -54,24 +56,24 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
               disabled={!onGoToPreviousOpen}
               className="mb-6 text-left text-xs font-light text-primary-600 dark:text-primary-400 underline-offset-2 hover:underline"
             >
-              {previousOpenLine(previousOpenAmount)}: {formatCurrency(previousOpenAmount, baseCurrency)}
+              {previousOpenLine(previousOpenAmount, cx)}: {formatCurrency(previousOpenAmount, baseCurrency)}
             </button>
           )}
 
           <div className="space-y-4 mt-4">
             <div>
-              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">{tt.paymentAccount || 'Conta de pagamento'}</label>
+              <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">{tt.paymentAccount || cx('cardsPaymentAccount')}</label>
               <SelectCombobox
                 value={sourceAccountId}
                 onValueChange={setSourceAccountId}
-                options={[{ value: '', label: tt.selectAccount || 'Selecione uma conta' }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
-                placeholder={tt.selectAccount || 'Selecione uma conta'}
+                options={[{ value: '', label: tt.selectAccount || cx('cardsSelectAccount') }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+                placeholder={tt.selectAccount || cx('cardsSelectAccount')}
               />
             </div>
 
             <div>
               <label htmlFor="pay-invoice-amount" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-                {tt.amount || 'Valor'}
+                {tt.amount || cx('cardsAmount')}
               </label>
               <input
                 id="pay-invoice-amount"
@@ -86,12 +88,12 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
                 className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight"
               />
               <p className="mt-1 text-[10px] font-light text-gray-400 dark:text-gray-500">
-                {tt.paymentAmountHint || 'Insira o valor pago (deixe como está para pagamento total)'}
+                {tt.paymentAmountHint || cx('cardsAmountHint')}
               </p>
             </div>
 
             {confirmingExcess && excess > 0 && (
-              <p role="alert" className="text-sm font-light text-amber-700 dark:text-amber-300">{excessLine(excess)}</p>
+              <p role="alert" className="text-sm font-light text-amber-700 dark:text-amber-300">{excessLine(excess, cx)}</p>
             )}
 
             <div className="flex flex-col gap-3 pt-6 border-t border-gray-100 dark:border-gray-800">
@@ -107,14 +109,14 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
                 disabled={!sourceAccountId || amount <= 0 || pending}
                 className="w-full px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed order-1"
               >
-                {confirmingExcess && excess > 0 ? 'Pagar mesmo assim' : tt.confirmInvoicePayment || 'Confirmar pagamento'}
+                {confirmingExcess && excess > 0 ? cx('cardsPayAnyway') : tt.confirmInvoicePayment || cx('cardsConfirmPayment')}
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 className="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity order-2"
               >
-                {tt.cancel || 'Cancelar'}
+                {tt.cancel || cx('cardsCancel')}
               </button>
             </div>
           </div>

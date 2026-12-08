@@ -16,6 +16,7 @@ import { captureAmountSign, captureLineMeta, captureVisibleCount } from '../../u
 import { formatCurrency } from '../../utils/format';
 import { accountLabels, type LabelAccount } from '../../utils/accountLabels';
 import { installmentsAllowed } from '../../utils/captureInstallments';
+import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 
 const TOUCH = 'min-h-[44px]';
 
@@ -34,6 +35,7 @@ interface MobileCaptureBoxProps {
 const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxProps) => {
   const { t } = useI18n();
   const tx = (key: Parameters<typeof captureText>[1]) => captureText(t, key);
+  const st = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
   const { success, error: showError } = useToastContext();
   const list = useCaptures({ householdId, status: 'PENDING' });
   const count = useCapturesCount(householdId, 'PENDING');
@@ -101,11 +103,11 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
   const footer =
     rest > 0 ? (
       <button type="button" onClick={() => setOpen(true)} className={footerButton}>
-        Ver mais {rest}
+        {st('statementCaptureSeeMore', { count: rest })}
       </button>
     ) : open && hiddenCount === 0 && total > 1 ? (
       <button type="button" onClick={() => setOpen(false)} className={footerButton}>
-        Ver menos
+        {st('statementCaptureSeeLess')}
       </button>
     ) : open && hiddenCount > 0 && list.hasNextPage ? (
       <button
@@ -114,7 +116,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
         disabled={list.isFetchingNextPage}
         className={`${footerButton} disabled:opacity-50`}
       >
-        Carregar mais capturas
+        {st('statementCaptureLoadMore')}
       </button>
     ) : null;
 
@@ -164,7 +166,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
     await guarded(pair ? [item.id, pair.captureId] : [item.id], async () => {
       try {
         await confirmTransfer.mutateAsync({ householdId, body });
-        success('Transferência lançada.');
+        success(st('statementCaptureTransferPosted'));
       } catch (error) {
         reportFailure(error);
       }
@@ -188,15 +190,15 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
   return (
     <section aria-labelledby="mobile-capture-title" className="mt-3 rounded-[22px] border-[1.5px] border-rc-accentInk bg-rc-card p-4">
       <div className="flex items-center gap-2">
-        <h2 id="mobile-capture-title" className="flex-1 text-base font-semibold">Caixa de capturas</h2>
+        <h2 id="mobile-capture-title" className="flex-1 text-base font-semibold">{st('statementCaptureTitle')}</h2>
         <span
           className="inline-grid h-6 min-w-[24px] place-items-center rounded-full bg-rc-accentSoft px-2 text-xs font-bold tabular-nums text-rc-accentInk"
-          aria-label={`${total} ${total === 1 ? 'captura pendente' : 'capturas pendentes'}`}
+          aria-label={`${total} ${total === 1 ? st('statementCapturePendingOne') : st('statementCapturePendingOther')}`}
         >
           {total}
         </span>
       </div>
-      <p className="mt-0.5 text-[13px] text-rc-ink2">Só o que você confirmar vira lançamento.</p>
+      <p className="mt-0.5 text-[13px] text-rc-ink2">{st('statementCaptureHint')}</p>
 
       <ul className="mt-1">
         {shown.map((item) => {
@@ -209,7 +211,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           const oneTap = oneTapConfirmBody(item.suggestion, '0000-01-01').ok && !needsBillCheck(item);
           const sign = captureAmountSign(item.suggestion.type);
           const typeLabel = investment
-            ? 'Investimento'
+            ? st('statementCaptureInvestment')
             : item.suggestion.type === 'INCOME'
             ? tx('captureFormIncome')
             : item.suggestion.type === 'EXPENSE'
@@ -217,7 +219,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
               : '';
           const suggested = item.suggestion.accountId;
           const accountBase = (suggested ? labels.get(suggested) : null) ?? accounts.find((a) => a.id === suggested)?.name ?? null;
-          const accountName = reading.cardLast4 ? `${accountBase ?? 'sem conta'} · final ${reading.cardLast4}` : accountBase;
+          const accountName = reading.cardLast4 ? st('statementCaptureCardEnding', { account: accountBase ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : accountBase;
           // P22: the one tap posts the purchase as paid in full; a card purchase can open the form to split it instead.
           const canSplit = oneTap && installmentsAllowed(item.suggestion.type, accounts.find((a) => a.id === suggested)?.type);
           const busy = (confirm.isPending && confirm.variables?.id === item.id) || (dismiss.isPending && dismiss.variables?.id === item.id);
@@ -233,7 +235,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
                 {captureLineMeta(typeLabel, accountName, formatCaptureDateTime(item.postedAt))}
               </p>
               {warning && !transferPairOf(item) && <p className="mt-1 text-[12.5px] font-medium text-rc-amber">{warning}</p>}
-              {needsBillCheck(item) && <p className="mt-1 text-[12.5px] font-medium text-rc-amber">Pode ser o pagamento de contas do mês (fatura, boletos): confira antes de confirmar.</p>}
+              {needsBillCheck(item) && <p className="mt-1 text-[12.5px] font-medium text-rc-amber">{st('statementCaptureBillWarning')}</p>}
               {transferPairOf(item) ? (
                 <div className="mt-2">
                   <CaptureTransferBlock
@@ -252,30 +254,30 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
                   type="button"
                   disabled={!canEdit || busy}
                   onClick={() => void handleDismiss(item)}
-                  aria-label={`Descartar captura: ${desc}`}
+                  aria-label={st('statementCaptureDismissAria', { desc })}
                   className={`${TOUCH} flex-1 rounded-xl border border-rc-line px-3 text-sm font-medium text-rc-ink2 disabled:opacity-50`}
                 >
-                  Descartar
+                  {st('statementCaptureDismiss')}
                 </button>
                 {canSplit && (
                   <button
                     type="button"
                     disabled={!canEdit || busy}
                     onClick={() => setEditing(item)}
-                    aria-label={`Parcelar captura: ${desc}`}
+                    aria-label={st('statementCaptureSplitAria', { desc })}
                     className={`${TOUCH} flex-1 rounded-xl border border-rc-line px-3 text-sm font-medium text-rc-ink disabled:opacity-50`}
                   >
-                    Parcelar
+                    {st('statementCaptureSplit')}
                   </button>
                 )}
                 <button
                   type="button"
                   disabled={!canEdit || busy}
                   onClick={() => void handleConfirm(item)}
-                  aria-label={`${investment ? 'Lançar no investimento' : oneTap ? 'Lançar' : 'Completar'} captura: ${desc}`}
+                  aria-label={st('statementCaptureActionAria', { action: investment ? st('statementCapturePostInvestment') : oneTap ? st('statementCapturePost') : st('statementCaptureComplete'), desc })}
                   className={`${TOUCH} flex-1 rounded-xl bg-rc-accent px-3 text-sm font-semibold text-rc-onAccent disabled:opacity-50`}
                 >
-                  {investment ? 'Lançar' : oneTap ? 'Lançar' : 'Completar'}
+                  {investment || oneTap ? st('statementCapturePost') : st('statementCaptureComplete')}
                 </button>
               </div>
               )}

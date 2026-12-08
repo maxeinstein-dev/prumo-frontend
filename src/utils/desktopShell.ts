@@ -15,6 +15,7 @@ import {
   type ScreenId,
   type ShellTab,
 } from './mobileShell';
+import { SHELL_TEXTS_PT } from './shellTexts';
 
 export interface DesktopTab extends ShellTab {
   active: boolean;
@@ -59,7 +60,7 @@ export function desktopUsesMonthSelector(screen: ScreenId | null): boolean {
 }
 
 /** The way to the import on the desktop Cartões: the same words as the phone's "Opções do cartão". */
-export const DESKTOP_CARD_IMPORT_LABEL = 'Importar a fatura deste cartão';
+export const DESKTOP_CARD_IMPORT_LABEL = SHELL_TEXTS_PT.shellCardImport;
 
 /** Where the avatar leads: the Ajustes item of the Mais, where the invites are (the phone's avatar opens the Mais). */
 export const AVATAR_PATH: string = MORE_ITEMS.find((item) => item.screen === 'settings')?.path ?? SHELL_TABS[0].path;

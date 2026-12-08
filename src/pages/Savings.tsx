@@ -9,12 +9,13 @@ import { useSavingsScreen } from '../hooks/api/useSavingsScreen';
 import { useOpenFinancePortfolio } from '../hooks/api/useOpenFinance';
 import { usePortfolio } from '../hooks/api/usePortfolio';
 import { monthOfDayKey } from '../utils/currentDay';
-import { MONTH_NAMES_PT } from '../utils/mobileShell';
+import { monthNameOf } from '../utils/mobileShell';
+import { useI18n } from '../context/I18nContext';
+import { homeTx, type HomeTx } from '../utils/homeTexts';
 import { formatCurrency } from '../utils/format';
 import { isLoadFailure } from '../utils/loadFailure';
 import { OFFLINE_EMPTY_TEXT, OFFLINE_EMPTY_TITLE, screenLoadState } from '../utils/screenLoadState';
 import {
-  UNAVAILABLE,
   accumulatedBlock,
   confirmedBlock,
   hasConfirmed,
@@ -40,11 +41,13 @@ const MORE = 'flex items-center text-xs font-medium text-rc-accentInk';
  */
 export default function Savings() {
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const hx = homeTx(t);
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const today = useToday();
   const monthKey = monthOfDayKey(today);
-  const monthName = MONTH_NAMES_PT[Number(monthKey.slice(5, 7)) - 1];
+  const monthName = monthNameOf(Number(monthKey.slice(5, 7)));
   const query = useSavingsScreen({ householdId: householdId ?? undefined, month: monthKey });
   const portfolios = useOpenFinancePortfolio(householdId ?? undefined);
   const portfolio = usePortfolio({ householdId: householdId ?? undefined }, !!householdId);
@@ -55,33 +58,34 @@ export default function Savings() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4" data-testid="savings-screen">
-      <h1 className="sr-only">Economias</h1>
+      <h1 className="sr-only">{hx('savingsTitle')}</h1>
       {state === 'offline' ? (
         <section className={CARD} aria-labelledby="savings-offline-title" data-testid="savings-offline">
           <h2 id="savings-offline-title" className="text-sm font-semibold text-rc-ink">{OFFLINE_EMPTY_TITLE}</h2>
           <p role="status" className={`${MUTED} mt-2`}>{OFFLINE_EMPTY_TEXT}</p>
-          <button type="button" onClick={() => void query.refetch()} className={`${TOUCH} mt-2 rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
+          <button type="button" onClick={() => void query.refetch()} className={`${TOUCH} mt-2 rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>{hx('homeRetry')}</button>
         </section>
       ) : state === 'error' ? (
         <section className={CARD} aria-labelledby="savings-error-title" data-testid="savings-error">
-          <h2 id="savings-error-title" className="text-sm font-semibold text-rc-ink">Economias</h2>
+          <h2 id="savings-error-title" className="text-sm font-semibold text-rc-ink">{hx('savingsTitle')}</h2>
           <div role="alert" className="mt-2 space-y-2">
-            <p className="text-sm text-rc-red">Não foi possível carregar as economias.</p>
-            <button type="button" onClick={() => void query.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
+            <p className="text-sm text-rc-red">{hx('savingsLoadError')}</p>
+            <button type="button" onClick={() => void query.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>{hx('homeRetry')}</button>
           </div>
         </section>
       ) : state === 'loading' || !query.data ? (
         <section className={CARD} data-testid="savings-loading">
-          <p role="status" className={MUTED}>Carregando…</p>
+          <p role="status" className={MUTED}>{hx('homeLoading')}</p>
         </section>
       ) : (
-        <Blocks data={query.data} monthName={monthName} money={money} portfolios={portfolios.data ?? []} portfolio={portfolio.data ? { profitCents: portfolio.data.summary.profitCents, positionsCount: portfolio.data.summary.positionsCount } : null} onOpen={navigate} />
+        <Blocks hx={hx} data={query.data} monthName={monthName} money={money} portfolios={portfolios.data ?? []} portfolio={portfolio.data ? { profitCents: portfolio.data.summary.profitCents, positionsCount: portfolio.data.summary.positionsCount } : null} onOpen={navigate} />
       )}
     </div>
   );
 }
 
 function Blocks({
+  hx,
   data,
   monthName,
   money,
@@ -89,6 +93,7 @@ function Blocks({
   portfolio,
   onOpen,
 }: {
+  hx: HomeTx;
   data: SavingsScreenData;
   monthName: string;
   money: (cents: number) => string;
@@ -100,12 +105,12 @@ function Blocks({
 
   const render = (block: SavingsBlock) => {
     if (block === 'saved') {
-      const v = savedBlock(data.savings, money);
+      const v = savedBlock(data.savings, money, hx);
       return (
         <button key={block} type="button" onClick={() => onOpen(v.to)} className={`${CARD} block w-full text-left`} data-testid="savings-block-saved">
           <span className="flex items-center justify-between gap-2">
-            <span className={BLOCK_TITLE}>Guardado em {monthName}</span>
-            <span className={MORE}>Investimentos<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+            <span className={BLOCK_TITLE}>{hx('savingsSavedIn', { month: monthName })}</span>
+            <span className={MORE}>{hx('savingsInvestments')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
           </span>
           {v.amount !== null && (
             <span className={`mt-1 block text-3xl font-bold tabular-nums ${v.done ? 'text-rc-green' : 'text-rc-ink'}`} data-testid="savings-saved">{v.amount}</span>
@@ -121,10 +126,10 @@ function Blocks({
     }
 
     if (block === 'accumulated') {
-      const v = accumulatedBlock(data.accumulated, money, portfolios, portfolio);
+      const v = accumulatedBlock(data.accumulated, money, portfolios, portfolio, hx);
       return (
         <section key={block} className={CARD} aria-labelledby="savings-acc-title" data-testid="savings-block-accumulated">
-          <h2 id="savings-acc-title" className={BLOCK_TITLE}>Acumulado</h2>
+          <h2 id="savings-acc-title" className={BLOCK_TITLE}>{hx('savingsAccumulated')}</h2>
           <p className="mt-1 text-3xl font-bold tabular-nums text-rc-ink" data-testid="savings-total">{v.total}</p>
           <p className="mt-1 text-xs text-rc-ink2">{v.note}</p>
           <ul className="mt-2 divide-y divide-rc-line">
@@ -153,13 +158,13 @@ function Blocks({
     }
 
     if (block === 'income') {
-      const v = incomeBlock(data.income, money);
+      const v = incomeBlock(data.income, money, hx);
       return (
         <section key={block} className={CARD} aria-labelledby="savings-income-title" data-testid="savings-block-income">
-          <h2 id="savings-income-title" className={BLOCK_TITLE}>Renda de {monthName}</h2>
+          <h2 id="savings-income-title" className={BLOCK_TITLE}>{hx('savingsIncomeOf', { month: monthName })}</h2>
           <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
             <span className="text-3xl font-bold tabular-nums text-rc-ink" data-testid="savings-income">{v.received}</span>
-            <span className="text-sm text-rc-ink2">{v.expected ?? 'recebidos'}</span>
+            <span className="text-sm text-rc-ink2">{v.expected ?? hx('savingsReceived')}</span>
           </p>
           <div className="mt-3 grid grid-cols-3 gap-2">
             {v.links.map((link) => (
@@ -170,20 +175,20 @@ function Blocks({
       );
     }
 
-    const v = confirmedBlock(data.confirmed, money);
+    const v = confirmedBlock(data.confirmed, money, hx);
     if (v.unavailable) {
       return (
         <section key={block} className={CARD} aria-labelledby="savings-conf-title" data-testid="savings-block-confirmed">
-          <h2 id="savings-conf-title" className={BLOCK_TITLE}>Economia confirmada</h2>
-          <p className={`${MUTED} mt-2`}>{UNAVAILABLE}</p>
+          <h2 id="savings-conf-title" className={BLOCK_TITLE}>{hx('savingsConfirmedTitle')}</h2>
+          <p className={`${MUTED} mt-2`}>{hx('savingsUnavailable')}</p>
         </section>
       );
     }
     return (
       <button key={block} type="button" onClick={() => onOpen(v.to)} className={`${CARD} block w-full text-left`} data-testid="savings-block-confirmed">
         <span className="flex items-center justify-between gap-2">
-          <span className={BLOCK_TITLE}>Economia confirmada</span>
-          <span className={MORE}>Revisão<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+          <span className={BLOCK_TITLE}>{hx('savingsConfirmedTitle')}</span>
+          <span className={MORE}>{hx('savingsReview')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
         </span>
         <span className="mt-1 block text-3xl font-bold tabular-nums text-rc-green" data-testid="savings-confirmed-total">{v.total}</span>
         <span className="mt-1 block divide-y divide-rc-line">

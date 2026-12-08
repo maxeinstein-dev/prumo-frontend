@@ -47,6 +47,7 @@ import { Link } from 'react-router-dom';
 import { goalProgress, goalUpdateData, goalValueNotes, isFromPositions, takesManualMoney } from '../utils/goalPositions';
 import { shortDate, investmentsPath } from '../utils/investments';
 import { invText } from '../utils/investmentsTexts';
+import { homeText } from '../utils/homeTexts';
 
 const PLAN_ERROR_KEY: Record<PlanError, GoalsTextKey> = {
   account: 'goalsErrAccountRequired',
@@ -244,17 +245,17 @@ const SavingsGoals = () => {
         // The kept amount moves with the contributions: send it only when the user changed it here, so saving the form
         // never overwrites a contribution made while it was open; and never for a goal fed by positions (the API refuses it)
         await updateSavingsGoal(editingGoal.id, goalUpdateData(goalData, editingGoal));
-        success('Meta atualizada com sucesso!');
+        success(t.goalUpdated);
       } else {
         await addSavingsGoal(goalData);
-        success('Meta criada com sucesso!');
+        success(t.goalCreated);
       }
       setIsModalOpen(false);
       setEditingGoal(null);
       targetAmountMask.setValue('');
       currentAmountMask.setValue('');
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Erro ao salvar meta';
+      const errorMessage = err instanceof Error ? err.message : homeText(t, 'savingsGoalsSaveError');
       showError(errorMessage);
     }
   };
@@ -557,7 +558,7 @@ const SavingsGoals = () => {
                         {isSynced && (
                           <span
                             className="inline-flex items-center gap-1 text-xs font-light text-green-600 dark:text-green-400"
-                            title={t.goalSyncedWithAccount || 'Sincronizado com o saldo da conta'}
+                            title={t.goalSyncedWithAccount || homeText(t, 'savingsGoalsSyncedFallback')}
                           >
                             <Link2 className="h-3 w-3" />
                             {t.synced || 'sync'}
@@ -831,7 +832,7 @@ const SavingsGoals = () => {
                   <p className="mt-1 text-xs font-light text-gray-400 dark:text-gray-500 inline-flex items-center gap-1">
                     <Link2 className="h-3 w-3" />
                     {t.goalSyncedWithAccount ||
-                      'Vinculado a uma conta de investimento. O valor atual é sincronizado automaticamente com o saldo da conta.'}
+                      homeText(t, 'savingsGoalsLinkedFallback')}
                   </p>
                 ) : null}
                 {errors.currentAmount && (

@@ -61,15 +61,15 @@ export const DueToConfirmPanel = ({ householdId, onConfirm, onlyRecurring = fals
   return (
     <section
       data-testid="due-to-confirm"
-      aria-label={t.toConfirmTitle || 'A confirmar'}
+      aria-label={t.toConfirmTitle}
       className="mb-6 rounded-md border border-yellow-200 dark:border-yellow-900/60 bg-yellow-50/60 dark:bg-yellow-900/10"
     >
       <div className="px-4 sm:px-6 py-3 border-b border-yellow-200/70 dark:border-yellow-900/40">
         <h2 className="text-sm font-light tracking-tight text-gray-900 dark:text-white">
-          {t.toConfirmTitle || 'A confirmar'} <span className="text-gray-500 dark:text-gray-400">({rows.length})</span>
+          {t.toConfirmTitle} <span className="text-gray-500 dark:text-gray-400">({rows.length})</span>
         </h2>
         <p className="text-xs font-light text-gray-500 dark:text-gray-400">
-          {t.toConfirmHint || 'Previstos que já deveriam ter acontecido. Confirme o valor e a data reais.'}
+          {t.toConfirmHint}
         </p>
       </div>
       <ul className="divide-y divide-yellow-200/70 dark:divide-yellow-900/40">

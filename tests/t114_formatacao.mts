@@ -81,3 +81,27 @@ check('o cabeçalho do mês, o leitor de tela do Início e os meses de Cartões 
   assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /aria-label=\{`\$\{monthLabel\(row\.month\)\}/);
   assert.doesNotMatch(read('components/shared/MonthNavigator.tsx'), /locale = 'pt-BR'/, 'o navegador de meses do computador fixa o português');
 });
+
+check('data curta e completa pelo idioma: 10/12 e 10/12/2026 em português, 12/10 e 12/10/2026 em inglês', () => {
+  L.setActiveLocale('pt-BR');
+  assert.equal(L.dayMonth('2026-12-10'), '10/12');
+  assert.equal(L.dayMonthYear('2026-12-10'), '10/12/2026');
+  L.setActiveLocale('en-US');
+  assert.equal(L.dayMonth('2026-12-10'), '12/10');
+  assert.equal(L.dayMonthYear('2026-12-10'), '12/10/2026');
+  assert.equal(L.dayMonth('2026-12-10T15:00:00.000Z'), '12/10', 'aceita data com hora (pela parte da data)');
+  assert.equal(L.dayMonth('não é data'), '');
+  L.setActiveLocale('pt-BR');
+});
+
+check('guarda: nenhuma data montada à mão em dia/mês (use dayMonth/dayMonthYear de utils/locale)', () => {
+  const handBuilt = /slice\(8,\s?10\)\}\/\$\{[A-Za-z_.]*slice\(5,\s?7\)|format\([^)]*'dd\/MM'\)/;
+  const hits: string[] = [];
+  for (const file of walk(frontSrc(''))) {
+    if (!/\.(ts|tsx)$/.test(file) || /[\/]utils[\/]locale\.ts$/.test(file)) continue;
+    readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      if (handBuilt.test(line)) hits.push(`${file.split(/[\/]src[\/]/).pop()}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(hits, [], 'data em dia/mês montada à mão');
+});
