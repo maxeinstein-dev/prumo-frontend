@@ -8,3 +8,10 @@ APK novo só para mudança nativa (`android/`, `capacitor.config.ts`, dependênc
 `@capgo/capacitor-*`), subindo `versionCode` em `android/version.properties`.
 
 Detalhes, conferência e como voltar atrás: [`docs/atualizacao-do-app.md`](docs/atualizacao-do-app.md).
+
+## Modo demonstração (/demo): responda às rotas novas
+
+O `/demo` responde no lugar da API com `src/demo/demoApi.ts`, com dados inventados. Ao fazer uma tela ler uma rota GET
+nova, responda a ela em `DEMO_ROUTES` ou ponha em `OUTSIDE_DEMO` com o motivo (`tests/t109_demo_guard.mts` barra o
+esquecimento). As respostas do demo são tipadas com as interfaces das telas e o `scripts/tsc-ceiling.mjs` não aceita erro
+de tipo em `src/demo`: um campo novo que a tela exige precisa entrar no demo também.
