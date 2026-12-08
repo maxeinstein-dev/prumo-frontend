@@ -4,6 +4,7 @@
 // POST /transactions goes through stubs/api.ts, so the scenarios read the body that was sent. Invented data only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { lendDom } from './dom-lend.mjs';
 
 export function registerFutureDateScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
   const ptBR = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
@@ -14,14 +15,12 @@ export function registerFutureDateScenarios({ B, w, fake, scenario, flush, all, 
   const pad = (n) => String(n).padStart(2, '0');
   const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-  // react-hook-form looks up the DOM classes as globals; the scenarios run on a jsdom window, so they are lent while a form is up.
-  const DOM_GLOBALS = ['HTMLElement', 'Element', 'Node', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement', 'SVGElement'];
-
   let current = null;
+  let restoreDom = null;
   async function mount(props = {}) {
     document.body.innerHTML = '<div id="root"></div>';
     w.localStorage.clear();
-    for (const name of DOM_GLOBALS) globalThis[name] = w[name];
+    restoreDom = lendDom(w);
     globalThis.__translations = ptBR;
     globalThis.__accountsPayload = { accounts: ACCOUNTS, totals: [] };
     globalThis.__toasts = [];
@@ -50,7 +49,8 @@ export function registerFutureDateScenarios({ B, w, fake, scenario, flush, all, 
     await B.act(async () => { root.unmount(); });
     document.body.innerHTML = '';
     delete globalThis.__translations;
-    for (const name of DOM_GLOBALS) delete globalThis[name];
+    restoreDom?.();
+    restoreDom = null;
   }
   const as = (name, fn) => scenario(name, async () => { try { await fn(); } finally { await unmount(); } });
 
@@ -136,5 +136,33 @@ export function registerFutureDateScenarios({ B, w, fake, scenario, flush, all, 
     later.setHours(0, 0, 0, 0);
     await mount({ date: later });
     assert.equal(paidBox().checked, false);
+  });
+
+  // ---- the category of a refund ----
+  const optionTexts = () => all('button').map((b) => (b.textContent ?? '').trim());
+  const openCategoryList = async (triggerRe) => {
+    await click(all('button').find((b) => triggerRe.test((b.textContent ?? '').trim())));
+    await flush(10);
+  };
+
+  as('P33-F8 full form: an income without "É estorno" lists the income categories', async () => {
+    await mount({ type: 'INCOME', category: '' });
+    await openCategoryList(/^Categoria$/);
+    assert.ok(optionTexts().includes('Salário'));
+    assert.ok(!optionTexts().includes('Supermercado'));
+  });
+
+  as('P33-F9 full form: with "É estorno" marked the category list is the expense one, and the request stays an income refund', async () => {
+    await mount({ type: 'INCOME', category: '' });
+    await click(document.getElementById('refund-toggle'));
+    await openCategoryList(/^Categoria$/);
+    assert.ok(optionTexts().includes('Supermercado'), 'the refund offers the expense categories');
+    assert.ok(!optionTexts().includes('Salário'), 'and not the income ones');
+    await click(all('button').find((b) => (b.textContent ?? '').trim() === 'Supermercado'));
+    await submit();
+    assert.equal(sent().length, 1);
+    assert.equal(sent()[0].type, 'INCOME');
+    assert.equal(sent()[0].isRefund, true);
+    assert.equal(sent()[0].categoryName, 'GROCERIES', 'the category of the purchase');
   });
 }

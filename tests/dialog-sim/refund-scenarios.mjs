@@ -5,8 +5,9 @@
 // stubs/api.ts, so the scenario reads the body that was sent. Invented data only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { lendDom } from './dom-lend.mjs';
 
-export function registerRefundScenarios({ B, w, fake, scenario, flush, btn, click }) {
+export function registerRefundScenarios({ B, w, fake, scenario, flush, all, btn, click }) {
   const ACCOUNTS = [
     { id: 'acc-main', householdId: 'h1', name: 'Conta Principal', type: 'CHECKING', isActive: true },
     { id: 'acc-card', householdId: 'h1', name: 'Cartão Inventado', type: 'CREDIT', isActive: true },
@@ -130,5 +131,56 @@ export function registerRefundScenarios({ B, w, fake, scenario, flush, btn, clic
       await click(btn(/^Despesa$/));
       assert.equal(refundBox(), null);
     } finally { await cleanup(); }
+  });
+
+  // ---- P33 L2: the category of a refund capture is the one of the purchase (an expense category) ----
+  const withCategory = (item, categoryName) => ({ ...item, suggestion: { ...item.suggestion, categoryName } });
+  const ptBR = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
+  const optionTexts = () => all('button').map((b) => (b.textContent ?? '').trim());
+  const openList = async (shown) => {
+    await click(all('button').find((b) => (b.textContent ?? '').trim() === shown));
+    await flush(10);
+  };
+  async function withRealTexts(fn) {
+    globalThis.__translations = ptBR;
+    const restoreDom = lendDom(w);
+    try { await fn(); } finally { delete globalThis.__translations; restoreDom(); }
+  }
+
+  scenario('P33-R7 a refund capture lists the expense categories (not the income ones) and keeps the category of the purchase', async () => {
+    await withRealTexts(async () => {
+      const cleanup = await openCapture(withCategory(capture('REFUND', 'INCOME'), 'GROCERIES'));
+      try {
+        assert.ok(optionTexts().includes('Supermercado'), 'the category of the purchase is the one shown');
+        await openList('Supermercado');
+        assert.ok(optionTexts().includes('Transporte') || optionTexts().includes('Compras Online'), 'other expense categories are on offer');
+        assert.ok(!optionTexts().includes('Salário'), 'no income category');
+      } finally { await cleanup(); }
+    });
+  });
+
+  scenario('P33-R8 confirming a refund capture sends the income refund in the category of the purchase', async () => {
+    await withRealTexts(async () => {
+      const cleanup = await openCapture(withCategory(capture('REFUND', 'INCOME'), 'GROCERIES'));
+      try {
+        await click(btn(/^Confirmar lançamento$/));
+        await flush(20);
+        const bodies = fake.calls.filter((c) => c.kind === 'confirm').map((c) => c.payload);
+        assert.equal(bodies.length, 1);
+        assert.equal(bodies[0].type, 'INCOME');
+        assert.equal(bodies[0].categoryName, 'GROCERIES');
+      } finally { await cleanup(); }
+    });
+  });
+
+  scenario('P33-R9 a refund capture the user turns into an expense and back keeps its expense category', async () => {
+    await withRealTexts(async () => {
+      const cleanup = await openCapture(withCategory(capture('REFUND', 'INCOME'), 'GROCERIES'));
+      try {
+        await click(btn(/^Despesa$/));
+        await click(btn(/^Receita$/));
+        assert.ok(optionTexts().includes('Supermercado'), 'the category is still the one of the purchase');
+      } finally { await cleanup(); }
+    });
   });
 }

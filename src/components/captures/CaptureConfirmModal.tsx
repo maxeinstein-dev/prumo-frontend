@@ -32,6 +32,7 @@ import { installmentHint, installmentOptions, installmentsAllowed, openingInstal
 import { initialSelection, paymentBody, type PaymentAmounts, type PaymentMissing } from '../../utils/captureBillPayment';
 import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
 import { RefundField } from '../transactions/RefundField';
+import { categoryListType } from '../../utils/refund';
 
 /** The touch target the phone needs (WCAG 2.5.5 and the Android guideline). */
 const TOUCH = 'min-h-[44px]';
@@ -108,18 +109,24 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const set = <K extends keyof CaptureDraft>(field: K, value: CaptureDraft[K]) =>
     setDraft((current) => ({ ...current, [field]: value }));
 
+  const reading = readingOf(item);
+  // A refund capture is an income that cancels an expense: it keeps the category of the purchase, so the picker lists the
+  // expense categories while the capture is a refund (utils/refund.ts) and the user has not turned it into an expense.
+  const refundNow = reading.refund && draft.type !== 'EXPENSE';
+  const listOf = (type: CaptureDraft['type'], refund: boolean) => (categoryListType({ isRefund: refund, type, isCreditCardContext: false }) === 'INCOME' ? CategoryType.INCOME : CategoryType.EXPENSE);
+
   // Changing the type drops a system category that does not belong to it; a custom one stays (its type is not known here).
   const chooseType = (type: CaptureDraft['type']) => {
     setDraft((current) => {
       if (current.type === type || !current.categoryName || current.categoryName.startsWith('CUSTOM:')) {
         return { ...current, type };
       }
-      const allowed = getCategoriesByType(type === 'INCOME' ? CategoryType.INCOME : CategoryType.EXPENSE);
+      const allowed = getCategoriesByType(listOf(type, reading.refund && type !== 'EXPENSE'));
       return { ...current, type, categoryName: allowed.includes(current.categoryName as never) ? current.categoryName : '' };
     });
   };
 
-  const typeEnum = draft.type === 'INCOME' ? TransactionType.INCOME : draft.type === 'EXPENSE' ? TransactionType.EXPENSE : undefined;
+  const typeEnum = draft.type === 'INCOME' ? (refundNow ? TransactionType.EXPENSE : TransactionType.INCOME) : draft.type === 'EXPENSE' ? TransactionType.EXPENSE : undefined;
   const dayDate = dateFromDayKey(draft.date);
   const amountValue = currency.numericValue > 0 ? currency.numericValue : null;
   const accountType = (availableAccounts?.accounts ?? []).find((account) => account.id === draft.accountId)?.type ?? null;
@@ -190,7 +197,6 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   };
 
   const noAccounts = accountOptions.length === 0;
-  const reading = readingOf(item);
   const warning = warningText(reading.warning);
   // What the reader understood that the form has no field for: the merchant and the card ending.
   const readNote = [reading.merchant, reading.cardLast4 ? `cartão final ${reading.cardLast4}` : null].filter(Boolean).join(' · ');
@@ -266,7 +272,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         </div>}
 
         {/* The server confirms a REFUND capture as a refund unless the user turns it into an expense */}
-        {!asBills && reading.refund && draft.type !== 'EXPENSE' && <RefundField checked onChange={() => undefined} disabled />}
+        {!asBills && refundNow && <RefundField checked onChange={() => undefined} disabled />}
 
         {!asBills && <div>
           <label htmlFor="capture-amount" className={LABEL_CLS}>{tx('captureFormAmount')}</label>
