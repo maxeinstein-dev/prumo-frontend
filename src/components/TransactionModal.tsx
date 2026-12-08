@@ -100,7 +100,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const [refEnabled, setRefEnabled] = useState(false);
   const [isRefund, setIsRefund] = useState(false);
   // "Pago/Recebido" follows the date of a new lançamento until the user ticks or unticks it (then it is theirs)
-  const today = useToday();
+  const todayKey = useToday();
   const paidChosen = useRef(false);
   const [refMonth, setRefMonth] = useState('');
 
@@ -419,7 +419,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         type: (prefill?.type as TransactionType | undefined) ?? defaultType,
         category: prefill?.category ?? '',
         date: prefill?.date ?? defaultDate,
-        paid: prefill?.paid ?? (prefill?.date ? paidForDay(prefill.date, today) : isPaidDefault),
+        paid: prefill?.paid ?? (prefill?.date ? paidForDay(prefill.date, todayKey) : isPaidDefault),
         accountId: prefill?.accountId || selectedAccountId,
         installments: 1,
         fromAccountId: prefill?.fromAccountId ?? '',
@@ -942,7 +942,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               onDateChange={(picked) => {
                 // Only a new lançamento: opening a stored one keeps the mark it has
                 if (transaction) return;
-                setValue('paid', paidAfterDateChange({ date: picked, todayKey: today, userChose: paidChosen.current, current: watch('paid') }));
+                setValue('paid', paidAfterDateChange({ date: picked, todayKey, userChose: paidChosen.current, current: watch('paid') }));
               }}
             />
 

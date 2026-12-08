@@ -113,7 +113,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   // A refund capture is an income that cancels an expense: it keeps the category of the purchase, so the picker lists the
   // expense categories while the capture is a refund (utils/refund.ts) and the user has not turned it into an expense.
   const refundNow = reading.refund && draft.type !== 'EXPENSE';
-  const listOf = (type: CaptureDraft['type'], refund: boolean) => (categoryListType({ isRefund: refund, type, isCreditCardContext: false }) === 'INCOME' ? CategoryType.INCOME : CategoryType.EXPENSE);
+  const listOf = (type: CaptureDraft['type'], refund: boolean) => (categoryListType({ isRefund: refund, type: type ?? '', isCreditCardContext: false }) === 'INCOME' ? CategoryType.INCOME : CategoryType.EXPENSE);
 
   // Changing the type drops a system category that does not belong to it; a custom one stays (its type is not known here).
   const chooseType = (type: CaptureDraft['type']) => {
