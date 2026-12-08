@@ -64,6 +64,30 @@ export function entryForOpen(
   return 'push';
 }
 
+/**
+ * How many history entries a layer closing by code must pop. `owned` are the entries the layers pushed, oldest first;
+ * `stateLayer` is the layer of the entry the history is on. The closed layers on top of `owned` go together (a sheet and
+ * its "discard?" question closed in the same tick), down to the first one still open. Zero when the history already
+ * moved off the top entry we own (a navigation went on).
+ */
+export function entriesToPop(
+  owned: readonly string[],
+  open: readonly string[],
+  stateLayer: string | null | undefined,
+): number {
+  if (owned.length === 0 || stateLayer !== owned[owned.length - 1]) return 0;
+  let n = 0;
+  for (let i = owned.length - 1; i >= 0 && !open.includes(owned[i]); i -= 1) n += 1;
+  return n;
+}
+
+/** The entries we own after a popstate landed on the entry of `landedLayer` (null: an entry of no layer). */
+export function ownedAfterPop(owned: readonly string[], landedLayer: string | null | undefined): string[] {
+  if (!landedLayer) return [];
+  const at = owned.lastIndexOf(landedLayer);
+  return at === -1 ? [...owned] : owned.slice(0, at + 1);
+}
+
 export type ShellNavigation = 'stay' | 'push' | 'replace';
 
 /**

@@ -19,6 +19,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   let restoreDom = null;
   const scrolled = [];
   let originalScroll;
+  let originalMatchMedia;
 
   async function mountTree(buildElement, { recent = {} } = {}) {
     document.body.innerHTML = '<div id="root"></div>';
@@ -26,6 +27,12 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     for (const [key, value] of Object.entries(recent)) w.localStorage.setItem(`prumo.addSheet.recent.h1.${key}`, JSON.stringify(value));
     restoreDom = lendDom(w);
     originalScroll = w.Element.prototype.scrollIntoView;
+    // A phone width (375 px): useBackLayer only arms a layer below 768 px.
+    originalMatchMedia = w.matchMedia;
+    w.matchMedia = (query) => ({
+      matches: query.includes('max-width: 767px'), media: query, onchange: null,
+      addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
+    });
     scrolled.length = 0;
     w.Element.prototype.scrollIntoView = function scrollIntoViewSpy() { scrolled.push(this); };
     globalThis.__translations = ptBR;
@@ -50,9 +57,11 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     const { root } = current;
     current = null;
     await B.act(async () => { root.unmount(); });
+    await flush(30); // the history pops of the closed layers land now, not in the next scenario
     document.body.innerHTML = '';
     delete globalThis.__translations;
     w.Element.prototype.scrollIntoView = originalScroll;
+    w.matchMedia = originalMatchMedia;
     restoreDom?.();
     restoreDom = null;
   }
@@ -63,7 +72,11 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   const mountSheet = (options) => {
     counts.closed = 0;
     counts.fullForm = 0;
-    return mountTree(() => B.createElement(B.AddTransactionSheet, { onClose: () => { counts.closed += 1; }, onOpenFullForm: () => { counts.fullForm += 1; } }), options);
+    return mountTree(() => B.createElement(B.AddTransactionSheet, {
+      // With `unmountOnClose` the screen takes the sheet away when it closes, as the real shell does.
+      onClose: () => { counts.closed += 1; if (options?.unmountOnClose) queueMicrotask(() => current?.root.render(null)); },
+      onOpenFullForm: () => { counts.fullForm += 1; },
+    }), options);
   };
   const pill = (re) => all('button').find((b) => re.test((b.textContent ?? '').trim()));
   const groupPills = (label) => [...(document.querySelector(`[role="group"][aria-label="${label}"]`)?.querySelectorAll('button') ?? [])];
@@ -193,6 +206,51 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.ok(confirmShown());
   });
 
+  // ---- the Android back button (popstate) at 375 px ----
+  const layerInHistory = () => w.history.state?.prumoLayer ?? null;
+  /** The back button: the history goes back one entry and the window gets its popstate. */
+  const pressBack = async () => {
+    await B.act(async () => { w.history.back(); });
+    await flush(30);
+  };
+
+  as('P33-B1 back with typed data asks; back again or "Continuar editando" keeps the sheet armed: the next back asks again', async () => {
+    await mountSheet();
+    await typeInto(document.querySelector('input[aria-label="Valor"]'), '1234');
+    await pressBack();
+    assert.ok(confirmShown(), 'first back: the question');
+    assert.equal(counts.closed, 0);
+    await pressBack();
+    assert.equal(confirmShown(), false, 'back on the question is "continuar editando"');
+    assert.equal(counts.closed, 0);
+    await pressBack();
+    assert.ok(confirmShown(), 'second back: the question again, the sheet did not close and the app did not leave');
+    assert.equal(counts.closed, 0);
+    await click(btn(/^Continuar editando$/));
+    await pressBack();
+    assert.ok(confirmShown(), 'third back, after the button: the question again');
+    assert.equal(counts.closed, 0);
+    assert.equal(document.querySelector('input[aria-label="Valor"]').value, '12,34', 'what was typed is still there');
+  });
+
+  as('P33-B2 X then "Descartar" leaves no stale entry of the sheet in the history', async () => {
+    await mountSheet({ unmountOnClose: true });
+    await typeInto(document.querySelector('input[aria-label="Valor"]'), '1234');
+    assert.ok(layerInHistory(), 'the open sheet owns an entry');
+    await click(btn(/^Fechar$/));
+    await click(btn(/^Descartar$/));
+    await flush(30);
+    assert.equal(counts.closed, 1);
+    assert.equal(layerInHistory(), null, 'no entry of the sheet is left behind');
+  });
+
+  as('P33-B3 an empty sheet closes with the back button, and leaves no entry', async () => {
+    await mountSheet({ unmountOnClose: true });
+    await pressBack();
+    assert.equal(counts.closed, 1);
+    assert.equal(layerInHistory(), null);
+  });
+
   // ---- the full form ----
   const closes = { n: 0 };
   const mountModal = (props = {}, options) => {
@@ -256,6 +314,14 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     if (btn(/^Descartar$/)) await click(btn(/^Descartar$/));
     await flush(10);
   };
+  /** Like escapeAndDiscard, but the question MUST come: a form with typed data that closes without asking fails here. */
+  const escapeAndDiscardAsked = async () => {
+    await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    await flush(10);
+    assert.ok(confirmShown(), 'closing a form with typed data asks first');
+    await click(btn(/^Descartar$/));
+    await flush(10);
+  };
 
   as('P33-E20 "Nova recorrência" opens empty after a closed one that had typed data', async () => {
     globalThis.localStorage?.setItem?.('recurringTransactionsHelpSeen', 'true');
@@ -265,7 +331,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.ok(modalInput('description'), 'the form opened');
     await typeInto(modalInput('description'), 'Aluguel inventado');
     await typeInto(document.querySelector('form input[placeholder]:not([name])'), '15000');
-    await escapeAndDiscard();
+    await escapeAndDiscardAsked();
     assert.equal(modalInput('description'), null, 'the form closed');
     await openNewRecurring();
     assert.equal(modalInput('description').value, '', 'the description is gone');

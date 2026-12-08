@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef } from 'react';
 import {
   LAYER_STATE_KEY,
+  entriesToPop,
   entryForOpen,
-  historyBackOnClose,
   layerToClose,
+  ownedAfterPop,
   pushLayer,
   removeLayer,
 } from '../utils/backLayers';
@@ -21,7 +22,10 @@ import {
  */
 
 let openLayers: string[] = [];
-const closers = new Map<string, () => void>();
+// The history entries the layers pushed, oldest first (a closed layer's entry stays here until it is popped).
+let ownedEntries: string[] = [];
+let reconcileQueued = false;
+const closers = new Map<string, () => void | false>();
 let listening = false;
 
 const isShellViewport = (): boolean =>
@@ -34,10 +38,49 @@ const layerOf = (state: unknown): string | null => {
 };
 
 function onPopState(event: PopStateEvent): void {
+  ownedEntries = ownedAfterPop(ownedEntries, layerOf(event.state));
   const id = layerToClose(openLayers, layerOf(event.state));
   if (id === null) return;
   openLayers = removeLayer(openLayers, id);
-  closers.get(id)?.();
+  const result = closers.get(id)?.();
+  // The layer answered "I stay" (a sheet that asks "discard?" first): the back button took its entry, so it gets a new one,
+  // or the next back would leave the screen with the sheet still open.
+  if (result === false) writeEntry(id, 'push');
+}
+
+/** Gives the layer `id` an entry (and puts it back on the stack of open layers). */
+function writeEntry(id: string, how: 'push' | 'replace'): void {
+  openLayers = pushLayer(openLayers, id);
+  const state = { ...(window.history.state ?? {}), [LAYER_STATE_KEY]: id };
+  if (how === 'push') {
+    window.history.pushState(state, '', window.location.href);
+    ownedEntries = [...ownedEntries, id];
+  } else {
+    // The current entry is a stale one of a layer that just closed: its place is taken.
+    const stale = layerOf(window.history.state);
+    window.history.replaceState(state, '', window.location.href);
+    const top = ownedEntries[ownedEntries.length - 1];
+    ownedEntries = stale && top === stale ? [...ownedEntries.slice(0, -1), id] : [...ownedEntries, id];
+  }
+}
+
+/** After layers closed by code: pop, in one go, the entries of the closed layers on top (no stale entry stays behind). */
+function reconcileEntries(): void {
+  if (reconcileQueued) return;
+  reconcileQueued = true;
+  // Deferred: under React StrictMode the effect runs again at once and the layer is open again by then; and a sheet and its
+  // question closed in the same tick are popped together.
+  queueMicrotask(() => {
+    reconcileQueued = false;
+    const n = entriesToPop(ownedEntries, openLayers, layerOf(window.history.state));
+    if (n === 0) {
+      // The history moved on by itself: what we owned above the open layers is gone.
+      ownedEntries = ownedEntries.filter((id) => openLayers.includes(id));
+      return;
+    }
+    ownedEntries = ownedEntries.slice(0, ownedEntries.length - n);
+    window.history.go(-n);
+  });
 }
 
 function listen(): void {
@@ -46,7 +89,11 @@ function listen(): void {
   window.addEventListener('popstate', onPopState);
 }
 
-export function useBackLayer(isOpen: boolean, onClose: () => void): void {
+/**
+ * `onClose` runs when the back button closes the layer. A layer that does not close right away (it asks "discard?"
+ * first) returns `false`: it stays open and keeps an entry for the next back.
+ */
+export function useBackLayer(isOpen: boolean, onClose: () => void | false): void {
   const id = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -58,19 +105,13 @@ export function useBackLayer(isOpen: boolean, onClose: () => void): void {
     const how = entryForOpen(openLayers, layerOf(window.history.state), id);
     openLayers = pushLayer(openLayers, id);
     closers.set(id, () => onCloseRef.current());
-    if (how !== 'keep') {
-      const state = { ...(window.history.state ?? {}), [LAYER_STATE_KEY]: id };
-      if (how === 'push') window.history.pushState(state, '', window.location.href);
-      else window.history.replaceState(state, '', window.location.href);
-    }
+    if (how !== 'keep') writeEntry(id, how);
+    else if (!ownedEntries.includes(id)) ownedEntries = [...ownedEntries, id];
 
     return () => {
       openLayers = removeLayer(openLayers, id);
       closers.delete(id);
-      // Deferred: under React StrictMode the effect runs again at once and the layer is open again by then.
-      queueMicrotask(() => {
-        if (historyBackOnClose(openLayers, layerOf(window.history.state), id)) window.history.back();
-      });
+      reconcileEntries();
     };
   }, [isOpen, id]);
 }

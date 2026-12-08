@@ -90,3 +90,23 @@ check('backAction: first entry of the app with nothing open leaves the app', () 
   assert.equal(L.backAction([], null), 'exit');
   assert.equal(L.backAction([], undefined), 'exit');
 });
+
+check('entriesToPop: the closed layers on top of the entries we own are popped, down to the first one still open', () => {
+  assert.equal(L.entriesToPop(['sheet', 'ask'], [], 'ask'), 2, 'both closed at once (X, then Descartar): no stale entry');
+  assert.equal(L.entriesToPop(['sheet', 'ask'], ['sheet'], 'ask'), 1, 'only the question closed');
+  assert.equal(L.entriesToPop(['sheet', 'ask'], ['sheet', 'ask'], 'ask'), 0, 'nothing closed');
+  assert.equal(L.entriesToPop(['sheet'], [], 'sheet'), 1);
+});
+
+check('entriesToPop: nothing is popped when the history already moved off the top entry we own', () => {
+  assert.equal(L.entriesToPop(['sheet', 'ask'], [], null), 0);
+  assert.equal(L.entriesToPop(['sheet', 'ask'], [], 'other'), 0);
+  assert.equal(L.entriesToPop([], [], null), 0);
+});
+
+check('ownedAfterPop: the entries kept are the ones up to the entry the history landed on', () => {
+  assert.deepEqual(L.ownedAfterPop(['sheet', 'ask'], 'sheet'), ['sheet']);
+  assert.deepEqual(L.ownedAfterPop(['sheet', 'ask'], null), [], 'landed on an entry of no layer: none is ours any more');
+  assert.deepEqual(L.ownedAfterPop(['sheet'], 'sheet'), ['sheet']);
+  assert.deepEqual(L.ownedAfterPop(['sheet'], 'unknown'), ['sheet'], 'an entry we do not know changes nothing');
+});

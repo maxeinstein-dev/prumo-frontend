@@ -139,10 +139,15 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   }, [orderedAccounts.length]);
 
   // Closing with something typed asks first (X, backdrop, Esc, Android back); an empty sheet closes at once.
-  const requestClose = () => {
-    if (confirmingClose) return;
-    if (sheetHasData(state)) setConfirmingClose(true);
-    else onClose();
+  // Returns false when it only asked: the Android back layer then stays armed for the next back (useBackLayer).
+  const requestClose = (): void | false => {
+    if (confirmingClose) return false;
+    if (sheetHasData(state)) {
+      setConfirmingClose(true);
+      return false;
+    }
+    onClose();
+    return undefined;
   };
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
