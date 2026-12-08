@@ -31,6 +31,8 @@ const STUBS = {
   'utils/api': 'api.ts',
   'components/SelectCombobox': 'SelectCombobox.tsx',
   'context/AuthContext': 'AuthContext.ts',
+  'hooks/api/useAuth': 'useAuth.ts',
+  'hooks/api/useHouseholds': 'useHouseholds.ts',
 };
 
 // A srcRoot (e.g. a worktree of another branch) may lack some of the files the entry imports: those imports and their
@@ -156,6 +158,12 @@ export { CaptureConfirmModal };
 fs.appendFileSync(entryPath, dropMissingImports(`
 import { TransactionsProvider, useTransactions as useTransactionsContext } from ${JSON.stringify(posix(path.join(srcRoot, 'context/TransactionsContext.tsx')))};
 export { TransactionsProvider, useTransactionsContext };
+`));
+
+// P33 L2: the full lançamento form (paid mark follows the date, refund categories).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import TransactionModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/TransactionModal.tsx')))};
+export { TransactionModal };
 `));
 
 const stubPlugin = {

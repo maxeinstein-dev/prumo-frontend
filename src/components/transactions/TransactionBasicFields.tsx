@@ -26,6 +26,10 @@ interface TransactionBasicFieldsProps {
   isRefund?: boolean;
   disabled?: boolean;
   householdId?: string;
+  /** Called with the date the user picked (the form uses it to move "Pago/Recebido" with the date). */
+  onDateChange?: (date: Date) => void;
+  /** Called when the user ticks or unticks "Pago/Recebido" (from then on the date no longer moves it). */
+  onPaidToggle?: () => void;
   /** A note under the amount (e.g. that the value will be used by the next occurrences of a recurrence). */
   amountHint?: string | null;
 }
@@ -44,6 +48,8 @@ export const TransactionBasicFields = ({
   disabled = false,
   householdId,
   amountHint = null,
+  onDateChange,
+  onPaidToggle,
 }: TransactionBasicFieldsProps) => {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
@@ -177,7 +183,9 @@ export const TransactionBasicFields = ({
           value={watch('date') || new Date()}
           onChange={(date) => {
             if (!disabled) {
-              setValue('date', date || new Date(), { shouldValidate: true, shouldDirty: true });
+              const picked = date || new Date();
+              setValue('date', picked, { shouldValidate: true, shouldDirty: true });
+              onDateChange?.(picked);
             }
           }}
           placeholder={t.date}
@@ -200,7 +208,7 @@ export const TransactionBasicFields = ({
         <div className="flex items-center">
           <input
             type="checkbox"
-            {...register('paid')}
+            {...register('paid', { onChange: () => onPaidToggle?.() })}
             disabled={disabled}
             className={`h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
           />

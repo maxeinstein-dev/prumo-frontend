@@ -1445,6 +1445,12 @@ if (B.AdjustDialog) {
   registerRefundScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
 }
 
+// ---- P33 L2: the full form (paid follows the date) and the category of a refund ----
+{
+  const { registerFutureDateScenarios } = await import('./future-date-scenarios.mjs');
+  registerFutureDateScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

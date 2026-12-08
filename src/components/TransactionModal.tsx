@@ -7,6 +7,8 @@ import { useCurrencyMask } from '../hooks/useCurrencyMask';
 import { useToastContext } from '../context/ToastContext';
 import { useI18n } from '../context/I18nContext';
 import { useBackLayer } from '../hooks/useBackLayer';
+import { useToday } from '../hooks/useToday';
+import { paidAfterDateChange, paidForDay } from '../utils/paidByDate';
 import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency, formatDateForAPI } from '../utils/format';
 import { effectiveClosingDay } from '../utils/closingDay';
@@ -97,6 +99,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   // Reference month (competencia) of this transaction: off = the month of its date
   const [refEnabled, setRefEnabled] = useState(false);
   const [isRefund, setIsRefund] = useState(false);
+  // "Pago/Recebido" follows the date of a new lançamento until the user ticks or unticks it (then it is theirs)
+  const today = useToday();
+  const paidChosen = useRef(false);
   const [refMonth, setRefMonth] = useState('');
 
   // Estados para divisão de despesas (splits)
@@ -346,6 +351,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   }, [setValue, isCreditCardContext]);
 
   useEffect(() => {
+    paidChosen.current = false;
     if (transaction) {
       const amount = transaction.amount || 0;
       const tDate = transaction.date instanceof Date ? transaction.date : new Date(transaction.date);
@@ -413,7 +419,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         type: (prefill?.type as TransactionType | undefined) ?? defaultType,
         category: prefill?.category ?? '',
         date: prefill?.date ?? defaultDate,
-        paid: prefill?.paid ?? isPaidDefault,
+        paid: prefill?.paid ?? (prefill?.date ? paidForDay(prefill.date, today) : isPaidDefault),
         accountId: prefill?.accountId || selectedAccountId,
         installments: 1,
         fromAccountId: prefill?.fromAccountId ?? '',
@@ -932,6 +938,12 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               disabled={readOnly}
               householdId={householdId ?? undefined}
               amountHint={amountHint}
+              onPaidToggle={() => { paidChosen.current = true; }}
+              onDateChange={(picked) => {
+                // Only a new lançamento: opening a stored one keeps the mark it has
+                if (transaction) return;
+                setValue('paid', paidAfterDateChange({ date: picked, todayKey: today, userChose: paidChosen.current, current: watch('paid') }));
+              }}
             />
 
             {(transactionType === TransactionType.INCOME || isCreditCardContext) && !isRecurring && (
