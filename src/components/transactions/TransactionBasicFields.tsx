@@ -88,7 +88,7 @@ export const TransactionBasicFields = ({
             }}
           />
           {errors.category && (
-            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.category.message}</p>
+            <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.category.message}</p>
           )}
         </div>
       )}
@@ -103,7 +103,7 @@ export const TransactionBasicFields = ({
             if (!disabled) {
               currencyMask.onChange(e);
               const numericValue = parseCurrencyValue(e.target.value);
-              setValue('amount', numericValue, { shouldValidate: true });
+              setValue('amount', numericValue, { shouldValidate: true, shouldDirty: true });
             }
           }}
           placeholder={t.currencyPlaceholder}
@@ -120,7 +120,7 @@ export const TransactionBasicFields = ({
           })}
         />
         {errors.amount && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.amount.message}</p>
+          <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.amount.message}</p>
         )}
         {amountHint && !disabled && (
           <p id="transaction-amount-hint" className="mt-1 text-xs font-light text-blue-700 dark:text-blue-300">{amountHint}</p>
@@ -171,7 +171,7 @@ export const TransactionBasicFields = ({
           } ${disabled ? 'bg-gray-100 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 cursor-not-allowed' : ''}`}
         />
         {errors.description && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.description.message}</p>
+          <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.description.message}</p>
         )}
       </div>
 
@@ -200,7 +200,7 @@ export const TransactionBasicFields = ({
           })}
         />
         {errors.date && (
-          <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.date.message}</p>
+          <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.date.message}</p>
         )}
       </div>
 

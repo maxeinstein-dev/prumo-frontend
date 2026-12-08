@@ -73,7 +73,7 @@ export const AccountField = ({
         )}
       />
       {errors.accountId && (
-        <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.accountId.message}</p>
+        <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.accountId.message}</p>
       )}
     </div>
   );

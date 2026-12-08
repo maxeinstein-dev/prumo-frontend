@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { X } from 'lucide-react';
+import DiscardConfirm from '../DiscardConfirm';
+import LaunchSummary from './LaunchSummary';
 import { useI18n } from '../../context/I18nContext';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -20,6 +22,8 @@ import {
   readRecent,
   recentStorageKey,
   rememberRecent,
+  sheetHasData,
+  suggestedAccountId,
   sheetAccounts,
   sheetCreateError,
   accountsNotReadyError,
@@ -28,6 +32,8 @@ import {
   fullFormLabel,
   situationLabels,
   situationPaid,
+  summaryInvoiceLine,
+  summaryKind,
   toFullFormPrefill,
   toTransactionInput,
   toTransferPrefill,
@@ -62,7 +68,6 @@ const pillClass = (selected: boolean) =>
 
 const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetProps) => {
   const { t } = useI18n();
-  useBackLayer(true, onClose);
   const { getCurrencyInfo } = useCurrency();
   const { success, error: showError } = useToastContext();
   const { addTransaction } = useTransactions();
@@ -97,6 +102,12 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const [chosen, setChosen] = useState<Person | null>(null);
   const splitPerson = chosen ?? quickSplitPerson(people, readLastSplitPerson());
   const amountRef = useRef<HTMLInputElement>(null);
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  // The check before sending: set by "Lançar" once the sheet is valid, answered by "Confirmar" or "Voltar".
+  const [reviewing, setReviewing] = useState<{ payload: Parameters<typeof addTransaction>[0] } | null>(null);
+  const submitting = useRef(false); // a double tap on "Confirmar" must launch once
+  // An account the user tapped is theirs: a change of type keeps it when it still fits.
+  const accountPicked = useRef(false);
 
   // A refund keeps the category of the purchase: it lists the expense categories (utils/refund.ts)
   const apiType = categoryListType({ isRefund, type: state.type, isCreditCardContext: false }) === 'INCOME' ? CategoryType.INCOME : CategoryType.EXPENSE;
@@ -120,26 +131,54 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     otherMemberPersonalAccount: dict.otherMemberPersonalAccount,
   };
   const offeredAccounts = sheetAccounts(accounts);
-  const orderedAccounts = orderByRecent(offeredAccounts.map((a) => a.id ?? ''), readRecent(storage, accountKey))
-    .map((id) => offeredAccounts.find((a) => a.id === id))
-    .filter((a): a is (typeof offeredAccounts)[number] => Boolean(a));
+  // The pills keep the order of the list; the history only decides which one is suggested (per type).
+  const orderedAccounts = offeredAccounts;
+  // A refund reads the expense history (it gives an expense back) and may suggest a card.
+  const suggestFor = (type: 'EXPENSE' | 'INCOME', refund = false) =>
+    suggestedAccountId(offeredAccounts, type, readRecent(storage, recentStorageKey(householdId ?? '', refund ? 'EXPENSE' : type, 'account')), refund);
 
-  // The first account in the order is picked when the sheet has none (the form does the same).
+  // The suggested account is picked when the sheet has none (accounts load after the sheet opens).
   useEffect(() => {
     if (!state.accountId && orderedAccounts.length > 0) {
-      setState((prev) => ({ ...prev, accountId: orderedAccounts[0].id ?? '' }));
+      setState((prev) => ({ ...prev, accountId: suggestFor(prev.type) }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderedAccounts.length]);
 
+  // The history is kept per household: when the household arrives after the accounts, the suggestion is read again
+  // (unless the user already picked an account by hand).
+  useEffect(() => {
+    if (!householdId || accountPicked.current || orderedAccounts.length === 0) return;
+    setState((prev) => ({ ...prev, accountId: suggestFor(prev.type) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [householdId]);
+
+  // Closing with something typed asks first (X, backdrop, Esc, Android back); an empty sheet closes at once.
+  // Returns false when it only asked: the Android back layer then stays armed for the next back (useBackLayer).
+  const requestClose = (): void | false => {
+    if (confirmingClose) return false;
+    if (sheetHasData(state)) {
+      setConfirmingClose(true);
+      return false;
+    }
+    onClose();
+    return undefined;
+  };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  const reviewingRef = useRef(false);
+  reviewingRef.current = reviewing !== null;
+  useBackLayer(true, () => requestCloseRef.current());
+
   // Esc closes the sheet.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      // With the check open, Esc answers the check (it listens too), not the sheet below.
+      if (e.key === 'Escape' && !reviewingRef.current) requestCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
 
   const currencySymbol = new Intl.NumberFormat(currency.locale, { style: 'currency', currency: currency.code })
     .formatToParts(0)
@@ -174,7 +213,11 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
   const pickType = (type: 'EXPENSE' | 'INCOME') => {
     if (type === state.type) return;
-    setState((prev) => ({ ...prev, type, category: '' }));
+    setState((prev) => {
+      const current = offeredAccounts.find((a) => a.id === prev.accountId);
+      const keep = accountPicked.current && current && (type === 'EXPENSE' || current.type !== 'CREDIT');
+      return { ...prev, type, category: '', accountId: keep ? prev.accountId : suggestFor(type) };
+    });
     setIsRefund(false);
     setShowOtherCategory(false);
   };
@@ -189,7 +232,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     writeRecent(storage, accountKey, rememberRecent(readRecent(storage, accountKey), accountId));
   };
 
-  const create = async () => {
+  const review = async () => {
     const amountError = sheetCreateError(state);
     if (amountError) {
       setError(amountError);
@@ -221,15 +264,26 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       return;
     }
     const { installments: _installments, fromAccountId: _from, toAccountId: _to, ...data } = parsed.data;
-    const shares = quickSplitBody(split, splitPerson, state.type);
-    setSaving(true);
-    try {
-      const createdId = await addTransaction({
+    // Valid: the user reads what is about to be launched before it is sent (see confirmLaunch).
+    setError(null);
+    setReviewing({
+      payload: {
         ...data,
         category: data.category || undefined,
         competenceMonth: null,
         ...(state.type === 'INCOME' && isRefund && { isRefund: true }),
-      } as Parameters<typeof addTransaction>[0]);
+      } as Parameters<typeof addTransaction>[0],
+    });
+  };
+
+  // "Confirmar" on the check: sends once (a second tap while the first is in flight does nothing).
+  const confirmLaunch = async () => {
+    if (!reviewing || submitting.current) return;
+    submitting.current = true;
+    const shares = quickSplitBody(split, splitPerson, state.type);
+    setSaving(true);
+    try {
+      const createdId = await addTransaction(reviewing.payload);
       remember(state.category, state.accountId);
       if (shares && splitPerson) {
         // The transaction exists: a failed split is told apart, so the user divides it from the statement instead
@@ -247,7 +301,9 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       onClose();
     } catch (err: unknown) {
       showError(err instanceof Error ? err.message : t.error);
+      setReviewing(null);
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -259,20 +315,19 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
   return (
     <div className="fixed inset-0 z-50 flex items-end">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-black/50" onClick={requestClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-sheet-title"
-        className="relative max-h-[92%] w-full overflow-y-auto overflow-x-hidden rounded-t-[26px] bg-rc-card px-4 pt-2"
-        style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
+        className="relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-[26px] bg-rc-card pt-2"
       >
         <div className="mx-auto mb-1.5 h-1 w-10 flex-none rounded-full bg-rc-line" aria-hidden="true" />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-none items-center gap-2 px-4">
           <h2 id="add-sheet-title" className="flex-1 text-lg font-semibold">{st('statementAddTitle')}</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={st('statementClose')}
             className="flex h-11 w-11 items-center justify-center rounded-xl text-rc-ink2"
           >
@@ -280,6 +335,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           </button>
         </div>
 
+        <div data-sheet-body className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-2">
         <div role="group" aria-label={st('statementAddType')} className="mt-1 flex gap-1 rounded-[14px] bg-rc-card2 p-[3px]">
           {(['EXPENSE', 'INCOME'] as const).map((type) => (
             <button
@@ -310,8 +366,13 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
               checked={isRefund}
               onChange={(checked) => {
                 setIsRefund(checked);
-                // The categories on offer change (expense ones for a refund): the chosen one no longer fits
-                setState((prev) => ({ ...prev, category: '' }));
+                // The categories on offer change (expense ones for a refund): the chosen one no longer fits. So does the
+                // account suggestion (a refund may suggest the card), unless the user picked one by hand.
+                setState((prev) => {
+                  const current = offeredAccounts.find((a) => a.id === prev.accountId);
+                  const keep = accountPicked.current && current && (checked || current.type !== 'CREDIT');
+                  return { ...prev, category: '', accountId: keep ? prev.accountId : suggestFor('INCOME', checked) };
+                });
                 setShowOtherCategory(false);
               }}
             />
@@ -409,7 +470,10 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
                 key={account.id}
                 type="button"
                 aria-pressed={state.accountId === account.id}
-                onClick={() => setState((prev) => ({ ...prev, accountId: account.id ?? '' }))}
+                onClick={() => {
+                  accountPicked.current = true;
+                  setState((prev) => ({ ...prev, accountId: account.id ?? '' }));
+                }}
                 className={pillClass(state.accountId === account.id)}
               >
                 {accountOptionLabel(account, labels, authUser?.id)}
@@ -468,19 +532,45 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           <span aria-hidden="true">›</span>
         </button>
 
-        {error && (
-          <p role="alert" className="mb-2 text-sm font-medium text-rc-red">{error}</p>
-        )}
+        </div>
 
-        <button
-          type="button"
-          onClick={create}
-          disabled={saving}
-          className="min-h-[52px] w-full rounded-2xl bg-rc-accent text-[16px] font-semibold text-rc-onAccent disabled:opacity-60"
+        {/* The footer stays in view whatever the body holds (Receita, "Outra data", the keyboard). */}
+        <div
+          data-sheet-footer
+          className="flex-none border-t border-rc-line bg-rc-card px-4 pt-3"
+          style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
         >
-          {st('statementAddPost')}
-        </button>
+          {error && (
+            <p role="alert" className="mb-2 text-sm font-medium text-rc-red">{error}</p>
+          )}
+          <button
+            type="button"
+            onClick={review}
+            disabled={saving}
+            className="min-h-[52px] w-full rounded-2xl bg-rc-accent text-[16px] font-semibold text-rc-onAccent disabled:opacity-60"
+          >
+            {st('statementAddPost')}
+          </button>
+        </div>
       </div>
+      {reviewing && (
+        <LaunchSummary
+          kind={summaryKind(state.type, isRefund)}
+          amountText={new Intl.NumberFormat(currency.locale, { style: 'currency', currency: currency.code }).format(state.amountCents / 100)}
+          accountLabel={(() => {
+            const account = accounts.find((a) => a.id === state.accountId);
+            return account ? accountOptionLabel(account, labels, authUser?.id) : '';
+          })()}
+          categoryLabel={state.category ? categoryName(state.category) : 'Sem categoria'}
+          dateLabel={state.date.toLocaleDateString(currency.locale)}
+          situationLabel={situationNow ? situation.paid : situation.pending}
+          invoiceLine={summaryInvoiceLine(accounts.find((a) => a.id === state.accountId), state.date)}
+          saving={saving}
+          onConfirm={confirmLaunch}
+          onBack={() => setReviewing(null)}
+        />
+      )}
+      {confirmingClose && <DiscardConfirm onKeep={() => setConfirmingClose(false)} onDiscard={onClose} />}
     </div>
   );
 };

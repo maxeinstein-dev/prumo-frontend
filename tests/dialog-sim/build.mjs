@@ -33,6 +33,7 @@ const STUBS = {
   'context/AuthContext': 'AuthContext.ts',
   'hooks/api/useAuth': 'useAuth.ts',
   'hooks/api/useHouseholds': 'useHouseholds.ts',
+  'context/CommandMenuContext': 'CommandMenuContext.ts',
 };
 
 // A srcRoot (e.g. a worktree of another branch) may lack some of the files the entry imports: those imports and their
@@ -181,6 +182,13 @@ function MoneyFieldHarness({ initial }: { initial: number }) {
     createElement('output', { id: 'form-amount' }, String(watch('amount'))));
 }
 export { MoneyFieldHarness, SimulatorPanel };
+`));
+
+// P33 L4: the mobile add sheet (suggested account, footer, confirm before closing); the full form is imported above.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import AddTransactionSheet from ${JSON.stringify(posix(path.join(srcRoot, 'components/mobile/AddTransactionSheet.tsx')))};
+import RecurringTransactionsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/RecurringTransactions.tsx')))};
+export { AddTransactionSheet, RecurringTransactionsPage };
 `));
 
 const stubPlugin = {

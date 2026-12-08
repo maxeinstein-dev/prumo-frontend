@@ -27,7 +27,7 @@ export const InstallmentsField = ({ register, errors, disabled }: InstallmentsFi
         placeholder="1"
       />
       {errors.installments && (
-        <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.installments.message}</p>
+        <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.installments.message}</p>
       )}
     </div>
   );

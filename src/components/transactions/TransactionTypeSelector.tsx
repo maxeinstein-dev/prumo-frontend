@@ -43,7 +43,7 @@ export const TransactionTypeSelector = ({ control, errors, accounts, disabled }:
         )}
       />
       {errors.type && (
-        <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.type.message}</p>
+        <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.type.message}</p>
       )}
     </div>
   );
