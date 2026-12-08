@@ -23,6 +23,12 @@ check('suggestedAccountId: an income never suggests a card, even when the histor
   assert.equal(S.suggestedAccountId(ACCOUNTS, 'INCOME', ['card']), 'main');
 });
 
+check('suggestedAccountId: a refund (income marked "É estorno") suggests like an expense, a card included; without the mark it does not', () => {
+  assert.equal(S.suggestedAccountId(ACCOUNTS, 'INCOME', ['card', 'main'], true), 'card', 'a refund on a card is the common case');
+  assert.equal(S.suggestedAccountId(ACCOUNTS, 'INCOME', ['card', 'main'], false), 'main');
+  assert.equal(S.suggestedAccountId(ACCOUNTS, 'EXPENSE', ['card', 'main'], true), 'card');
+});
+
 check('suggestedAccountId: without history, or with ids that no longer exist, the first fitting account', () => {
   assert.equal(S.suggestedAccountId(ACCOUNTS, 'EXPENSE', []), 'main');
   assert.equal(S.suggestedAccountId(ACCOUNTS, 'EXPENSE', ['gone']), 'main');

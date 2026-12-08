@@ -127,8 +127,9 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const offeredAccounts = sheetAccounts(accounts);
   // The pills keep the order of the list; the history only decides which one is suggested (per type).
   const orderedAccounts = offeredAccounts;
-  const suggestFor = (type: 'EXPENSE' | 'INCOME') =>
-    suggestedAccountId(offeredAccounts, type, readRecent(storage, recentStorageKey(householdId ?? '', type, 'account')));
+  // A refund reads the expense history (it gives an expense back) and may suggest a card.
+  const suggestFor = (type: 'EXPENSE' | 'INCOME', refund = false) =>
+    suggestedAccountId(offeredAccounts, type, readRecent(storage, recentStorageKey(householdId ?? '', refund ? 'EXPENSE' : type, 'account')), refund);
 
   // The suggested account is picked when the sheet has none (accounts load after the sheet opens).
   useEffect(() => {
@@ -343,8 +344,13 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
               checked={isRefund}
               onChange={(checked) => {
                 setIsRefund(checked);
-                // The categories on offer change (expense ones for a refund): the chosen one no longer fits
-                setState((prev) => ({ ...prev, category: '' }));
+                // The categories on offer change (expense ones for a refund): the chosen one no longer fits. So does the
+                // account suggestion (a refund may suggest the card), unless the user picked one by hand.
+                setState((prev) => {
+                  const current = offeredAccounts.find((a) => a.id === prev.accountId);
+                  const keep = accountPicked.current && current && (checked || current.type !== 'CREDIT');
+                  return { ...prev, category: '', accountId: keep ? prev.accountId : suggestFor('INCOME', checked) };
+                });
                 setShowOtherCategory(false);
               }}
             />

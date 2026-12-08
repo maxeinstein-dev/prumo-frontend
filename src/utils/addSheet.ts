@@ -198,14 +198,16 @@ export function accountsNotReadyError(state: AccountsRowState, accountId: string
 
 /**
  * The account the sheet suggests for a type: the last one used for that type (the history is kept per type), and an
- * income never suggests a card (a refund can still be put on one by hand). Without history, the first fitting account.
+ * income never suggests a card. A refund ("É estorno", an income that gives a purchase back) is read like an expense: the
+ * card is the common case, and the caller passes the expense history. Without history, the first fitting account.
  */
 export function suggestedAccountId<T extends { id?: string; type: string }>(
   accounts: readonly T[],
   type: 'EXPENSE' | 'INCOME',
   recentIds: readonly string[],
+  isRefund = false,
 ): string {
-  const fits = (account: T) => type === 'EXPENSE' || account.type !== 'CREDIT';
+  const fits = (account: T) => type === 'EXPENSE' || isRefund || account.type !== 'CREDIT';
   const fitting = accounts.filter(fits);
   for (const id of recentIds) {
     const found = fitting.find((account) => account.id === id);

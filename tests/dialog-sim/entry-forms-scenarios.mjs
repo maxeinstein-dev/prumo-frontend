@@ -130,6 +130,29 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.deepEqual(pressedIn('Pago com'), ['Dinheiro - Carteira'], 'the suggestion is still the last one used');
   });
 
+  const refundBox = () => document.querySelector('#refund-toggle');
+  const tick = async () => { await B.act(async () => { refundBox().click(); }); await flush(10); };
+
+  as('P33-E22 income marked "É estorno" suggests the last expense account, a card included; unmarked, it does not', async () => {
+    await mountSheet({ recent: { 'EXPENSE.account': ['acc-card'], 'INCOME.account': ['acc-main'] } });
+    await click(pill(/^Receita$/));
+    assert.deepEqual(pressedIn('Recebido em'), ['Conta Principal']);
+    await tick();
+    assert.match(pressedIn('Recebido em')[0], CARD, 'a refund on a card is the common case');
+    await tick();
+    assert.deepEqual(pressedIn('Recebido em'), ['Conta Principal'], 'unmarked: back to the income suggestion, never the card');
+  });
+
+  as('P33-E23 an account picked by hand stays when "É estorno" is marked and unmarked', async () => {
+    await mountSheet({ recent: { 'EXPENSE.account': ['acc-card'] } });
+    await click(pill(/^Receita$/));
+    await click(pill(/^Dinheiro - Carteira$/));
+    await tick();
+    assert.deepEqual(pressedIn('Recebido em'), ['Dinheiro - Carteira']);
+    await tick();
+    assert.deepEqual(pressedIn('Recebido em'), ['Dinheiro - Carteira']);
+  });
+
   as('P33-E7 an account the user picked by hand is kept when the type changes to one that accepts it', async () => {
     await mountSheet({ recent: { 'EXPENSE.account': ['acc-card'], 'INCOME.account': ['acc-main'] } });
     await click(pill(/^Dinheiro - Carteira$/));
