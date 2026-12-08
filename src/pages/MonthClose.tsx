@@ -24,6 +24,7 @@ import {
 import { monthCloseText, type MonthCloseTextKey } from '../utils/monthCloseTexts';
 import { reviewHref } from '../utils/review';
 import { reviewText } from '../utils/reviewTexts';
+import { appLocale } from '../utils/locale';
 
 const CARD_CLS = 'rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 space-y-3';
 const BTN_CLS = 'min-h-[44px] rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-white disabled:opacity-50';
@@ -35,7 +36,7 @@ const todayKey = (): string => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 };
 
-const shortDay = (iso: string): string => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const shortDay = (iso: string): string => new Date(iso).toLocaleDateString(appLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
 const dayLabel = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
 
 /** The pending items of a block, each with the link to where it is solved. */

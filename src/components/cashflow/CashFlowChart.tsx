@@ -1,6 +1,7 @@
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatCurrency } from '../../utils/format';
 import { longDate, shortDate, type CashFlowPoint } from '../../utils/cashFlow';
+import { appLocale } from '../../utils/locale';
 
 interface CashFlowChartProps {
   points: CashFlowPoint[];
@@ -12,7 +13,7 @@ interface CashFlowChartProps {
 
 /** Short money for the axis (1,2 mil), the full one in the tooltip. */
 const compact = (value: number): string =>
-  new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  new Intl.NumberFormat(appLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
 /**
  * The balance day by day. The zero line is dashed red, the lowest day has a dot. Built on recharts, like the other

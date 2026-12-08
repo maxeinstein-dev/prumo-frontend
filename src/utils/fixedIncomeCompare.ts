@@ -1,5 +1,6 @@
 import type { CentsFormatter } from './homeMobile';
 import { indexerText, parseDecimal, type Indexer } from './investments';
+import { appLocale } from './locale';
 
 /**
  * P29 L18: the comparator of fixed-income offers (specs/investimentos-carteira-fase2.md section 8b), in a sheet opened
@@ -79,7 +80,7 @@ export function termText(days: number): string {
 }
 
 const dayText = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
-const pctText = (pct: number): string => pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const pctText = (pct: number): string => pct.toLocaleString(appLocale(), { maximumFractionDigits: 1 });
 
 /** The offers side by side: net at the maturity, the tax (or "isenta" and its CDB equivalent) and the one that yields more. */
 export function comparisonView(data: ComparisonData, money: CentsFormatter) {

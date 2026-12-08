@@ -7,6 +7,7 @@
  */
 import type { CentsFormatter } from './homeMobile';
 import { indexerText, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
+import { appLocale } from './locale';
 
 export type AssetClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK' | 'OTHER';
 export type PortfolioGroupId = 'FIXED_INCOME' | 'VARIABLE_INCOME' | 'OTHER';
@@ -356,7 +357,7 @@ const staleOf = (x: PortfolioPosition, asOf: string): boolean =>
   // The portfolio lists open positions only; its valueMark is a plain string, so "closed" is read from it here.
   x.valueMark !== 'CLOSED' && quoteIsStale({ kind: x.kind, closedAt: null, valueMark: 'MARKET', lastQuote: x.lastQuote }, asOf);
 
-const quantityText = (q: number): string => q.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+const quantityText = (q: number): string => q.toLocaleString(appLocale(), { maximumFractionDigits: 6 });
 
 /** L15: "IR estimado R$ Y" on a taxed title, "isento de IR" on an exempt one (so the user can check it), null otherwise. */
 function taxLine(x: PortfolioPosition, money: CentsFormatter): string | null {
@@ -366,7 +367,7 @@ function taxLine(x: PortfolioPosition, money: CentsFormatter): string | null {
 }
 
 /** L18: "115" or "108,4": a % of the CDI with at most one decimal. */
-export const cdiPctText = (pct: number): string => pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+export const cdiPctText = (pct: number): string => pct.toLocaleString(appLocale(), { maximumFractionDigits: 1 });
 
 /**
  * L18: the equivalence next to the rate on the line of a title: "= CDB 115% do CDI" on an exempt one (LCA, LCI), "≈ 108,4%
@@ -441,7 +442,7 @@ function tableRow(x: PortfolioPosition, money: CentsFormatter, asOf: string) {
   const quantity = x.quantity === null || x.quantity === undefined
     ? DASH
     : x.assetClass === 'TREASURY'
-      ? x.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+      ? x.quantity.toLocaleString(appLocale(), { maximumFractionDigits: 2 })
       : quantityText(x.quantity);
   return {
     id: x.id,
@@ -698,7 +699,7 @@ export function incomeNote(d: IncomeData): string | null {
   return `Os proventos começam em ${monthLong(d.months[0]!.month)}: é o que há para mostrar.`;
 }
 
-const cellText = (cents: number): string => (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const cellText = (cents: number): string => (cents / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The map: one asset per row, the last 12 months in the columns, the value in R$ in each cell (empty: did not pay). */
 export function incomeMap(d: IncomeData, money: CentsFormatter) {
@@ -803,7 +804,7 @@ export function returnsSheet(b: BenchmarksData) {
 
 /* ---------- L15: IR estimado e DARF ---------- */
 
-const rateText = (pct: number): string => `${pct.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+const rateText = (pct: number): string => `${pct.toLocaleString(appLocale(), { maximumFractionDigits: 2 })}%`;
 
 /**
  * The tax lines of a title in its detail (mock "L15/16/17 Detalhe"): gross yield, IR with its rate and days, net and,
@@ -1114,7 +1115,7 @@ export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
 const MONTH_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const monthLabel = (ref: string): string => `${MONTH_ABBR[Number(ref.slice(5, 7)) - 1] ?? '?'}/${ref.slice(0, 4)}`;
 const br = (n: number, digits: number, min = 0): string =>
-  new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: min }).format(n);
+  new Intl.NumberFormat(appLocale(), { maximumFractionDigits: digits, minimumFractionDigits: min }).format(n);
 
 /** R$ in billions, millions or thousands: "R$ 1,3 bi", "R$ 850 mi". */
 function reaisShort(v: number): string {

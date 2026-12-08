@@ -1,3 +1,4 @@
+import { appLocale } from './locale';
 /**
  * Pure logic of the mobile shell (below 768 px): which tab and which "Mais" item a route belongs to, the screen
  * id of the header title, and the month arithmetic of the header's month selector. No React and no imports, so
@@ -183,7 +184,17 @@ export function shiftMonthKey(key: string, delta: number): string {
   return `${ny}-${String(nm).padStart(2, '0')}`;
 }
 
-/** The label of a month key for the header: 'novembro de 2026'. */
+/**
+ * The label of a month key in the language in effect (English phase 2): 'December 2026', 'dezembro de 2026'. For the
+ * month header and accessible names; sentences that mention a month still use monthLabelPt until they are translated.
+ */
+export function monthLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  if (appLocale() === 'pt-BR') return `${MONTH_NAMES_PT[m - 1]} de ${y}`;
+  return new Intl.DateTimeFormat(appLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+}
+
+/** The label of a month key in Portuguese: 'novembro de 2026'. */
 export function monthLabelPt(key: string): string {
   const [y, m] = key.split('-').map(Number);
   return `${MONTH_NAMES_PT[m - 1]} de ${y}`;

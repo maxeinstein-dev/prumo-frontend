@@ -3,11 +3,12 @@ import { useSaveRatingQuestions } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
 import { CLASS_LABEL, questionsBody, ruleIndicatorsFor, RULE_OPS, type PlanClass, type QuestionRule, type RuleIndicator, type RuleOp } from '../../utils/portfolio';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LINK_CLS } from '../people/ui';
+import { appLocale } from '../../utils/locale';
 
 type LineRule = { indicator: RuleIndicator; op: RuleOp; limit: string };
 type Line = { key: string; id?: string; text: string; rule: LineRule | null };
 
-const limitText = (n: number): string => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 6 }).format(n);
+const limitText = (n: number): string => new Intl.NumberFormat(appLocale(), { maximumFractionDigits: 6 }).format(n);
 
 /**
  * The user's own yes/no questions for one type (P29 L16b, optional): the rating of an asset that answers them is the

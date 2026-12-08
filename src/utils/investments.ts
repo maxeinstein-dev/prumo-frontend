@@ -4,6 +4,7 @@
 // recomputes a position value. The only sum done here is the subtotal of a group ("Sem meta"), in whole cents.
 // Contract: specs/planos/P21-contrato-api.md.
 import { isValidIsoDate, reaisToCents } from './adjustBalance';
+import { appLocale } from './locale';
 
 export type PositionKind = 'STOCK_EXCHANGE' | 'FIXED_INCOME';
 export type Indexer = 'CDI' | 'IPCA' | 'SELIC' | 'PREFIXED';
@@ -109,7 +110,7 @@ export function investmentsPath(accountId?: string, positionId?: string): string
 /** A quantity with up to 6 decimals, pt-BR, no trailing zeros: 11, 0,333333, 1.234,5. A dash when there is none. */
 export function formatQuantity(quantity: number | null | undefined): string {
   if (quantity === null || quantity === undefined || !Number.isFinite(quantity)) return '—';
-  return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 6 }).format(Number(quantity.toFixed(6)));
+  return new Intl.NumberFormat(appLocale(), { maximumFractionDigits: 6 }).format(Number(quantity.toFixed(6)));
 }
 
 const rateNumber = (rate: number): string => String(Math.round(rate * 10000) / 10000).replace('.', ',');

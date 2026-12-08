@@ -9,6 +9,7 @@ import { ja as jaLocale } from 'date-fns/locale/ja';
 import { zhCN as zhCNLocale } from 'date-fns/locale/zh-CN';
 import { arSA as arSALocale } from 'date-fns/locale/ar-SA';
 import { Locale } from '../../context/I18nContext';
+import { appLocale } from '../../utils/locale';
 
 interface MonthNavigatorProps {
   selectedMonth: Date;
@@ -31,7 +32,7 @@ const localeMap: Record<Locale, any> = {
 export const MonthNavigator = ({ 
   selectedMonth, 
   onMonthChange, 
-  locale = 'pt-BR',
+  locale = appLocale(),
   className = '' 
 }: MonthNavigatorProps) => {
   const currentLocale = localeMap[locale] || ptBRLocale;
