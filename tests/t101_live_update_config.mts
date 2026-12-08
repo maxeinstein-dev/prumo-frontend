@@ -11,7 +11,7 @@ console.log('\n[atualização pelo ar] configuração');
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf-8');
-const SITE = 'https://recta.maxsueleinstein.dev';
+const SITE = 'https://prumo.maxsueleinstein.dev';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const viteConfig: any = await import(pathToFileURL(root + 'vite.config.ts').href);

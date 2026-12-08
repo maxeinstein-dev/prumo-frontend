@@ -124,6 +124,7 @@ await import('./t101_live_update_config.mts');
 await import('./t102_apk_version_code.mts');
 await import('./t103_app_update_bundle.mts');
 await import('./t104_offline_economias.mts');
+await import('./t105_prumo_domain.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

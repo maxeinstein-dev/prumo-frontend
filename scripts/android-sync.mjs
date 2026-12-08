@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_API = 'https://recta-api.maxsueleinstein.dev';
+const DEFAULT_API = 'https://prumo-api.maxsueleinstein.dev';
 const apiUrl = process.env.VITE_API_BASE_URL || DEFAULT_API;
 
 if (!apiUrl.startsWith('https://')) {

@@ -10,7 +10,7 @@ const F: any = await import(pathToFileURL(modPath).href);
 
 console.log('\n[atualização pelo ar] native/liveUpdateFlow.ts');
 
-const SITE = 'https://recta.maxsueleinstein.dev';
+const SITE = 'https://prumo.maxsueleinstein.dev';
 const SUM = 'cd'.repeat(32);
 const raw = (over: Record<string, unknown> = {}) => ({
   version: '0.5.0-b20261207153000', commit: 'c0ffee1', builtAt: '2026-12-07T15:30:00Z',

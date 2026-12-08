@@ -10,7 +10,7 @@ const L: any = await import(pathToFileURL(modPath).href);
 
 console.log('\n[atualização pelo ar] utils/liveUpdate.ts');
 
-const SITE = 'https://recta.maxsueleinstein.dev';
+const SITE = 'https://prumo.maxsueleinstein.dev';
 const SUM = 'ab'.repeat(32);
 const raw = (over: Record<string, unknown> = {}) => ({
   version: '0.5.0-b20261207153000', commit: 'c0ffee1', builtAt: '2026-12-07T15:30:00Z',
@@ -30,7 +30,7 @@ check('manifesto válido é lido; url relativa vira url do site', () => {
 });
 check('manifesto com url de outro domínio ou sem https é recusado', () => {
   assert.equal(L.parseManifest(raw({ url: 'https://evil.example/x.zip' })), null);
-  assert.equal(L.parseManifest(raw({ url: 'http://recta.maxsueleinstein.dev/x.zip' })), null);
+  assert.equal(L.parseManifest(raw({ url: 'http://prumo.maxsueleinstein.dev/x.zip' })), null);
 });
 check('manifesto sem checksum hex de 64 caracteres, sem commit ou com versão fora do formato é recusado', () => {
   assert.equal(L.parseManifest(raw({ checksum: 'abc' })), null);
