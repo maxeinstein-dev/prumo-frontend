@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { InstallmentPurchaseBody } from '../../utils/installmentPurchase';
 import { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../utils/api';
 import { CategoryType, CategoryName } from '../../lib/enums';
@@ -604,6 +605,27 @@ export function useBatchCreateTransactions() {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       // Invalidate auth/me to refresh household list
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+    },
+  });
+}
+
+/**
+ * Purchase in installments (P31 L1): sends the total; the server divides it and writes every installment in one transaction.
+ */
+export function useCreateInstallmentPurchase() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: InstallmentPurchaseBody) => {
+      const response = await apiClient.post<{ installmentId: string; transactionIds: string[] }>('/transactions/installments', data);
+      return response.data!;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', 'summary'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions', 'heatmap'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
     },
   });
 }
