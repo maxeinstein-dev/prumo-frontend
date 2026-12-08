@@ -201,9 +201,19 @@ function elapsedShare(world: DemoWorld, key: string): number {
   return Number(world.today.slice(8, 10)) / days;
 }
 
+/**
+ * What the month keeps. A closed month: what really came in minus what went out. The current month: the whole month
+ * as the demo expects it (every line of the month happens), marked as an estimate; the money that came in so far alone
+ * would look like a huge saving at the start of the month, when the salary is in and most bills are not.
+ */
 function savingsOf(world: DemoWorld, key: string): HomeSummaryData['savings'] {
-  const s = summaryOf(world.transactions.filter((t) => inMonth(t, key)));
-  return { savedCents: Math.round(s.balance * 100), goalCents: 150000, accumulatedCents: 1820000, estimated: false };
+  const base = { goalCents: 150000, accumulatedCents: 1820000 };
+  if (key !== world.month) {
+    const s = summaryOf(world.transactions.filter((t) => inMonth(t, key)));
+    return { ...base, savedCents: Math.round(s.balance * 100), estimated: false };
+  }
+  const expected = DEMO_TEMPLATES.filter((t) => !t.skip?.includes(0)).reduce((sum, t) => sum + (t.type === 'INCOME' ? t.amount : -t.amount), 0);
+  return { ...base, savedCents: Math.round(expected * 100), estimated: true };
 }
 
 function home(world: DemoWorld, key: string): HomeSummaryData {
