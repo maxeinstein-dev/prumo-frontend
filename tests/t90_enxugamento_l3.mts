@@ -60,9 +60,7 @@ check('AnalyticsTracker: no page name for "/" (the landing page is gone)', () =>
   assert.ok(!tracker.includes("'landing'"), 'the landing name is still in AnalyticsTracker');
 });
 
-check('public/sitemap.xml is gone: it listed only public pages that left the app', () => {
-  assert.equal(existsSync(join(import.meta.dirname, '..', 'public', 'sitemap.xml')), false, 'sitemap.xml');
-});
+// public/sitemap.xml came back with the presentation page and the demo: tests/t110_seo.mts pins what it lists.
 
 check('no translation key of the landing page, the login back link or the Google signup text is left in the interface or the eight locale files', () => {
   const dir = frontSrc('i18n');

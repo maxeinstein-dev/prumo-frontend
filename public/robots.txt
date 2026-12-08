@@ -4,4 +4,4 @@ Disallow: /app/
 Disallow: /login
 Disallow: /api/
 
-
+Sitemap: https://prumo.maxsueleinstein.dev/sitemap.xml
