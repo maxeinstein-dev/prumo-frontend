@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as fsSync from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -108,5 +109,41 @@ check('the screens that create an entry show the linked notice with Desfazer', (
     assert.ok(src.includes('createdNotice('), `${name}: the notice is built by createdNotice`);
     assert.ok(src.includes('successWithAction('), `${name}: the notice carries the Desfazer action`);
   }
+});
+
+
+// ---- Início and "Contas a pagar": the screens only draw what the cash flow of the server says (P34 L3, items 2 and 4) ----
+const BILLS: any = await import(pathToFileURL(frontSrc('utils/billsChecklist.ts')).href); // eslint-disable-line @typescript-eslint/no-explicit-any
+const cfEvent = (over: Record<string, unknown>) => ({ date: '2026-12-08', description: 'Aluguel', amount: -1500, source: 'pending', certainty: 'confirmed', overdue: false, originalDate: null, sourceId: 'x', accountId: 'a', invoiceMonth: null, ...over });
+
+check('the Aluguel typed by hand and the recurrence of the same day come as ONE bill (the server drops the covered occurrence; the screen adds nothing of its own)', () => {
+  const bills = BILLS.buildBills([cfEvent({ source: 'pending', sourceId: 't-typed' })], '2026-12-08');
+  assert.equal(bills.length, 1);
+  assert.equal(BILLS.billsTotalCents(bills), 150000);
+});
+
+check('a bill due today is not overdue, one due yesterday is; "today" is the day of the cash flow answer (Sao Paulo), never the device clock', () => {
+  const bills = BILLS.buildBills([cfEvent({ sourceId: 'today' }), cfEvent({ date: '2026-12-07', sourceId: 'yesterday' })], '2026-12-08');
+  const byId = Object.fromEntries(bills.map((b: { sourceId: string; overdue: boolean }) => [b.sourceId, b.overdue]));
+  assert.deepEqual(byId, { today: false, yesterday: true });
+  for (const file of ['components/bills/BillsChecklist.tsx', 'components/home/MobileHome.tsx']) {
+    const src = read(file);
+    assert.ok(/const today = data\?\.period\.from;/.test(src), `${file}: today comes from the period of the answer`);
+    assert.ok(!/buildBills\([^)]*(new Date|localDayKey)/.test(src), `${file}: buildBills does not take the device day`);
+  }
+});
+
+check('no screen projects recurrences by itself: utils/calculations.ts (which does) is not imported by any screen', () => {
+  const { readdirSync, statSync } = fsSync;
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = dir + '/' + name;
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.(ts|tsx)$/.test(name) && !full.endsWith('utils/calculations.ts') && /from '[./]+\/(utils\/)?calculations'/.test(readFileSync(full, 'utf8'))) offenders.push(full);
+    }
+  };
+  walk(frontSrc(''));
+  assert.deepEqual(offenders, []);
 });
 

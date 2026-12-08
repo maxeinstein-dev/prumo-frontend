@@ -188,7 +188,8 @@ export { MoneyFieldHarness, SimulatorPanel };
 fs.appendFileSync(entryPath, dropMissingImports(`
 import AddTransactionSheet from ${JSON.stringify(posix(path.join(srcRoot, 'components/mobile/AddTransactionSheet.tsx')))};
 import RecurringTransactionsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/RecurringTransactions.tsx')))};
-export { AddTransactionSheet, RecurringTransactionsPage };
+import OccurrenceActionDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/recurring/OccurrenceActionDialog.tsx')))};
+export { AddTransactionSheet, RecurringTransactionsPage, OccurrenceActionDialog };
 `));
 
 const stubPlugin = {
