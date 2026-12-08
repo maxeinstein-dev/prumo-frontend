@@ -130,7 +130,7 @@ await import('./t107_demo_mode.mts');
 await import('./t108_apresentacao.mts');
 await import('./t109_demo_guard.mts');
 await import('./t111_installment_purchase.mts');
-await import('./t93_installment_screens.mts');
+await import('./t110_installment_screens.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
