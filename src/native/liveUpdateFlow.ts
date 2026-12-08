@@ -104,6 +104,7 @@ export function createLiveUpdate(deps: LiveUpdateDeps) {
   const builtinStamp = buildStampOf(deps.builtinBuiltAt ?? '');
   let lastCheckAt: number | null = null;
   let announce = false;
+  let announceVersion = '';
   let readySent = false;
   let listening = false;
   let checking: Promise<CheckResult> | null = null;
@@ -325,8 +326,11 @@ export function createLiveUpdate(deps: LiveUpdateDeps) {
     try {
       const info = await currentInfo();
       const seen = storage.getItem(SEEN_KEY);
-      if (shouldAnnounce(seen, info.version)) announce = true;
-      if (seen !== info.version) storage.setItem(SEEN_KEY, info.version);
+      if (shouldAnnounce(seen, info.version)) {
+        // The seen version is written only when the notice is taken (shown), not here.
+        announce = true;
+        announceVersion = info.version;
+      } else if (seen !== info.version) storage.setItem(SEEN_KEY, info.version);
     } catch {
       // No plugin answer: no notice.
     }
@@ -346,10 +350,11 @@ export function createLiveUpdate(deps: LiveUpdateDeps) {
     };
   }
 
-  /** True once after the switch ("Tela atualizada"). */
+  /** True once after the switch ("Tela atualizada"); records the version as seen only now, when the caller shows it. */
   function takeAnnouncement(): boolean {
     const was = announce;
     announce = false;
+    if (was && announceVersion) storage.setItem(SEEN_KEY, announceVersion);
     return was;
   }
 
