@@ -5,6 +5,7 @@ import { Wallet, LogOut, Menu, X, User, ChevronLeft, ChevronRight } from "lucide
 import { useState, useEffect, useCallback, useRef } from "react";
 import MobileBanner from "./MobileBanner";
 import { StaleDataNotice } from "./OfflineCache";
+import { DemoNotice } from "../demo/DemoNotice";
 import { OnboardingModal } from "./OnboardingModal";
 import { VerificationModal } from "./VerificationModal";
 import { useUser } from "../hooks/api/useUsers";
@@ -142,6 +143,7 @@ const Layout = () => {
           onLogout={handleLogout}
           householdSelector={<HouseholdSelector collapsed={false} />}
         >
+          <DemoNotice />
           <StaleDataNotice />
           <Outlet />
         </MobileShell>
@@ -301,6 +303,7 @@ const Layout = () => {
 
         {/* Page Content */}
         <main id="main-content" className="flex-1 overflow-y-auto" role="main">
+          <DemoNotice />
           <StaleDataNotice />
           <div className="max-w-7xl mx-auto py-8 px-5 sm:px-6 xl:px-8">
             <Outlet />
