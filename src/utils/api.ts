@@ -4,6 +4,8 @@ import { getCachedAuthMode } from '../config/authMode';
 import { endExpiredLocalSession, shouldEndLocalSession, tokenSourceFor } from './localSession';
 import { NETWORK_NO_RESPONSE_MESSAGE, httpErrorMessage, networkErrorMessage } from './networkMessages';
 import { notifyApiAnswer } from './apiAnswer';
+import { isDemoActive } from '../demo/boot';
+import { demoAdapter } from '../demo/demoApi';
 
 export { TOKEN_KEY, getLocalToken, setLocalToken, clearLocalToken } from './localToken';
 
@@ -92,6 +94,8 @@ const axiosInstance: AxiosInstance = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000, // 30 seconds
+  // Demo mode (/demo): the invented data answers every request; nothing reaches the API.
+  ...(isDemoActive() ? { adapter: (config: InternalAxiosRequestConfig) => demoAdapter(config) } : {}),
 });
 
 /**
