@@ -20,6 +20,21 @@ import {
   type DemoTransaction,
   type DemoWorld,
 } from './demoData';
+// The shapes the screens expect. The demo answers are typed with them, and scripts/tsc-ceiling.mjs allows no type error
+// in src/demo: when a screen starts to expect something else from the API, the demo stops compiling (tests/t109).
+import type { User as AppUser } from '../hooks/api/useUsers';
+import type { User as AuthMeUser } from '../hooks/api/useAuth';
+import type { Household } from '../hooks/api/useHouseholds';
+import type { AccountsListResponse } from '../hooks/api/useAccounts';
+import type { CreditCardInvoiceResponse, DashboardOverviewData, Transaction } from '../hooks/api/useTransactions';
+import type { RecurringTransaction } from '../hooks/api/useRecurringTransactions';
+import type { SavingsGoal } from '../hooks/api/useSavingsGoals';
+import type { CashFlowResponse } from '../utils/cashFlow';
+import type { HomeSummaryData } from '../utils/homeMobile';
+import type { SavingsScreenData } from '../utils/savingsScreen';
+import type { CardCommitmentResponse } from '../utils/cardCommitment';
+import type { CashFlowEvent } from '../utils/cashFlow';
+import { CategoryName, RecurrenceFrequency } from '../lib/enums';
 
 export { DEMO_HOUSEHOLD_ID };
 
@@ -57,19 +72,39 @@ export function parseRequest(req: DemoRequest): { method: string; path: string; 
   return { method, path, query };
 }
 
-function user(stamp: string): Record<string, unknown> {
+function user(stamp: string): AppUser {
   return {
     id: DEMO_USER_ID, email: DEMO_EMAIL, firebaseUid: DEMO_USER_ID, displayName: 'Visitante', isPremium: false,
-    onboardingCompleted: true, theme: null, baseCurrency: 'BRL', locale: 'pt-BR', country: 'BR', dashboardPreferences: null,
+    onboardingCompleted: true, theme: null, baseCurrency: 'BRL', locale: 'pt-BR', country: 'BR',
     createdAt: stamp, updatedAt: stamp,
   };
 }
 
-function household(stamp: string): Record<string, unknown> {
+function household(stamp: string): Household {
   return { id: DEMO_HOUSEHOLD_ID, name: 'Casa de exemplo', role: 'OWNER', joinedAt: stamp, createdAt: stamp, updatedAt: stamp };
 }
 
 const dateOnly = (value: string | undefined): string | undefined => (value ? value.slice(0, 10) : undefined);
+
+function authMe(w: DemoWorld): AuthMeUser {
+  const stamp = `${w.today}T12:00:00.000Z`;
+  return { id: DEMO_USER_ID, email: DEMO_EMAIL, firebaseUid: DEMO_USER_ID, createdAt: stamp, households: [household(stamp)] } as AuthMeUser;
+}
+
+function accountsList(w: DemoWorld): AccountsListResponse {
+  return {
+    accounts: w.accounts as unknown as AccountsListResponse['accounts'],
+    totals: [{ currency: 'BRL', amount: round2(w.accounts.reduce((s, a) => s + Number(a.balance), 0)) }],
+  };
+}
+
+function savingsGoals(w: DemoWorld): SavingsGoal[] {
+  const stamp = `${w.today}T12:00:00.000Z`;
+  return [{
+    id: 'demo-meta-viagem', householdId: DEMO_HOUSEHOLD_ID, name: 'Viagem de férias', targetAmount: 8000, currentAmount: 3200,
+    targetDate: `${addMonths(w.month, 7)}-01`, createdAt: stamp, updatedAt: stamp,
+  }];
+}
 
 function page<T>(items: T[], query: Record<string, string>, fallbackLimit: number): { data: T[]; pagination: { nextCursor: string | null; hasMore: boolean; total: number } } {
   const limit = Math.max(1, Number(query.limit) || fallbackLimit);
@@ -104,7 +139,7 @@ function summaryOf(lines: DemoTransaction[]): { totalIncome: number; totalExpens
   return { totalIncome, totalExpense, balance: round2(totalIncome - totalExpense) };
 }
 
-function overview(world: DemoWorld, key: string): Record<string, unknown> {
+function overview(world: DemoWorld, key: string): DashboardOverviewData {
   const month = world.transactions.filter((t) => inMonth(t, key) && t.paid);
   const previous = world.transactions.filter((t) => inMonth(t, addMonths(key, -1)) && t.paid);
   const summary = summaryOf(month);
@@ -152,7 +187,11 @@ function overview(world: DemoWorld, key: string): Record<string, unknown> {
 }
 
 /** Watched categories of the month and their limits (invented). */
-const WATCH_LIMITS: Record<string, number> = { GROCERIES: 1300, RESTAURANT: 300, ENTERTAINMENT: 150 };
+const WATCH_LIMITS: Partial<Record<CategoryName, number>> = {
+  [CategoryName.GROCERIES]: 1300,
+  [CategoryName.RESTAURANT]: 300,
+  [CategoryName.ENTERTAINMENT]: 150,
+};
 
 function elapsedShare(world: DemoWorld, key: string): number {
   if (key < world.month) return 1;
@@ -162,26 +201,27 @@ function elapsedShare(world: DemoWorld, key: string): number {
   return Number(world.today.slice(8, 10)) / days;
 }
 
-function savingsOf(world: DemoWorld, key: string): Record<string, unknown> {
+function savingsOf(world: DemoWorld, key: string): HomeSummaryData['savings'] {
   const s = summaryOf(world.transactions.filter((t) => inMonth(t, key)));
   return { savedCents: Math.round(s.balance * 100), goalCents: 150000, accumulatedCents: 1820000, estimated: false };
 }
 
-function home(world: DemoWorld, key: string): Record<string, unknown> {
+function home(world: DemoWorld, key: string): HomeSummaryData {
   const share = elapsedShare(world, key);
   const month = world.transactions.filter((t) => inMonth(t, key) && t.type === 'EXPENSE');
   const categories = Object.entries(WATCH_LIMITS).map(([categoryName, limit]) => {
     const paidCents = Math.round(sum(month.filter((t) => t.categoryName === categoryName)) * 100);
     const forecastCents = share > 0 ? Math.round(paidCents / share) : paidCents;
     const limitCents = limit * 100;
-    const state = paidCents > limitCents ? 'over' : forecastCents > limitCents ? 'forecast' : 'ahead';
+    const state: HomeSummaryData['watch']['categories'][number]['state'] =
+      paidCents > limitCents ? 'over' : forecastCents > limitCents ? 'forecast' : 'ahead';
     const pacePercent = share > 0 ? Math.round((paidCents / limitCents / share) * 100) : null;
     return { categoryName, state, paidCents, forecastCents, limitCents, pacePercent };
   }).filter((c) => c.state !== 'ahead' || (c.pacePercent ?? 0) > 100);
   return { month: key, elapsedPercent: Math.round(share * 100), savings: savingsOf(world, key), watch: { items: [], categories } };
 }
 
-function savingsScreen(world: DemoWorld, key: string): Record<string, unknown> {
+function savingsScreen(world: DemoWorld, key: string): SavingsScreenData {
   const income = sum(world.transactions.filter((t) => inMonth(t, key) && t.type === 'INCOME'));
   return {
     month: key,
@@ -198,20 +238,9 @@ function savingsScreen(world: DemoWorld, key: string): Record<string, unknown> {
   };
 }
 
-interface FlowEvent {
-  date: string;
-  description: string;
-  amount: number;
-  source: 'pending' | 'recurrence' | 'payroll' | 'invoice' | 'reserve';
-  certainty: 'confirmed' | 'expected' | 'estimated';
-  overdue: boolean;
-  originalDate: string;
-  sourceId: string;
-  accountId: string | null;
-  invoiceMonth: string | null;
-}
+type FlowEvent = CashFlowEvent;
 
-function cashFlow(world: DemoWorld, days: number): Record<string, unknown> {
+function cashFlow(world: DemoWorld, days: number): CashFlowResponse {
   const from = world.today;
   const to = addDays(from, days - 1);
   const events: FlowEvent[] = [];
@@ -314,7 +343,7 @@ function invoice(world: DemoWorld, key: string, query: Record<string, string>): 
     : [];
   const forecastTotal = sum(forecastItems);
   const paged = page(lines, query, 25);
-  return ok({
+  const data = {
     invoiceTransactions: paged.data,
     paymentTransactions: payments,
     currentExpenses,
@@ -331,10 +360,11 @@ function invoice(world: DemoWorld, key: string, query: Record<string, string>): 
     dueDate,
     state,
     forecast: { applicable: state === 'open', items: forecastItems, total: forecastTotal, expectedClosingTotal: round2(currentExpenses + forecastTotal) },
-  }, { pagination: paged.pagination });
+  } satisfies CreditCardInvoiceResponse & Record<string, unknown>;
+  return ok(data, { pagination: paged.pagination });
 }
 
-function commitment(world: DemoWorld, months: number): Record<string, unknown> {
+function commitment(world: DemoWorld, months: number): CardCommitmentResponse {
   const subscriptions = sum(DEMO_TEMPLATES.filter((t) => SUBSCRIPTION_KEYS.includes(t.key)));
   const expectedIncome = sum(DEMO_TEMPLATES.filter((t) => t.recurring && t.type === 'INCOME'));
   const list = Array.from({ length: months }, (_, i) => {
@@ -361,52 +391,161 @@ function commitment(world: DemoWorld, months: number): Record<string, unknown> {
   };
 }
 
-function recurring(world: DemoWorld, query: Record<string, string>): Record<string, unknown>[] {
+function recurring(world: DemoWorld, query: Record<string, string>): RecurringTransaction[] {
   const stamp = `${world.today}T12:00:00.000Z`;
   const list = DEMO_TEMPLATES.filter((t) => t.recurring || SUBSCRIPTION_KEYS.includes(t.key)).map((t) => {
     const thisMonth = `${world.month}-${String(t.day).padStart(2, '0')}`;
     const nextRunAt = thisMonth > world.today ? thisMonth : `${addMonths(world.month, 1)}-${String(t.day).padStart(2, '0')}`;
     return {
       id: `demo-rec-${t.key}`, householdId: DEMO_HOUSEHOLD_ID, description: t.description, amount: t.amount, categoryName: t.categoryName,
-      accountId: t.accountId, frequency: 'MONTHLY', startDate: `${addMonths(world.month, -2)}-01`, nextRunAt, isActive: true,
+      accountId: t.accountId, frequency: RecurrenceFrequency.MONTHLY, startDate: `${addMonths(world.month, -2)}-01`, nextRunAt, isActive: true,
       lastOccurrenceDate: nextRunAt, competenceOffsetMonths: null, defaultShares: [], createdAt: stamp, updatedAt: stamp,
     };
   });
   return query.isActive === 'false' ? [] : list;
 }
 
-const ROUTES: Array<[RegExp, (world: DemoWorld, query: Record<string, string>, match: RegExpMatchArray) => DemoResponse]> = [
-  [/^\/users\/me$/, (w) => ok(user(`${w.today}T12:00:00.000Z`))],
-  [/^\/auth\/me$/, (w) => ok({ ...user(`${w.today}T12:00:00.000Z`), households: [household(`${w.today}T12:00:00.000Z`)] })],
-  [/^\/households$/, (w) => ok([household(`${w.today}T12:00:00.000Z`)])],
-  [/^\/categories$/, () => ok([])],
-  [/^\/accounts$/, (w) => ok({ accounts: w.accounts, totals: [{ currency: 'BRL', amount: round2(w.accounts.reduce((s, a) => s + Number(a.balance), 0)) }] })],
-  [/^\/accounts\/available$/, (w) => ok({ accounts: w.accounts, hasPersonalAccounts: false })],
-  [/^\/transactions$/, (w, q) => {
-    const p = page(filterTransactions(w, q), q, 25);
-    return ok(p.data, { pagination: p.pagination });
-  }],
-  [/^\/transactions\/credit-cards\/([^/]+)\/invoice\/(\d{4}-\d{2})$/, (w, q, m) => (m[1] === DEMO_CARD_ID ? invoice(w, m[2], q) : fail(404, 'NOT_FOUND', 'Cartão não encontrado'))],
-  [/^\/transactions\/credit-cards\/([^/]+)\/commitment$/, (w, q) => ok(commitment(w, Math.min(12, Math.max(1, Number(q.months) || 6))))],
-  [/^\/budgets$/, () => ok([])],
-  [/^\/recurring-transactions$/, (w, q) => ok(recurring(w, q))],
-  [/^\/savings-goals$/, (w) => ok([{
-    id: 'demo-meta-viagem', householdId: DEMO_HOUSEHOLD_ID, name: 'Viagem de férias', targetAmount: 8000, currentAmount: 3200,
-    targetDate: `${addMonths(w.month, 7)}-01`, createdAt: `${w.today}T12:00:00.000Z`, updatedAt: `${w.today}T12:00:00.000Z`,
-  }])],
-  [/^\/captures\/count$/, () => ok({ count: 0 })],
-  [/^\/captures$/, () => ok([], { pagination: { nextCursor: null, hasMore: false } })],
-  [/^\/open-finance\/balances$/, () => ok({ balances: [] })],
-  [/^\/open-finance\/cards$/, () => ok({ cards: [] })],
-  [/^\/open-finance\/investments$/, () => ok({ accounts: [] })],
-  [/^\/dashboard\/overview$/, (w, q) => ok(overview(w, q.month || w.month))],
-  [/^\/dashboard\/home$/, (w, q) => ok(home(w, q.month || w.month))],
-  [/^\/dashboard\/savings$/, (w, q) => ok(savingsScreen(w, q.month || w.month))],
-  [/^\/dashboard\/cash-flow$/, (w, q) => ok(cashFlow(w, Math.min(90, Math.max(1, Number(q.days) || 30))))],
-  [/^\/people$/, () => ok([])],
-  [/^\/notifications\/unread\/count$/, () => ok({ count: 0 })],
-  [/^\/notifications$/, () => ok([])],
+export interface DemoRoute {
+  /** The route as the app calls it, with every parameter as ":p" (the form tests/t109_demo_guard.mts compares). */
+  pattern: string;
+  /** A request the demo answers with 200 (tests/t109_demo_guard.mts). */
+  sample: string;
+  answer: (world: DemoWorld, query: Record<string, string>, params: string[]) => DemoResponse;
+}
+
+const stampOf = (w: DemoWorld) => `${w.today}T12:00:00.000Z`;
+
+/** Every route the demo answers. A screen of the five tabs that reads a new route needs it here (tests/t109). */
+export const DEMO_ROUTES: DemoRoute[] = [
+  { pattern: '/users/me', sample: '/users/me', answer: (w) => ok(user(stampOf(w))) },
+  { pattern: '/auth/me', sample: '/auth/me', answer: (w) => ok(authMe(w)) },
+  { pattern: '/households', sample: '/households', answer: (w) => ok([household(stampOf(w))]) },
+  { pattern: '/categories', sample: '/categories', answer: () => ok([]) },
+  { pattern: '/accounts', sample: '/accounts', answer: (w) => ok(accountsList(w)) },
+  { pattern: '/accounts/available', sample: '/accounts/available', answer: (w) => ok({ accounts: w.accounts, hasPersonalAccounts: false }) },
+  {
+    pattern: '/transactions',
+    sample: '/transactions',
+    answer: (w, q) => {
+      const p = page<Transaction>(filterTransactions(w, q), q, 25);
+      return ok(p.data, { pagination: p.pagination });
+    },
+  },
+  {
+    pattern: '/transactions/credit-cards/:p/invoice/:p',
+    sample: `/transactions/credit-cards/${DEMO_CARD_ID}/invoice/2026-12`,
+    answer: (w, q, [card, month]) =>
+      card === DEMO_CARD_ID && /^\d{4}-\d{2}$/.test(month) ? invoice(w, month, q) : fail(404, 'NOT_FOUND', 'Cartão não encontrado'),
+  },
+  {
+    pattern: '/transactions/credit-cards/:p/commitment',
+    sample: `/transactions/credit-cards/${DEMO_CARD_ID}/commitment`,
+    answer: (w, q) => ok(commitment(w, Math.min(12, Math.max(1, Number(q.months) || 6)))),
+  },
+  { pattern: '/budgets', sample: '/budgets', answer: () => ok([]) },
+  { pattern: '/recurring-transactions', sample: '/recurring-transactions', answer: (w, q) => ok(recurring(w, q)) },
+  { pattern: '/savings-goals', sample: '/savings-goals', answer: (w) => ok(savingsGoals(w)) },
+  { pattern: '/captures/count', sample: '/captures/count', answer: () => ok({ count: 0 }) },
+  { pattern: '/captures', sample: '/captures', answer: () => ok([], { pagination: { nextCursor: null, hasMore: false } }) },
+  { pattern: '/open-finance/balances', sample: '/open-finance/balances', answer: () => ok({ balances: [] }) },
+  { pattern: '/open-finance/cards', sample: '/open-finance/cards', answer: () => ok({ cards: [] }) },
+  { pattern: '/open-finance/investments', sample: '/open-finance/investments', answer: () => ok({ accounts: [] }) },
+  { pattern: '/dashboard/overview', sample: '/dashboard/overview', answer: (w, q) => ok(overview(w, q.month || w.month)) },
+  { pattern: '/dashboard/home', sample: '/dashboard/home', answer: (w, q) => ok(home(w, q.month || w.month)) },
+  { pattern: '/dashboard/savings', sample: '/dashboard/savings', answer: (w, q) => ok(savingsScreen(w, q.month || w.month)) },
+  {
+    pattern: '/dashboard/cash-flow',
+    sample: '/dashboard/cash-flow',
+    answer: (w, q) => ok(cashFlow(w, Math.min(90, Math.max(1, Number(q.days) || 30)))),
+  },
+  { pattern: '/people', sample: '/people', answer: () => ok([]) },
+  { pattern: '/notifications/unread/count', sample: '/notifications/unread/count', answer: () => ok({ count: 0 }) },
+  { pattern: '/notifications', sample: '/notifications', answer: () => ok([]) },
 ];
+
+const OUTSIDE_TABS = 'tela fora das cinco abas da demonstração';
+const NO_DEVICE = 'aparelhos, regras e estudo da captura do celular: não há celular na demonstração';
+const INVEST = 'carteira de investimentos: fora da demonstração por enquanto';
+const PEOPLE = 'pessoas e acertos: a casa de exemplo não divide gastos';
+const EDIT = 'detalhe de um item para editar: a demonstração não salva nada';
+const PAYROLL = 'holerite: tela fora das cinco abas';
+const OPEN_FINANCE = 'Open Finance: sem banco conectado na demonstração';
+
+/**
+ * Routes the app calls that the demo does not answer (they get "Esta parte não está na demonstração"), each with why.
+ * A route the app stops calling must leave this list (tests/t109_demo_guard.mts).
+ */
+export const OUTSIDE_DEMO: Record<string, string> = {
+  '/accounts/:p': EDIT,
+  '/accounts/:p/valuations': 'histórico de valor de uma conta de investimento: fora da demonstração',
+  '/accounts/summary': OUTSIDE_TABS,
+  '/budgets/:p': EDIT,
+  '/budgets/income-base': 'tetos por parte da renda: tela de tetos fora da demonstração',
+  '/budgets/summary': OUTSIDE_TABS,
+  '/captures/:p/payment-options': NO_DEVICE,
+  '/captures/account-rules': NO_DEVICE,
+  '/captures/card-rules': NO_DEVICE,
+  '/captures/study': NO_DEVICE,
+  '/categories/:p': EDIT,
+  '/categories/:p/stats': OUTSIDE_TABS,
+  '/category-groups': 'grupos de categorias: tela de categorias fora da demonstração',
+  '/dashboard/income-split': OUTSIDE_TABS,
+  '/dashboard/month-close': 'fechamento do mês: tela fora das cinco abas',
+  '/dashboard/net-worth': 'patrimônio: tela fora das cinco abas',
+  '/dashboard/spending-by-method': 'gastos por forma de pagamento: tela fora das cinco abas',
+  '/devices': NO_DEVICE,
+  '/households/:p': 'configuração da casa: a casa de exemplo não se edita',
+  '/households/:p/invites': 'convites da casa: a casa de exemplo não convida ninguém',
+  '/households/:p/members': 'membros da casa: a casa de exemplo não convida ninguém',
+  '/investments/accounts/:p/positions': INVEST,
+  '/investments/allocation': INVEST,
+  '/investments/allocation/contribution': INVEST,
+  '/investments/allocation/contributions': INVEST,
+  '/investments/portfolio': INVEST,
+  '/investments/portfolio/benchmarks': INVEST,
+  '/investments/portfolio/evolution': INVEST,
+  '/investments/portfolio/income': INVEST,
+  '/investments/positions/:p': INVEST,
+  '/investments/positions/:p/rating': INVEST,
+  '/investments/rating-questions': INVEST,
+  '/investments/study': INVEST,
+  '/notifications/:p': EDIT,
+  '/open-finance/investments/income': OPEN_FINANCE,
+  '/open-finance/links': OPEN_FINANCE,
+  '/open-finance/savings': OPEN_FINANCE,
+  '/payroll/employments': PAYROLL,
+  '/payroll/employments/:p': PAYROLL,
+  '/payroll/employments/:p/events': PAYROLL,
+  '/payroll/events': PAYROLL,
+  '/people/:p/ledger': PEOPLE,
+  '/people/:p/settlements': PEOPLE,
+  '/people/balances': PEOPLE,
+  '/recurring-transactions/:p': EDIT,
+  '/recurring-transactions/due': 'recorrências a lançar: a demonstração não lança nada',
+  '/review': 'revisão de gastos: tela fora das cinco abas',
+  '/review/reductions': 'revisão de gastos: tela fora das cinco abas',
+  '/savings-goals/:p': EDIT,
+  '/savings-goals/:p/contributions': 'aportes de uma meta: tela de metas fora da demonstração',
+  '/savings-goals/summary': 'resumo das metas: tela de metas fora da demonstração',
+  '/transactions/:p': EDIT,
+  '/transactions/:p/shares': PEOPLE,
+  '/transactions/:p/splits': PEOPLE,
+  '/transactions/by-category': OUTSIDE_TABS,
+  '/transactions/heatmap': OUTSIDE_TABS,
+  '/transactions/import/card-ofx/review-queue': 'importação de OFX: a demonstração não importa nada',
+  '/transactions/monthly-recap': 'resumo mensal do computador: aparece só no último dia do mês',
+  '/transactions/summary': OUTSIDE_TABS,
+};
+
+function compileRoute(pattern: string): RegExp {
+  const body = pattern
+    .split('/')
+    .map((part) => (part === ':p' ? '([^/]+)' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    .join('/');
+  return new RegExp(`^${body}$`);
+}
+
+const COMPILED = DEMO_ROUTES.map((route) => ({ route, regex: compileRoute(route.pattern) }));
 
 /** Answers one request of the demo at `now`. */
 export function handleDemoRequest(req: DemoRequest, now: Date): DemoResponse {
@@ -419,9 +558,9 @@ export function handleDemoRequest(req: DemoRequest, now: Date): DemoResponse {
     return fail(403, 'DEMO_READ_ONLY', DEMO_READ_ONLY_MESSAGE);
   }
   const world = buildWorld(now);
-  for (const [pattern, answer] of ROUTES) {
-    const match = path.match(pattern);
-    if (match) return answer(world, query, match);
+  for (const { route, regex } of COMPILED) {
+    const match = path.match(regex);
+    if (match) return route.answer(world, query, match.slice(1));
   }
   return fail(404, 'DEMO_NOT_AVAILABLE', 'Esta parte não está na demonstração.');
 }

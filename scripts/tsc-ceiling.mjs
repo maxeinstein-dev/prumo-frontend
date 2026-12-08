@@ -41,6 +41,15 @@ if (run.status !== 0 && current === 0) {
   process.exit(2);
 }
 
+// src/demo não tem teto: ali as respostas inventadas do modo demonstração são tipadas com as interfaces das telas, e
+// um erro de tipo quer dizer que uma tela passou a esperar outra coisa da API (tests/t109_demo_guard.mts).
+const demoErrors = output.split(/\r?\n/).filter((line) => /error TS\d+/.test(line) && /src[\\/]+demo[\\/]/.test(line));
+if (demoErrors.length > 0) {
+  console.error(demoErrors.join('\n'));
+  console.error('tsc-ceiling: FALHOU, há erro de tipo em src/demo: o formato que uma tela espera mudou. Atualize src/demo/demoApi.ts.');
+  process.exit(1);
+}
+
 console.log(`tsc-ceiling: erros de tipo agora: ${current}`);
 console.log(`tsc-ceiling: teto (scripts/tsc-baseline.txt): ${baseline}`);
 

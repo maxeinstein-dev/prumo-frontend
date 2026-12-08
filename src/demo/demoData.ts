@@ -3,6 +3,7 @@
  * made up. Everything is built from "today", so the demo always shows the current month. Pure: no React, no storage,
  * no network (tests/t107_demo_mode.mts).
  */
+import { CategoryName } from '../lib/enums';
 
 export const DEMO_HOUSEHOLD_ID = 'demo-casa';
 export const DEMO_USER_ID = 'demo-usuario';
@@ -28,7 +29,7 @@ export interface DemoTransaction {
   type: DemoTxType;
   description: string;
   amount: number;
-  categoryName: string;
+  categoryName: CategoryName;
   accountId: string;
   fromAccountId?: string;
   toAccountId?: string;
@@ -44,7 +45,7 @@ interface Template {
   type: 'INCOME' | 'EXPENSE';
   description: string;
   amount: number;
-  categoryName: string;
+  categoryName: CategoryName;
   accountId: string;
   /** Months (0 = current, 1 = previous...) in which the line does not happen. */
   skip?: number[];
@@ -53,27 +54,27 @@ interface Template {
 }
 
 const TEMPLATES: Template[] = [
-  { key: 'salario', day: 5, type: 'INCOME', description: 'Salário', amount: 7800, categoryName: 'SALARY', accountId: CHECKING, recurring: true },
-  { key: 'freela', day: 20, type: 'INCOME', description: 'Projeto freelance', amount: 1200, categoryName: 'FREELANCE', accountId: CHECKING, skip: [1] },
-  { key: 'aluguel', day: 10, type: 'EXPENSE', description: 'Aluguel', amount: 2100, categoryName: 'HOUSING', accountId: CHECKING, recurring: true },
-  { key: 'luz', day: 12, type: 'EXPENSE', description: 'Conta de luz', amount: 186.4, categoryName: 'UTILITIES', accountId: CHECKING, recurring: true },
-  { key: 'internet', day: 15, type: 'EXPENSE', description: 'Internet', amount: 119.9, categoryName: 'UTILITIES', accountId: CHECKING, recurring: true },
-  { key: 'mercado1', day: 3, type: 'EXPENSE', description: 'Supermercado', amount: 318.75, categoryName: 'GROCERIES', accountId: CHECKING },
-  { key: 'mercado2', day: 11, type: 'EXPENSE', description: 'Supermercado', amount: 284.3, categoryName: 'GROCERIES', accountId: CHECKING },
-  { key: 'mercado3', day: 18, type: 'EXPENSE', description: 'Feira', amount: 96.5, categoryName: 'GROCERIES', accountId: CHECKING },
-  { key: 'mercado4', day: 26, type: 'EXPENSE', description: 'Supermercado', amount: 402.1, categoryName: 'GROCERIES', accountId: CHECKING },
-  { key: 'combustivel1', day: 8, type: 'EXPENSE', description: 'Posto de combustível', amount: 230, categoryName: 'FUEL', accountId: CHECKING },
-  { key: 'combustivel2', day: 22, type: 'EXPENSE', description: 'Posto de combustível', amount: 215.6, categoryName: 'FUEL', accountId: CHECKING },
-  { key: 'farmacia', day: 14, type: 'EXPENSE', description: 'Farmácia', amount: 64.8, categoryName: 'PHARMACY', accountId: CHECKING },
-  { key: 'restaurante1', day: 2, type: 'EXPENSE', description: 'Restaurante', amount: 89.9, categoryName: 'RESTAURANT', accountId: CARD },
-  { key: 'restaurante2', day: 9, type: 'EXPENSE', description: 'Pizzaria', amount: 142.5, categoryName: 'RESTAURANT', accountId: CARD },
-  { key: 'restaurante3', day: 16, type: 'EXPENSE', description: 'Padaria', amount: 37.2, categoryName: 'RESTAURANT', accountId: CARD },
-  { key: 'restaurante4', day: 23, type: 'EXPENSE', description: 'Restaurante', amount: 110.3, categoryName: 'RESTAURANT', accountId: CARD },
-  { key: 'video', day: 6, type: 'EXPENSE', description: 'Streaming de vídeo', amount: 39.9, categoryName: 'SUBSCRIPTIONS', accountId: CARD },
-  { key: 'musica', day: 6, type: 'EXPENSE', description: 'Streaming de música', amount: 21.9, categoryName: 'SUBSCRIPTIONS', accountId: CARD },
-  { key: 'loja', day: 13, type: 'EXPENSE', description: 'Loja online', amount: 249, categoryName: 'ONLINE_SHOPPING', accountId: CARD, skip: [2] },
-  { key: 'cinema', day: 19, type: 'EXPENSE', description: 'Cinema', amount: 72, categoryName: 'ENTERTAINMENT', accountId: CARD },
-  { key: 'academia', day: 7, type: 'EXPENSE', description: 'Academia', amount: 109.9, categoryName: 'HEALTHCARE', accountId: CARD },
+  { key: 'salario', day: 5, type: 'INCOME', description: 'Salário', amount: 7800, categoryName: CategoryName.SALARY, accountId: CHECKING, recurring: true },
+  { key: 'freela', day: 20, type: 'INCOME', description: 'Projeto freelance', amount: 1200, categoryName: CategoryName.FREELANCE, accountId: CHECKING, skip: [1] },
+  { key: 'aluguel', day: 10, type: 'EXPENSE', description: 'Aluguel', amount: 2100, categoryName: CategoryName.HOUSING, accountId: CHECKING, recurring: true },
+  { key: 'luz', day: 12, type: 'EXPENSE', description: 'Conta de luz', amount: 186.4, categoryName: CategoryName.UTILITIES, accountId: CHECKING, recurring: true },
+  { key: 'internet', day: 15, type: 'EXPENSE', description: 'Internet', amount: 119.9, categoryName: CategoryName.UTILITIES, accountId: CHECKING, recurring: true },
+  { key: 'mercado1', day: 3, type: 'EXPENSE', description: 'Supermercado', amount: 318.75, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
+  { key: 'mercado2', day: 11, type: 'EXPENSE', description: 'Supermercado', amount: 284.3, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
+  { key: 'mercado3', day: 18, type: 'EXPENSE', description: 'Feira', amount: 96.5, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
+  { key: 'mercado4', day: 26, type: 'EXPENSE', description: 'Supermercado', amount: 402.1, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
+  { key: 'combustivel1', day: 8, type: 'EXPENSE', description: 'Posto de combustível', amount: 230, categoryName: CategoryName.FUEL, accountId: CHECKING },
+  { key: 'combustivel2', day: 22, type: 'EXPENSE', description: 'Posto de combustível', amount: 215.6, categoryName: CategoryName.FUEL, accountId: CHECKING },
+  { key: 'farmacia', day: 14, type: 'EXPENSE', description: 'Farmácia', amount: 64.8, categoryName: CategoryName.PHARMACY, accountId: CHECKING },
+  { key: 'restaurante1', day: 2, type: 'EXPENSE', description: 'Restaurante', amount: 89.9, categoryName: CategoryName.RESTAURANT, accountId: CARD },
+  { key: 'restaurante2', day: 9, type: 'EXPENSE', description: 'Pizzaria', amount: 142.5, categoryName: CategoryName.RESTAURANT, accountId: CARD },
+  { key: 'restaurante3', day: 16, type: 'EXPENSE', description: 'Padaria', amount: 37.2, categoryName: CategoryName.RESTAURANT, accountId: CARD },
+  { key: 'restaurante4', day: 23, type: 'EXPENSE', description: 'Restaurante', amount: 110.3, categoryName: CategoryName.RESTAURANT, accountId: CARD },
+  { key: 'video', day: 6, type: 'EXPENSE', description: 'Streaming de vídeo', amount: 39.9, categoryName: CategoryName.SUBSCRIPTIONS, accountId: CARD },
+  { key: 'musica', day: 6, type: 'EXPENSE', description: 'Streaming de música', amount: 21.9, categoryName: CategoryName.SUBSCRIPTIONS, accountId: CARD },
+  { key: 'loja', day: 13, type: 'EXPENSE', description: 'Loja online', amount: 249, categoryName: CategoryName.ONLINE_SHOPPING, accountId: CARD, skip: [2] },
+  { key: 'cinema', day: 19, type: 'EXPENSE', description: 'Cinema', amount: 72, categoryName: CategoryName.ENTERTAINMENT, accountId: CARD },
+  { key: 'academia', day: 7, type: 'EXPENSE', description: 'Academia', amount: 109.9, categoryName: CategoryName.HEALTHCARE, accountId: CARD },
 ];
 
 const MONTHS_OF_HISTORY = 3;
@@ -150,7 +151,7 @@ export function buildWorld(now: Date): DemoWorld {
     if (dueDate > today) continue;
     const total = invoiceExpenses(lines, key);
     if (total <= 0) continue;
-    lines.push(tx({ id: `demo-${key}-fatura`, type: 'TRANSFER', description: 'Pagamento da fatura do cartão', amount: total, categoryName: 'TRANSFER', accountId: CHECKING, fromAccountId: CHECKING, toAccountId: CARD, date: dueDate }, stamp));
+    lines.push(tx({ id: `demo-${key}-fatura`, type: 'TRANSFER', description: 'Pagamento da fatura do cartão', amount: total, categoryName: CategoryName.TRANSFER, accountId: CHECKING, fromAccountId: CHECKING, toAccountId: CARD, date: dueDate }, stamp));
   }
   lines.sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : b.date.localeCompare(a.date)));
 
