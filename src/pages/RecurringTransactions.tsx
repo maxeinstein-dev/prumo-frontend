@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -14,6 +14,8 @@ import { Plus, Info, X, Repeat } from 'lucide-react';
 import DetectRecurringDialog from '../components/DetectRecurringDialog';
 import { canWritePeople, shareFailureMessage } from '../utils/people';
 import ConfirmModal from '../components/ConfirmModal';
+import DiscardConfirm from '../components/DiscardConfirm';
+import { scrollToFirstError } from '../utils/scrollToError';
 import { RecurringTransactionsActionsMenu } from '../components/RecurringTransactionsActionsMenu';
 import { RecurringTransaction } from '../types';
 import { createSchemas, RecurringTransactionFormData } from '../schemas';
@@ -70,6 +72,9 @@ const RecurringTransactions = () => {
   });
   const [togglingRecurringId, setTogglingRecurringId] = useState<string | null>(null);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState<boolean>(false);
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  const requestCloseModalRef = useRef<() => void>(() => {});
+  const formRef = useRef<HTMLFormElement>(null);
   const currencyMask = useCurrencyMask();
   const confirmReceipt = useConfirmReceipt();
   const [competenceOffset, setCompetenceOffset] = useState<number | null>(null);
@@ -107,8 +112,7 @@ const RecurringTransactions = () => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (isModalOpen) {
-          setIsModalOpen(false);
-          setEditingRecurring(null);
+          requestCloseModalRef.current();
         }
         if (isHelpModalOpen) {
           handleCloseHelpModal();
@@ -125,7 +129,7 @@ const RecurringTransactions = () => {
     register,
     control,
     handleSubmit,
-    formState: { errors, isSubmitting, submitCount },
+    formState: { errors, isSubmitting, submitCount, isDirty },
     reset,
     watch,
     setValue,
@@ -146,7 +150,21 @@ const RecurringTransactions = () => {
     },
   });
 
+  const closeModal = () => {
+    setConfirmingClose(false);
+    setIsModalOpen(false);
+    setEditingRecurring(null);
+  };
+  // Closing with typed data asks first (X, backdrop, Esc); a form nobody touched closes at once.
+  requestCloseModalRef.current = () => {
+    if (confirmingClose) return;
+    if (isDirty) setConfirmingClose(true);
+    else closeModal();
+  };
+
+  // The form is filled when it opens: a stored recurrence for editing, empty for a new one (it used to keep the last one).
   useEffect(() => {
+    if (!isModalOpen) return;
     if (editingRecurring) {
       reset({
         description: editingRecurring.description,
@@ -191,7 +209,7 @@ const RecurringTransactions = () => {
       setValue('amount', 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingRecurring?.id, reset, setValue]);
+  }, [editingRecurring?.id, isModalOpen, reset, setValue]);
 
   // Per business day: the amount stored with the recurrence is only a reference (the server needs one); it follows the
   // forecast of the next month so the list and the old screens show something sensible. The forecast itself comes from the rate.
@@ -554,7 +572,7 @@ const RecurringTransactions = () => {
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div 
             className="fixed inset-0 bg-black/40 animate-fade-in transition-opacity duration-300 ease-out" 
-            onClick={() => setIsModalOpen(false)} 
+            onClick={() => requestCloseModalRef.current()} 
             aria-hidden="true"
           />
           <div className="flex min-h-full items-center justify-center p-4">
@@ -564,17 +582,14 @@ const RecurringTransactions = () => {
                 {editingRecurring ? t.editRecurring : t.newRecurring}
               </h3>
               <button
-                onClick={() => {
-                  setIsModalOpen(false);
-                  setEditingRecurring(null);
-                }}
+                onClick={() => requestCloseModalRef.current()}
                 className="text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 min-w-0">
+            <form ref={formRef} onSubmit={handleSubmit(onSubmit, () => scrollToFirstError(formRef.current))} className="space-y-4 min-w-0">
               <div>
                 <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
                   {t.type}
@@ -625,7 +640,7 @@ const RecurringTransactions = () => {
                   onChange={(e) => {
                     currencyMask.onChange(e);
                     const numericValue = parseCurrencyValue(e.target.value);
-                    setValue('amount', numericValue, { shouldValidate: true });
+                    setValue('amount', numericValue, { shouldValidate: true, shouldDirty: true });
                   }}
                   placeholder={t.currencyPlaceholder}
                   className={`block w-full px-3 py-2.5 border rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight ${
@@ -836,10 +851,7 @@ const RecurringTransactions = () => {
               <div className="flex justify-end space-x-3 pt-6 border-t border-gray-100 dark:border-gray-800">
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsModalOpen(false);
-                    setEditingRecurring(null);
-                  }}
+                  onClick={() => requestCloseModalRef.current()}
                   className="px-4 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity"
                 >
                   {t.cancel}
@@ -855,6 +867,7 @@ const RecurringTransactions = () => {
             </form>
             </div>
           </div>
+          {confirmingClose && <DiscardConfirm onKeep={() => setConfirmingClose(false)} onDiscard={closeModal} />}
         </div>,
         document.body
       )}
