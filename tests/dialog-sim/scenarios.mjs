@@ -1430,6 +1430,12 @@ if (B.AdjustDialog) {
   registerInstallmentScenarios({ B, w, scenario, flush, all, btn, bodyText, click });
 }
 
+// ---- P31 L2: the confirmation of a captured purchase opens Parcelada em with the installments the reading found ----
+{
+  const { registerCaptureScenarios } = await import('./capture-scenarios.mjs');
+  registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

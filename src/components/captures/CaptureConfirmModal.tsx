@@ -28,7 +28,7 @@ import { QuickSplitPills } from '../people/QuickSplitPills';
 import { usePeople, type Person } from '../../hooks/api/usePeople';
 import { shareFailureMessage } from '../../utils/people';
 import { confirmExtras, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
-import { installmentHint, installmentOptions, installmentsAllowed, withInstallments } from '../../utils/captureInstallments';
+import { installmentHint, installmentOptions, installmentsAllowed, openingInstallments, withInstallments } from '../../utils/captureInstallments';
 import { initialSelection, paymentBody, type PaymentAmounts, type PaymentMissing } from '../../utils/captureBillPayment';
 import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
 
@@ -100,7 +100,8 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   // "É um acerto com <pessoa>": the money changed hands with the person (paid to them, or received from them)
   const [isSettlement, setIsSettlement] = useState(false);
   // P22: "Parcelada em" (a card notification never says it). The amount stays the total of the purchase.
-  const [installments, setInstallments] = useState('1');
+  // P31 L2: opens with the number the notification read ("em 3x"); the user can change it before confirming.
+  const [installments, setInstallments] = useState(() => openingInstallments(readingOf(item).installments));
   const partCurrency = useCurrencyMask('');
 
   const set = <K extends keyof CaptureDraft>(field: K, value: CaptureDraft[K]) =>

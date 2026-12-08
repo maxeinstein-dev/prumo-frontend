@@ -11,3 +11,8 @@ export const parseDateFromAPI = (s: string | Date) => {
   const [year, month, day] = s.split('T')[0].split('-').map(Number);
   return new Date(year, month - 1, day);
 };
+// Like the real one (src/utils/format.ts): the local day of a Date or an ISO string, as YYYY-MM-DD.
+export const formatDateForAPI = (date: Date | string | null | undefined): string => {
+  if (!date) return '';
+  return localDay(date instanceof Date ? date : new Date(date));
+};

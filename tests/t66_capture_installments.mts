@@ -67,3 +67,39 @@ check('withInstallments: refuses a total too small to split and a part value of 
 check('withInstallments: never sends more than 24 parts', () => {
   assert.deepEqual(P.withInstallments(BODY, { count: 30, accountType: 'CREDIT', installmentAmount: null }), { ok: true, body: { ...BODY, installments: 24 } });
 });
+
+// P31 L2: the confirmation opens with the installments the notification read ("NuPay ... em 3x"), never with "À vista"
+// when the text said otherwise. The reading comes from the same item the list shows "em 3x" for (captureReading.ts).
+const READING: any = await import(pathToFileURL(frontSrc('utils/captureReading.ts')).href);
+
+const nuPayItem = (parsed: unknown) => ({
+  id: 'cap-p31', package: 'com.nu.production', title: 'Compra aprovada', text: 'texto inventado', postedAt: '2026-12-07T12:00:00.000Z',
+  status: 'PENDING', transactionId: null, parsed,
+  suggestion: { type: 'EXPENSE', accountId: 'acc-card', categoryName: null, amount: 300, description: 'Loja inventada', date: '2026-12-07T12:00:00.000Z', cardLast4: '1234', warning: null },
+});
+
+check('openingInstallments: the dialog opens with the installments the reading found; none read is "À vista"', () => {
+  assert.equal(P.openingInstallments(3), '3');
+  assert.equal(P.openingInstallments(24), '24');
+  assert.equal(P.openingInstallments(null), '1');
+  assert.equal(P.openingInstallments(undefined), '1');
+  assert.equal(P.openingInstallments(0), '1');
+  assert.equal(P.openingInstallments(2.5), '1');
+  assert.equal(P.openingInstallments(30), '1');
+});
+
+check('P31 L2: a capture that reads "em 3x" opens the confirmation at 3, and confirming untouched sends 3 parts of the total', () => {
+  const opening = P.openingInstallments(READING.readingOf(nuPayItem({ method: 'NUPAY', installments: 3 })).installments);
+  assert.equal(opening, '3');
+  const sent = P.withInstallments(
+    { type: 'EXPENSE', accountId: 'acc-card', categoryName: 'SHOPPING', amount: 300, date: '2026-12-07', paid: true },
+    { count: Number(opening), accountType: 'CREDIT', installmentAmount: null },
+  );
+  assert.deepEqual(sent, { ok: true, body: { type: 'EXPENSE', accountId: 'acc-card', categoryName: 'SHOPPING', amount: 300, date: '2026-12-07', paid: true, installments: 3 } });
+});
+
+check('P31 L2: a capture with no installments read (or a reading of the wrong shape) still opens at "À vista"', () => {
+  assert.equal(P.openingInstallments(READING.readingOf(nuPayItem({ method: 'NUPAY' })).installments), '1');
+  assert.equal(P.openingInstallments(READING.readingOf(nuPayItem({ installments: '3' })).installments), '1');
+});
+

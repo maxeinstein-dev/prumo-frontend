@@ -12,6 +12,14 @@ export function installmentsAllowed(type: string | null | undefined, accountType
   return type === 'EXPENSE' && accountType === 'CREDIT';
 }
 
+/**
+ * P31 L2: the value "Parcelada em" opens with. The number the notification read ("em 3x", reading.installments) when it
+ * is a whole number from 2 to 24; otherwise "À vista" ("1"), so a capture that read nothing still opens as one purchase.
+ */
+export function openingInstallments(read: number | null | undefined): string {
+  return typeof read === 'number' && Number.isInteger(read) && read >= 2 && read <= INSTALLMENTS_MAX ? String(read) : '1';
+}
+
 /** "À vista", "2x" ... "24x" (value = the number of parts). */
 export function installmentOptions(): Array<{ value: string; label: string }> {
   return Array.from({ length: INSTALLMENTS_MAX }, (_, i) => ({
