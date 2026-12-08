@@ -166,6 +166,23 @@ import TransactionModal from ${JSON.stringify(posix(path.join(srcRoot, 'componen
 export { TransactionModal };
 `));
 
+// P33 L3 (money fields): the amount block of the full transaction form (edit mode) and the simulator panel, as the form wires them.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import { TransactionBasicFields } from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/TransactionBasicFields.tsx')))};
+import { useCurrencyMask } from ${JSON.stringify(posix(path.join(srcRoot, 'hooks/useCurrencyMask.ts')))};
+import { useForm as useMoneyForm } from 'react-hook-form';
+import SimulatorPanel from ${JSON.stringify(posix(path.join(srcRoot, 'components/income/SimulatorPanel.tsx')))};
+/** The amount field of the full form in edit mode: the form holds 120 and the mask shows it; the number the form would send is printed. */
+function MoneyFieldHarness({ initial }: { initial: number }) {
+  const { control, register, watch, setValue, formState: { errors } } = useMoneyForm<any>({ defaultValues: { amount: initial, type: 'EXPENSE', category: '', accountId: '', date: '2026-12-08' } });
+  const currencyMask = useCurrencyMask(initial);
+  return createElement('div', null,
+    createElement(TransactionBasicFields as any, { control, register, watch, setValue, errors, transactionType: 'EXPENSE', accounts: [], currencyMask }),
+    createElement('output', { id: 'form-amount' }, String(watch('amount'))));
+}
+export { MoneyFieldHarness, SimulatorPanel };
+`));
+
 const stubPlugin = {
   name: 'stubs',
   setup(build) {

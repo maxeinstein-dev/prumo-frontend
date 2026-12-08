@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { maskMoneyText } from '../../utils/moneyField';
+import MoneyInput from '../MoneyInput';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -29,7 +31,7 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const [sourceAccountId, setSourceAccountId] = useState(() => (defaultAccountId && accounts.some((a) => a.id === defaultAccountId) ? defaultAccountId : ''));
-  const [text, setText] = useState(() => paymentFieldText(suggestedAmount));
+  const [text, setText] = useState(() => maskMoneyText(paymentFieldText(suggestedAmount)));
   const amount = parsePaymentField(text);
   // Above what is owed (this invoice + the earlier open ones) the excess becomes credit on the card: ask first
   const excess = excessOverOwed(amount, suggestedAmount, previousOpenAmount);
@@ -75,15 +77,11 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
               <label htmlFor="pay-invoice-amount" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
                 {tt.amount || cx('cardsAmount')}
               </label>
-              <input
+              <MoneyInput
                 id="pay-invoice-amount"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
                 value={text}
-                // Typing over the suggestion replaces it, instead of landing in the middle of "1.214,80".
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => { setConfirmingExcess(false); setText(e.target.value.replace(/[^\d.,]/g, '')); }}
+                // Focusing selects the suggestion, so typing replaces it instead of landing in the middle of "1.214,80".
+                onValueChange={(next) => { setConfirmingExcess(false); setText(next); }}
                 placeholder={paymentFieldText(suggestedAmount)}
                 className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight"
               />

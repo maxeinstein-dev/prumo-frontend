@@ -1,4 +1,5 @@
 import { Controller, UseFormRegister, UseFormWatch, UseFormSetValue, Control, FieldErrors } from 'react-hook-form';
+import MoneyInput from '../MoneyInput';
 import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import type { UseCurrencyMaskReturn } from '../../hooks/useCurrencyMask';
@@ -96,8 +97,7 @@ export const TransactionBasicFields = ({
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
           {t.amount}
         </label>
-        <input
-          type="text"
+        <MoneyInput
           value={currencyMask.value}
           onChange={(e) => {
             if (!disabled) {

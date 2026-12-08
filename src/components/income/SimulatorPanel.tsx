@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import MoneyInput from '../MoneyInput';
 import { useSimulateGross, useSimulateNet } from '../../hooks/api/usePayroll';
 import { SIM_MAX_LINES, compareNet, compositionOf, isExactNet, newSimLine, simBody, simulationErrorKey, validateSim, withGross, type SimComposition, type SimForm, type SimGrossResult, type SimLine, type SimMode, type SimNetResult, type SimValidation, type SimBody } from '../../utils/incomeSimulator';
 import { toCents, type ItemKind } from '../../utils/income';
@@ -90,12 +91,10 @@ export default function SimulatorPanel({ initial, baselineGross }: SimulatorPane
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field id="sim-amount" label={amountLabel} error={shown.errors.amount ? tx(shown.errors.amount) : undefined}>
-            <input
+            <MoneyInput
               id="sim-amount"
-              inputMode="decimal"
-              autoComplete="off"
               value={form.amount}
-              onChange={(e) => update({ amount: e.target.value })}
+              onValueChange={(text) => update({ amount: text })}
               aria-invalid={!!shown.errors.amount}
               placeholder="0,00"
               className={FIELD_CLS}
@@ -187,7 +186,7 @@ function LinesEditor({
             </div>
             <div className="min-w-0">
               <label htmlFor={`sim-line-${line.key}-amount`} className="block text-xs text-gray-600 dark:text-gray-400">{tx('incomeSimLineAmount')} {n}</label>
-              <input id={`sim-line-${line.key}-amount`} inputMode="decimal" value={line.amount} onChange={(e) => patch(line.key, { amount: e.target.value })} aria-invalid={!!errors.amount} className={FIELD_CLS} />
+              <MoneyInput id={`sim-line-${line.key}-amount`} value={line.amount} onValueChange={(text) => patch(line.key, { amount: text })} aria-invalid={!!errors.amount} className={FIELD_CLS} />
               {errors.amount && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{tx(errors.amount)}</p>}
             </div>
             <div className="min-w-0">

@@ -79,6 +79,20 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     await B.act(async () => { setter.call(el, value); el.dispatchEvent(new w.Event('input', { bubbles: true })); });
     await flush(5);
   }
+  /** A real focus (selects the whole text, as a tap on the field does in the browser) and then one keystroke at a time:
+   *  each key replaces the selected range of the field, like the browser does, and the field re-renders in between. */
+  async function focusAndType(el, keys) {
+    assert.ok(el, 'input missing');
+    await B.act(async () => { el.blur(); el.focus(); }); // a tap on a field that is not focused: the focus event selects everything
+    await flush(2);
+    for (const key of keys) {
+      await B.act(async () => {
+        el.setRangeText(key, el.selectionStart, el.selectionEnd, 'end');
+        el.dispatchEvent(new w.Event('input', { bubbles: true }));
+      });
+      await flush(2);
+    }
+  }
   async function changeSelect(el, value) {
     assert.ok(el, 'select missing');
     await B.act(async () => { el.value = value; el.dispatchEvent(new w.Event('change', { bubbles: true })); });
@@ -195,6 +209,20 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     });
   });
 
+  ps('P-M1 Dividir: a part typed digit by digit is read in cents (10000 is 100,00, not 10.000,00) and typing over a stored part replaces it', async () => {
+    const server = newServer();
+    server.addShare('t-super', 'p-ana', 30);
+    await mountDivide(server);
+    const [part] = inputsByPrefix('divide-amount-');
+    assert.equal(part.value, '30,00');
+    await focusAndType(part, '1000');
+    assert.equal(part.value, '10,00', 'the stored 30,00 was selected on focus and replaced, not extended to 30,001000');
+    await focusAndType(part, '10000');
+    assert.equal(part.value, '100,00');
+    assert.equal(partCell(1), 'R$ 100.00');
+    assert.ok(!saveBtn().disabled, 'exactly the transaction total of 100');
+  });
+
   ps('P-D5 exact: parts above the transaction are refused, nothing is sent; exactly the total is fine', async () => {
     const server = newServer();
     await mountDivide(server);
@@ -209,7 +237,7 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.ok(saveBtn().disabled);
     await click(saveBtn());
     assert.equal(putCalls().length, 0);
-    await typeInto(b, '40');
+    await typeInto(b, '40,00');
     assert.ok(!saveBtn().disabled);
     assert.equal(dd('Sua parte', summary()), 'R$ 0.00');
   });
@@ -367,7 +395,7 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.equal(inputsByPrefix('divide-amount-')[0].value, '10,00');
     assert.match(bodyText(), /\(Ana R\$ 30\.00\)/);
     assert.equal(dd('Você deve', summary()), 'R$ 10.00');
-    await typeInto(inputsByPrefix('divide-amount-')[0], '20');
+    await typeInto(inputsByPrefix('divide-amount-')[0], '20,00');
     await click(saveBtn());
     await flush(20);
     assert.deepEqual(putCalls()[0].payload, { direction: 'I_OWE_THEM', strategy: 'exact', entries: [{ personId: 'p-bia', amount: 20 }] });
@@ -493,6 +521,22 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.equal(byId('settle-amount').value, '8,00');
     assert.equal(byId('settle-description').value, 'Acerto pago a Ana');
     assert.match(bodyText(), /Você deve R\$ 8,00 a Ana/);
+  });
+
+  ps('P-M2 Acerto: typing over the balance replaces it (50,00 and "7" is 0,07, never 50,007) and the POST carries the typed value', async () => {
+    const server = newServer();
+    await mountSettle(server, { balance: 50 });
+    const field = byId('settle-amount');
+    assert.equal(field.value, '50,00');
+    await focusAndType(field, '7');
+    assert.equal(field.value, '0,07');
+    await focusAndType(field, '12345');
+    assert.equal(field.value, '123,45');
+    await changeSelect(byId('settle-account'), 'acc-sav');
+    await click(settleBtn());
+    await flush(20);
+    assert.equal(settlePosts().length, 1);
+    assert.equal(settlePosts()[0].payload.amount, 123.45);
   });
 
   ps('P-S2 create the real transaction: POST carries createTransaction, not transactionId; the account is remembered', async () => {
