@@ -26,6 +26,7 @@ const STUBS = {
   'utils/format': 'format.ts',
   'utils/api': 'api.ts',
   'components/SelectCombobox': 'SelectCombobox.tsx',
+  'context/AuthContext': 'AuthContext.ts',
 };
 
 // A srcRoot (e.g. a worktree of another branch) may lack some of the files the entry imports: those imports and their
@@ -119,6 +120,18 @@ export { PayInvoiceDialog, UndoPaymentDialog, PayingAccountField, PayerChoice };
 fs.appendFileSync(entryPath, dropMissingImports(`
 import LiveUpdateAbout from ${JSON.stringify(posix(path.join(srcRoot, 'components/liveUpdate/LiveUpdateAbout.tsx')))};
 export { LiveUpdateAbout };
+`));
+
+// Economias offline (the real tab, the background prefetch, the app's QueryClient and the saved copy): own block.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import SavingsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Savings.tsx')))};
+import OfflineEconomiasPrefetch from ${JSON.stringify(posix(path.join(srcRoot, 'components/OfflineEconomiasPrefetch.tsx')))};
+import * as OfflineLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/offlineCache.ts')))};
+import * as EconomiasKeys from ${JSON.stringify(posix(path.join(srcRoot, 'utils/economiasKeys.ts')))};
+import { queryClient as appQueryClient, staleTracker } from ${JSON.stringify(posix(path.join(srcRoot, 'lib/queryClient.ts')))};
+import { onlineManager } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+export { SavingsPage, OfflineEconomiasPrefetch, OfflineLogic, EconomiasKeys, appQueryClient, staleTracker, onlineManager, MemoryRouter };
 `));
 
 const stubPlugin = {

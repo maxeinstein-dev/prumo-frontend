@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+import { onlineManager } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { useCurrency } from '../context/CurrencyContext';
@@ -9,6 +11,8 @@ import { usePortfolio } from '../hooks/api/usePortfolio';
 import { monthOfDayKey } from '../utils/currentDay';
 import { MONTH_NAMES_PT } from '../utils/mobileShell';
 import { formatCurrency } from '../utils/format';
+import { isLoadFailure } from '../utils/loadFailure';
+import { OFFLINE_EMPTY_TEXT, OFFLINE_EMPTY_TITLE, screenLoadState } from '../utils/screenLoadState';
 import {
   UNAVAILABLE,
   accumulatedBlock,
@@ -45,11 +49,19 @@ export default function Savings() {
   const portfolios = useOpenFinancePortfolio(householdId ?? undefined);
   const portfolio = usePortfolio({ householdId: householdId ?? undefined }, !!householdId);
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
+  const online = useSyncExternalStore(onlineManager.subscribe.bind(onlineManager), () => onlineManager.isOnline());
+  // The saved numbers stay on screen over a failed or paused refresh; with none saved, offline is told, not "Carregando…".
+  const state = screenLoadState({ hasData: !!query.data, isError: isLoadFailure(query), fetchStatus: query.fetchStatus, online });
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4" data-testid="savings-screen">
       <h1 className="sr-only">Economias</h1>
-      {query.isError ? (
+      {state === 'offline' ? (
+        <section className={CARD} aria-labelledby="savings-offline-title" data-testid="savings-offline">
+          <h2 id="savings-offline-title" className="text-sm font-semibold text-rc-ink">{OFFLINE_EMPTY_TITLE}</h2>
+          <p role="status" className={`${MUTED} mt-2`}>{OFFLINE_EMPTY_TEXT}</p>
+        </section>
+      ) : state === 'error' ? (
         <section className={CARD} aria-labelledby="savings-error-title" data-testid="savings-error">
           <h2 id="savings-error-title" className="text-sm font-semibold text-rc-ink">Economias</h2>
           <div role="alert" className="mt-2 space-y-2">
@@ -57,7 +69,7 @@ export default function Savings() {
             <button type="button" onClick={() => void query.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
           </div>
         </section>
-      ) : !query.data ? (
+      ) : state === 'loading' || !query.data ? (
         <section className={CARD} data-testid="savings-loading">
           <p role="status" className={MUTED}>Carregando…</p>
         </section>
