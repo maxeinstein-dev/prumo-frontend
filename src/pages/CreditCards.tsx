@@ -4,7 +4,7 @@ import { useTransactions } from "../context/TransactionsContext";
 import { useI18n } from "../context/I18nContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { PageHeader } from "../components/PageHeader";
-import { formatCurrency, parseDateFromAPI } from "../utils/format";
+import { formatCurrency, formatDateForAPI, parseDateFromAPI } from "../utils/format";
 import {
   CreditCard,
   Calendar,
@@ -45,6 +45,7 @@ import { CreditCardModal } from "../components/CreditCardModal";
 import { PageButton } from "../components/PageButton";
 import ConfirmModal from "../components/ConfirmModal";
 import InstallmentDeleteModal from "../components/InstallmentDeleteModal";
+import { useInstallmentDelete } from "../hooks/useInstallmentDelete";
 import ImportHubDialog from "../components/ImportHubDialog";
 import CardsNoticeStrip from "../components/credit-cards/CardsNoticeStrip";
 import { DESKTOP_CARD_IMPORT_LABEL } from "../utils/desktopShell";
@@ -171,13 +172,7 @@ const CreditCards = () => {
     isOpen: false,
     accountId: null,
   });
-  const [installmentDeleteModal, setInstallmentDeleteModal] = useState<{
-    isOpen: boolean;
-    transaction: Transaction | null;
-  }>({
-    isOpen: false,
-    transaction: null,
-  });
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete, closedCounts: installmentClosedCounts } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
 
   const currentLocale = useMemo(() => {
     switch (locale) {
@@ -548,8 +543,18 @@ const CreditCards = () => {
 
   const handleDeleteClick = (e: React.MouseEvent, transaction: Transaction) => {
     e.stopPropagation();
-    if (transaction.installmentId) {
-      setInstallmentDeleteModal({ isOpen: true, transaction });
+    if (transaction.installmentId && (transaction.totalInstallments ?? 0) > 1) {
+      askInstallmentDelete({
+        id: transaction.id,
+        description: transaction.description,
+        amount: Number(transaction.amount) || 0,
+        date: formatDateForAPI(transaction.date),
+        accountId: transaction.accountId,
+        installmentId: transaction.installmentId,
+        installmentNumber: transaction.installmentNumber,
+        totalInstallments: transaction.totalInstallments,
+        closingDay: effectiveClosingDay(accounts.find((a) => a.id === transaction.accountId)),
+      });
     } else {
       setConfirmDeleteModal({
         isOpen: true,
@@ -568,47 +573,6 @@ const CreditCards = () => {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : t.errorDeletingTransaction;
-      showError(message);
-    }
-  };
-
-  const handleDeleteOnlyThis = async () => {
-    const transaction = installmentDeleteModal.transaction;
-    if (!transaction || !transaction.id) return;
-
-    try {
-      await deleteTransaction(transaction.id);
-      success(t.transactionDeleted);
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : t.errorDeletingTransaction;
-      showError(message);
-    }
-  };
-
-  const handleDeleteSubsequent = async () => {
-    const currentTransaction = installmentDeleteModal.transaction;
-    if (!currentTransaction || !currentTransaction.installmentId) return;
-
-    try {
-      // Encontrar todas as parcelas subsequentes (mesmo installmentId e installmentNumber >= atual)
-      const subsequentInstallments = transactions.filter(
-        (t_item) =>
-          t_item.installmentId === currentTransaction.installmentId &&
-          (t_item.installmentNumber || 0) >=
-            (currentTransaction.installmentNumber || 0)
-      );
-
-      for (const inst of subsequentInstallments) {
-        if (inst.id) {
-          await deleteTransaction(inst.id);
-        }
-      }
-
-      success(t.transactionDeleted);
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : t.errorDeletingTransactions;
       showError(message);
     }
   };
@@ -794,12 +758,14 @@ const CreditCards = () => {
 
   {/* Modal de Exclusão de Parcelas */}
   <InstallmentDeleteModal
-    isOpen={installmentDeleteModal.isOpen}
-    onClose={() =>
-      setInstallmentDeleteModal({ isOpen: false, transaction: null })
-    }
-    onDeleteOnly={handleDeleteOnlyThis}
-    onDeleteAll={handleDeleteSubsequent}
+    isOpen={installmentTarget !== null}
+    onClose={closeInstallmentDelete}
+    onDelete={(scope) => { void runInstallmentDelete(scope); }}
+    description={installmentTarget?.description ?? ""}
+    installmentNumber={installmentTarget?.installmentNumber}
+    totalInstallments={installmentTarget?.totalInstallments}
+    amount={installmentTarget?.amount ?? 0}
+    closedCounts={installmentClosedCounts}
   />
     </>
   );

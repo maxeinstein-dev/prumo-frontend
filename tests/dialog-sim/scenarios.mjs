@@ -1423,6 +1423,13 @@ if (B.AdjustDialog) {
   registerOfflineEconomiasScenarios({ B, w, fake, scenario, flush, bodyText });
 }
 
+// ---- Telas da parcela (P31 L4) -------------------------------------------------------------------------------------
+// Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
+{
+  const { registerInstallmentScenarios } = await import('./installment-scenarios.mjs');
+  registerInstallmentScenarios({ B, w, scenario, flush, all, btn, bodyText, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

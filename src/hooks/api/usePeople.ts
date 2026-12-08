@@ -51,6 +51,9 @@ export interface LedgerEntry {
   transactionAmount: number | null;
   note: string | null;
   source: 'manual' | 'import' | null;
+  /** The installment of the transaction behind the entry, when it is one (P31 L4). */
+  installmentNumber?: number | null;
+  totalInstallments?: number | null;
 }
 
 export interface LedgerPage {

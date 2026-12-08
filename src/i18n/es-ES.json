@@ -131,6 +131,8 @@
   "deleteAllSubsequentHint": "Recomendado para compras canceladas o reembolsadas",
   "installmentDeleteTitle": "Esta transacción tiene cuotas",
   "installmentDeleteMessage": "¿Cómo desea proceder con la eliminación de esta compra en cuotas?",
+  "installmentClosedInvoiceOne": "{n} cuota ya está en una factura cerrada",
+  "installmentClosedInvoiceMany": "{n} cuotas ya están en facturas cerradas",
   "confirmDeleteTransaction": "¿Está seguro de que desea eliminar esta transacción?",
   "noCreditCards": "No hay tarjetas de crédito registradas",
   "creditCardTransactions": "Transacciones de la Tarjeta",

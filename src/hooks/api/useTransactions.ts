@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { InstallmentPurchaseBody } from '../../utils/installmentPurchase';
 import { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../utils/api';
+import { installmentSeriesPath } from '../../utils/installmentScreens';
 import { CategoryType, CategoryName } from '../../lib/enums';
 import { formatDateForAPI } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
@@ -568,6 +569,26 @@ export function useDeleteTransaction() {
       queryClient.invalidateQueries({ queryKey: ['transactions', 'by-category'] });
       queryClient.invalidateQueries({ queryKey: ['transactions', 'heatmap'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }); // Invalidate all dashboard data
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
+/**
+ * Delete a series of installments (all, or from number N on) in ONE call: the server deletes them in one database
+ * transaction, so a failure never leaves half of the purchase deleted.
+ */
+export function useDeleteInstallmentSeries() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ installmentId, householdId, fromNumber }: { installmentId: string; householdId?: string | null; fromNumber?: number }) => {
+      const response = await apiClient.delete<{ installmentId: string; deletedIds: string[] }>(installmentSeriesPath(installmentId, { householdId, fromNumber }));
+      return response.data ?? { installmentId, deletedIds: [] };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
     },
   });

@@ -748,6 +748,21 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.deepEqual(['Partes dela', 'Suas partes', 'Ela te pagou', 'Você pagou'].map((l) => dd(l)), ['R$ 30.00', 'R$ 0.00', 'R$ 10.00', 'R$ 0.00']);
   });
 
+  ps('P-L9 an installment in the ledger shows its number ("2/3"); a single purchase shows none', async () => {
+    const server = newServer({ transactions: [
+      ...TXS,
+      { id: 't-tv', description: 'Loja de Eletro', amount: 33.33, type: 'EXPENSE', date: '2026-10-05', installmentNumber: 2, totalInstallments: 3 },
+    ] });
+    server.addShare('t-tv', 'p-ana', 10);
+    server.addShare('t-super', 'p-ana', 30);
+    await mountDetail(server);
+    const rows = ledgerRows();
+    const tv = rows.find((r) => /Loja de Eletro/.test(r.textContent));
+    const market = rows.find((r) => /Mercado Central/.test(r.textContent));
+    assert.match(tv.children[1].textContent, /Loja de Eletro.*2\/3/);
+    assert.doesNotMatch(market.children[1].textContent, /\d+\/\d+/);
+  });
+
   ps('P-L3 undo a settlement: asks first, deletes only the settlement, refreshes the ledger', async () => {
     const server = newServer();
     server.addShare('t-super', 'p-ana', 30);

@@ -5,6 +5,7 @@ import type { LedgerEntry, Person, PersonBalance } from '../../hooks/api/usePeop
 import { useToastContext } from '../../context/ToastContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
+import { describeInstallment } from '../../utils/installmentScreens';
 import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
 import {
   BOX_CLS, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, Chip, ERROR_CLS, H4_CLS, LINK_CLS, MUTED_CLS, TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS,
@@ -192,7 +193,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                     <tr key={`${entry.kind}-${entry.id}`} data-entry={entry.id}>
                       <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(entry.date)}</td>
                       <td className={`${TD_CLS} max-w-[280px]`}>
-                        <p className="truncate" title={entry.description}>{entry.description}</p>
+                        <p className="truncate" title={describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}>{describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}</p>
                         {entry.kind === 'share' && entry.transactionAmount !== null && (
                           <p className={`text-xs ${MUTED_CLS}`}>de {money(reaisToCents(entry.transactionAmount))}</p>
                         )}

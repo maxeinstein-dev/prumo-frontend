@@ -339,8 +339,12 @@ export interface Translations {
   cardStmtDebtTile: string;
   deleteAllSubsequentInstallments: string;
   deleteAllSubsequentHint: string;
+  deleteAllInstallments: string;
+  deleteAllInstallmentsHint: string;
   installmentDeleteTitle: string;
   installmentDeleteMessage: string;
+  installmentClosedInvoiceOne: string;
+  installmentClosedInvoiceMany: string;
   deleteOnlyThisInstallment: string;
   deleteOnlyThisHint: string;
   confirmDeleteTransaction: string;
