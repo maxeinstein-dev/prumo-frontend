@@ -200,3 +200,46 @@ check('porta: o prazo sem a casca montar não avisa', () => {
   const t = gate(); t.fire();
   assert.equal(t.ready, 0);
 });
+
+// P42: o aviso "Tela atualizada" só é tomado e mostrado com a tela visível.
+function announcer(visible: boolean, pending = true) {
+  let vis = visible;
+  let handler: (() => void) | null = null;
+  let taken = 0; let shown = 0; let stopped = 0;
+  const stop = L.announceWhenVisible({
+    isVisible: () => vis,
+    onVisibilityChange: (fn: () => void) => { handler = fn; return () => { handler = null; stopped += 1; }; },
+    take: () => { taken += 1; return pending; },
+    show: () => { shown += 1; },
+  });
+  return { stop, setVisible: (v: boolean) => { vis = v; handler?.(); }, get taken() { return taken; }, get shown() { return shown; }, get stopped() { return stopped; }, get listening() { return handler !== null; } };
+}
+check('aviso: com a tela oculta não toma nem mostra, e espera o próximo visibilitychange', () => {
+  const a = announcer(false);
+  assert.equal(a.taken, 0);
+  assert.equal(a.shown, 0);
+  assert.equal(a.listening, true);
+  a.setVisible(false);
+  assert.equal(a.taken, 0);
+});
+check('aviso: ao ficar visível, toma e mostra uma vez só, e para de escutar', () => {
+  const a = announcer(false);
+  a.setVisible(true);
+  a.setVisible(true);
+  assert.equal(a.taken, 1);
+  assert.equal(a.shown, 1);
+  assert.equal(a.listening, false);
+});
+check('aviso: com a tela já visível mostra na hora; sem aviso pendente não mostra', () => {
+  const a = announcer(true);
+  assert.equal(a.shown, 1);
+  const b = announcer(true, false);
+  assert.equal(b.taken, 1);
+  assert.equal(b.shown, 0);
+});
+check('aviso: cancelar antes de ficar visível não mostra', () => {
+  const a = announcer(false);
+  a.stop();
+  a.setVisible(true);
+  assert.equal(a.shown, 0);
+});

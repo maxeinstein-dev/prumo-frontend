@@ -279,3 +279,34 @@ export function clearStorageKeepingLiveUpdate(storage: { length: number; key(i: 
   storage.clear();
   for (const [key, value] of kept) storage.setItem(key, value);
 }
+
+export interface AnnounceWhenVisibleOptions {
+  isVisible: () => boolean;
+  onVisibilityChange: (fn: () => void) => () => void;
+  take: () => boolean;
+  show: () => void;
+}
+
+/**
+ * Shows the "Tela atualizada" notice only while the screen is visible. Hidden (phone at rest): nothing is taken and the
+ * notice waits for the next visibilitychange to visible. take() is what records the version as seen, so it runs only
+ * when the notice is about to be shown. Returns a function that cancels the wait.
+ */
+export function announceWhenVisible(opts: AnnounceWhenVisibleOptions): () => void {
+  let stopListening: (() => void) | null = null;
+  const stop = () => {
+    if (stopListening) stopListening();
+    stopListening = null;
+  };
+  const tryNow = (): boolean => {
+    if (!opts.isVisible()) return false;
+    if (opts.take()) opts.show();
+    return true;
+  };
+  if (!tryNow()) {
+    stopListening = opts.onVisibilityChange(() => {
+      if (tryNow()) stop();
+    });
+  }
+  return stop;
+}

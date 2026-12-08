@@ -3,6 +3,8 @@ import type { CheckResult } from '../native/liveUpdateFlow';
 /** Texts of the over-the-air update (Ajustes > Avançado > Sobre o app, and the notice after a switch). */
 
 export const SCREEN_UPDATED_NOTICE = 'Tela atualizada';
+/** How long the notice stays up: longer than the 3 s default, for someone who just opened the app. */
+export const SCREEN_UPDATED_NOTICE_MS = 4500;
 export const NEEDS_APK_TEXT = 'Há uma atualização que precisa de um APK novo.';
 
 export const RESET_TITLE = 'Voltar para a tela original?';

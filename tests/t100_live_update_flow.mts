@@ -210,6 +210,22 @@ await checkAsync('aviso "Tela atualizada": uma vez na abertura seguinte à troca
   await t.lu.start();
   assert.equal(t.lu.takeAnnouncement(), false);
 });
+await checkAsync('aviso: a versão vista só é gravada quando o aviso é tomado (mostrado)', async () => {
+  const t = setup({ commit: 'c0ffee1', current: { id: 'b1', version: '0.5.0-b20261207153000', status: 'success' } });
+  t.store.set('prumo.liveUpdate.seenVersion', 'builtin');
+  await t.lu.start();
+  assert.equal(t.store.get('prumo.liveUpdate.seenVersion'), 'builtin');
+  assert.equal(t.lu.takeAnnouncement(), true);
+  assert.equal(t.store.get('prumo.liveUpdate.seenVersion'), '0.5.0-b20261207153000');
+});
+await checkAsync('aviso: app fechado antes de mostrar traz o aviso na abertura seguinte', async () => {
+  const t = setup({ commit: 'c0ffee1', current: { id: 'b1', version: '0.5.0-b20261207153000', status: 'success' } });
+  t.store.set('prumo.liveUpdate.seenVersion', 'builtin');
+  await t.lu.start();
+  t.advance(11 * 60_000);
+  await t.lu.start();
+  assert.equal(t.lu.takeAnnouncement(), true);
+});
 await checkAsync('primeira abertura na tela embutida: sem aviso', async () => {
   const t = setup({ commit: 'c0ffee1' });
   await t.lu.start();
