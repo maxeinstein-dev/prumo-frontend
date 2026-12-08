@@ -4,6 +4,7 @@
 // Drives the REAL TransactionsProvider and CaptureConfirmModal (bundled by build.mjs); POST /transactions goes through
 // stubs/api.ts, so the scenario reads the body that was sent. Invented data only.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 export function registerRefundScenarios({ B, w, fake, scenario, flush, btn, click }) {
   const ACCOUNTS = [
@@ -92,6 +93,8 @@ export function registerRefundScenarios({ B, w, fake, scenario, flush, btn, clic
 
   async function openCapture(item) {
     const qc = reset();
+    // The real pt-BR texts: the refund box reads t.refundToggle (English phase 3), not a fixed string.
+    globalThis.__translations = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
     fake.confirm = async () => ({ data: { capture: { id: item.id, status: 'CONFIRMED', transactionId: 't-1' }, transaction: { id: 't-1' } } });
     const root = B.createRoot(document.getElementById('root'));
     await B.act(async () => {
@@ -99,7 +102,7 @@ export function registerRefundScenarios({ B, w, fake, scenario, flush, btn, clic
         B.createElement(B.CaptureConfirmModal, { item, householdId: 'h1', onDone: () => {}, onClose: () => {} })));
     });
     await flush(30);
-    return async () => { await B.act(async () => { root.unmount(); }); document.body.innerHTML = ''; };
+    return async () => { await B.act(async () => { root.unmount(); }); document.body.innerHTML = ''; delete globalThis.__translations; };
   }
   const refundBox = () => document.querySelector('[data-testid="refund-field"] input[type="checkbox"]');
 
