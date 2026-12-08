@@ -1,4 +1,5 @@
 import { CurrencyCode, DEFAULT_CURRENCY, CURRENCIES } from '../context/CurrencyContext';
+import { appLocale } from './locale';
 
 // Type guard to check if a string is a valid CurrencyCode
 const isValidCurrencyCode = (code: string | undefined): code is CurrencyCode => {
@@ -10,7 +11,7 @@ const isValidCurrencyCode = (code: string | undefined): code is CurrencyCode => 
 export const formatCurrency = (value: number | null | undefined, currency?: CurrencyCode | string): string => {
   // Tratar valores inválidos (NaN, null, undefined)
   if (value === null || value === undefined || isNaN(value)) {
-    return new Intl.NumberFormat('pt-BR', {
+    return new Intl.NumberFormat(appLocale(), {
       style: 'currency',
       currency: 'BRL',
       minimumFractionDigits: 2,
@@ -21,7 +22,8 @@ export const formatCurrency = (value: number | null | undefined, currency?: Curr
   // Validate currency code, fallback to default if invalid
   const validCurrency = isValidCurrencyCode(currency) ? currency : DEFAULT_CURRENCY;
   const currencyInfo = CURRENCIES[validCurrency];
-  return new Intl.NumberFormat(currencyInfo.locale, {
+  // The currency's own code, in the format of the language in effect (R$9,876.54 in English, R$ 9.876,54 in Portuguese).
+  return new Intl.NumberFormat(appLocale(), {
     style: 'currency',
     currency: currencyInfo.code,
     minimumFractionDigits: currencyInfo.decimalPlaces,
@@ -40,7 +42,7 @@ export const formatDate = (date: Date | string | null | undefined): string => {
     return '';
   }
   
-  return new Intl.DateTimeFormat('pt-BR', {
+  return new Intl.DateTimeFormat(appLocale(), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',

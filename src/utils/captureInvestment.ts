@@ -3,6 +3,7 @@
  * through POST /captures/:id/confirm-investment, never a transaction. Pure logic; the contract is in
  * specs/planos/P21-contrato-api.md (section L6). Covered by tests/t70_capture_investment.mts.
  */
+import { appLocale } from './locale';
 
 export type InvestmentMovementType = 'INCOME' | 'BUY';
 
@@ -149,6 +150,6 @@ export function confirmInvestmentError(status: number | undefined, target: 'posi
 export function studyExpiresText(expiresAt: string): string {
   const date = new Date(expiresAt);
   if (Number.isNaN(date.getTime())) return '';
-  const day = date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const day = date.toLocaleDateString(appLocale(), { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
   return `Apagada em ${day}`;
 }

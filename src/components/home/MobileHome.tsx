@@ -67,8 +67,9 @@ import {
   type HomeBlock,
   type WarningStrip,
 } from '../../utils/homeMobile';
-import { MONTH_NAMES_PT, monthLabelPt } from '../../utils/mobileShell';
+import { MONTH_NAMES_PT, monthLabel } from '../../utils/mobileShell';
 import { EarlyDiscountNotice } from '../cashflow/EarlyDiscountBits';
+import { appLocale } from '../../utils/locale';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const MUTED = 'text-sm text-rc-ink2';
@@ -88,7 +89,7 @@ const localDayKey = (): string => {
 const localDate = (day: string): Date => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
 
 /** An amount without the currency sign, for the narrow balance cells (the accessible name carries the full one). */
-const plainAmount = (cents: number): string => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
+const plainAmount = (cents: number): string => new Intl.NumberFormat(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(cents / 100);
 
 const SITUATION_CLS: Record<BillSituationKind, string> = {
   overdue: 'bg-rc-redSoft text-rc-red',
@@ -208,7 +209,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
       return (
         <section key={block} className={CARD} aria-labelledby="home-balance-title" data-testid="home-block-leftover">
           <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{leftoverTitle(reach)}</h2>
-          <p className="sr-only">{monthLabelPt(monthKey)}</p>
+          <p className="sr-only">{monthLabel(monthKey)}</p>
           {(overview.isPending && !isLoadFailure(overview)) || flowLoading ? (
             <p role="status" className={`${MUTED} mt-2`}>Carregando…</p>
           ) : isLoadFailure(overview) || !leftover ? (

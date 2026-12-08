@@ -34,3 +34,15 @@ export function currentLocale(): AppLocale {
   const browser = nav ? (nav.languages && nav.languages.length > 0 ? nav.languages : [nav.language]) : [];
   return resolveLocale({ saved, browser });
 }
+
+let active: AppLocale | null = null;
+
+/** Called by I18nProvider whenever the language changes, so code outside React formats in the same language. */
+export function setActiveLocale(locale: AppLocale): void {
+  active = locale;
+}
+
+/** The language to format money, numbers and dates in (phase 2): the provider's, else the saved choice or browser. */
+export function appLocale(): AppLocale {
+  return active ?? currentLocale();
+}

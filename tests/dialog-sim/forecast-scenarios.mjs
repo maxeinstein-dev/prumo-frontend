@@ -12,6 +12,9 @@ const filter = process.argv[2] ? new RegExp(process.argv[2], 'i') : null;
 const req = createRequire(process.env.JSDOM_FROM || new URL('../../package.json', import.meta.url));
 const { JSDOM } = req('jsdom');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
+// The scenarios are written in Portuguese: the simulated browser speaks pt-BR (the app follows the browser language).
+Object.defineProperty(dom.window.navigator, 'language', { value: 'pt-BR', configurable: true });
+Object.defineProperty(dom.window.navigator, 'languages', { value: ['pt-BR'], configurable: true });
 const w = dom.window;
 Object.assign(globalThis, { window: w, document: w.document, localStorage: w.localStorage, Event: w.Event, IS_REACT_ACT_ENVIRONMENT: true });
 globalThis.requestAnimationFrame = w.requestAnimationFrame.bind(w);

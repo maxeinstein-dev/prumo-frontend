@@ -1,6 +1,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatCurrency } from '../../utils/format';
 import { monthLabel } from '../../utils/netWorth';
+import { appLocale } from '../../utils/locale';
 
 interface NetWorthChartProps {
   series: Array<{ month: string; label: string; total: number }>;
@@ -11,7 +12,7 @@ interface NetWorthChartProps {
 
 /** Short money for the axis (1,2 mil), the full one in the tooltip. */
 const compact = (value: number): string =>
-  new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  new Intl.NumberFormat(appLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
 /** The total month by month, a line on recharts like the other charts of the app. */
 export default function NetWorthChart({ series, currency, label }: NetWorthChartProps) {

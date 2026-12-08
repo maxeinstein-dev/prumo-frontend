@@ -5,6 +5,7 @@
  * bill and links the capture to all of them. Never an expense of its own. No React and no imports, so
  * tests/t87_capture_bill_payment.mts runs it under tsx (CAPTURE_BILL_PAYMENT_MODULE points it at a mutated copy).
  */
+import { appLocale } from './locale';
 
 export type PaymentKind = 'invoice' | 'occurrence' | 'recurrence' | 'existing';
 
@@ -57,7 +58,8 @@ export function monthLabel(month: string): string {
   return match && index >= 0 && index < 12 ? `${MONTHS[index]}/${match[1]}` : month;
 }
 
-const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+// A function, not a formatter built once at load: it follows the language chosen later (English phase 2).
+const money = { format: (n: number) => new Intl.NumberFormat(appLocale(), { style: 'currency', currency: 'BRL' }).format(n) };
 const shortDay = (day: string | null) => (day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `${day.slice(8, 10)}/${day.slice(5, 7)}` : null);
 
 /** The second line of a bill: which invoice, when it is due, or that the app already paid it. */

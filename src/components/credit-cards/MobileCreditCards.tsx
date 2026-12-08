@@ -17,7 +17,7 @@ import {
 } from '../../utils/cardCommitment';
 import { cardCommitmentText, type CardCommitmentTextKey } from '../../utils/cardCommitmentTexts';
 import { installmentsLeftLine } from '../../utils/creditVsDebit';
-import { monthLabelPt } from '../../utils/mobileShell';
+import { monthLabel } from '../../utils/mobileShell';
 import {
   approxPrefix,
   cardVisual,
@@ -46,6 +46,7 @@ import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
 import { coveredLabel, mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
 import { OVER_LIMIT_TEXT } from '../../utils/cardLimit';
+import { appLocale } from '../../utils/locale';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
@@ -636,7 +637,7 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
                     type="button"
                     aria-pressed={on}
                     aria-controls={detailId}
-                    aria-label={`${monthLabelPt(row.month)}: ${money(row.total, baseCurrency)}${row.badge ? ` (${badgeText(row.badge)})` : ''}`}
+                    aria-label={`${monthLabel(row.month)}: ${money(row.total, baseCurrency)}${row.badge ? ` (${badgeText(row.badge)})` : ''}`}
                     onClick={() => setSelectedMonth(on ? null : row.month)}
                     className={`flex min-h-[44px] min-w-[56px] flex-1 flex-col items-center gap-1 rounded-md px-1 py-1 ${on ? 'bg-rc-accentSoft' : ''}`}
                   >
@@ -688,7 +689,7 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
                   </dl>
                   <p className="text-xs text-rc-ink2">
                     {selected.share !== null
-                      ? tx('cardCommitShareOfIncome', { share: percentText(selected.share, 'pt-BR') })
+                      ? tx('cardCommitShareOfIncome', { share: percentText(selected.share, appLocale()) })
                       : tx('cardCommitNoIncome')}
                   </p>
                   {selected.overIncome && <p className="text-xs font-semibold text-rc-red">{tx('cardCommitOverIncome')}</p>}

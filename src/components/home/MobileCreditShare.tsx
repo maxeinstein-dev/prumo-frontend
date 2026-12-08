@@ -1,6 +1,7 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { useSpendingByMethod } from '../../hooks/api/useSpendingByMethod';
 import { creditShareLine } from '../../utils/creditVsDebit';
+import { appLocale } from '../../utils/locale';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 
@@ -12,7 +13,7 @@ const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
  */
 export default function MobileCreditShare({ householdId, monthKey }: { householdId: string | undefined; monthKey: string }) {
   const query = useSpendingByMethod({ householdId, to: monthKey, months: 4 });
-  const line = creditShareLine(query.data, 'pt-BR');
+  const line = creditShareLine(query.data, appLocale());
   if (!line) return null;
   const before = line.previous[line.previous.length - 1];
 

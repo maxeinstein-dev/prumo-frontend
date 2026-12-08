@@ -6,6 +6,7 @@
  * own amount (what the screen calls "Valor da fatura"), still not the card debt.
  */
 import { formatCentsInput, parseMoneyToCents } from './people';
+import { appLocale } from './locale';
 
 /** The fields of the invoice answer these rules read. Every one is optional (an older backend does not send them all). */
 export interface InvoicePaymentDto {
@@ -139,7 +140,7 @@ export function excessOverOwed(amount: number, remaining: number, previousOpen: 
 
 /** The confirmation line when the payment is above what is owed. */
 export function excessLine(excess: number): string {
-  const text = excess.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const text = excess.toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `Você está pagando R$ ${text} a mais do que falta. Esse valor vira crédito no cartão.`;
 }
 

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
-import { LOCALE_STORAGE_KEY, currentLocale, isAppLocale, type AppLocale } from '../utils/locale';
+import { LOCALE_STORAGE_KEY, currentLocale, isAppLocale, setActiveLocale, type AppLocale } from '../utils/locale';
 import { queryClient } from '../lib/queryClient';
 import ptBR from '../i18n/pt-BR.json';
 import enUS from '../i18n/en-US.json';
@@ -1266,6 +1266,8 @@ interface I18nProviderProps {
  */
 export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
   const [locale, setLocaleState] = useState<AppLocale>(() => currentLocale());
+  // Money, numbers and dates formatted outside React follow the same language (utils/locale.ts appLocale).
+  setActiveLocale(locale);
 
   useEffect(() => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale;

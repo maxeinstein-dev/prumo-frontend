@@ -1,11 +1,11 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSelectedMonth } from '../../context/SelectedMonthContext';
-import { monthLabelPt } from '../../utils/mobileShell';
+import { monthLabel } from '../../utils/mobileShell';
 
 /** The month control of the mobile header. Shown only on the screens that declare they use it (see MobileShell). */
 const MonthSelector = () => {
   const { monthKey, previousMonth, nextMonth } = useSelectedMonth();
-  const label = monthLabelPt(monthKey);
+  const label = monthLabel(monthKey);
   return (
     <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
       <button

@@ -3,6 +3,7 @@
  * shown before saving. Pure: no React, no network. The division is the same as the server's (installment-rule.ts in the
  * backend): integer cents, the rest on the FIRST installment.
  */
+import { appLocale } from './locale';
 
 /** "2/3" for an installment of a purchase; null for a single purchase or a number that does not fit the total. */
 export function installmentTag(number?: number | null, total?: number | null): string | null {
@@ -60,7 +61,7 @@ const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
 
 const monthWords = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
 
-const brl = (cents: number) => (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = (cents: number) => (cents / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export interface InstallmentPreview {
   text: string;

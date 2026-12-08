@@ -4,6 +4,7 @@ import { TransactionType, AccountType } from '../lib/enums';
 import { effectiveMonthOf, monthKeyOf } from './referenceMonth';
 import { projectedOccurrenceAmount } from './forecastStrategy';
 import { isRefundTx } from './refund';
+import { appLocale } from './locale';
 
 export const getTotalIncome = (transactions: Transaction[] | undefined): number => {
   if (!transactions || !Array.isArray(transactions)) {
@@ -324,7 +325,7 @@ export const getMonthlyComparison = (
     allMonthTransactions = filterCreditCardTransactions(allMonthTransactions);
     
     comparisons.push({
-      month: monthDate.toLocaleString('pt-BR', { month: 'short', year: 'numeric' }),
+      month: monthDate.toLocaleString(appLocale(), { month: 'short', year: 'numeric' }),
       receita: getTotalIncome(allMonthTransactions),
       despesa: getTotalExpense(allMonthTransactions),
       saldo: getBalance(allMonthTransactions),
@@ -485,7 +486,7 @@ export const getBalanceEvolution = (
     }
     
     evolution.push({
-      month: monthDate.toLocaleString('pt-BR', { month: 'short', year: 'numeric' }),
+      month: monthDate.toLocaleString(appLocale(), { month: 'short', year: 'numeric' }),
       saldo: monthBalance,
       saldoAcumulado: accumulatedBalance,
     });

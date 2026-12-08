@@ -10,6 +10,7 @@ import {
   type AssetClass,
   type Tone,
 } from '../../utils/portfolio';
+import { appLocale } from '../../utils/locale';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
@@ -39,7 +40,7 @@ export default function PortfolioEvolution({ scope, assetClass, money }: { scope
   const slot = (W - L) / Math.max(points.length, 1);
   const bw = Math.max(3, Math.min(22, slot - 3));
   const every = Math.ceil(points.length / 5);
-  const short = (v: number) => (Math.abs(v) >= 100000 ? `${(v / 100000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : (v / 100).toLocaleString('pt-BR'));
+  const short = (v: number) => (Math.abs(v) >= 100000 ? `${(v / 100000).toLocaleString(appLocale(), { maximumFractionDigits: 1 })} mil` : (v / 100).toLocaleString(appLocale()));
   const r = points.length > 0 ? readout(points[chosen]!, evo!.granularity, money) : null;
   const note = evo ? evolutionNote(evo) : null;
 
