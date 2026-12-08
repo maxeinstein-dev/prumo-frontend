@@ -28,13 +28,13 @@ export const ReferenceMonthField = ({ enabled, month, date, onEnabledChange, onM
           className={`h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
         />
         <label htmlFor="reference-month-toggle" className="ml-2 block text-sm text-gray-900 dark:text-gray-100 cursor-pointer">
-          {t.referenceMonthToggle || 'Referente a outro mês'}
+          {t.referenceMonthToggle}
         </label>
       </div>
       {enabled && (
         <div className="mt-2">
           <label htmlFor="reference-month-input" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-            {t.referenceMonthLabel || 'Mês de referência'}
+            {t.referenceMonthLabel}
           </label>
           <input
             id="reference-month-input"
@@ -49,7 +49,7 @@ export const ReferenceMonthField = ({ enabled, month, date, onEnabledChange, onM
             <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>
           ) : (
             <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">
-              {t.referenceMonthHelp || 'O saldo muda na data da transação; os totais do mês usam o mês de referência.'}
+              {t.referenceMonthHelp}
               {month ? ` (${monthLabel(month)})` : ''}
             </p>
           )}
@@ -74,7 +74,7 @@ export const ReferenceOffsetField = ({ value, onChange, disabled = false, warnin
   const label = (n: number): string => {
     if (n === 0) return t.referenceSameMonth || offsetLabel(0);
     if (n === 1) return t.referenceNextMonth || offsetLabel(1);
-    return (t.referenceInMonths || 'Em {n} meses').replace('{n}', String(n));
+    return (t.referenceInMonths ?? '').replace('{n}', String(n));
   };
   const options = [...OFFSET_OPTIONS.map((o) => ({ value: String(o.value), label: label(o.value) }))];
   // An offset a recurrence already has outside the three common ones (e.g. 3) must stay selectable.
@@ -82,7 +82,7 @@ export const ReferenceOffsetField = ({ value, onChange, disabled = false, warnin
   return (
     <div data-testid="reference-offset-field">
       <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-        {t.referenceToLabel || 'Referente a'}
+        {t.referenceToLabel}
       </label>
       <SelectCombobox
         value={offsetToSelect(value ?? 0)}
@@ -92,7 +92,7 @@ export const ReferenceOffsetField = ({ value, onChange, disabled = false, warnin
         disabled={disabled}
       />
       <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">
-        {t.referenceMonthHelp || 'O saldo muda na data da transação; os totais do mês usam o mês de referência.'}
+        {t.referenceMonthHelp}
       </p>
       {warning && (
         <p role="alert" data-testid="reference-offset-warning" className="mt-1 text-xs font-light text-amber-700 dark:text-amber-400">

@@ -46,3 +46,20 @@ export function setActiveLocale(locale: AppLocale): void {
 export function appLocale(): AppLocale {
   return active ?? currentLocale();
 }
+
+const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})/;
+
+/** 'YYYY-MM-DD' (or an ISO timestamp, by its date part) as day and month in the language in effect: '10/12' in
+ *  Portuguese, '12/10' in English; '' for anything else. Cut from the string, so no time zone shift. */
+export function dayMonth(day: string | null | undefined): string {
+  const m = DAY_KEY.exec(day ?? '');
+  if (!m) return '';
+  return appLocale() === 'en-US' ? `${m[2]}/${m[3]}` : `${m[3]}/${m[2]}`;
+}
+
+/** The same with the year: '10/12/2026' in Portuguese, '12/10/2026' in English; '' for anything else. */
+export function dayMonthYear(day: string | null | undefined): string {
+  const m = DAY_KEY.exec(day ?? '');
+  if (!m) return '';
+  return appLocale() === 'en-US' ? `${m[2]}/${m[3]}/${m[1]}` : `${m[3]}/${m[2]}/${m[1]}`;
+}

@@ -18,6 +18,8 @@ import {
 import { cardCommitmentText, type CardCommitmentTextKey } from '../../utils/cardCommitmentTexts';
 import { installmentsLeftLine } from '../../utils/creditVsDebit';
 import { monthLabel } from '../../utils/mobileShell';
+import { appLocale } from '../../utils/locale';
+import { makeCardsTx } from '../../utils/cardsTexts';
 import {
   approxPrefix,
   cardVisual,
@@ -46,7 +48,7 @@ import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
 import { coveredLabel, mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
 import { OVER_LIMIT_TEXT } from '../../utils/cardLimit';
-import { appLocale } from '../../utils/locale';
+import { dayMonth } from '../../utils/locale';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
@@ -122,6 +124,9 @@ const CARD_BLOCK = 'rounded-2xl bg-rc-card p-4';
  * hooks and calculations as the desktop page.
  */
 export default function MobileCreditCards(props: MobileCreditCardsProps) {
+  const { t } = useI18n();
+  const cx = makeCardsTx(t);
+  const locale = appLocale();
   const {
     loading,
     invoiceError,
@@ -151,7 +156,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
 
   // Under an open or a closed invoice: pay it (an open one counts as a payment of that invoice); a partial payment leaves
   // it open, so the payments already made can still be undone.
-  const invoiceAction = mobileInvoiceAction({ state: statementView?.state ?? null, isPaid, amountToPay: invoiceTotal });
+  const invoiceAction = mobileInvoiceAction({ state: statementView?.state ?? null, isPaid, amountToPay: invoiceTotal }, cx, locale);
   const payActions = (
     <>
       {invoiceAction.kind === 'pay' && (
@@ -161,7 +166,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
       )}
       {hasPayments && (
         <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
-          Desfazer pagamento
+          {cx('cardsUndoPayment')}
         </button>
       )}
     </>
@@ -178,7 +183,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
   if (screen === 'loading') {
     return (
       <p role="status" className="py-10 text-center text-sm text-rc-ink2">
-        Carregando cartões…
+        {cx('cardsLoading')}
       </p>
     );
   }
@@ -186,10 +191,10 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
   if (screen === 'empty') {
     return (
       <div className="space-y-4 py-6 text-center">
-        <h1 className="text-xl font-semibold text-rc-ink">Cartões</h1>
-        <p className="text-sm text-rc-ink2">Nenhum cartão cadastrado ainda.</p>
+        <h1 className="text-xl font-semibold text-rc-ink">{cx('cardsTitle')}</h1>
+        <p className="text-sm text-rc-ink2">{cx('cardsEmpty')}</p>
         <button type="button" onClick={props.onNewCard} className={`${BTN_PRIMARY} max-w-xs mx-auto`}>
-          Cadastrar cartão
+          {cx('cardsRegister')}
         </button>
       </div>
     );
@@ -215,17 +220,17 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
     setMoreOpen(true);
   };
   const situation = statementView
-    ? cardSituation({ state: statementView.state, dueLabel: statementView.dueLabel, closingLabel: statementView.closingLabel })
+    ? cardSituation({ state: statementView.state, dueLabel: statementView.dueLabel, closingLabel: statementView.closingLabel }, cx)
     : null;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-rc-ink">Cartões</h1>
+        <h1 className="text-xl font-semibold text-rc-ink">{cx('cardsTitle')}</h1>
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          aria-label="Mais opções do cartão"
+          aria-label={cx('cardsMoreOptionsAria')}
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
           className="flex h-11 w-11 items-center justify-center rounded-full text-rc-ink2"
@@ -243,7 +248,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
         ref={scrollerRef}
         onScroll={onScroll}
         role="group"
-        aria-label="Seus cartões"
+        aria-label={cx('cardsCarouselAria')}
         className="-mx-4 -my-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {cards.map((card, cardIndex) => {
@@ -268,7 +273,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                 onSelectCard(card.id!);
               }}
               aria-pressed={selected}
-              aria-label={`${card.name}${figures ? `, limite livre ${money(figures.available, baseCurrency)} de ${money(figures.limit, baseCurrency)}` : ''}`}
+              aria-label={`${card.name}${figures ? cx('cardsCardAria', { available: money(figures.available, baseCurrency), limit: money(figures.limit, baseCurrency) }) : ''}`}
               className={`relative flex aspect-[1.586/1] shrink-0 snap-start flex-col items-stretch overflow-hidden rounded-[20px] p-4 text-left shadow-md ${single ? 'w-full' : 'w-[85%]'} ${selected ? 'ring-2 ring-rc-ink ring-offset-2 ring-offset-rc-bg' : 'opacity-85'}`}
               style={{ color: ink, background: `linear-gradient(135deg, ${visual.color} 0%, ${shadeHex(visual.color, 0.25)} 100%)` }}
             >
@@ -293,13 +298,13 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
               <div className="absolute inset-x-4 bottom-4">
                 <div className="flex items-end justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[11px]" style={{ color: soft }}>Limite livre</div>
+                    <div className="text-[11px]" style={{ color: soft }}>{cx('cardsLimitFree')}</div>
                     <div className="text-2xl font-semibold leading-tight tabular-nums">
                       {figures ? money(figures.available, baseCurrency) : '—'}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <div className="text-[11px]" style={{ color: soft }}>Limite</div>
+                    <div className="text-[11px]" style={{ color: soft }}>{cx('cardsLimit')}</div>
                     <div className="text-sm font-medium tabular-nums">{figures ? money(figures.limit, baseCurrency) : '—'}</div>
                     {figures?.overLimit && <div className="text-[11px] font-medium" style={{ color: soft }}>{OVER_LIMIT_TEXT}</div>}
                   </div>
@@ -308,7 +313,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                   className="mt-2 h-1.5 w-full overflow-hidden rounded-full"
                   style={{ background: track }}
                   role="img"
-                  aria-label={`Uso do limite: ${percentPt(bar)}${tone === 'danger' ? ', acima de 90%' : tone === 'warn' ? ', acima de 70%' : ''}`}
+                  aria-label={cx('cardsUsageAria', { percent: percentPt(bar, locale) }) + (tone === 'danger' ? cx('cardsUsageDanger') : tone === 'warn' ? cx('cardsUsageWarn') : '')}
                 >
                   <div className="h-full rounded-full" style={{ width: `${bar}%`, background: ink }} />
                 </div>
@@ -319,43 +324,43 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
       </div>
       {cards.length > 1 && (
         <p className="text-center text-xs text-rc-ink3" aria-live="polite">
-          Cartão {index + 1} de {cards.length}
+          {cx('cardsOfCount', { n: index + 1, total: cards.length })}
         </p>
       )}
 
       {selectedAccount && (
         <div className="space-y-4">
           {/* Fatura: estado da fatura do cartão escolhido, no mês do cabeçalho. */}
-          <section aria-label={`Fatura de ${monthName}`} data-block="invoice" className={CARD_BLOCK}>
+          <section aria-label={cx('cardsInvoiceAria', { month: monthName })} data-block="invoice" className={CARD_BLOCK}>
             {invoiceLoading ? (
-              <p role="status" className="text-sm text-rc-ink2">Carregando a fatura…</p>
+              <p role="status" className="text-sm text-rc-ink2">{cx('cardsInvoiceLoading')}</p>
             ) : invoiceError ? (
               <div className="space-y-3">
-                <p role="alert" className="text-sm text-rc-red">Não foi possível carregar a fatura deste mês.</p>
+                <p role="alert" className="text-sm text-rc-red">{cx('cardsInvoiceError')}</p>
                 <button type="button" onClick={onRetryInvoice} className={BTN_GHOST}>
-                  Tentar de novo
+                  {cx('cardsRetry')}
                 </button>
               </div>
             ) : !statementView ? (
-              <p className="text-sm text-rc-ink2">Sem fatura neste mês para este cartão.</p>
+              <p className="text-sm text-rc-ink2">{cx('cardsNoInvoice')}</p>
             ) : statementView.state === 'paid' || isPaid ? (
               <div className="space-y-3">
                 {(() => {
-                  const headline = paidInvoiceHeadline(statementView);
+                  const headline = paidInvoiceHeadline(statementView, cx);
                   return (
                     <>
                       <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(headline.amount, baseCurrency)}</p>
-                      {headline.caption && <p className="text-sm text-rc-ink2">{headline.caption}; esta fatura ({money(statementView.statementTotal, baseCurrency)}) está paga</p>}
+                      {headline.caption && <p className="text-sm text-rc-ink2">{cx('cardsPaidCaptionLine', { caption: headline.caption, amount: money(statementView.statementTotal, baseCurrency) })}</p>}
                     </>
                   );
                 })()}
-                {paidWithName && <p className="text-sm text-rc-ink2">Paga com {paidWithName}</p>}
+                {paidWithName && <p className="text-sm text-rc-ink2">{cx('cardsPaidWith', { name: paidWithName })}</p>}
                 {hasPayments ? (
                   <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
-                    Desfazer pagamento
+                    {cx('cardsUndoPayment')}
                   </button>
                 ) : (
-                  <p className="text-sm text-rc-ink2">{coveredLabel(coveredByMonths)}</p>
+                  <p className="text-sm text-rc-ink2">{coveredLabel(coveredByMonths, cx, locale)}</p>
                 )}
               </div>
             ) : statementView.state === 'closed' ? (
@@ -375,7 +380,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
             )}
             {previousOpenAmount > 0 && statementView && !invoiceLoading && !invoiceError && (
               <button type="button" onClick={props.onGoToPreviousOpen} className="mt-3 min-h-[44px] text-left text-sm text-rc-accent underline-offset-2 hover:underline">
-                {previousOpenLine(previousOpenAmount)}: {money(previousOpenAmount, baseCurrency)}
+                {previousOpenLine(previousOpenAmount, cx)}: {money(previousOpenAmount, baseCurrency)}
               </button>
             )}
             {/* Detalhe da fatura: o painel que a página já tem (datas, dívida, previsão de recorrências). */}
@@ -385,7 +390,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
           </section>
 
           {/* Compras da fatura: a mesma lista e as mesmas ações do computador. */}
-          <section aria-label="Compras da fatura" data-block="purchases" className={CARD_BLOCK}>
+          <section aria-label={cx('cardsPurchasesAria')} data-block="purchases" className={CARD_BLOCK}>
             <button
               type="button"
               onClick={() => setPurchasesOpen((open) => !open)}
@@ -393,9 +398,9 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
               aria-controls="card-purchases"
               className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
             >
-              <span className="text-sm font-semibold text-rc-ink">Ver compras</span>
+              <span className="text-sm font-semibold text-rc-ink">{cx('cardsViewPurchases')}</span>
               <span className="text-xs text-rc-ink2 tabular-nums">
-                {purchasesCount} {purchasesCount === 1 ? 'compra' : 'compras'}
+                {cx(purchasesCount === 1 ? 'cardsPurchaseOne' : 'cardsPurchaseOther', { count: purchasesCount })}
               </span>
             </button>
             <div id="card-purchases" hidden={!purchasesOpen}>
@@ -472,25 +477,27 @@ function OpenStatement({
   baseCurrency: string;
   purchasesCount: number;
 }) {
+  const { t } = useI18n();
+  const cx = makeCardsTx(t);
   const expected = view.forecast?.expectedClosingTotal ?? view.statementTotal;
   const bars = invoiceBars(view.statementTotal, expected);
   const estimated = !!view.forecast?.items.some((item) => item.estimated);
   return (
     <div className="space-y-3">
       <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(view.statementTotal, baseCurrency)}</p>
-      <p className="text-xs text-rc-ink2">Lançado até agora</p>
-      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-rc-line" role="img" aria-label={`Lançado ${money(view.statementTotal, baseCurrency)}, previsto ${money(expected, baseCurrency)}`}>
+      <p className="text-xs text-rc-ink2">{cx('cardsPostedSoFar')}</p>
+      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-rc-line" role="img" aria-label={cx('cardsPostedAria', { posted: money(view.statementTotal, baseCurrency), expected: money(expected, baseCurrency) })}>
         <div className="h-full bg-rc-accent" style={{ width: `${bars.solid}%` }} />
         <div className="h-full bg-rc-accentSoft" style={{ width: `${bars.rest}%` }} />
       </div>
       <div className="flex justify-between text-xs text-rc-ink2 tabular-nums">
-        <span>Lançado {money(view.statementTotal, baseCurrency)}</span>
+        <span>{cx('cardsPostedLine', { amount: money(view.statementTotal, baseCurrency) })}</span>
         <span>
-          Previsto <b className="text-rc-ink">{approxPrefix(estimated)}{money(expected, baseCurrency)}</b>
+          {cx('cardsForecastWord')} <b className="text-rc-ink">{approxPrefix(estimated)}{money(expected, baseCurrency)}</b>
         </span>
       </div>
       <p className="text-xs text-rc-ink2">
-        {purchasesCount} {purchasesCount === 1 ? 'compra' : 'compras'}
+        {cx(purchasesCount === 1 ? 'cardsPurchaseOne' : 'cardsPurchaseOther', { count: purchasesCount })}
       </p>
     </div>
   );
@@ -521,8 +528,10 @@ function PurchaseList({
   onView: (t: Transaction) => void;
   onSplitShares?: (t: Transaction) => void;
 }) {
-  if (loading) return <p role="status" className="mt-3 text-sm text-rc-ink2">Carregando compras…</p>;
-  if (purchases.length === 0) return <p className="mt-3 text-sm text-rc-ink2">Nenhuma compra nesta fatura.</p>;
+  const { t } = useI18n();
+  const cx = makeCardsTx(t);
+  if (loading) return <p role="status" className="mt-3 text-sm text-rc-ink2">{cx('cardsLoadingPurchases')}</p>;
+  if (purchases.length === 0) return <p className="mt-3 text-sm text-rc-ink2">{cx('cardsNoPurchases')}</p>;
   return (
     <div className="mt-3">
       <ul className="divide-y divide-rc-line">
@@ -559,7 +568,7 @@ function PurchaseList({
       </ul>
       {hasMore && (
         <button type="button" onClick={onLoadMore} disabled={loadingMore} className={`${BTN_GHOST} mt-3 w-full`}>
-          {loadingMore ? 'Carregando…' : 'Carregar mais compras'}
+          {loadingMore ? cx('cardsLoadingShort') : cx('cardsLoadMorePurchases')}
         </button>
       )}
     </div>
@@ -570,7 +579,7 @@ function safeDayMonth(date: Transaction['date'] | string): string {
   try {
     const parsed = date instanceof Date ? date : parseDateFromAPI(String(date));
     if (isNaN(parsed.getTime())) return '';
-    return format(parsed, 'dd/MM');
+    return dayMonth(format(parsed, 'yyyy-MM-dd'));
   } catch {
     return '';
   }
@@ -579,6 +588,8 @@ function safeDayMonth(date: Transaction['date'] | string): string {
 function CommitmentSection({ householdId, accountId, baseCurrency }: { householdId?: string; accountId: string; baseCurrency: string }) {
   const { t } = useI18n();
   const tx = (key: CardCommitmentTextKey, vars?: Record<string, string | number>) => cardCommitmentText(t, key, vars);
+  const cx = makeCardsTx(t);
+  const locale = appLocale();
   const [months, setMonths] = useState<number>(6);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const detailId = useId();
@@ -593,11 +604,11 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
   const badgeText = (badge: CommitmentBadge) => tx(badge === 'paid' ? 'cardCommitPaid' : 'cardCommitClosed');
 
   return (
-    <section aria-label="Próximas faturas" data-block="nextInvoices" className={CARD_BLOCK}>
-      <h2 className="text-base font-semibold text-rc-ink">Próximas faturas</h2>
-      <p className="text-xs text-rc-ink2">Quanto as próximas faturas já comprometem.</p>
+    <section aria-label={cx('cardsNextInvoices')} data-block="nextInvoices" className={CARD_BLOCK}>
+      <h2 className="text-base font-semibold text-rc-ink">{cx('cardsNextInvoices')}</h2>
+      <p className="text-xs text-rc-ink2">{cx('cardsNextInvoicesDesc')}</p>
 
-      <div role="group" aria-label="Quantos meses" className="mt-3 flex gap-1 rounded-lg bg-rc-card2 p-1">
+      <div role="group" aria-label={cx('cardsHowManyMonths')} className="mt-3 flex gap-1 rounded-lg bg-rc-card2 p-1">
         {[3, 6, 12].map((option) => (
           <button
             key={option}
@@ -609,26 +620,26 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
             }}
             className={`min-h-[44px] flex-1 rounded px-2 text-xs font-medium ${months === option ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'}`}
           >
-            {option} meses
+            {tx('cardCommitMonthsOption', { count: option })}
           </button>
         ))}
       </div>
 
       <div className="mt-4">
         {query.isPending ? (
-          <p role="status" className="text-sm text-rc-ink2">Carregando as próximas faturas…</p>
+          <p role="status" className="text-sm text-rc-ink2">{cx('cardsNextLoading')}</p>
         ) : isLoadFailure(query) || !query.data ? (
           <div className="space-y-3">
-            <p role="alert" className="text-sm text-rc-red">Não foi possível carregar as próximas faturas.</p>
+            <p role="alert" className="text-sm text-rc-red">{cx('cardsNextError')}</p>
             <button type="button" onClick={() => query.refetch()} className={BTN_GHOST}>
-              Tentar de novo
+              {cx('cardsRetry')}
             </button>
           </div>
         ) : state === 'empty' ? (
-          <p className="text-sm text-rc-ink2">Nenhuma fatura comprometida nos próximos meses.</p>
+          <p className="text-sm text-rc-ink2">{cx('cardsNextEmpty')}</p>
         ) : (
           <>
-            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="group" aria-label="Meses das próximas faturas">
+            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="group" aria-label={cx('cardsMonthsGroupAria')}>
               {rows.map((row, i) => {
                 const on = row.month === selectedMonth;
                 return (
@@ -641,7 +652,7 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
                     onClick={() => setSelectedMonth(on ? null : row.month)}
                     className={`flex min-h-[44px] min-w-[56px] flex-1 flex-col items-center gap-1 rounded-md px-1 py-1 ${on ? 'bg-rc-accentSoft' : ''}`}
                   >
-                    <span className="whitespace-nowrap text-[11px] font-medium text-rc-ink2" aria-hidden="true">{shortMonthLabel(row.month, new Date().getFullYear())}</span>
+                    <span className="whitespace-nowrap text-[11px] font-medium text-rc-ink2" aria-hidden="true">{shortMonthLabel(row.month, new Date().getFullYear(), locale)}</span>
                     <span className="flex h-20 w-full items-end justify-center" aria-hidden="true">
                       <span
                         className={`w-3/5 rounded-t ${row.heaviest ? 'bg-rc-accent' : 'bg-rc-accentSoft'}`}
@@ -668,7 +679,7 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
                 <div className="space-y-2 rounded-lg bg-rc-card2 p-3 text-sm">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="flex flex-wrap items-baseline gap-2">
-                      <span className="font-semibold text-rc-ink">Fatura de {selected.label}</span>
+                      <span className="font-semibold text-rc-ink">{cx('cardsInvoiceOf', { month: selected.label })}</span>
                       {selected.badge && (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
@@ -695,7 +706,7 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
                   {selected.overIncome && <p className="text-xs font-semibold text-rc-red">{tx('cardCommitOverIncome')}</p>}
                 </div>
               ) : (
-                <p className="text-xs text-rc-ink3">Toque num mês para ver o detalhe.</p>
+                <p className="text-xs text-rc-ink3">{cx('cardsTapMonth')}</p>
               )}
             </div>
 
@@ -755,18 +766,20 @@ function OptionsSheet({
   onImport: () => void;
   onReview?: () => void;
 }) {
+  const { t } = useI18n();
+  const cx = makeCardsTx(t);
   const titleId = useId();
   const { householdId } = useDefaultHousehold();
   const checks = useOpenFinanceCards(householdId ?? undefined);
   const hasBankLink = !!selectedAccount?.id && (checks.data ?? []).some((c) => c.prumoAccountId === selectedAccount.id);
   const sections = cardOptionsSections({ hasSelected, hasLimits: !!limits, hasBankLink });
   const items: { label: string; onClick: () => void; show: boolean; danger?: boolean }[] = [
-    { label: 'Nova compra neste cartão', onClick: onNewPurchase, show: hasSelected },
-    { label: 'Importar a fatura deste cartão', onClick: onImport, show: hasSelected },
-    { label: 'Revisar lançamentos sem comprovante', onClick: onReview ?? (() => {}), show: !!onReview && hasSelected },
-    { label: 'Editar cartão', onClick: onEditCard, show: hasSelected },
-    { label: 'Novo cartão', onClick: onNewCard, show: true },
-    { label: 'Excluir cartão', onClick: onDeleteCard, show: hasSelected, danger: true },
+    { label: cx('cardsNewPurchase'), onClick: onNewPurchase, show: hasSelected },
+    { label: cx('cardsImportInvoice'), onClick: onImport, show: hasSelected },
+    { label: cx('cardsReviewNoReceipt'), onClick: onReview ?? (() => {}), show: !!onReview && hasSelected },
+    { label: cx('cardsEditCard'), onClick: onEditCard, show: hasSelected },
+    { label: cx('cardsNewCard'), onClick: onNewCard, show: true },
+    { label: cx('cardsDeleteCard'), onClick: onDeleteCard, show: hasSelected, danger: true },
   ];
   return (
     <div className="fixed inset-0 z-[55] flex items-end bg-black/40" onClick={onClose}>
@@ -778,8 +791,8 @@ function OptionsSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between">
-          <h2 id={titleId} className="text-base font-semibold text-rc-ink">Opções do cartão</h2>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center text-rc-ink2">
+          <h2 id={titleId} className="text-base font-semibold text-rc-ink">{cx('cardsOptionsTitle')}</h2>
+          <button type="button" onClick={onClose} aria-label={cx('cardsClose')} className="flex h-11 w-11 items-center justify-center text-rc-ink2">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
@@ -804,31 +817,31 @@ function OptionsSheet({
         <div className="mt-4 space-y-4">
           {/* Limite e datas do cartão escolhido. */}
           {sections.includes('limitDates') && limits && selectedAccount && (
-            <section aria-label="Limite e datas" className="rounded-2xl bg-rc-card2 p-4">
-              <h3 className="mb-3 text-sm font-semibold text-rc-ink">Limite e datas</h3>
+            <section aria-label={cx('cardsLimitAndDates')} className="rounded-2xl bg-rc-card2 p-4">
+              <h3 className="mb-3 text-sm font-semibold text-rc-ink">{cx('cardsLimitAndDates')}</h3>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <dt className="text-xs text-rc-ink2">Vencimento</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{selectedAccount.dueDay ? `dia ${selectedAccount.dueDay}` : 'Não informado'}</dd>
+                  <dt className="text-xs text-rc-ink2">{cx('cardsDueDate')}</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{selectedAccount.dueDay ? cx('cardsDayN', { day: selectedAccount.dueDay }) : cx('cardsNotInformed')}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-rc-ink2">Fechamento</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{effectiveClosing ? `dia ${effectiveClosing}` : 'Não informado'}</dd>
+                  <dt className="text-xs text-rc-ink2">{cx('cardsClosing')}</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{effectiveClosing ? cx('cardsDayN', { day: effectiveClosing }) : cx('cardsNotInformed')}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-rc-ink2">Limite total</dt>
+                  <dt className="text-xs text-rc-ink2">{cx('cardsTotalLimit')}</dt>
                   <dd className="font-medium tabular-nums text-rc-ink">{money(limits.limit, baseCurrency)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-rc-ink2">Uso do limite</dt>
+                  <dt className="text-xs text-rc-ink2">{cx('cardsLimitUsage')}</dt>
                   <dd className="font-medium tabular-nums text-rc-ink">
-                    {percentPt(limits.usagePercent)}
+                    {percentPt(limits.usagePercent, appLocale())}
                     {limits.overLimit && <span className="ml-1 text-rc-red">{OVER_LIMIT_TEXT}</span>}
                   </dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-xs text-rc-ink2">Melhor dia para comprar</dt>
-                  <dd className="font-medium tabular-nums text-rc-ink">{bestDayToBuyText(effectiveClosing) ?? 'Não informado'}</dd>
+                  <dt className="text-xs text-rc-ink2">{cx('cardsBestDay')}</dt>
+                  <dd className="font-medium tabular-nums text-rc-ink">{bestDayToBuyText(effectiveClosing, cx) ?? cx('cardsNotInformed')}</dd>
                 </div>
               </dl>
             </section>

@@ -2,6 +2,8 @@ import { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTransactions } from "../context/TransactionsContext";
 import { useI18n } from "../context/I18nContext";
+import { appLocale } from "../utils/locale";
+import { makeCardsTx } from "../utils/cardsTexts";
 import { useCurrency } from "../context/CurrencyContext";
 import { PageHeader } from "../components/PageHeader";
 import { formatCurrency, formatDateForAPI, parseDateFromAPI } from "../utils/format";
@@ -48,7 +50,7 @@ import InstallmentDeleteModal from "../components/InstallmentDeleteModal";
 import { useInstallmentDelete } from "../hooks/useInstallmentDelete";
 import ImportHubDialog from "../components/ImportHubDialog";
 import CardsNoticeStrip from "../components/credit-cards/CardsNoticeStrip";
-import { DESKTOP_CARD_IMPORT_LABEL } from "../utils/desktopShell";
+import { shellText } from "../utils/shellTexts";
 import { invoiceRowCategoryLabel } from "../utils/categoryLabel";
 import CardOfxReviewDialog from "../components/CardOfxReviewDialog";
 import DivideTransactionDialog from "../components/people/DivideTransactionDialog";
@@ -86,6 +88,7 @@ const CreditCards = () => {
     customCategories,
   } = useTransactions();
   const { t, locale } = useI18n();
+  const cx = makeCardsTx(t);
   const { baseCurrency } = useCurrency();
   const { success, error: showError } = useToastContext();
   const { householdId, household } = useDefaultHousehold();
@@ -624,7 +627,7 @@ const CreditCards = () => {
     try {
       // One payment at a time: the one the user chose (the most recent by default).
       if (!paymentRows.some((p) => p.id === transactionId)) {
-        showError(t.errorUndoingPayment || 'Não encontramos o pagamento desta fatura.');
+        showError(t.errorUndoingPayment || cx('cardsPaymentNotFound'));
         return;
       }
 
@@ -737,7 +740,7 @@ const CreditCards = () => {
     title={t.delete}
     message={
       t.confirmDeleteTransaction ||
-      "Tem certeza que deseja excluir esta transação?"
+      cx('cardsConfirmDeleteTransaction')
     }
     variant="danger"
   />
@@ -751,7 +754,7 @@ const CreditCards = () => {
     onConfirm={handleConfirmDeleteAccount}
     title={t.delete}
     message={
-      t.confirmDeleteAccount || "Tem certeza que deseja excluir esta conta?"
+      t.confirmDeleteAccount || cx('cardsConfirmDeleteAccount')
     }
     variant="danger"
   />
@@ -851,7 +854,7 @@ const CreditCards = () => {
           description={t.creditCardsDescription}
           icon={CreditCard}
           action={{
-            label: t.newCreditCard || "Adicionar Cartão",
+            label: t.newCreditCard || cx('cardsAddCard'),
             onClick: () => {
               setEditingAccount(null);
               setIsAccountModalOpen(true);
@@ -879,10 +882,10 @@ const CreditCards = () => {
             onClick={() => setIsReviewOpen(true)}
             variant="secondary"
             icon={ClipboardCheck}
-            aria-label="Revisar lançamentos sem comprovante"
-            mobileLabel="Revisar"
+            aria-label={cx('cardsReviewNoReceipt')}
+            mobileLabel={cx('cardsReviewShort')}
           >
-            Revisar sem comprovante
+            {cx('cardsReviewNoReceiptButton')}
           </PageButton>
         )}
         {selectedAccountId && (
@@ -890,10 +893,10 @@ const CreditCards = () => {
             onClick={() => setIsImportOpen(true)}
             variant="secondary"
             icon={Upload}
-            aria-label={DESKTOP_CARD_IMPORT_LABEL}
-            mobileLabel="Importar"
+            aria-label={shellText(t, 'shellCardImport')}
+            mobileLabel={cx('cardsImportShort')}
           >
-            {DESKTOP_CARD_IMPORT_LABEL}
+            {shellText(t, 'shellCardImport')}
           </PageButton>
         )}
         <PageButton
@@ -1083,7 +1086,7 @@ const CreditCards = () => {
                 {/* Botão de Pagamento agora dentro do card */}
                 <div className="pt-6 border-t border-gray-100 dark:border-gray-800">
                   {invoiceStats.isPaid && paymentRows.length === 0 ? (
-                    <p className="text-sm font-light text-gray-500 dark:text-gray-400 text-center">{coveredLabel(coveredByMonths)}</p>
+                    <p className="text-sm font-light text-gray-500 dark:text-gray-400 text-center">{coveredLabel(coveredByMonths, cx, appLocale())}</p>
                   ) : invoiceStats.isPaid ? (
                     <button
                       onClick={() => setIsUndoModalOpen(true)}
@@ -1161,7 +1164,7 @@ const CreditCards = () => {
                     onClick={goToPreviousOpen}
                     className="text-sm font-light text-primary-600 dark:text-primary-400 hover:underline"
                   >
-                    {previousOpenLine(paymentInfo.previousOpen)}: {formatCurrency(paymentInfo.previousOpen, baseCurrency)}
+                    {previousOpenLine(paymentInfo.previousOpen, cx)}: {formatCurrency(paymentInfo.previousOpen, baseCurrency)}
                   </button>
                 </div>
               )}
@@ -1295,7 +1298,7 @@ const CreditCards = () => {
                           variant="secondary"
                           disabled={loadMoreInvoiceMutation.isPending}
                         >
-                          {loadMoreInvoiceMutation.isPending ? t.loading : "Carregar mais"}
+                          {loadMoreInvoiceMutation.isPending ? t.loading : cx('cardsLoadMore')}
                         </PageButton>
                         {invoicePagination.total && (
                           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">

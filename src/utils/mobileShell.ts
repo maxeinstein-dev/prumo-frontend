@@ -1,4 +1,5 @@
 import { appLocale } from './locale';
+import { SHELL_MONTHS_PT, SHELL_TEXTS_PT, shellTextPt, type ShellTextKey, type ShellTx } from './shellTexts';
 /**
  * Pure logic of the mobile shell (below 768 px): which tab and which "Mais" item a route belongs to, the screen
  * id of the header title, and the month arithmetic of the header's month selector. No React and no imports, so
@@ -31,6 +32,8 @@ export interface ShellTab {
   id: TabId;
   path: string;
   label: string;
+  /** Key of the label in utils/shellTexts.ts (the screens translate through it). */
+  labelKey: ShellTextKey;
 }
 
 /**
@@ -38,11 +41,11 @@ export interface ShellTab {
  * screen exists (P27 L5); "Casa" left the tabs and Pessoas lives in the Mais.
  */
 export const SHELL_TABS: readonly ShellTab[] = [
-  { id: 'home', path: '/app', label: 'Início' },
-  { id: 'cashFlow', path: '/app/cash-flow', label: 'Fluxo' },
-  { id: 'creditCards', path: '/app/credit-cards', label: 'Cartões' },
-  { id: 'transactions', path: '/app/transactions', label: 'Extrato' },
-  { id: 'savings', path: '/app/savings', label: 'Economias' },
+  { id: 'home', path: '/app', label: SHELL_TEXTS_PT.shellTabHome, labelKey: 'shellTabHome' },
+  { id: 'cashFlow', path: '/app/cash-flow', label: SHELL_TEXTS_PT.shellTabCashFlow, labelKey: 'shellTabCashFlow' },
+  { id: 'creditCards', path: '/app/credit-cards', label: SHELL_TEXTS_PT.shellTabCreditCards, labelKey: 'shellTabCreditCards' },
+  { id: 'transactions', path: '/app/transactions', label: SHELL_TEXTS_PT.shellTabTransactions, labelKey: 'shellTabTransactions' },
+  { id: 'savings', path: '/app/savings', label: SHELL_TEXTS_PT.shellTabSavings, labelKey: 'shellTabSavings' },
 ];
 
 export interface MoreItem {
@@ -51,14 +54,16 @@ export interface MoreItem {
   path: string;
   /** The item's own name in the Mais, when it is not the screen's (Gastos opens the review until its own screen). */
   label?: string;
+  /** Key of the label in utils/shellTexts.ts. */
+  labelKey?: ShellTextKey;
 }
 
 /** The "Mais" sheet (P27 L4): at most four items; Gastos has its own screen since P27 L6. */
 export const MORE_ITEMS: readonly MoreItem[] = [
-  { screen: 'spending', path: '/app/spending', label: 'Gastos' },
-  { screen: 'monthClose', path: '/app/month-close', label: 'Fechamento' },
-  { screen: 'people', path: '/app/people', label: 'Pessoas' },
-  { screen: 'settings', path: '/app/settings', label: 'Ajustes' },
+  { screen: 'spending', path: '/app/spending', label: SHELL_TEXTS_PT.shellMoreSpending, labelKey: 'shellMoreSpending' },
+  { screen: 'monthClose', path: '/app/month-close', label: SHELL_TEXTS_PT.shellMoreMonthClose, labelKey: 'shellMoreMonthClose' },
+  { screen: 'people', path: '/app/people', label: SHELL_TEXTS_PT.shellMorePeople, labelKey: 'shellMorePeople' },
+  { screen: 'settings', path: '/app/settings', label: SHELL_TEXTS_PT.shellMoreSettings, labelKey: 'shellMoreSettings' },
 ];
 
 /**
@@ -141,18 +146,17 @@ export function usesMonthSelector(screen: ScreenId | null): boolean {
 }
 
 /** The header title of a tab route: the tab's own label, so the header and the tab always say the same word. Null off the tabs. */
-export function headerTitleFor(pathname: string): string | null {
+export function headerTitleFor(pathname: string, tx: ShellTx = shellTextPt): string | null {
   const tab = tabForPath(pathname);
-  return tab === null ? null : (SHELL_TABS.find((t) => t.id === tab)?.label ?? null);
+  const found = tab === null ? undefined : SHELL_TABS.find((t) => t.id === tab);
+  return found ? tx(found.labelKey) : null;
 }
 
 /** The accessible name of the Extrato tab: says how many captures wait for a decision. */
-export function extratoTabName(pendingCaptures: number): string {
-  if (!Number.isFinite(pendingCaptures) || pendingCaptures <= 0) return 'Extrato';
+export function extratoTabName(pendingCaptures: number, tx: ShellTx = shellTextPt): string {
+  if (!Number.isFinite(pendingCaptures) || pendingCaptures <= 0) return tx('shellTabTransactions');
   const n = Math.floor(pendingCaptures);
-  return n === 1
-    ? 'Extrato, 1 captura esperando confirmação'
-    : `Extrato, ${n} capturas esperando confirmação`;
+  return tx(n === 1 ? 'shellExtratoWaitingOne' : 'shellExtratoWaitingOther', { count: n });
 }
 
 /** Text of the badge on the Extrato tab: "99+" above 99, nothing at zero. */
@@ -163,10 +167,13 @@ export function extratoBadgeText(pendingCaptures: number): string {
 
 /* ---------- month arithmetic (YYYY-MM keys) ---------- */
 
-export const MONTH_NAMES_PT = [
-  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
-] as const;
+export const MONTH_NAMES_PT: readonly string[] = SHELL_MONTHS_PT;
+
+/** The name of a month (1 to 12) in the language in effect: 'dezembro', 'December'. */
+export function monthNameOf(month: number): string {
+  if (appLocale() === 'pt-BR') return MONTH_NAMES_PT[month - 1];
+  return new Intl.DateTimeFormat(appLocale(), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, month - 1, 1)));
+}
 
 /** The month key ('YYYY-MM') of a date in local time. */
 export function monthKeyOf(date: Date): string {

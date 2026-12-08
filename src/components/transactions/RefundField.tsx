@@ -21,11 +21,11 @@ export const RefundField = ({ checked, onChange, disabled = false }: RefundField
           className={`h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
         />
         <label htmlFor="refund-toggle" className="ml-2 block text-sm text-gray-900 dark:text-gray-100 cursor-pointer">
-          {t.refundToggle || 'É estorno'}
+          {t.refundToggle}
         </label>
       </div>
       <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">
-        {t.refundHelp || 'Não conta como receita: abate a despesa da categoria no mês.'}
+        {t.refundHelp}
       </p>
     </div>
   );

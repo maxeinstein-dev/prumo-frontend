@@ -1,5 +1,6 @@
 import { Controller } from 'react-hook-form';
 import { useI18n } from '../../context/I18nContext';
+import { makeCardsTx } from '../../utils/cardsTexts';
 import PayingAccountField from './PayingAccountField';
 import { parseCurrencyValue } from '../../utils/currency';
 import { useClosingDayAutoFill } from '../../hooks/useClosingDayAutoFill';
@@ -26,6 +27,7 @@ export const CreditCardFormFields = ({
   payingAccounts,
 }: CreditCardFormFieldsProps) => {
   const { t } = useI18n();
+  const cx = makeCardsTx(t);
   const { register, control, formState: { errors } } = form;
   // The closing day follows the due day (due - 7) until the user types their own
   const suggestedClosing = useClosingDayAutoFill(form);
@@ -34,7 +36,7 @@ export const CreditCardFormFields = ({
     <>
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-          {t.accountName || 'Nome do Cartão'}
+          {t.accountName || cx('cardsFormName')}
         </label>
         <input
           type="text"
@@ -42,7 +44,7 @@ export const CreditCardFormFields = ({
           className={`block w-full px-3 py-2 border rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm ${
             errors.name ? 'border-red-300 dark:border-red-600' : 'border-gray-300 dark:border-gray-600'
           }`}
-          placeholder={t.accountNamePlaceholder || 'Ex: Nubank, Inter...'}
+          placeholder={t.accountNamePlaceholder || cx('cardsFormNamePlaceholder')}
         />
         {errors.name && <p className="mt-1 text-sm text-red-600">{(errors.name as { message?: string }).message ?? ''}</p>}
       </div>
@@ -94,7 +96,7 @@ export const CreditCardFormFields = ({
 
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-          {t.closingDay || 'Dia de Fechamento'}
+          {t.closingDay || cx('cardsFormClosingDay')}
         </label>
         <input
           type="number"
@@ -107,7 +109,7 @@ export const CreditCardFormFields = ({
           max="31"
         />
         <p className="mt-1 text-xs font-light text-gray-400 dark:text-gray-500">
-          {t.closingDayFromDueHint || 'Normalmente 7 dias antes do vencimento'}
+          {t.closingDayFromDueHint || cx('cardsFormClosingHint')}
         </p>
         {errors.closingDay && (
           <p className="mt-1 text-sm text-red-600 dark:text-red-400">{(errors.closingDay as { message?: string }).message ?? ''}</p>

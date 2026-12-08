@@ -5,6 +5,7 @@ import { BarChart3, CreditCard, List, LogOut, LucideIcon, PiggyBank, Plus, Refre
 import { useI18n } from '../../context/I18nContext';
 import { cashFlowText } from '../../utils/cashFlowTexts';
 import { incomeText } from '../../utils/incomeTexts';
+import { shellText, shellTx } from '../../utils/shellTexts';
 import { captureText } from '../../utils/captureTexts';
 import TransactionModal, { type TransactionModalPrefill } from '../TransactionModal';
 import AddTransactionSheet from './AddTransactionSheet';
@@ -54,39 +55,39 @@ export function screenLabel(t: unknown, screen: ScreenId): string {
   const dict = t as unknown as Dict;
   switch (screen) {
     case 'home':
-      return 'Início';
+      return shellText(t, 'shellTabHome');
     case 'transactions':
-      return dict.transactions ?? 'Extrato';
+      return dict.transactions ?? shellText(t, 'shellTabTransactions');
     case 'captures':
       return captureText(t, 'captureNavLabel');
     case 'accounts':
-      return dict.accounts ?? 'Contas';
+      return dict.accounts ?? shellText(t, 'shellScreenAccounts');
     case 'cashFlow':
       return cashFlowText(t, 'cashFlowNavLabel');
     case 'income':
       return incomeText(t, 'incomeNavLabel');
     case 'creditCards':
-      return dict.creditCards ?? 'Cartões';
+      return dict.creditCards ?? shellText(t, 'shellTabCreditCards');
     case 'people':
-      return dict.peoplePage || 'Pessoas';
+      return dict.peoplePage || shellText(t, 'shellMorePeople');
     case 'recurring':
-      return dict.recurring ?? 'Recorrências';
+      return dict.recurring ?? shellText(t, 'shellScreenRecurring');
     case 'goals':
-      return dict.goals ?? 'Metas';
+      return dict.goals ?? shellText(t, 'shellScreenGoals');
     case 'budgets':
-      return dict.budgets ?? 'Orçamentos';
+      return dict.budgets ?? shellText(t, 'shellScreenBudgets');
     case 'settings':
-      return 'Ajustes';
+      return shellText(t, 'shellMoreSettings');
     case 'monthClose':
-      return 'Fechamento';
+      return shellText(t, 'shellMoreMonthClose');
     case 'savings':
-      return 'Economias';
+      return shellText(t, 'shellTabSavings');
     case 'netWorth':
-      return 'Patrimônio';
+      return shellText(t, 'shellScreenNetWorth');
     case 'investments':
-      return 'Investimentos';
+      return shellText(t, 'shellScreenInvestments');
     case 'spending':
-      return 'Gastos';
+      return shellText(t, 'shellMoreSpending');
   }
 }
 
@@ -97,6 +98,7 @@ const MobileShell = ({
   onLogout,
 }: MobileShellProps) => {
   const { t } = useI18n();
+  const sx = shellTx(t);
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -115,7 +117,7 @@ const MobileShell = ({
   const activeTab = tabForPath(pathname);
   const activeMore = moreItemForPath(pathname);
   const showMonth = usesMonthSelector(screen);
-  const title = headerTitleFor(pathname) ?? (screen ? screenLabel(t, screen) : 'Prumo');
+  const title = headerTitleFor(pathname, sx) ?? (screen ? screenLabel(t, screen) : sx('shellAppName'));
   const dict = t as unknown as Dict;
   // The Android back button closes the "Mais" sheet before it leaves the screen (see utils/backLayers.ts).
   useBackLayer(moreOpen, () => setMoreOpen(false));
@@ -142,7 +144,7 @@ const MobileShell = ({
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          aria-label="Abrir menu Mais"
+          aria-label={sx('shellOpenMore')}
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
           className="relative flex h-11 w-11 flex-none items-center justify-center rounded-full bg-rc-accent text-rc-onAccent"
@@ -181,7 +183,7 @@ const MobileShell = ({
       </main>
 
       <nav
-        aria-label="Navegação principal"
+        aria-label={sx('shellMainNav')}
         className="grid flex-none grid-cols-5 border-t border-rc-line bg-rc-card"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
@@ -190,7 +192,7 @@ const MobileShell = ({
           const active = activeTab === tab.id;
           const isExtrato = tab.id === 'transactions';
           const badge = isExtrato ? extratoBadgeText(pendingCaptures) : '';
-          const name = isExtrato ? extratoTabName(pendingCaptures) : tab.label;
+          const name = isExtrato ? extratoTabName(pendingCaptures, sx) : sx(tab.labelKey);
           return (
             <Link
               key={tab.id}
@@ -208,7 +210,7 @@ const MobileShell = ({
               }`}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
-              <span aria-hidden="true" className="truncate">{tab.label}</span>
+              <span aria-hidden="true" className="truncate">{sx(tab.labelKey)}</span>
               {badge && (
                 <span
                   aria-hidden="true"
@@ -225,7 +227,7 @@ const MobileShell = ({
       <button
         type="button"
         onClick={() => setAddOpen(true)}
-        aria-label="Adicionar lançamento"
+        aria-label={sx('shellAddTransaction')}
         className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-rc-accent text-rc-onAccent shadow-lg"
         style={{ bottom: 'calc(58px + env(safe-area-inset-bottom, 0px) + 12px)' }}
       >
@@ -263,12 +265,12 @@ const MobileShell = ({
           >
             <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-rc-line" aria-hidden="true" />
             <div className="flex items-center gap-2">
-              <h2 id="mobile-more-title" className="flex-1 text-lg font-semibold">Mais</h2>
+              <h2 id="mobile-more-title" className="flex-1 text-lg font-semibold">{sx('shellMore')}</h2>
               <button
                 ref={moreCloseRef}
                 type="button"
                 onClick={closeMore}
-                aria-label="Fechar menu"
+                aria-label={sx('shellCloseMenu')}
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-rc-ink2"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -292,7 +294,7 @@ const MobileShell = ({
                         current ? 'bg-rc-accentSoft font-semibold text-rc-accentInk' : 'text-rc-ink'
                       }`}
                     >
-                      {item.label ?? screenLabel(t, item.screen)}
+                      {item.labelKey ? sx(item.labelKey) : screenLabel(t, item.screen)}
                     </Link>
                   </li>
                 );
@@ -301,12 +303,12 @@ const MobileShell = ({
 
             {MORE_OTHER_ITEMS.length > 0 && (
               <>
-                <p className="mt-4 px-3 text-xs font-semibold uppercase tracking-wide text-rc-ink3">Outras telas</p>
+                <p className="mt-4 px-3 text-xs font-semibold uppercase tracking-wide text-rc-ink3">{sx('shellOtherScreens')}</p>
                 <ul className="mt-1 grid grid-cols-2 gap-1" data-testid="more-other">
                   {MORE_OTHER_ITEMS.map((item) => (
                     <li key={item.screen}>
                       <MoreLink item={item} current={activeMore?.screen === item.screen} pathname={pathname} onDone={closeMore} small>
-                        {item.label ?? screenLabel(t, item.screen)}
+                        {item.labelKey ? sx(item.labelKey) : screenLabel(t, item.screen)}
                       </MoreLink>
                     </li>
                   ))}
@@ -327,7 +329,7 @@ const MobileShell = ({
               className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-rc-accent text-[15px] font-semibold text-rc-onAccent"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
-              {dict.logout ?? 'Sair'}
+              {dict.logout ?? sx('shellLogout')}
             </button>
           </div>
         </div>

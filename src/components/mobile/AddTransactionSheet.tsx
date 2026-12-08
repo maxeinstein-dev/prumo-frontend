@@ -43,6 +43,7 @@ import { RefundField } from '../transactions/RefundField';
 import { categoryListType } from '../../utils/refund';
 import { usePeople, usePutTransactionShares, type Person } from '../../hooks/api/usePeople';
 import { shareFailureMessage } from '../../utils/people';
+import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
 
 /** How many category pills show before "Outra…". */
@@ -71,6 +72,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const currency = getCurrencyInfo();
   const [openedAt] = useState(() => new Date());
   const dict = t as unknown as Record<string, string>;
+  const st = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
   const schema = createSchemas(t).transactionSchema;
 
   const [state, setState] = useState<AddSheetState>({
@@ -112,10 +114,10 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   if (state.category && !visibleCategories.includes(state.category)) visibleCategories.push(state.category);
 
   const labels = {
-    creditCard: dict.creditCard ?? 'Cartão de crédito',
-    cash: dict.cash ?? 'Dinheiro',
-    myPersonalAccount: dict.myPersonalAccount ?? '(minha)',
-    otherMemberPersonalAccount: dict.otherMemberPersonalAccount ?? '(de outro membro)',
+    creditCard: dict.creditCard,
+    cash: dict.cash,
+    myPersonalAccount: dict.myPersonalAccount,
+    otherMemberPersonalAccount: dict.otherMemberPersonalAccount,
   };
   const offeredAccounts = sheetAccounts(accounts);
   const orderedAccounts = orderByRecent(offeredAccounts.map((a) => a.id ?? ''), readRecent(storage, accountKey))
@@ -236,7 +238,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           await putShares.mutateAsync({ transactionId: createdId, input: { direction: 'THEY_OWE_ME', ...shares } });
           writeLastSplitPerson(splitPerson.id);
         } catch (splitError) {
-          showError((splitError as { code?: string } | null)?.code === 'PERSON_IS_SELF' ? `Lançado. ${shareFailureMessage(splitError, '')}` : 'Lançado, mas a divisão não foi salva. Divida pelo Extrato.');
+          showError((splitError as { code?: string } | null)?.code === 'PERSON_IS_SELF' ? st('statementAddPostedWithMessage', { message: shareFailureMessage(splitError, '') }) : st('statementAddPostedSplitFailed'));
           onClose();
           return;
         }
@@ -250,7 +252,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     }
   };
 
-  const typeLabel = state.type === 'INCOME' ? 'Recebido em' : 'Pago com';
+  const typeLabel = state.type === 'INCOME' ? st('statementAddReceivedIn') : st('statementAddPaidWith');
   const situation = situationLabels(state.type);
   const rowState = accountsRowState(accountsLoading, orderedAccounts.length);
   const situationNow = situationPaid(state.date, new Date(), state.paidChoice);
@@ -267,18 +269,18 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       >
         <div className="mx-auto mb-1.5 h-1 w-10 flex-none rounded-full bg-rc-line" aria-hidden="true" />
         <div className="flex items-center gap-2">
-          <h2 id="add-sheet-title" className="flex-1 text-lg font-semibold">Novo lançamento</h2>
+          <h2 id="add-sheet-title" className="flex-1 text-lg font-semibold">{st('statementAddTitle')}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={st('statementClose')}
             className="flex h-11 w-11 items-center justify-center rounded-xl text-rc-ink2"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div role="group" aria-label="Tipo" className="mt-1 flex gap-1 rounded-[14px] bg-rc-card2 p-[3px]">
+        <div role="group" aria-label={st('statementAddType')} className="mt-1 flex gap-1 rounded-[14px] bg-rc-card2 p-[3px]">
           {(['EXPENSE', 'INCOME'] as const).map((type) => (
             <button
               key={type}
@@ -289,7 +291,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
                 state.type === type ? 'bg-rc-card font-semibold text-rc-ink shadow-sm' : 'text-rc-ink2'
               }`}
             >
-              {type === 'EXPENSE' ? 'Despesa' : 'Receita'}
+              {type === 'EXPENSE' ? st('statementAddExpense') : st('statementAddIncome')}
             </button>
           ))}
           <button
@@ -298,7 +300,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
             onClick={() => onOpenFullForm(toTransferPrefill(state, new Date()))}
             className="min-h-[44px] flex-1 rounded-[11px] text-[13.5px] font-medium text-rc-ink2"
           >
-            Transferência
+            {st('statementAddTransfer')}
           </button>
         </div>
 
@@ -318,7 +320,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
         <label className="mt-4 flex items-baseline gap-2">
           <span className="text-2xl font-semibold text-rc-ink3">{currencySymbol}</span>
-          <span className="sr-only">Valor</span>
+          <span className="sr-only">{st('statementAddAmount')}</span>
           {/* No box: the global input rules (attribute selectors) would paint one, so the field's look is set inline. */}
           <span className="flex min-w-0 flex-1 flex-col">
             <input
@@ -344,7 +346,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
                 fontWeight: 700,
                 letterSpacing: '-0.03em',
               }}
-              aria-label="Valor"
+              aria-label={st('statementAddAmount')}
             />
             {/* The sign of focus: a thin line under the number, only for keyboard focus. */}
             <span aria-hidden="true" className="block h-0.5 rounded-full bg-transparent peer-focus-visible:bg-rc-accent" />
@@ -355,14 +357,14 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           type="text"
           value={state.description}
           onChange={(e) => setState((prev) => ({ ...prev, description: e.target.value }))}
-          placeholder="Descrição (opcional)"
-          aria-label="Descrição"
+          placeholder={st('statementAddDescriptionPlaceholder')}
+          aria-label={st('statementAddDescription')}
           maxLength={500}
           className="mt-2 min-h-[44px] w-full rounded-xl border border-rc-line bg-rc-card px-3 text-[15px] text-rc-ink"
         />
 
-        <div className="mt-4 text-[13px] font-medium text-rc-ink3">Categoria</div>
-        <div role="group" aria-label="Categoria" className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+        <div className="mt-4 text-[13px] font-medium text-rc-ink3">{st('statementAddCategory')}</div>
+        <div role="group" aria-label={st('statementAddCategory')} className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
           {visibleCategories.map((value) => (
             <button
               key={value}
@@ -383,7 +385,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
             onClick={() => setShowOtherCategory((v) => !v)}
             className={pillClass(showOtherCategory)}
           >
-            Outra…
+            {st('statementAddOtherCategory')}
           </button>
         </div>
         {showOtherCategory && (
@@ -391,7 +393,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
             <CategoryCombobox
               value={state.category}
               onValueChange={(value: string) => setState((prev) => ({ ...prev, category: value }))}
-              placeholder="Escolha uma categoria"
+              placeholder={st('statementAddChooseCategory')}
               type={apiType === CategoryType.INCOME ? TransactionType.INCOME : TransactionType.EXPENSE}
               householdId={householdId ?? undefined}
               allowCreate
@@ -418,25 +420,25 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           <p role="status" className="mt-1 min-h-[44px] text-[14px] text-rc-ink3">{accountsRowMessage(rowState)}</p>
         )}
 
-        <div className="mt-4 text-[13px] font-medium text-rc-ink3">Data</div>
-        <div role="group" aria-label="Data" className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
-          <button type="button" aria-pressed={dateChip === 'today'} onClick={() => pickDate('today')} className={pillClass(dateChip === 'today')}>Hoje</button>
-          <button type="button" aria-pressed={dateChip === 'yesterday'} onClick={() => pickDate('yesterday')} className={pillClass(dateChip === 'yesterday')}>Ontem</button>
-          <button type="button" aria-pressed={dateChip === 'other'} onClick={() => setDateChip('other')} className={pillClass(dateChip === 'other')}>Outra data</button>
+        <div className="mt-4 text-[13px] font-medium text-rc-ink3">{st('statementAddDate')}</div>
+        <div role="group" aria-label={st('statementAddDate')} className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+          <button type="button" aria-pressed={dateChip === 'today'} onClick={() => pickDate('today')} className={pillClass(dateChip === 'today')}>{st('statementToday')}</button>
+          <button type="button" aria-pressed={dateChip === 'yesterday'} onClick={() => pickDate('yesterday')} className={pillClass(dateChip === 'yesterday')}>{st('statementYesterday')}</button>
+          <button type="button" aria-pressed={dateChip === 'other'} onClick={() => setDateChip('other')} className={pillClass(dateChip === 'other')}>{st('statementAddOtherDate')}</button>
         </div>
         {dateChip === 'other' && (
           <div className="mt-2">
             <DatePicker
               value={state.date}
               onChange={(date) => setState((prev) => ({ ...prev, date: date ?? new Date() }))}
-              placeholder="Data"
+              placeholder={st('statementAddDate')}
               useModal={true}
             />
           </div>
         )}
 
-        <div className="mt-4 text-[13px] font-medium text-rc-ink3">Situação</div>
-        <div role="group" aria-label="Situação" className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+        <div className="mt-4 text-[13px] font-medium text-rc-ink3">{st('statementAddSituation')}</div>
+        <div role="group" aria-label={st('statementAddSituation')} className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
           <button type="button" aria-pressed={situationNow} onClick={() => setState((prev) => ({ ...prev, paidChoice: true }))} className={pillClass(situationNow)}>{situation.paid}</button>
           <button type="button" aria-pressed={!situationNow} onClick={() => setState((prev) => ({ ...prev, paidChoice: false }))} className={pillClass(!situationNow)}>{situation.pending}</button>
         </div>
@@ -476,7 +478,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           disabled={saving}
           className="min-h-[52px] w-full rounded-2xl bg-rc-accent text-[16px] font-semibold text-rc-onAccent disabled:opacity-60"
         >
-          Lançar
+          {st('statementAddPost')}
         </button>
       </div>
     </div>

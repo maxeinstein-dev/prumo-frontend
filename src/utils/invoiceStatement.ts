@@ -8,6 +8,7 @@
  * Money is compared in whole cents (sums of cents drift in binary) and dates are 'YYYY-MM-DD' strings that are
  * formatted by slicing, never through `new Date`, so the time zone of the browser cannot move a day.
  */
+import { dayMonth } from './locale';
 
 export type StatementState = 'open' | 'closed' | 'paid';
 
@@ -89,7 +90,7 @@ export function dayMonthLabel(iso: string | null | undefined): string {
   if (!iso) return '';
   const day = iso.slice(0, 10);
   if (!ISO_DAY.test(day)) return '';
-  return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+  return `${dayMonth(day)}`;
 }
 
 /** The state the backend sent; else 'paid' when the legacy flag says so; else unknown (null: closed vs open needs the dates). */

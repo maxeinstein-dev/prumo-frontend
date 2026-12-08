@@ -1,5 +1,5 @@
 /**
- * Presentation logic of the Cartões screen below 768 px (lote R3). Pure: no React, no imports, so
+ * Presentation logic of the Cartões screen below 768 px (lote R3). Pure: no React (only the texts table), so
  * tools/fe-tests/t39_cards_mobile.mts runs it under tsx (CARDS_MOBILE_MODULE points it at a mutated copy).
  *
  * Only shapes what the screen shows. The numbers (statement, forecast, limits, commitment) come from the existing
@@ -7,6 +7,7 @@
  */
 
 import type { StatementState } from './invoiceStatement';
+import { cardsTextPt, type CardsTextFn } from './cardsTexts';
 
 export interface CardSituationInput {
   state: StatementState | null;
@@ -22,15 +23,15 @@ export interface CardSituation {
 }
 
 /** The short situation of the statement shown on the card: "Aberta · fecha 05/12", "Fechada · vence 12/11", "Paga". */
-export function cardSituation(input: CardSituationInput): CardSituation {
-  if (input.state === 'paid') return { kind: 'paid', label: 'Paga' };
+export function cardSituation(input: CardSituationInput, tx: CardsTextFn = cardsTextPt): CardSituation {
+  if (input.state === 'paid') return { kind: 'paid', label: tx('cardsSitPaid') };
   if (input.state === 'closed') {
-    return { kind: 'closed', label: input.dueLabel ? `Fechada · vence ${input.dueLabel}` : 'Fechada' };
+    return { kind: 'closed', label: input.dueLabel ? tx('cardsSitClosedDue', { date: input.dueLabel }) : tx('cardsSitClosed') };
   }
   if (input.state === 'open') {
-    return { kind: 'open', label: input.closingLabel ? `Aberta · fecha ${input.closingLabel}` : 'Aberta' };
+    return { kind: 'open', label: input.closingLabel ? tx('cardsSitOpenCloses', { date: input.closingLabel }) : tx('cardsSitOpen') };
   }
-  return { kind: 'unknown', label: 'Situação indisponível' };
+  return { kind: 'unknown', label: tx('cardsSitUnknown') };
 }
 
 /** The width of the limit bar in percent: finite, clamped to 0..100, one decimal. */
@@ -101,19 +102,21 @@ export function monthStartOf(monthKey: string): Date {
 }
 
 /** "dia 5" for the day to buy (the closing day, as the desktop page shows it), or null when the card has none. */
-export function bestDayToBuyText(closingDay: number | null | undefined): string | null {
-  return closingDay && closingDay > 0 ? `dia ${closingDay}` : null;
+export function bestDayToBuyText(closingDay: number | null | undefined, tx: CardsTextFn = cardsTextPt): string | null {
+  return closingDay && closingDay > 0 ? tx('cardsDayN', { day: closingDay }) : null;
 }
 
 const SHORT_MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'] as const;
 
 /** "dez" for a month of the current year, "jan 27" for another year; '' for a bad key. */
-export function shortMonthLabel(monthKey: string, currentYear: number): string {
+export function shortMonthLabel(monthKey: string, currentYear: number, locale: string = 'pt-BR'): string {
   if (!/^\d{4}-\d{2}$/.test(monthKey)) return '';
   const year = Number(monthKey.slice(0, 4));
   const month = Number(monthKey.slice(5, 7));
   if (month < 1 || month > 12) return '';
-  const name = SHORT_MONTHS_PT[month - 1];
+  const name = locale === 'pt-BR'
+    ? SHORT_MONTHS_PT[month - 1]
+    : new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1))).replace(/\.$/, '');
   return year === currentYear ? name : `${name} ${String(year).slice(2)}`;
 }
 
@@ -125,9 +128,9 @@ export function shortAmount(value: number): string {
 }
 
 /** A percentage with one decimal and a comma, the pt-BR way: 49 -> "49,0%". */
-export function percentPt(value: number): string {
+export function percentPt(value: number, locale: string = 'pt-BR'): string {
   const safe = Number.isFinite(value) ? value : 0;
-  return `${safe.toFixed(1).replace('.', ',')}%`;
+  return `${locale === 'pt-BR' ? safe.toFixed(1).replace('.', ',') : safe.toFixed(1)}%`;
 }
 
 // ---- cor do cartão -------------------------------------------------------------------------------------

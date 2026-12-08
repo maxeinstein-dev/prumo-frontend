@@ -39,6 +39,7 @@ import { updateFailureMessage } from '../utils/transactionConflict';
 import { useIsMobileShell } from '../hooks/useIsMobileShell';
 import { BalanceNoticeStrip } from '../components/BankNoticeStrip';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
+import { statementText } from '../utils/statementTexts';
 import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, type ShortFilter } from '../utils/extratoMobile';
 import MobileCaptureBox from '../components/transactions/MobileCaptureBox';
 import MobileExtrato, { type ExtratoDayView } from '../components/transactions/MobileExtrato';
@@ -180,7 +181,7 @@ const Transactions = () => {
     try {
       await loadMoreMutation.mutateAsync(params);
     } catch (error) {
-      console.error('[Transactions] Erro ao carregar mais transações:', error);
+      console.error('[Transactions] Failed to load more transactions:', error);
     }
   }, [
     transactionsData?.pagination?.nextCursor,
@@ -192,13 +193,13 @@ const Transactions = () => {
   const transactions = useMemo(() => {
     if (!transactionsData?.data) return [];
     return transactionsData.data
-      .map((t: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }) => {
+      .map((raw: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }) => {
         // Check if it's a transfer or allocation - these should not appear in income/expense calculations
-        if (t.type === 'TRANSFER' || t.type === 'ALLOCATION') {
+        if (raw.type === 'TRANSFER' || raw.type === 'ALLOCATION') {
           // Parse and validate date
           let parsedDate: Date;
           try {
-            parsedDate = parseDateFromAPI(t.date);
+            parsedDate = parseDateFromAPI(raw.date);
             if (isNaN(parsedDate.getTime())) {
               return null;
             }
@@ -208,33 +209,33 @@ const Transactions = () => {
           
           // For transfers and allocations, use the categoryName from backend (should be TRANSFER or ALLOCATION)
           let categoryName: CategoryName;
-          if (t.categoryName) {
-            categoryName = t.categoryName as CategoryName;
+          if (raw.categoryName) {
+            categoryName = raw.categoryName as CategoryName;
           } else {
             // Legacy fallback: infer from type
-            categoryName = t.type === 'TRANSFER' ? CategoryName.TRANSFER : CategoryName.ALLOCATION;
+            categoryName = raw.type === 'TRANSFER' ? CategoryName.TRANSFER : CategoryName.ALLOCATION;
           }
           
           return {
-            id: t.id,
-            description: t.description,
-            amount: typeof t.amount === 'string' ? parseFloat(t.amount) : Number(t.amount),
-            type: t.type === 'TRANSFER' ? TransactionType.TRANSFER : TransactionType.ALLOCATION,
-            category: getCategoryDisplayName(categoryName as string, t as Record<string, string>, customCategories),
+            id: raw.id,
+            description: raw.description,
+            amount: typeof raw.amount === 'string' ? parseFloat(raw.amount) : Number(raw.amount),
+            type: raw.type === 'TRANSFER' ? TransactionType.TRANSFER : TransactionType.ALLOCATION,
+            category: getCategoryDisplayName(categoryName as string, t as unknown as Record<string, string>, customCategories),
             categoryName: categoryName as string,
             date: parsedDate,
-            paid: t.paid,
-            accountId: t.accountId,
-            fromAccountId: t.fromAccountId,
-            toAccountId: t.toAccountId,
-            relatedEntityId: t.relatedEntityId,
-            recurringTransactionId: t.recurringTransactionId,
-            attachmentUrl: t.attachmentUrl,
-            installmentId: t.installmentId,
-            installmentNumber: t.installmentNumber,
-            totalInstallments: t.totalInstallments,
+            paid: raw.paid,
+            accountId: raw.accountId,
+            fromAccountId: raw.fromAccountId,
+            toAccountId: raw.toAccountId,
+            relatedEntityId: raw.relatedEntityId,
+            recurringTransactionId: raw.recurringTransactionId,
+            attachmentUrl: raw.attachmentUrl,
+            installmentId: raw.installmentId,
+            installmentNumber: raw.installmentNumber,
+            totalInstallments: raw.totalInstallments,
             competenceMonth: (t as { competenceMonth?: string | null }).competenceMonth ?? null,
-            notes: t.notes,
+            notes: raw.notes,
             isSplit: (t as any).isSplit || false,
             splits: (t as any).splits ? (t as any).splits.map((split: any) => ({
               userId: split.userId,
@@ -246,44 +247,44 @@ const Transactions = () => {
 
         // Use type from backend first, fallback to categoryName inference
         let transactionType: TransactionType;
-        if (t.type === 'INCOME' || t.type === 'EXPENSE' || t.type === 'TRANSFER' || t.type === 'ALLOCATION') {
-          transactionType = t.type as TransactionType;
+        if (raw.type === 'INCOME' || raw.type === 'EXPENSE' || raw.type === 'TRANSFER' || raw.type === 'ALLOCATION') {
+          transactionType = raw.type as TransactionType;
         } else {
           // Fallback: infer from categoryName if type is not available
           const incomeCategories = ['SALARY', 'FREELANCE', 'INVESTMENTS', 'SALES', 'RENTAL_INCOME', 'OTHER_INCOME'];
-          const isIncome = t.categoryName && incomeCategories.includes(t.categoryName);
+          const isIncome = raw.categoryName && incomeCategories.includes(raw.categoryName);
           transactionType = isIncome ? TransactionType.INCOME : TransactionType.EXPENSE;
         }
 
         let parsedDate: Date;
         try {
-          parsedDate = parseDateFromAPI(t.date);
+          parsedDate = parseDateFromAPI(raw.date);
           if (isNaN(parsedDate.getTime())) return null;
         } catch {
           return null;
         }
 
-        const catName = t.categoryName || 'OTHER_EXPENSES';
+        const catName = raw.categoryName || 'OTHER_EXPENSES';
         return {
-          id: t.id,
-          description: t.description,
-          amount: typeof t.amount === 'string' ? parseFloat(t.amount) : Number(t.amount),
+          id: raw.id,
+          description: raw.description,
+          amount: typeof raw.amount === 'string' ? parseFloat(raw.amount) : Number(raw.amount),
           type: transactionType,
-          category: getCategoryDisplayName(catName, t as Record<string, string>, customCategories),
+          category: getCategoryDisplayName(catName, t as unknown as Record<string, string>, customCategories),
           categoryName: catName,
           date: parsedDate,
-          paid: t.paid,
-          accountId: t.accountId,
-          fromAccountId: t.fromAccountId,
-          toAccountId: t.toAccountId,
-          relatedEntityId: t.relatedEntityId,
-          recurringTransactionId: t.recurringTransactionId,
-          attachmentUrl: t.attachmentUrl,
-          installmentId: t.installmentId,
-          installmentNumber: t.installmentNumber,
-          totalInstallments: t.totalInstallments,
+          paid: raw.paid,
+          accountId: raw.accountId,
+          fromAccountId: raw.fromAccountId,
+          toAccountId: raw.toAccountId,
+          relatedEntityId: raw.relatedEntityId,
+          recurringTransactionId: raw.recurringTransactionId,
+          attachmentUrl: raw.attachmentUrl,
+          installmentId: raw.installmentId,
+          installmentNumber: raw.installmentNumber,
+          totalInstallments: raw.totalInstallments,
           competenceMonth: (t as { competenceMonth?: string | null }).competenceMonth ?? null,
-          notes: t.notes,
+          notes: raw.notes,
           isSplit: (t as any).isSplit || false,
           splits: (t as any).splits ? (t as any).splits.map((split: any) => ({
             userId: split.userId,
@@ -292,8 +293,8 @@ const Transactions = () => {
           })) : undefined,
         };
       })
-      .filter((t): t is Transaction => t !== null);
-  }, [transactionsData, customCategories]);
+      .filter((row): row is Transaction => row !== null);
+  }, [transactionsData, customCategories, t]);
   
   const loading = transactionsLoading;
   
@@ -343,7 +344,7 @@ const Transactions = () => {
         }
       } catch (error) {
         // Ignorar erros de parsing de data
-        console.error('Erro ao parsear datas dos query params:', error);
+        console.error('Failed to parse the dates of the query params:', error);
       }
     }
   }, [searchParams]);
@@ -647,7 +648,7 @@ const Transactions = () => {
   const formatTransactionDescription = useCallback((transaction: Transaction): string => {
     // For transfers, ALWAYS format as "Movimentação Financeira: Origem → Destino"
     if (transaction.type === TransactionType.TRANSFER) {
-      const transferLabel = t.transfer || 'Movimentação Financeira';
+      const transferLabel = t.transfer;
       let accountNames = '';
       
       // First priority: get account names from IDs
@@ -686,7 +687,7 @@ const Transactions = () => {
     
     // For allocations, ALWAYS format as "Alocação: Origem → Destino"
     if (transaction.type === TransactionType.ALLOCATION) {
-      const allocationLabel = t.categoryALLOCATION || 'Alocação';
+      const allocationLabel = t.categoryALLOCATION;
       let accountNames = '';
       
       // First priority: get account names from IDs
@@ -849,7 +850,7 @@ const Transactions = () => {
       rows.map((tx) => ({ id: tx.id ?? '', dayKey: dayKeyOf(tx.date), amount: signedAmount(tx.type, tx.amount), tx })),
     ).map((group) => ({
       dayKey: group.dayKey,
-      label: dayLabel(group.dayKey, todayKey),
+      label: dayLabel(group.dayKey, todayKey, (key, vars) => statementText(t, key, vars)),
       totalText: totalText(group.total),
       totalPositive: group.total > 0,
       rows: group.items.map(({ tx }) => {

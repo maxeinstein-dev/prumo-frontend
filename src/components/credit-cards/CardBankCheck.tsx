@@ -1,3 +1,5 @@
+import { useI18n } from '../../context/I18nContext';
+import { makeCardsTx } from '../../utils/cardsTexts';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
@@ -12,6 +14,8 @@ const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
  * Hidden when the card has no Open Finance link.
  */
 export default function CardBankCheck({ accountId, className = '' }: { accountId: string; className?: string }) {
+  const { t } = useI18n();
+  const cx = makeCardsTx(t);
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const query = useOpenFinanceCards(householdId ?? undefined);
@@ -26,9 +30,9 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
   return (
     <section className={`${CARD} space-y-3 ${className}`} aria-labelledby={`card-bank-check-${accountId}`}>
       <div>
-        <h2 id={`card-bank-check-${accountId}`} className="text-sm font-semibold text-rc-ink">Conferência com o banco</h2>
+        <h2 id={`card-bank-check-${accountId}`} className="text-sm font-semibold text-rc-ink">{cx('cardsBankCheckTitle')}</h2>
         <p className="text-xs text-rc-ink3">
-          As faturas fechadas que o banco mostra pelo Open Finance ao lado da fatura do Prumo com o mesmo vencimento. Diferença acima de R$ 1 indica compra, estorno ou pagamento fora da fatura certa.
+          {cx('cardsBankCheckDesc')}
         </p>
       </div>
       {check.blocked ? (
@@ -37,15 +41,15 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
         <>
           {mismatches.length > 0 && (
             <p role="alert" className="text-sm text-rc-red">
-              {mismatches.length === 1 ? '1 fatura diferente do banco.' : `${mismatches.length} faturas diferentes do banco.`}
+              {mismatches.length === 1 ? cx('cardsBankDiffOne') : cx('cardsBankDiffMany', { count: mismatches.length })}
             </p>
           )}
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-rc-ink3">
-                <th className="py-1 font-normal">Fatura</th>
-                <th className="py-1 pl-3 text-right font-normal">Banco</th>
-                <th className="py-1 pl-3 text-right font-normal">Prumo</th>
+                <th className="py-1 font-normal">{cx('cardsColBill')}</th>
+                <th className="py-1 pl-3 text-right font-normal">{cx('cardsColBank')}</th>
+                <th className="py-1 pl-3 text-right font-normal">{cx('cardsColPrumo')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rc-line">
@@ -63,15 +67,15 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
           </table>
           {limit && (
             <p className="text-xs text-rc-ink3">
-              No banco: limite {money(limit.limitCents)}
-              {limit.availableCents !== null && <>, disponível {money(limit.availableCents)}</>}. O banco muda o limite com o tempo; fica só como informação.
+              {cx('cardsBankLimit', { amount: money(limit.limitCents) })}
+              {limit.availableCents !== null && <>{cx('cardsBankAvailable', { amount: money(limit.availableCents) })}</>}{cx('cardsBankLimitNote')}
             </p>
           )}
           {summary && (
             <div className="space-y-2 border-t border-rc-line pt-3">
-              <h3 className="text-sm font-semibold text-rc-ink">Parcelas</h3>
+              <h3 className="text-sm font-semibold text-rc-ink">{cx('cardsInstallments')}</h3>
               <p className="text-xs text-rc-ink3">
-                Cada parcela do Prumo ao lado da mesma parcela no banco, da última fatura fechada em diante. Diferença é parcela em outro mês, cancelada no banco ou que falta no Prumo.
+                {cx('cardsInstallmentsDesc')}
               </p>
               <p className={`text-sm ${groups.length > 0 ? 'text-rc-red' : 'text-rc-ink'}`} {...(groups.length > 0 ? { role: 'alert' } : {})}>
                 {summary}
@@ -86,7 +90,7 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
                       </span>
                       <span className="whitespace-nowrap text-right tabular-nums text-rc-ink">
                         {money(g.amountCents)}
-                        {g.count > 1 && <span className="block text-xs text-rc-ink3">cada</span>}
+                        {g.count > 1 && <span className="block text-xs text-rc-ink3">{cx('cardsEach')}</span>}
                       </span>
                     </li>
                   ))}

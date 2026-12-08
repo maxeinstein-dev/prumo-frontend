@@ -1,5 +1,6 @@
 import { useI18n } from '../../context/I18nContext';
 import type { Person } from '../../hooks/api/usePeople';
+import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 import { withoutMe } from '../../utils/defaultSplit';
 import { defaultSplitSummary, type DefaultShare, type DefaultSplitDraft } from '../../utils/defaultSplit';
 
@@ -24,15 +25,15 @@ const INPUT =
  */
 export const DefaultSplitField = ({ value, onChange, people, stored, showError = false, disabled = false }: DefaultSplitFieldProps) => {
   const { t } = useI18n();
-  const tr = t as unknown as Record<string, string | undefined>;
+  const tr = (key: StatementTextKey) => statementText(t, key);
 
   if (!value.editable) {
     return (
       <div data-testid="default-split-field">
-        <span className={LABEL}>{tr.defaultSplitLabel || 'Dividir com'}</span>
+        <span className={LABEL}>{tr('statementDefaultSplitLabel')}</span>
         <p className="text-sm font-light text-gray-900 dark:text-white">{defaultSplitSummary(stored) ?? '—'}</p>
         <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">
-          {tr.defaultSplitKept || 'Divisão com mais de uma pessoa ou valor fixo: fica como está.'}
+          {tr('statementDefaultSplitKept')}
         </p>
       </div>
     );
@@ -43,14 +44,14 @@ export const DefaultSplitField = ({ value, onChange, people, stored, showError =
 
   return (
     <div data-testid="default-split-field">
-      <span className={LABEL}>{tr.defaultSplitLabel || 'Dividir com'}</span>
+      <span className={LABEL}>{tr('statementDefaultSplitLabel')}</span>
       {options.length === 0 ? (
         <p className="text-xs font-light text-gray-500 dark:text-gray-400">
-          {tr.defaultSplitNoPeople || 'Cadastre uma pessoa em Pessoas para dividir esta conta.'}
+          {tr('statementDefaultSplitNoPeople')}
         </p>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
-          <label htmlFor="default-split-person" className="sr-only">{tr.defaultSplitPerson || 'Pessoa'}</label>
+          <label htmlFor="default-split-person" className="sr-only">{tr('statementDefaultSplitPerson')}</label>
           <select
             id="default-split-person"
             value={value.personId}
@@ -58,14 +59,14 @@ export const DefaultSplitField = ({ value, onChange, people, stored, showError =
             onChange={(e) => onChange({ ...value, personId: e.target.value })}
             className={`${INPUT} sm:flex-1`}
           >
-            <option value="">{tr.defaultSplitNobody || 'Ninguém (só meu)'}</option>
+            <option value="">{tr('statementDefaultSplitNobody')}</option>
             {options.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
           {value.personId !== '' && (
             <div className="flex items-center gap-2 sm:w-36">
-              <label htmlFor="default-split-percent" className="sr-only">{tr.defaultSplitPercent || 'Percentual'}</label>
+              <label htmlFor="default-split-percent" className="sr-only">{tr('statementDefaultSplitPercent')}</label>
               <input
                 id="default-split-percent"
                 type="text"
@@ -84,11 +85,11 @@ export const DefaultSplitField = ({ value, onChange, people, stored, showError =
         </div>
       )}
       <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">
-        {tr.defaultSplitHelp || 'Cada ocorrência já nasce com a parte da pessoa, sobre o valor real do mês. Vazio = 100%.'}
+        {tr('statementDefaultSplitHelp')}
       </p>
       {percentInvalid && (
         <p role="alert" className="mt-1 text-xs font-light text-red-600 dark:text-red-400">
-          {tr.defaultSplitPercentInvalid || 'Percentual entre 0,01 e 100.'}
+          {tr('statementDefaultSplitPercentInvalid')}
         </p>
       )}
     </div>

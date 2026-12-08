@@ -10,6 +10,7 @@ import { addDays, isDayKey, monthLabel, shortDate, toCents, type CashFlowEvent }
 import type { Bill } from './billsChecklist';
 import { reserveText } from './savingsGoalsPlan';
 import { mismatchText, portfolioMismatches, type PortfolioCheck } from './openFinancePortfolio';
+import { homeCount, homeTextPt, type HomeTx } from './homeTexts';
 import { billDiffText, billLabel, cardMismatches, installmentGroups, type CardCheck } from './openFinanceCards';
 
 /** Formats an amount given in whole cents (the screen passes its own currency formatter). */
@@ -46,13 +47,13 @@ function leftoverFromCents(incomeCents: number, expenseCents: number): MonthLeft
 }
 
 /** The line under the big number: a fact in words, never advice. */
-export function leftoverHint(leftover: MonthLeftover, format: CentsFormatter): string {
+export function leftoverHint(leftover: MonthLeftover, format: CentsFormatter, tx: HomeTx = homeTextPt): string {
   if (leftover.incomeCents === 0) {
-    return leftover.expenseCents === 0 ? 'Sem receita nem despesa lançadas no mês' : 'Sem receita lançada no mês';
+    return leftover.expenseCents === 0 ? tx('homeHintNoIncomeNoExpense') : tx('homeHintNoIncome');
   }
-  if (leftover.cents < 0) return `As despesas passam da receita em ${format(-leftover.cents)}`;
-  if (leftover.cents === 0) return 'Receita e despesas do mês se igualam';
-  return `${leftover.percentOfIncome}% da receita do mês fica livre depois das despesas`;
+  if (leftover.cents < 0) return tx('homeHintOver', { amount: format(-leftover.cents) });
+  if (leftover.cents === 0) return tx('homeHintEven');
+  return tx('homeHintFree', { percent: leftover.percentOfIncome ?? 0 });
 }
 
 /* ---------- sobra prevista ---------- */
@@ -144,19 +145,19 @@ export function projectedLeftover(input: { income: unknown; expense: unknown; ev
 }
 
 /** The title of the first card: "Saldo previsto" only when it includes what is still to come. */
-export function leftoverTitle(reach: ProjectedLeftover['reach']): string {
-  return reach === 'forecast' ? 'Saldo previsto' : reach === 'past' ? 'Sobra do mês' : 'Sobra lançada';
+export function leftoverTitle(reach: ProjectedLeftover['reach'], tx: HomeTx = homeTextPt): string {
+  return tx(reach === 'forecast' ? 'homeTitleForecast' : reach === 'past' ? 'homeTitlePast' : 'homeTitlePosted');
 }
 
 /** The fact under the hint: what the forecast added, or that it does not reach the month. Null when there is nothing to add. */
-export function leftoverNote(reach: ProjectedLeftover['reach'], monthName: string, addedIncomeCents: number, addedExpenseCents: number, format: CentsFormatter): string | null {
+export function leftoverNote(reach: ProjectedLeftover['reach'], monthName: string, addedIncomeCents: number, addedExpenseCents: number, format: CentsFormatter, tx: HomeTx = homeTextPt): string | null {
   if (reach === 'past') return null;
-  if (reach === 'beyond') return `A previsão não alcança ${monthName}; o valor mostra só o que já foi lançado.`;
+  if (reach === 'beyond') return tx('homeNoteBeyond', { month: monthName });
   const parts: string[] = [];
-  if (addedIncomeCents > 0) parts.push(`${format(addedIncomeCents)} de receitas`);
-  if (addedExpenseCents > 0) parts.push(`${format(addedExpenseCents)} de despesas`);
-  if (parts.length === 0) return `Nada mais a vencer em ${monthName} no fluxo de caixa`;
-  return `Inclui ${parts.join(' e ')} que ainda vão vencer em ${monthName}`;
+  if (addedIncomeCents > 0) parts.push(tx('homeNoteIncome', { amount: format(addedIncomeCents) }));
+  if (addedExpenseCents > 0) parts.push(tx('homeNoteExpense', { amount: format(addedExpenseCents) }));
+  if (parts.length === 0) return tx('homeNoteNothingMore', { month: monthName });
+  return tx('homeNoteIncludes', { parts: parts.join(tx('homeNoteJoin')), month: monthName });
 }
 
 /* ---------- saldos por conta ---------- */
@@ -212,16 +213,16 @@ export function balanceCells(accounts: readonly BalanceAccount[], usage: Readonl
 export type BillSituationKind = 'overdue' | 'pending' | 'paid';
 
 /** The single badge of a bill: Pendente until the due day, Atrasada when it passed unpaid, Paga when paid. */
-export function billSituation(bill: Pick<Bill, 'overdue'>, paid = false): { kind: BillSituationKind; label: string } {
-  if (paid) return { kind: 'paid', label: 'Paga' };
-  return bill.overdue ? { kind: 'overdue', label: 'Atrasada' } : { kind: 'pending', label: 'Pendente' };
+export function billSituation(bill: Pick<Bill, 'overdue'>, paid = false, tx: HomeTx = homeTextPt): { kind: BillSituationKind; label: string } {
+  if (paid) return { kind: 'paid', label: tx('homeBillPaid') };
+  return bill.overdue ? { kind: 'overdue', label: tx('homeBillOverdue') } : { kind: 'pending', label: tx('homeBillPending') };
 }
 
 /** The detail line of a bill: its due day; an invoice also names its month. */
-export function billDetail(bill: Pick<Bill, 'kind' | 'overdue' | 'dueDate' | 'invoiceMonth'>): string {
-  const verb = bill.overdue ? 'venceu' : 'vence';
-  if (bill.kind === 'invoice' && bill.invoiceMonth) return `Fatura ${monthLabel(bill.invoiceMonth)} · ${verb} ${shortDate(bill.dueDate)}`;
-  return `${bill.overdue ? 'Venceu' : 'Vence'} ${shortDate(bill.dueDate)}`;
+export function billDetail(bill: Pick<Bill, 'kind' | 'overdue' | 'dueDate' | 'invoiceMonth'>, tx: HomeTx = homeTextPt): string {
+  const date = shortDate(bill.dueDate);
+  if (bill.kind === 'invoice' && bill.invoiceMonth) return tx(bill.overdue ? 'homeBillInvoiceOverdue' : 'homeBillInvoiceDue', { month: monthLabel(bill.invoiceMonth), date });
+  return tx(bill.overdue ? 'homeBillOverdueDetail' : 'homeBillDueDetail', { date });
 }
 
 /** The amount as the list shows it: an estimate carries "≈" in the text, not only a colour. */
@@ -230,42 +231,42 @@ export function billAmountText(bill: Pick<Bill, 'amountCents' | 'estimated'>, fo
 }
 
 /** The name of a line: a savings-goal contribution reads "Guardar: <meta>", any other its description. */
-export function billName(bill: Pick<Bill, 'description'> & { kind?: string }): string {
+export function billName(bill: Pick<Bill, 'description'> & { kind?: string }, tx: HomeTx = homeTextPt): string {
   if (bill.kind === 'reserve') return reserveText(bill.description, null);
-  return bill.description || 'Conta sem descrição';
+  return bill.description || tx('homeBillNoDescription');
 }
 
 /** The accessible name of a bill's check box: bill, due day, situation and amount. */
-export function billA11yName(bill: Pick<Bill, 'description' | 'dueDate' | 'overdue' | 'amountCents' | 'estimated'> & { kind?: string }, format: CentsFormatter, paid = false): string {
-  const name = billName(bill);
-  const amount = `${bill.estimated ? 'valor estimado ' : ''}${format(bill.amountCents)}`;
-  return `${name}, vencimento ${shortDate(bill.dueDate)}, ${billSituation(bill, paid).label}, ${amount}`;
+export function billA11yName(bill: Pick<Bill, 'description' | 'dueDate' | 'overdue' | 'amountCents' | 'estimated'> & { kind?: string }, format: CentsFormatter, paid = false, tx: HomeTx = homeTextPt): string {
+  const name = billName(bill, tx);
+  const amount = bill.estimated ? tx('homeBillEstimatedAmount', { amount: format(bill.amountCents) }) : format(bill.amountCents);
+  return tx('homeBillA11y', { name, date: shortDate(bill.dueDate), situation: billSituation(bill, paid, tx).label, amount });
 }
 
 /** The line under the total of the bills: what is left to pay and how many are overdue. */
-export function billsHint(bills: readonly Pick<Bill, 'overdue'>[], monthName: string): { lead: string; overdue: string | null } {
-  if (bills.length === 0) return { lead: `Tudo pago em ${monthName}`, overdue: null };
+export function billsHint(bills: readonly Pick<Bill, 'overdue'>[], monthName: string, tx: HomeTx = homeTextPt): { lead: string; overdue: string | null } {
+  if (bills.length === 0) return { lead: tx('homeBillsAllPaidIn', { month: monthName }), overdue: null };
   const late = bills.filter((b) => b.overdue).length;
-  return { lead: `falta pagar em ${monthName}`, overdue: late > 0 ? `${late} ${late === 1 ? 'atrasada' : 'atrasadas'}` : null };
+  return { lead: tx('homeBillsLeftIn', { month: monthName }), overdue: late > 0 ? homeCount(tx, 'homeLate', late) : null };
 }
 
 /** "N de M pagas"; empty when there is nothing at all. */
-export function paidCounterText(paid: number, total: number): string {
+export function paidCounterText(paid: number, total: number, tx: HomeTx = homeTextPt): string {
   const p = Math.max(0, Math.floor(Number.isFinite(paid) ? paid : 0));
   const t = Math.max(0, Math.floor(Number.isFinite(total) ? total : 0));
-  return t === 0 ? '' : `${p} de ${t} pagas`;
+  return t === 0 ? '' : tx('homePaidCounter', { paid: p, total: t });
 }
 
-const billCount = (count: number): string => `${count} ${count === 1 ? 'conta' : 'contas'}`;
+const billCount = (count: number, tx: HomeTx): string => homeCount(tx, 'homeBillCount', count);
 
 /** The accessible name of a due-day pill: "Dia 10, 2 contas". */
-export function dayPillName(day: string, count: number): string {
-  return `Dia ${isDayKey(day) ? day.slice(8, 10) : ''}, ${billCount(count)}`;
+export function dayPillName(day: string, count: number, tx: HomeTx = homeTextPt): string {
+  return tx('homeDayPill', { day: isDayKey(day) ? day.slice(8, 10) : '', bills: billCount(count, tx) });
 }
 
 /** The accessible name of the overdue pill. */
-export function overduePillName(count: number): string {
-  return `Atrasadas, ${billCount(count)}`;
+export function overduePillName(count: number, tx: HomeTx = homeTextPt): string {
+  return tx('homeOverduePill', { bills: billCount(count, tx) });
 }
 
 /* ---------- próxima fatura ---------- */
@@ -304,11 +305,11 @@ export function nextInvoice(events: readonly CashFlowEvent[], today: string): Ne
 }
 
 /** "vence hoje", "vence amanhã", "vence 12/12" or "venceu 08/11"; empty for a bad day. */
-export function invoiceDueText(dueDate: string, today: string): string {
+export function invoiceDueText(dueDate: string, today: string, tx: HomeTx = homeTextPt): string {
   if (!isDayKey(dueDate) || !isDayKey(today)) return '';
-  if (dueDate === today) return 'vence hoje';
-  if (dueDate === addDays(today, 1)) return 'vence amanhã';
-  return `${dueDate < today ? 'venceu' : 'vence'} ${shortDate(dueDate)}`;
+  if (dueDate === today) return tx('homeInvoiceToday');
+  if (dueDate === addDays(today, 1)) return tx('homeInvoiceTomorrow');
+  return tx(dueDate < today ? 'homeInvoiceOverdue' : 'homeInvoiceDue', { date: shortDate(dueDate) });
 }
 
 /* ---------- faixas de aviso ---------- */
@@ -347,14 +348,14 @@ export function warningStrips(input: {
   balances?: readonly BalanceGap[];
   portfolios?: readonly PortfolioCheck[];
   cards?: readonly CardCheck[];
-}): WarningStrip[] {
+}, tx: HomeTx = homeTextPt): WarningStrip[] {
   const strips: WarningStrip[] = [];
   const captures = Number.isFinite(input.captures) ? Math.floor(input.captures) : 0;
   if (captures > 0) {
     strips.push({
       id: 'captures',
-      title: `${captures} ${captures === 1 ? 'captura' : 'capturas'} a confirmar`,
-      subtitle: 'Notificações do banco esperando você',
+      title: homeCount(tx, 'homeCaptures', captures),
+      subtitle: tx('homeStripCapturesSubtitle'),
       to: '/app/transactions',
     });
   }
@@ -362,10 +363,12 @@ export function warningStrips(input: {
     if (!gap.alert || !Number.isFinite(gap.diffCents) || gap.diffCents === 0) continue;
     strips.push({
       id: `balance:${gap.prumoAccountId}`,
-      title: `${gap.accountName}: saldo diferente do banco`,
-      subtitle:
-        `O banco tem ${brl(gap.diffCents)} a ${gap.diffCents > 0 ? 'mais' : 'menos'} que o Prumo${gap.estimated ? ' (com estimativa do cofrinho)' : ''}` +
-        (gap.pendingCents ? ` · ${brl(gap.pendingCents)} em rascunhos na caixa` : ''),
+      title: tx('homeStripBalanceTitle', { account: gap.accountName }),
+      subtitle: tx(gap.diffCents > 0 ? 'homeStripBalanceMore' : 'homeStripBalanceLess', {
+        amount: brl(gap.diffCents),
+        estimate: gap.estimated ? tx('homeStripBalanceEstimate') : '',
+        pending: gap.pendingCents ? tx('homeStripBalancePending', { amount: brl(gap.pendingCents) }) : '',
+      }),
       to: '/app/accounts',
     });
   }
@@ -375,8 +378,8 @@ export function warningStrips(input: {
     if (mismatches.length === 0) continue;
     strips.push({
       id: `portfolio:${check.prumoAccountId}`,
-      title: `${check.accountName}: carteira diferente do banco`,
-      subtitle: mismatchText(mismatches[0]) + (mismatches.length > 1 ? ` · e mais ${mismatches.length - 1}` : ''),
+      title: tx('homeStripPortfolioTitle', { account: check.accountName }),
+      subtitle: mismatchText(mismatches[0]) + (mismatches.length > 1 ? tx('homeStripAndMore', { count: mismatches.length - 1 }) : ''),
       to: `/app/investments/${check.prumoAccountId}`,
     });
   }
@@ -387,8 +390,8 @@ export function warningStrips(input: {
     const first = mismatches[0];
     strips.push({
       id: `card:${check.prumoAccountId}`,
-      title: `${check.accountName}: fatura diferente do banco`,
-      subtitle: `${billLabel(first)}: ${billDiffText(first.diffCents!)}` + (mismatches.length > 1 ? ` · e mais ${mismatches.length - 1}` : ''),
+      title: tx('homeStripCardTitle', { account: check.accountName }),
+      subtitle: `${billLabel(first)}: ${billDiffText(first.diffCents!)}` + (mismatches.length > 1 ? tx('homeStripAndMore', { count: mismatches.length - 1 }) : ''),
       to: `/app/credit-cards?card=${encodeURIComponent(check.prumoAccountId)}${first.month ? `&month=${first.month}` : ''}`,
     });
   }
@@ -398,13 +401,13 @@ export function warningStrips(input: {
     if (groups.length === 0) continue;
     strips.push({
       id: `installments:${check.prumoAccountId}`,
-      title: `${check.accountName}: parcelas diferentes do banco`,
-      subtitle: `${groups[0].title}: ${groups[0].short}` + (groups.length > 1 ? ` · e mais ${groups.length - 1}` : ''),
+      title: tx('homeStripInstallmentsTitle', { account: check.accountName }),
+      subtitle: `${groups[0].title}: ${groups[0].short}` + (groups.length > 1 ? tx('homeStripAndMore', { count: groups.length - 1 }) : ''),
       to: `/app/credit-cards?card=${encodeURIComponent(check.prumoAccountId)}`,
     });
   }
   if (isDayKey(input.negativeDate)) {
-    strips.push({ id: 'negative', title: `A conta fica negativa em ${shortDate(input.negativeDate)}`, subtitle: 'Veja o saldo dia a dia', to: '/app/cash-flow' });
+    strips.push({ id: 'negative', title: tx('homeStripNegativeTitle', { date: shortDate(input.negativeDate) }), subtitle: tx('homeStripNegativeSubtitle'), to: '/app/cash-flow' });
   }
   return strips;
 }
@@ -424,12 +427,12 @@ export function homeBlocks(input: { hasWatch: boolean }): HomeBlock[] {
 }
 
 /** "Faltam 2" + "de 9" while something is unpaid; one line when everything is paid or there is nothing. */
-export function billsHeadline(progress: { paid: number; total: number }): { done: boolean; title: string; of: string } {
+export function billsHeadline(progress: { paid: number; total: number }, tx: HomeTx = homeTextPt): { done: boolean; title: string; of: string } {
   const total = Math.max(0, Math.floor(progress.total));
   const paid = Math.min(total, Math.max(0, Math.floor(progress.paid)));
-  if (total === 0) return { done: true, title: 'Nenhuma conta neste mês', of: '' };
-  if (paid === total) return { done: true, title: `Tudo pago, ${paid} de ${total}`, of: '' };
-  return { done: false, title: `Faltam ${total - paid}`, of: `de ${total}` };
+  if (total === 0) return { done: true, title: tx('homeBillsNone'), of: '' };
+  if (paid === total) return { done: true, title: tx('homeBillsAllPaid', { paid, total }), of: '' };
+  return { done: false, title: tx('homeBillsLeftTitle', { count: total - paid }), of: tx('homeBillsOf', { total }) };
 }
 
 /**
@@ -437,13 +440,13 @@ export function billsHeadline(progress: { paid: number; total: number }): { done
  * (the balance check of P25 keeps them apart too). The sum of the expenses shows only when every capture was read and
  * has an amount; otherwise only the count, never a smaller number.
  */
-export function capturesLine(count: number, items: ReadonlyArray<{ type: string | null; amount: number | null }>, money: CentsFormatter): string | null {
+export function capturesLine(count: number, items: ReadonlyArray<{ type: string | null; amount: number | null }>, money: CentsFormatter, tx: HomeTx = homeTextPt): string | null {
   const n = Number.isFinite(count) ? Math.floor(count) : 0;
   if (n <= 0) return null;
-  const head = `${n} ${n === 1 ? 'captura' : 'capturas'} a confirmar`;
+  const head = homeCount(tx, 'homeCaptures', n);
   if (items.length !== n || items.some((i) => i.amount === null || !Number.isFinite(i.amount))) return head;
   const out = items.filter((i) => i.type === 'EXPENSE').reduce((sum, i) => sum + toCents(i.amount as number), 0);
-  return out > 0 ? `${head} · ${money(out)} em saídas` : head;
+  return out > 0 ? tx('homeCapturesOut', { head, amount: money(out) }) : head;
 }
 
 /** One line for the notices of the Início: itself when only one, the count when several (the list opens). */
@@ -457,14 +460,14 @@ export interface HomeNotice {
 
 const BANK_STRIP = /^(balance|portfolio|card|installments):/;
 
-export function homeNotice(strips: readonly WarningStrip[]): HomeNotice | null {
+export function homeNotice(strips: readonly WarningStrip[], tx: HomeTx = homeTextPt): HomeNotice | null {
   const items = strips.filter((s) => s.id !== 'captures');
   if (items.length === 0) return null;
   if (items.length === 1) return { title: items[0].title, subtitle: items[0].subtitle, to: items[0].to, items };
   const allBank = items.every((s) => BANK_STRIP.test(s.id));
   return {
-    title: `${items.length} ${allBank ? 'diferenças com o banco' : 'avisos'}`,
-    subtitle: `${items[0].title} · e mais ${items.length - 1}`,
+    title: tx(allBank ? 'homeNoticeBankDiffs' : 'homeNoticeWarnings', { count: items.length }),
+    subtitle: tx('homeNoticeSubtitle', { title: items[0].title, count: items.length - 1 }),
     to: null,
     items,
   };
@@ -483,7 +486,7 @@ export interface HomeSummaryData {
 }
 
 /** "Consegui economizar?": saved against the Investimentos budget, and the accumulated. */
-export function savingsView(s: HomeSummaryData['savings'], money: CentsFormatter): {
+export function savingsView(s: HomeSummaryData['savings'], money: CentsFormatter, tx: HomeTx = homeTextPt): {
   /** Null without a goal: nothing is measured as saved then, so no big number. */
   amount: string | null;
   line: string;
@@ -491,14 +494,14 @@ export function savingsView(s: HomeSummaryData['savings'], money: CentsFormatter
   done: boolean;
   accumulated: string;
 } {
-  const accumulated = `Acumulado ${s.estimated ? '≈ ' : ''}${money(s.accumulatedCents)}`;
+  const accumulated = tx('homeSavingsAccumulated', { amount: `${s.estimated ? '≈ ' : ''}${money(s.accumulatedCents)}` });
   if (s.goalCents === null || s.goalCents <= 0) {
-    return { amount: null, line: 'Sem meta: o teto do orçamento Investimentos vira a meta do mês', percent: null, done: false, accumulated };
+    return { amount: null, line: tx('homeSavingsNoGoal'), percent: null, done: false, accumulated };
   }
   const done = s.savedCents >= s.goalCents;
   return {
     amount: money(s.savedCents),
-    line: done ? 'Meta do mês batida' : `guardados de ${money(s.goalCents)} planejados`,
+    line: done ? tx('homeSavingsGoalHit') : tx('homeSavingsOfPlanned', { amount: money(s.goalCents) }),
     percent: Math.min(100, Math.max(0, Math.round((s.savedCents / s.goalCents) * 100))),
     done,
     accumulated,
@@ -506,13 +509,14 @@ export function savingsView(s: HomeSummaryData['savings'], money: CentsFormatter
 }
 
 const WATCH_ITEMS_SHOWN = 3;
-const WHY: Record<string, string> = { DUPLICATE: 'Possível cobrança em dobro', NEW: 'Lugar novo' };
+const WHY_KEY: Record<string, 'homeWatchDuplicate' | 'homeWatchNew'> = { DUPLICATE: 'homeWatchDuplicate', NEW: 'homeWatchNew' };
 
 /** "Para olhar": up to three entries with the reason, then the categories over or ahead of their budget. */
 export function watchView(
   s: Pick<HomeSummaryData, 'elapsedPercent' | 'watch'>,
   categoryLabel: (name: string) => string,
   money: CentsFormatter,
+  tx: HomeTx = homeTextPt,
 ): {
   itemsTitle: string | null;
   items: Array<{ key: string; title: string; why: string; amount: string }>;
@@ -521,21 +525,21 @@ export function watchView(
 } {
   const all = s.watch.items;
   return {
-    itemsTitle: all.length === 0 ? null : `${all.length} ${all.length === 1 ? 'lançamento' : 'lançamentos'}`,
-    items: all.slice(0, WATCH_ITEMS_SHOWN).map((i) => ({ key: `${i.kind}:${i.key}`, title: i.label, why: WHY[i.kind] ?? '', amount: money(i.cents) })),
+    itemsTitle: all.length === 0 ? null : homeCount(tx, 'homeWatchEntries', all.length),
+    items: all.slice(0, WATCH_ITEMS_SHOWN).map((i) => ({ key: `${i.kind}:${i.key}`, title: i.label, why: WHY_KEY[i.kind] ? tx(WHY_KEY[i.kind]) : '', amount: money(i.cents) })),
     moreItems: Math.max(0, all.length - WATCH_ITEMS_SHOWN),
     categories: s.watch.categories.map((c) => {
       const pct = c.limitCents > 0 ? Math.round((c.paidCents / c.limitCents) * 100) : 0;
       const forecastPast = c.forecastCents - c.limitCents;
       const text =
         c.state === 'over'
-          ? `Passou ${money(c.paidCents - c.limitCents)}` + (c.forecastCents > c.paidCents ? ` · com as previsões, passa ${money(forecastPast)}` : '')
+          ? tx('homeWatchOver', { amount: money(c.paidCents - c.limitCents) }) + (c.forecastCents > c.paidCents ? tx('homeWatchOverForecast', { amount: money(forecastPast) }) : '')
           : c.state === 'forecast'
-            ? `Vai passar ${money(forecastPast)} com as previsões`
+            ? tx('homeWatchWillExceed', { amount: money(forecastPast) })
             : c.pacePercent !== null && c.pacePercent !== pct
-              ? `${c.pacePercent}% do teto sem as fixas com ${s.elapsedPercent}% do mês`
-              : `${pct}% do teto com ${s.elapsedPercent}% do mês`;
-      return { key: c.categoryName, name: categoryLabel(c.categoryName), text, tone: c.state, percent: Math.min(100, pct), amounts: `Hoje ${money(c.paidCents)} de ${money(c.limitCents)}` };
+              ? tx('homeWatchPaceNoFixed', { pace: c.pacePercent, elapsed: s.elapsedPercent })
+              : tx('homeWatchPaceOfCap', { percent: pct, elapsed: s.elapsedPercent });
+      return { key: c.categoryName, name: categoryLabel(c.categoryName), text, tone: c.state, percent: Math.min(100, pct), amounts: tx('homeWatchAmounts', { paid: money(c.paidCents), limit: money(c.limitCents) }) };
     }),
   };
 }

@@ -23,6 +23,8 @@ import { useI18n } from '../context/I18nContext';
 import { useTheme } from '../context/ThemeContext';
 import { analyticsHelpers } from '../utils/analytics';
 import { commandDestinations } from '../utils/commandDestinations';
+import { SHELL_TABS, MORE_ITEMS } from '../utils/mobileShell';
+import { shellTx } from '../utils/shellTexts';
 
 /** The icon of each destination of the menu (the same destinations as the phone's and the desktop's menu). */
 const DESTINATION_ICONS: Record<string, typeof FileText> = {
@@ -59,6 +61,7 @@ const CommandMenu = ({
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { t } = useI18n();
+  const sx = shellTx(t);
   const { theme, toggleTheme } = useTheme();
 
   // Toggle the menu when Cmd+K (Mac) or Ctrl+K (Windows/Linux) is pressed
@@ -87,6 +90,14 @@ const CommandMenu = ({
     document.addEventListener('keydown', down);
     return () => document.removeEventListener('keydown', down);
   }, [open, disabled]);
+
+  /** The label of a destination in the language in effect (the list itself comes from utils/commandDestinations). */
+  const destinationLabel = (path: string): string => {
+    const tab = SHELL_TABS.find((x) => x.path === path);
+    if (tab) return sx(tab.labelKey);
+    const more = MORE_ITEMS.find((x) => x.path === path);
+    return more?.labelKey ? sx(more.labelKey) : '';
+  };
 
   const runCommand = (command: () => void, commandName?: string) => {
     setOpen(false);
@@ -238,7 +249,7 @@ const CommandMenu = ({
                   className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
                 >
                   <Icon className="mr-2 h-4 w-4" />
-                  <span>{destination.label}</span>
+                  <span>{destinationLabel(destination.path)}</span>
                 </Command.Item>
               );
             })}
@@ -248,7 +259,7 @@ const CommandMenu = ({
                 className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
               >
                 <Trophy className="mr-2 h-4 w-4" />
-                <span>{t.commandMenuMonthlyRecap || 'Resumo do mês'}</span>
+                <span>{t.commandMenuMonthlyRecap || sx('shellMonthlyRecap')}</span>
               </Command.Item>
             )}
           </Command.Group>

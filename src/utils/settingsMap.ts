@@ -7,6 +7,13 @@
  * one entry; the test reads the page and fails when a block has no entry or sits in two.
  */
 
+import { HOME_TEXTS_PT, homeTextPt, type HomeTextKey, type HomeTx } from './homeTexts';
+
+/** The label of an item: its Portuguese text and the key the screen translates it by. */
+const L = (key: HomeTextKey) => ({ label: HOME_TEXTS_PT[key], labelKey: key });
+/** The title and the description of an entry. */
+const E = (title: HomeTextKey, description: HomeTextKey) => ({ title: HOME_TEXTS_PT[title], description: HOME_TEXTS_PT[description], titleKey: title, descriptionKey: description });
+
 /** The blocks of Settings.tsx, by stable id (renderBlock in the page draws each one). */
 export type SettingsBlockId =
   | 'profile'
@@ -30,6 +37,8 @@ export type SettingsAction = 'import';
 export interface SettingsItem {
   id: string;
   label: string;
+  /** Key of the label in utils/homeTexts.ts. */
+  labelKey: HomeTextKey;
   /** Opens this screen (a route that keeps working). */
   to?: string;
   /** Shows these blocks in place, under the item. */
@@ -41,64 +50,62 @@ export interface SettingsEntry {
   id: SettingsEntryId;
   title: string;
   description: string;
+  /** Keys of the title and the description in utils/homeTexts.ts. */
+  titleKey: HomeTextKey;
+  descriptionKey: HomeTextKey;
   items: SettingsItem[];
 }
 
 export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   {
     id: 'accounts',
-    title: 'Contas e cartões',
-    description: 'Contas, cartões, metas e cofrinhos',
+    ...E('settingsEntryAccountsTitle', 'settingsEntryAccountsDescription'),
     items: [
-      { id: 'accounts', label: 'Contas', to: '/app/accounts' },
-      { id: 'adjust-balance', label: 'Ajustar saldo', to: '/app/accounts' },
-      { id: 'cards', label: 'Cartões: limite, datas e janela da fatura', to: '/app/credit-cards' },
-      { id: 'goals', label: 'Metas e cofrinhos', to: '/app/goals' },
+      { id: 'accounts', ...L('settingsItemAccounts'), to: '/app/accounts' },
+      { id: 'adjust-balance', ...L('settingsItemAdjustBalance'), to: '/app/accounts' },
+      { id: 'cards', ...L('settingsItemCards'), to: '/app/credit-cards' },
+      { id: 'goals', ...L('settingsItemGoals'), to: '/app/goals' },
     ],
   },
   {
     id: 'recurring',
-    title: 'Recorrentes e tetos',
-    description: 'O que se repete e quanto pode gastar',
+    ...E('settingsEntryRecurringTitle', 'settingsEntryRecurringDescription'),
     items: [
-      { id: 'recurring', label: 'Recorrentes', to: '/app/recurring' },
-      { id: 'detect', label: 'Detectar recorrentes', to: '/app/recurring' },
-      { id: 'categories', label: 'Categorias', blocks: ['categories'] },
-      { id: 'ceilings', label: 'Tetos por categoria', to: '/app/spending' },
-      { id: 'spending-groups', label: 'Grupos de gasto', blocks: ['spendingGroups'] },
+      { id: 'recurring', ...L('settingsItemRecurring'), to: '/app/recurring' },
+      { id: 'detect', ...L('settingsItemDetect'), to: '/app/recurring' },
+      { id: 'categories', ...L('settingsItemCategories'), blocks: ['categories'] },
+      { id: 'ceilings', ...L('settingsItemCeilings'), to: '/app/spending' },
+      { id: 'spending-groups', ...L('settingsItemSpendingGroups'), blocks: ['spendingGroups'] },
     ],
   },
   {
     id: 'connections',
-    title: 'Conexões',
-    description: 'Bancos, leitor e importação',
+    ...E('settingsEntryConnectionsTitle', 'settingsEntryConnectionsDescription'),
     items: [
-      { id: 'open-finance', label: 'Open Finance', blocks: ['openFinance'] },
-      { id: 'reader', label: 'Leitor de notificações', blocks: ['captureReader'] },
-      { id: 'capture-rules', label: 'Regras de conta das capturas', blocks: ['captureRules'] },
-      { id: 'devices', label: 'Aparelhos vinculados', blocks: ['captureDevices'] },
-      { id: 'import', label: 'Importar planilha, OFX ou CSV', action: 'import' },
-      { id: 'captures', label: 'Capturas descartadas e em estudo', to: '/app/captures' },
+      { id: 'open-finance', ...L('settingsItemOpenFinance'), blocks: ['openFinance'] },
+      { id: 'reader', ...L('settingsItemReader'), blocks: ['captureReader'] },
+      { id: 'capture-rules', ...L('settingsItemCaptureRules'), blocks: ['captureRules'] },
+      { id: 'devices', ...L('settingsItemDevices'), blocks: ['captureDevices'] },
+      { id: 'import', ...L('settingsItemImport'), action: 'import' },
+      { id: 'captures', ...L('settingsItemCaptures'), to: '/app/captures' },
     ],
   },
   {
     id: 'appearance',
-    title: 'Aparência e conta',
-    description: 'Tema e perfil',
+    ...E('settingsEntryAppearanceTitle', 'settingsEntryAppearanceDescription'),
     items: [
-      { id: 'theme', label: 'Tema', blocks: ['theme'] },
-      { id: 'profile', label: 'Perfil', blocks: ['profile'] },
+      { id: 'theme', ...L('settingsItemTheme'), blocks: ['theme'] },
+      { id: 'profile', ...L('settingsItemProfile'), blocks: ['profile'] },
     ],
   },
   {
     id: 'advanced',
-    title: 'Avançado',
-    description: 'Diagnóstico e ações sem volta',
+    ...E('settingsEntryAdvancedTitle', 'settingsEntryAdvancedDescription'),
     items: [
-      { id: 'diagnostics', label: 'Diagnóstico do leitor', blocks: ['captureDiagnostics'] },
-      { id: 'reset', label: 'Resetar a conta', blocks: ['resetAccount'] },
-      { id: 'delete', label: 'Excluir a conta', blocks: ['deleteAccount'] },
-      { id: 'about', label: 'Sobre o app', blocks: ['appInfo'] },
+      { id: 'diagnostics', ...L('settingsItemDiagnostics'), blocks: ['captureDiagnostics'] },
+      { id: 'reset', ...L('settingsItemReset'), blocks: ['resetAccount'] },
+      { id: 'delete', ...L('settingsItemDelete'), blocks: ['deleteAccount'] },
+      { id: 'about', ...L('settingsItemAbout'), blocks: ['appInfo'] },
     ],
   },
 ];
@@ -121,12 +128,12 @@ export interface SettingsPendingInput {
 }
 
 /** The short reason of each entry that has a problem; null where there is none (no dot, the description stays). */
-export function settingsPendency(input: SettingsPendingInput): Record<SettingsEntryId, string | null> {
+export function settingsPendency(input: SettingsPendingInput, tx: HomeTx = homeTextPt): Record<SettingsEntryId, string | null> {
   const banks = Number.isFinite(input.openFinanceProblems) ? Math.floor(input.openFinanceProblems) : 0;
   let connections: string | null = null;
-  if (banks === 1) connections = 'O banco pediu nova autorização';
-  else if (banks > 1) connections = `${banks} bancos pedem nova autorização`;
-  else if (input.readerStatus === 'error') connections = 'O leitor de notificações não está funcionando';
+  if (banks === 1) connections = tx('settingsPendBankOne');
+  else if (banks > 1) connections = tx('settingsPendBanksOther', { count: banks });
+  else if (input.readerStatus === 'error') connections = tx('settingsPendReader');
   return {
     accounts: null,
     recurring: null,
@@ -137,8 +144,9 @@ export function settingsPendency(input: SettingsPendingInput): Record<SettingsEn
 }
 
 /** The text under the entry's title: the reason while there is a problem, the description otherwise. */
-export function entryDescription(entry: Pick<SettingsEntry, 'description'>, reason: string | null): string {
-  return reason ?? entry.description;
+export function entryDescription(entry: Pick<SettingsEntry, 'description'> & { descriptionKey?: HomeTextKey }, reason: string | null, tx?: HomeTx): string {
+  if (reason !== null) return reason;
+  return tx && entry.descriptionKey ? tx(entry.descriptionKey) : entry.description;
 }
 
 /** Connections of Open Finance with a problem: the connection could not be read, or the last import lost the authorization. */

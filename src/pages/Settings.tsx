@@ -63,10 +63,12 @@ import {
   reauthenticateWithPopup,
 } from "firebase/auth";
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { homeTx } from "../utils/homeTexts";
 
 const SettingsPage = () => {
   const { baseCurrency } = useCurrency();
   const { t } = useI18n();
+  const hx = homeTx(t);
   const { theme, toggleTheme } = useTheme();
   const { success, error: showError } = useToastContext();
   const { currentUser } = useAuth();
@@ -93,7 +95,7 @@ const SettingsPage = () => {
   const pendency = settingsPendency({
     openFinanceProblems: openFinanceProblems(openFinanceLinks.data ?? []),
     readerStatus,
-  });
+  }, hx);
 
   // Carregar país e nome do usuário
   useEffect(() => {
@@ -112,12 +114,12 @@ const SettingsPage = () => {
     setIsSavingName(true);
     try {
       await updatePreferences.mutateAsync({ displayName: displayName.trim() });
-      success(t.accountUpdated || "Perfil atualizado com sucesso");
+      success(t.accountUpdated || hx('settingsProfileUpdated'));
       const { analyticsHelpers } = await import('../utils/analytics');
       analyticsHelpers.logDisplayNameUpdated();
     } catch (error: unknown) {
       const message =
-        error instanceof Error ? error.message : "Erro ao atualizar perfil";
+        error instanceof Error ? error.message : hx('settingsProfileError');
       showError(message);
     } finally {
       setIsSavingName(false);
@@ -129,12 +131,13 @@ const SettingsPage = () => {
     success,
     showError,
     t.accountUpdated,
+    hx,
   ]);
 
   const handleDeleteUserAccount = useCallback(
     async (email: string) => {
       if (!currentUser || !currentUser.email) {
-        showError("Usuário não está autenticado");
+        showError(hx('settingsNotSignedIn'));
         return;
       }
 
@@ -142,7 +145,7 @@ const SettingsPage = () => {
       if (email.toLowerCase() !== currentUser.email.toLowerCase()) {
         showError(
           t.emailDoesNotMatch ||
-          "O e-mail digitado não corresponde ao seu e-mail."
+          hx('settingsEmailMismatch')
         );
         return;
       }
@@ -178,7 +181,7 @@ const SettingsPage = () => {
           ) {
             showError(
               t.requiresRecentLogin ||
-              "Por favor, faça logout e login novamente antes de deletar sua conta. Isso é necessário por segurança do Firebase."
+              hx('settingsRequiresRecentLoginLong')
             );
             return;
           }
@@ -212,32 +215,30 @@ const SettingsPage = () => {
         if (error.code === "auth/requires-recent-login") {
           showError(
             t.requiresRecentLogin ||
-            "Por favor, faça login novamente antes de deletar sua conta"
+            hx('settingsRequiresRecentLogin')
           );
         } else if (error.code === "auth/user-mismatch") {
-          showError(
-            "Erro de autenticação. Por favor, faça logout e login novamente."
-          );
+          showError(hx('settingsAuthError'));
         } else if (
           error.code === "auth/popup-closed-by-user" ||
           error.code === "auth/cancelled-popup-request"
         ) {
           // Usuário cancelou o popup do Google
-          showError(t.cancel || "Operação cancelada");
+          showError(t.cancel || hx('settingsCancelled'));
         } else {
           const message =
-            error?.message || "Erro ao deletar conta. Tente novamente.";
+            error?.message || hx('settingsDeleteError');
           showError(message);
         }
       }
     },
-    [currentUser, deleteUserAccount, showError, t.cancel, t.emailDoesNotMatch, t.requiresRecentLogin]
+    [currentUser, deleteUserAccount, showError, t.cancel, t.emailDoesNotMatch, t.requiresRecentLogin, hx]
   );
 
   const handleResetPrumoAccount = useCallback(
     async () => {
       if (!currentUser) {
-        showError("Usuário não está autenticado");
+        showError(hx('settingsNotSignedIn'));
         return;
       }
 
@@ -269,11 +270,11 @@ const SettingsPage = () => {
         window.location.reload();
       } catch (error: any) {
         const message =
-          error?.message || "Erro ao resetar conta. Tente novamente.";
+          error?.message || hx('settingsResetError');
         showError(message);
       }
     },
-    [currentUser, resetUserAccount, showError]
+    [currentUser, resetUserAccount, showError, hx]
   );
 
   // Only inside the Android app: null in the browser and the PWA (native/liveUpdate.ts).
@@ -482,7 +483,7 @@ const SettingsPage = () => {
   function itemDetail(item: SettingsItem): string | null {
     if (item.id === "ceilings" && !incomeBase.isError && !incomeBase.isPending) {
       const amount = incomeBaseAmount(incomeBase.data);
-      return amount === null ? "sem renda-base neste mês" : `renda-base ${money(amount)}`;
+      return amount === null ? hx('settingsIncomeBaseNone') : hx('settingsIncomeBase', { amount: money(amount) });
     }
     return null;
   }
@@ -491,7 +492,7 @@ const SettingsPage = () => {
     const detail = itemDetail(item);
     const label = (
       <span className="min-w-0">
-        <span className="block">{item.label}</span>
+        <span className="block">{hx(item.labelKey)}</span>
         {detail && <span className="block text-xs text-rc-ink3">{detail}</span>}
       </span>
     );
@@ -559,12 +560,12 @@ const SettingsPage = () => {
               >
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 text-base font-semibold text-rc-ink">
-                    {entry.title}
+                    {hx(entry.titleKey)}
                     {reason && (
-                      <span role="img" aria-label="tem pendência" data-testid="entry-dot" className="h-2.5 w-2.5 flex-none rounded-full bg-rc-red" />
+                      <span role="img" aria-label={hx('settingsPendingDot')} data-testid="entry-dot" className="h-2.5 w-2.5 flex-none rounded-full bg-rc-red" />
                     )}
                   </span>
-                  <span className={`block text-sm ${reason ? "font-medium text-rc-red" : "text-rc-ink3"}`}>{entryDescription(entry, reason)}</span>
+                  <span className={`block text-sm ${reason ? "font-medium text-rc-red" : "text-rc-ink3"}`}>{entryDescription(entry, reason, hx)}</span>
                 </span>
                 <ChevronDown className={`h-5 w-5 flex-none text-rc-ink3 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
               </button>

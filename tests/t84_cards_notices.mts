@@ -109,8 +109,8 @@ check('MobileCreditCards puts the three sections in the options sheet, not on th
   assert.ok(at > 0, 'OptionsSheet');
   const screen = source.slice(0, at);
   const sheet = source.slice(at);
-  assert.ok(!screen.includes('<CardBankCheck') && !screen.includes('aria-label="Limite e datas"'), 'on the screen');
-  assert.ok(sheet.includes('<CardBankCheck') && sheet.includes('aria-label="Limite e datas"'), 'in the sheet');
+  assert.ok(!screen.includes('<CardBankCheck') && !screen.includes("aria-label={cx('cardsLimitAndDates')}"), 'on the screen');
+  assert.ok(sheet.includes('<CardBankCheck') && sheet.includes("aria-label={cx('cardsLimitAndDates')}"), 'in the sheet');
 });
 
 // ---- um aviso por cartão ---------------------------------------------------------------------------------------

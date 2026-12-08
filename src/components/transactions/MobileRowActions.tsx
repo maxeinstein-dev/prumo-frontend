@@ -2,17 +2,19 @@ import { useEffect, useRef } from 'react';
 import { CheckCircle, Clock, Edit, Eye, Trash2, Users, X } from 'lucide-react';
 import type { RowAction } from '../../utils/extratoMobile';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { useI18n } from '../../context/I18nContext';
+import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 
 const TOUCH = 'min-h-[44px]';
 
-const LABELS: Record<RowAction, string> = {
-  view: 'Ver detalhes',
-  confirm: 'Confirmar pagamento',
-  markAsPaid: 'Marcar como pago',
-  markAsPending: 'Marcar como pendente',
-  edit: 'Editar',
-  split: 'Dividir',
-  delete: 'Excluir',
+const LABEL_KEYS: Record<RowAction, StatementTextKey> = {
+  view: 'statementActionView',
+  confirm: 'statementActionConfirm',
+  markAsPaid: 'statementActionMarkAsPaid',
+  markAsPending: 'statementActionMarkAsPending',
+  edit: 'statementActionEdit',
+  split: 'statementActionSplit',
+  delete: 'statementActionDelete',
 };
 
 const ICONS: Record<RowAction, typeof Eye> = {
@@ -42,6 +44,7 @@ interface MobileRowActionsProps {
  * and with Esc. Each button is 44 px tall.
  */
 const MobileRowActions = ({ title, actions, confirmLabel, onAction, onClose }: MobileRowActionsProps) => {
+  const { t } = useI18n();
   const closeRef = useRef<HTMLButtonElement>(null);
   // The page passes a new onClose on every render: keep the latest one, and let the listener and the focus happen once.
   const closeLatest = useRef(onClose);
@@ -74,7 +77,7 @@ const MobileRowActions = ({ title, actions, confirmLabel, onAction, onClose }: M
             ref={closeRef}
             type="button"
             onClick={onClose}
-            aria-label="Fechar ações"
+            aria-label={statementText(t, 'statementCloseActions')}
             className={`${TOUCH} flex w-11 items-center justify-center rounded-xl text-rc-ink2`}
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -97,7 +100,7 @@ const MobileRowActions = ({ title, actions, confirmLabel, onAction, onClose }: M
                   }`}
                 >
                   <Icon className="h-5 w-5 flex-none" aria-hidden="true" />
-                  {action === 'confirm' ? confirmLabel : LABELS[action]}
+                  {action === 'confirm' ? confirmLabel : statementText(t, LABEL_KEYS[action])}
                 </button>
               </li>
             );

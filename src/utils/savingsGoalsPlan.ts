@@ -9,6 +9,7 @@
  * A goal is money MARKED inside an account: a contribution never creates an entry and never changes the account balance,
  * only what of it is free. Money: the API answers in money units; every sum here is done in whole cents.
  */
+import { dayMonth } from './locale';
 
 export type GoalKind = 'RESERVE' | 'PROVISION';
 
@@ -131,7 +132,7 @@ export function thisMonthView(tm: GoalThisMonth | null | undefined, today: strin
     status,
     plannedCents,
     contributedCents: tm ? toCents(Number(tm.contributedAmount) || 0) : 0,
-    day: date ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : '',
+    day: date ? `${dayMonth(date)}` : '',
     late: status === 'pending' && !!date && date < today,
     mode: status === 'pending' && plannedCents > 0 ? 'planned' : 'ask',
     canUndo: status === 'done',

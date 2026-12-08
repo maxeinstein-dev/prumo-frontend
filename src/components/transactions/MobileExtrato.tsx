@@ -6,6 +6,8 @@ import { TransactionFilters, type TransactionFiltersProps } from './TransactionF
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { LoadFailureNotice } from '../LoadFailureNotice';
 import { BalanceNoticeStrip } from '../BankNoticeStrip';
+import { useI18n } from '../../context/I18nContext';
+import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 
 const TOUCH = 'min-h-[44px]';
 
@@ -73,13 +75,15 @@ const MobileExtrato = ({
   onExport,
   filters,
 }: MobileExtratoProps) => {
+  const { t } = useI18n();
+  const tx = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
   const [moreOpen, setMoreOpen] = useState(false);
   useBackLayer(moreOpen, () => setMoreOpen(false));
   const empty = !loading && !failed && days.length === 0;
 
   return (
     <div>
-      <h1 className="text-2xl font-light tracking-tight text-rc-ink">Extrato</h1>
+      <h1 className="text-2xl font-light tracking-tight text-rc-ink">{tx('statementTitle')}</h1>
 
       {/* P27 L8: a balance different from the bank's is the number of this screen and of the Fluxo. */}
       <BalanceNoticeStrip className="mt-3" />
@@ -91,18 +95,18 @@ const MobileExtrato = ({
 
       <label className={`flex min-h-[48px] items-center gap-2 rounded-2xl border border-rc-line bg-rc-card px-3 text-rc-ink3`}>
         <Search className="h-5 w-5 flex-none" aria-hidden="true" />
-        <span className="sr-only">Buscar lançamento</span>
+        <span className="sr-only">{tx('statementSearchTransaction')}</span>
         <input
           type="search"
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Buscar lançamento"
-          aria-label="Buscar lançamento"
+          placeholder={tx('statementSearchTransaction')}
+          aria-label={tx('statementSearchTransaction')}
           className={`${TOUCH} min-w-0 flex-1 border-0 bg-transparent text-base text-rc-ink placeholder:text-rc-ink3 focus:outline-none`}
         />
       </label>
 
-      <div className="-mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filtros rápidos">
+      <div className="-mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={tx('statementQuickFilters')}>
         {SHORT_FILTERS.map((f) => {
           const pressed = shortFilter === f.id;
           return (
@@ -115,7 +119,7 @@ const MobileExtrato = ({
                 pressed ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink2'
               }`}
             >
-              {f.label}
+              {tx(f.textKey)}
             </button>
           );
         })}
@@ -126,7 +130,7 @@ const MobileExtrato = ({
           onClick={() => setMoreOpen((v) => !v)}
           className={`${TOUCH} flex flex-none items-center gap-1 rounded-full border border-rc-line bg-rc-card px-3.5 text-sm font-medium whitespace-nowrap text-rc-ink2`}
         >
-          Mais filtros
+          {tx('statementMoreFilters')}
           <ChevronDown className={`h-4 w-4 transition-transform ${moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       </div>
@@ -139,16 +143,16 @@ const MobileExtrato = ({
           <div className="flex gap-2">
             <button type="button" onClick={onExport} className={`${TOUCH} flex flex-1 items-center justify-center gap-2 rounded-xl border border-rc-line text-sm font-medium text-rc-ink`}>
               <Download className="h-4 w-4" aria-hidden="true" />
-              Exportar CSV
+              {tx('statementExportCsv')}
             </button>
           </div>
         </div>
       )}
 
       <div className="mt-2" aria-live="polite">
-        {loading && <p role="status" className="py-6 text-center text-sm text-rc-ink3">Carregando lançamentos…</p>}
+        {loading && <p role="status" className="py-6 text-center text-sm text-rc-ink3">{tx('statementLoadingTransactions')}</p>}
         {!loading && failed && onRetry && <LoadFailureNotice onRetry={onRetry} />}
-        {empty && <p className="py-8 text-center text-sm text-rc-ink2">Nenhum lançamento com esse filtro neste mês.</p>}
+        {empty && <p className="py-8 text-center text-sm text-rc-ink2">{tx('statementEmptyFilter')}</p>}
       </div>
 
       {!loading &&
@@ -193,7 +197,7 @@ const MobileExtrato = ({
           disabled={isLoadingMore}
           className={`${TOUCH} mt-4 w-full rounded-xl border border-rc-line text-sm font-medium text-rc-ink2 disabled:opacity-50`}
         >
-          {isLoadingMore ? 'Carregando…' : 'Carregar mais'}
+          {isLoadingMore ? tx('statementLoading') : tx('statementLoadMore')}
         </button>
       )}
     </div>

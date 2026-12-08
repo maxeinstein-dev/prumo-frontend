@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { useI18n } from '../../context/I18nContext';
+import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 import SelectCombobox from '../SelectCombobox';
 import { maskCents } from '../../utils/confirmReceipt';
 import {
@@ -39,6 +41,8 @@ const CHECK = 'h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 r
 export const ForecastStrategyField = ({
   draft, onChange, kind, frequency, referenceMonth, lastExtra, showErrors = false, format = moneyText, disabled = false,
 }: ForecastStrategyFieldProps) => {
+  const { t } = useI18n();
+  const tx = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
   const set = (patch: Partial<ForecastDraft>) => onChange({ ...draft, ...patch });
   const check = validateForecast(draft, frequency);
   const options = FORECAST_STRATEGIES.map((s) => ({ value: s, label: STRATEGY_LABEL[s] }));
@@ -70,14 +74,12 @@ export const ForecastStrategyField = ({
           <label htmlFor="forecast-window" className={LABEL}>{WINDOW_LABEL}</label>
           <input
             id="forecast-window" type="text" inputMode="numeric" autoComplete="off" value={draft.windowText} disabled={disabled}
-            placeholder={`Padrão: ${kind === 'INCOME' ? DEFAULT_WINDOW.INCOME : DEFAULT_WINDOW.EXPENSE}`}
+            placeholder={tx('statementForecastDefault', { value: kind === 'INCOME' ? DEFAULT_WINDOW.INCOME : DEFAULT_WINDOW.EXPENSE })}
             aria-invalid={check.errors.window ? true : undefined} className={INPUT}
             onChange={(e) => set({ windowText: e.target.value.replace(/\D/g, '').slice(0, 2) })}
           />
           {check.errors.window && <p role="alert" className={ERR}>{check.errors.window}</p>}
-          <p className={HELP}>
-            Com menos valores confirmados que isso, usa os que houver; sem nenhum, usa o valor cadastrado.
-          </p>
+          <p className={HELP}>{tx('statementForecastWindowHelp')}</p>
         </div>
       )}
 
@@ -107,7 +109,7 @@ export const ForecastStrategyField = ({
               onChange={(e) => set({ safetyText: e.target.value.replace(/\D/g, '').slice(0, 2) })}
             />
             {check.errors.safety && <p role="alert" className={ERR}>{check.errors.safety}</p>}
-            <p className={HELP}>Dias úteis que você prefere não contar, para a previsão ficar abaixo do que pode vir.</p>
+            <p className={HELP}>{tx('statementForecastSafetyHelp')}</p>
           </div>
 
           <div>
@@ -132,14 +134,14 @@ export const ForecastStrategyField = ({
                 onChange={(e) => set({ corpusChristi: e.target.checked })} />
               <label htmlFor="forecast-corpus" className="ml-2 block text-sm font-light text-gray-900 dark:text-white">{CORPUS_CHRISTI_LABEL}</label>
             </div>
-            <p className={HELP}>Feriados nacionais e a Paixão de Cristo já ficam de fora dos dias úteis.</p>
+            <p className={HELP}>{tx('statementForecastHolidaysHelp')}</p>
           </div>
 
           {check.errors.frequency && <p role="alert" className={ERR}>{check.errors.frequency}</p>}
 
           {preview && (
             <p className="text-sm font-light text-gray-700 dark:text-gray-300" data-testid="forecast-preview">
-              Previsão{referenceMonth ? ` de ${monthLabel(referenceMonth)}` : ''}: <strong className="font-medium">{format(Math.round(preview.amount * 100))}</strong> ({howCalculated(preview, kind, format)})
+              {referenceMonth ? tx('statementForecastPreviewOf', { month: monthLabel(referenceMonth) }) : tx('statementForecastPreview')}: <strong className="font-medium">{format(Math.round(preview.amount * 100))}</strong> ({howCalculated(preview, kind, format)})
             </p>
           )}
         </>

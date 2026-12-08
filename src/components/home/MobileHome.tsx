@@ -67,7 +67,8 @@ import {
   type HomeBlock,
   type WarningStrip,
 } from '../../utils/homeMobile';
-import { MONTH_NAMES_PT, monthLabel } from '../../utils/mobileShell';
+import { monthLabel, monthNameOf } from '../../utils/mobileShell';
+import { homeCount, homeTx, type HomeTx } from '../../utils/homeTexts';
 import { EarlyDiscountNotice } from '../cashflow/EarlyDiscountBits';
 import { appLocale } from '../../utils/locale';
 
@@ -110,6 +111,7 @@ const SITUATION_CLS: Record<BillSituationKind, string> = {
 export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const navigate = useNavigate();
   const { t } = useI18n();
+  const hx = homeTx(t);
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const { monthKey } = useSelectedMonth();
@@ -167,12 +169,14 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
       balances: balances.data ?? [],
       portfolios: portfolios.data ?? [],
       cards: cardChecks.data ?? [],
-    }),
+    }, hx),
+    hx,
   );
   const waiting = capturesLine(
     captures.data ?? 0,
     (captureList.data?.pages ?? []).flatMap((p) => p.data).map((c) => ({ type: c.suggestion?.type ?? null, amount: c.suggestion?.amount ?? null })),
     money,
+    hx,
   );
 
   // The leftover is a cash forecast: what moved in the cash accounts in the month (the invoice paid counts, a card
@@ -193,44 +197,45 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
       : null;
   const leftover = projected?.leftover ?? null;
   const reach = flowFailed ? 'beyond' : projected?.reach ?? 'forecast';
-  const monthName = `${MONTH_NAMES_PT[Number(monthKey.slice(5, 7)) - 1]}${monthKey.slice(0, 4) === String(new Date().getFullYear()) ? '' : ` de ${monthKey.slice(0, 4)}`}`;
+  const monthWord = monthNameOf(Number(monthKey.slice(5, 7)));
+  const monthName = monthKey.slice(0, 4) === String(new Date().getFullYear()) ? monthWord : hx('homeMonthWithYear', { month: monthWord, year: monthKey.slice(0, 4) });
   const note = flowFailed
-    ? 'A previsão não está disponível agora; o valor mostra só o que já foi lançado.'
+    ? hx('homeForecastUnavailable')
     : projected
-      ? leftoverNote(projected.reach, monthName, projected.addedIncomeCents, projected.addedExpenseCents, money)
+      ? leftoverNote(projected.reach, monthName, projected.addedIncomeCents, projected.addedExpenseCents, money, hx)
       : null;
 
   const paidCount = today && !paidQuery.isPending && !isLoadFailure(paidQuery) ? paidIds(paidQuery.data?.data ?? [], monthStart(today), monthEnd(today), markedIds, recurrenceById).size : null;
-  const watch = summary.data ? watchView(summary.data, categoryLabel, money) : null;
+  const watch = summary.data ? watchView(summary.data, categoryLabel, money, hx) : null;
   const blocks = homeBlocks({ hasWatch: !!watch && (watch.items.length > 0 || watch.categories.length > 0) });
 
   const renderBlock = (block: HomeBlock) => {
     if (block === 'leftover') {
       return (
         <section key={block} className={CARD} aria-labelledby="home-balance-title" data-testid="home-block-leftover">
-          <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{leftoverTitle(reach)}</h2>
+          <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{leftoverTitle(reach, hx)}</h2>
           <p className="sr-only">{monthLabel(monthKey)}</p>
           {(overview.isPending && !isLoadFailure(overview)) || flowLoading ? (
-            <p role="status" className={`${MUTED} mt-2`}>Carregando…</p>
+            <p role="status" className={`${MUTED} mt-2`}>{hx('homeLoading')}</p>
           ) : isLoadFailure(overview) || !leftover ? (
             <div role="alert" className="mt-2 space-y-2">
-              <p className="text-sm text-rc-red">Não foi possível carregar o mês.</p>
-              <button type="button" onClick={() => void overview.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
+              <p className="text-sm text-rc-red">{hx('homeMonthLoadError')}</p>
+              <button type="button" onClick={() => void overview.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>{hx('homeRetry')}</button>
             </div>
           ) : (
             <>
               <p className={`mt-1 text-3xl font-bold tabular-nums ${leftover.tone === 'negative' ? 'text-rc-red' : leftover.tone === 'positive' ? 'text-rc-green' : 'text-rc-ink'}`} data-testid="home-leftover">
                 {money(leftover.cents)}
               </p>
-              <p className="mt-1 text-sm text-rc-ink2">{leftoverHint(leftover, money)}</p>
+              <p className="mt-1 text-sm text-rc-ink2">{leftoverHint(leftover, money, hx)}</p>
               {note && <p className="mt-1 text-xs text-rc-ink2" data-testid="home-leftover-note">{note}</p>}
             </>
           )}
 
           {cells.length > 0 && (
-            <div role="group" aria-label="Saldos por conta" className="mt-4 grid grid-cols-3 gap-2" data-testid="home-balance-row">
+            <div role="group" aria-label={hx('homeBalancesGroup')} className="mt-4 grid grid-cols-3 gap-2" data-testid="home-balance-row">
               {cells.map((cell) => {
-                const name = cell.kind === 'account' ? cell.name : `Mais ${cell.count} ${cell.count === 1 ? 'conta' : 'contas'}`;
+                const name = cell.kind === 'account' ? cell.name : homeCount(hx, 'homeMoreAccounts', cell.count);
                 return (
                   <button
                     key={cell.kind === 'account' ? cell.id : 'more'}
@@ -256,7 +261,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
             >
               <Inbox className="h-4 w-4 flex-none" aria-hidden="true" />
               <span className="min-w-0 flex-1">{waiting}</span>
-              <span className="flex-none text-xs font-semibold">Confirmar</span>
+              <span className="flex-none text-xs font-semibold">{hx('homeConfirm')}</span>
             </button>
           )}
         </section>
@@ -264,12 +269,12 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     }
 
     if (block === 'bills') {
-      const headline = paidCount === null ? null : billsHeadline(billsProgress(bills, paidCount));
+      const headline = paidCount === null ? null : billsHeadline(billsProgress(bills, paidCount), hx);
       return (
         <button key={block} type="button" onClick={() => setBillsOpen(true)} className={`${CARD} block w-full text-left`} data-testid="home-block-bills">
           <span className="flex items-center justify-between gap-2">
-            <span className={BLOCK_TITLE}>Paguei todas as contas?</span>
-            <span className="flex items-center text-xs font-medium text-rc-accentInk">Ver todas<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+            <span className={BLOCK_TITLE}>{hx('homeBillsQuestion')}</span>
+            <span className="flex items-center text-xs font-medium text-rc-accentInk">{hx('homeSeeAll')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
           </span>
           {isLoadFailure(cashFlow) ? (
             <span className="mt-2 block text-sm text-rc-red">{tx('billsLoadError')}</span>
@@ -285,19 +290,19 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
               <span className="mt-1 block text-3xl font-bold text-rc-ink" data-testid="home-bills-headline">
                 {headline.title} <span className="text-base font-medium text-rc-ink2">{headline.of}</span>
               </span>
-              <span className="block text-sm tabular-nums text-rc-ink2">{money(billsTotalCents(bills))} a pagar</span>
+              <span className="block text-sm tabular-nums text-rc-ink2">{hx('homeToPay', { amount: money(billsTotalCents(bills)) })}</span>
               <span className="mt-2 block divide-y divide-rc-line">
                 {bills.slice(0, BILLS_SHOWN).map((bill) => (
                   <span key={bill.key} className="flex items-center justify-between gap-3 py-2" data-testid="home-bill">
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-rc-ink">{billName(bill)}</span>
-                      <span className={`block truncate text-xs ${bill.overdue ? 'text-rc-red' : 'text-rc-ink2'}`}>{billSituation(bill).label} · {billDetail(bill)}</span>
+                      <span className="block truncate text-sm font-medium text-rc-ink">{billName(bill, hx)}</span>
+                      <span className={`block truncate text-xs ${bill.overdue ? 'text-rc-red' : 'text-rc-ink2'}`}>{billSituation(bill, false, hx).label} · {billDetail(bill, hx)}</span>
                     </span>
                     <span className={`flex-none text-sm font-semibold tabular-nums ${bill.overdue ? 'text-rc-red' : 'text-rc-ink'}`}>{billAmountText(bill, money)}</span>
                   </span>
                 ))}
               </span>
-              {bills.length > BILLS_SHOWN && <span className="block pt-1 text-xs text-rc-ink2">e mais {bills.length - BILLS_SHOWN}</span>}
+              {bills.length > BILLS_SHOWN && <span className="block pt-1 text-xs text-rc-ink2">{hx('homeAndMore', { count: bills.length - BILLS_SHOWN })}</span>}
             </>
           )}
         </button>
@@ -305,15 +310,15 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     }
 
     if (block === 'savings') {
-      const view = summary.data ? savingsView(summary.data.savings, money) : null;
+      const view = summary.data ? savingsView(summary.data.savings, money, hx) : null;
       if (isLoadFailure(summary)) {
         // Its own section, so the retry is not a button inside the block's button
         return (
           <section key={block} className={CARD} aria-labelledby="home-savings-title" data-testid="home-block-savings">
-            <h2 id="home-savings-title" className={BLOCK_TITLE}>Consegui economizar?</h2>
+            <h2 id="home-savings-title" className={BLOCK_TITLE}>{hx('homeSavingsQuestion')}</h2>
             <div role="alert" className="mt-2 space-y-2">
-              <p className="text-sm text-rc-red">Não foi possível carregar as economias e o que olhar.</p>
-              <button type="button" onClick={() => void summary.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
+              <p className="text-sm text-rc-red">{hx('homeSavingsLoadError')}</p>
+              <button type="button" onClick={() => void summary.refetch()} className={`${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>{hx('homeRetry')}</button>
             </div>
           </section>
         );
@@ -321,11 +326,11 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
       return (
         <button key={block} type="button" onClick={() => navigate('/app/goals')} className={`${CARD} block w-full text-left`} data-testid="home-block-savings">
           <span className="flex items-center justify-between gap-2">
-            <span className={BLOCK_TITLE}>Consegui economizar?</span>
-            <span className="flex items-center text-xs font-medium text-rc-accentInk">Economias<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+            <span className={BLOCK_TITLE}>{hx('homeSavingsQuestion')}</span>
+            <span className="flex items-center text-xs font-medium text-rc-accentInk">{hx('homeSavingsLink')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
           </span>
           {!view ? (
-            <span role="status" className={`${MUTED} mt-2 block`}>Carregando…</span>
+            <span role="status" className={`${MUTED} mt-2 block`}>{hx('homeLoading')}</span>
           ) : (
             <>
               {view.amount !== null && (
@@ -351,8 +356,8 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     return (
       <button key={block} type="button" onClick={() => navigate(watchTarget(summary.data!.watch))} className={`${CARD} block w-full text-left`} data-testid="home-block-watch">
         <span className="flex items-center justify-between gap-2">
-          <span className={BLOCK_TITLE}>Para olhar</span>
-          <span className="flex items-center text-xs font-medium text-rc-accentInk">Gastos<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
+          <span className={BLOCK_TITLE}>{hx('homeWatchTitle')}</span>
+          <span className="flex items-center text-xs font-medium text-rc-accentInk">{hx('homeWatchLink')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>
         </span>
         {w.itemsTitle && <span className="mt-1 block font-semibold text-rc-ink">{w.itemsTitle}</span>}
         {w.items.length > 0 && (
@@ -368,7 +373,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
             ))}
           </span>
         )}
-        {w.moreItems > 0 && <span className="block pb-1 text-xs text-rc-ink2">e mais {w.moreItems}</span>}
+        {w.moreItems > 0 && <span className="block pb-1 text-xs text-rc-ink2">{hx('homeAndMore', { count: w.moreItems })}</span>}
         {w.categories.length > 0 && (
           <span className={`block space-y-3 ${w.items.length > 0 ? 'mt-2 border-t border-rc-line pt-3' : 'mt-2'}`}>
             {w.categories.map((c) => (
@@ -391,7 +396,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
 
   return (
     <div className={wide ? 'mx-auto w-full max-w-5xl space-y-4' : 'space-y-4'} data-testid="mobile-home">
-      <h1 className="sr-only">Início</h1>
+      <h1 className="sr-only">{hx('homeScreenTitle')}</h1>
 
       {notice && (
         <button
@@ -411,7 +416,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
 
       {wide ? <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" data-testid="home-grid">{blocks.map(renderBlock)}</div> : blocks.map(renderBlock)}
 
-      <HomeSheet open={billsOpen} onClose={() => setBillsOpen(false)} title="Contas do mês" testId="home-bills-sheet">
+      <HomeSheet open={billsOpen} onClose={() => setBillsOpen(false)} title={hx('homeSheetBills')} testId="home-bills-sheet" closeLabel={hx('homeClose')}>
         <BillsCard
           loading={!householdId || cashFlow.isPending}
           failed={isLoadFailure(cashFlow) || (!cashFlow.isPending && !data)}
@@ -429,9 +434,10 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
             navigate(`/app/credit-cards?${params.toString()}`);
           }}
           tx={tx}
+          hx={hx}
         />
       </HomeSheet>
-      <HomeSheet open={noticesOpen} onClose={() => setNoticesOpen(false)} title={notice?.title ?? 'Avisos'} testId="home-notices-sheet">
+      <HomeSheet open={noticesOpen} onClose={() => setNoticesOpen(false)} title={notice?.title ?? hx('homeSheetNotices')} testId="home-notices-sheet" closeLabel={hx('homeClose')}>
         <NoticeList
           items={notice?.items ?? []}
           onOpen={(to) => {
@@ -447,7 +453,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
 }
 
 /** A sheet from the bottom; the Android back button closes it (useBackLayer), as the other sheets of the shell. */
-function HomeSheet({ open, onClose, title, testId, children }: { open: boolean; onClose: () => void; title: string; testId: string; children: ReactNode }) {
+function HomeSheet({ open, onClose, title, testId, closeLabel, children }: { open: boolean; onClose: () => void; title: string; testId: string; closeLabel: string; children: ReactNode }) {
   useBackLayer(open, onClose);
   if (!open) return null;
   const titleId = `${testId}-title`;
@@ -463,7 +469,7 @@ function HomeSheet({ open, onClose, title, testId, children }: { open: boolean; 
       >
         <div className="mb-2 flex items-center justify-between">
           <h2 id={titleId} className="text-base font-semibold text-rc-ink">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-11 w-11 items-center justify-center text-rc-ink2">
+          <button type="button" onClick={onClose} aria-label={closeLabel} className="flex h-11 w-11 items-center justify-center text-rc-ink2">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
@@ -506,23 +512,24 @@ interface BillsCardProps {
   paidCount: number | null;
   onInvoice: (bill: Bill) => void;
   tx: ReturnType<typeof useBillPayments>['tx'];
+  hx: HomeTx;
 }
 
 /** "Contas a pagar": opens on "Todas" with the overdue ones on top; one tap on the circle pays a bill. */
-function BillsCard({ loading, failed, onRetry, bills, today, currency, money, recurrenceById, payments, paidCount, onInvoice, tx }: BillsCardProps) {
+function BillsCard({ loading, failed, onRetry, bills, today, currency, money, recurrenceById, payments, paidCount, onInvoice, tx, hx }: BillsCardProps) {
   const [filter, setFilter] = useState<string>(FILTER_ALL);
   const pills = useMemo(() => buildDayPills(bills), [bills]);
   const active = normalizeFilter(filter, bills);
   const visible = useMemo(() => filterBills(bills, active), [bills, active]);
   const progress = billsProgress(bills, paidCount ?? 0);
-  const monthName = today ? MONTH_NAMES_PT[Number(today.slice(5, 7)) - 1] : '';
-  const hint = billsHint(bills, monthName);
-  const counter = paidCount === null ? '' : paidCounterText(progress.paid, progress.total);
+  const monthName = today ? monthNameOf(Number(today.slice(5, 7))) : '';
+  const hint = billsHint(bills, monthName, hx);
+  const counter = paidCount === null ? '' : paidCounterText(progress.paid, progress.total, hx);
 
   return (
     <section className={CARD} aria-labelledby="home-bills-title" data-testid="home-bills">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="home-bills-title" className="text-sm font-semibold text-rc-ink">Contas a pagar</h2>
+        <h2 id="home-bills-title" className="text-sm font-semibold text-rc-ink">{hx('homeBillsCardTitle')}</h2>
         {counter && <span className="text-xs tabular-nums text-rc-ink2">{counter}</span>}
       </div>
 
@@ -547,17 +554,17 @@ function BillsCard({ loading, failed, onRetry, bills, today, currency, money, re
           </p>
 
           {bills.length > 0 && (
-            <div role="group" aria-label="Dias de vencimento" className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
-              <button type="button" aria-pressed={active === FILTER_ALL} onClick={() => setFilter(FILTER_ALL)} aria-label="Todas as contas" className={`${PILL} ${active === FILTER_ALL ? 'border-rc-accent bg-rc-accent text-rc-onAccent' : 'border-rc-line text-rc-ink'}`}>
-                Todas
+            <div role="group" aria-label={hx('homeDueDaysGroup')} className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
+              <button type="button" aria-pressed={active === FILTER_ALL} onClick={() => setFilter(FILTER_ALL)} aria-label={hx('homeAllBillsAria')} className={`${PILL} ${active === FILTER_ALL ? 'border-rc-accent bg-rc-accent text-rc-onAccent' : 'border-rc-line text-rc-ink'}`}>
+                {hx('homeFilterAll')}
               </button>
               {pills.overdue && (
-                <button type="button" aria-pressed={active === FILTER_OVERDUE} aria-label={overduePillName(pills.overdue.count)} onClick={() => setFilter(FILTER_OVERDUE)} className={`${PILL} ${active === FILTER_OVERDUE ? 'border-rc-red bg-rc-red text-rc-onRed' : 'border-rc-red text-rc-red'}`}>
-                  Atrasadas · {pills.overdue.count}
+                <button type="button" aria-pressed={active === FILTER_OVERDUE} aria-label={overduePillName(pills.overdue.count, hx)} onClick={() => setFilter(FILTER_OVERDUE)} className={`${PILL} ${active === FILTER_OVERDUE ? 'border-rc-red bg-rc-red text-rc-onRed' : 'border-rc-red text-rc-red'}`}>
+                  {hx('homeFilterOverdue', { count: pills.overdue.count })}
                 </button>
               )}
               {pills.days.map((pill) => (
-                <button key={pill.date} type="button" aria-pressed={active === pill.date} aria-label={dayPillName(pill.date, pill.count)} onClick={() => setFilter(pill.date)} className={`${PILL} ${active === pill.date ? 'border-rc-accent bg-rc-accent text-rc-onAccent' : 'border-rc-line text-rc-ink'}`}>
+                <button key={pill.date} type="button" aria-pressed={active === pill.date} aria-label={dayPillName(pill.date, pill.count, hx)} onClick={() => setFilter(pill.date)} className={`${PILL} ${active === pill.date ? 'border-rc-accent bg-rc-accent text-rc-onAccent' : 'border-rc-line text-rc-ink'}`}>
                   {dayNumber(pill.date)}
                 </button>
               ))}
@@ -568,8 +575,8 @@ function BillsCard({ loading, failed, onRetry, bills, today, currency, money, re
             {visible.map((bill) => {
               const action = billAction(bill, recurrenceById);
               const payable = action.type === 'pay' || action.type === 'execute' || action.type === 'payNext' || action.type === 'reserve';
-              const situation = billSituation(bill);
-              const name = billName(bill);
+              const situation = billSituation(bill, false, hx);
+              const name = billName(bill, hx);
               const busy = payments.busyKey === bill.key;
               return (
                 <li key={bill.key} className="flex items-start gap-2 py-2" data-testid="home-bill">
@@ -580,7 +587,7 @@ function BillsCard({ loading, failed, onRetry, bills, today, currency, money, re
                         role="checkbox"
                         aria-checked={false}
                         disabled={payments.busy}
-                        aria-label={billA11yName(bill, money)}
+                        aria-label={billA11yName(bill, money, false, hx)}
                         onClick={() => void payments.mark(bill, action, today)}
                         className="flex h-11 w-11 items-center justify-center rounded-full text-rc-ink3 disabled:opacity-60"
                       >
@@ -594,25 +601,25 @@ function BillsCard({ loading, failed, onRetry, bills, today, currency, money, re
                     <p className="truncate text-sm font-medium text-rc-ink">{name}</p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-rc-ink2">
                       <span className={`inline-flex flex-none items-center rounded-full px-2 py-0.5 font-semibold ${SITUATION_CLS[situation.kind]}`}>{situation.label}</span>
-                      <span>{billDetail(bill)}</span>
+                      <span>{billDetail(bill, hx)}</span>
                     </p>
                     <EarlyDiscountNotice quote={bill.earlyDiscount} today={today} currency={currency} variant="rc" />
                     {action.type === 'payNext' && (
                       <button
                         type="button"
                         disabled={payments.busy}
-                        aria-label={`Pagar agora ${name}`}
+                        aria-label={hx('homePayNowAria', { name })}
                         onClick={() => void payments.mark(bill, action, today)}
                         className={`mt-2 inline-flex ${TOUCH} items-center justify-center gap-2 rounded-xl bg-rc-accent px-4 text-sm font-semibold text-rc-onAccent disabled:opacity-60`}
                       >
                         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                        {busy ? 'Pagando…' : 'Pagar agora'}
+                        {busy ? hx('homePaying') : hx('homePayNow')}
                       </button>
                     )}
                     {action.type === 'none' && <p className="mt-1 text-xs text-rc-ink2">{action.reason === 'later' ? tx('billsRecurrenceLater') : tx('billsNoAction')}</p>}
                     {action.type === 'invoice' && (
-                      <button type="button" aria-label={`Pagar fatura ${name}`} onClick={() => onInvoice(bill)} className={`mt-2 ${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>
-                        Pagar fatura
+                      <button type="button" aria-label={hx('homePayInvoiceAria', { name })} onClick={() => onInvoice(bill)} className={`mt-2 ${TOUCH} rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>
+                        {hx('homePayInvoice')}
                       </button>
                     )}
                   </div>

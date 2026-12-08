@@ -3,6 +3,7 @@
  * computed by the server, in cents; this only groups, picks words and decides which actions a suggestion offers.
  * No React, so tests/t77_review.mts runs it under tsx (REVIEW_MODULE points it at a mutated copy).
  */
+import { dayMonth } from './locale';
 
 export type SuggestionKind = 'INCREASE' | 'FIXED' | 'ANT' | 'DUPLICATE' | 'NEW';
 export type DecisionStatus = 'PENDING' | 'CONFIRMED' | 'RETURNED';
@@ -85,7 +86,6 @@ export function offersEndRecurrence(s: ReviewSuggestion): boolean {
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-const dayMonth = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 const monthYear = (month: string): string => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
 /** The second line of a suggestion: where its number comes from. */

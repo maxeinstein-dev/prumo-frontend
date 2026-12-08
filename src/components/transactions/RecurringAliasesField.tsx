@@ -28,17 +28,17 @@ export const RecurringAliasesField = ({ value, onChange, disabled = false }: Rec
     }
     setProblem(
       result.reason === 'duplicate'
-        ? t.recurringAliasDuplicate || 'Esse nome já está na lista.'
+        ? t.recurringAliasDuplicate ?? ''
         : result.reason === 'limit'
-          ? t.recurringAliasLimit || 'Limite de apelidos atingido.'
-          : t.recurringAliasEmpty || 'Digite um nome com letras ou números.',
+          ? t.recurringAliasLimit ?? ''
+          : t.recurringAliasEmpty ?? '',
     );
   };
 
   return (
     <div data-testid="recurring-aliases-field">
       <label htmlFor="recurring-alias-input" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-        {t.recurringAliasesLabel || 'Outros nomes no banco (apelidos)'}
+        {t.recurringAliasesLabel}
       </label>
       <div className="flex gap-2">
         <input
@@ -47,7 +47,7 @@ export const RecurringAliasesField = ({ value, onChange, disabled = false }: Rec
           value={text}
           maxLength={MAX_ALIAS_LENGTH}
           disabled={disabled}
-          placeholder={t.recurringAliasesPlaceholder || 'Ex.: Pg *Nome da Loja'}
+          placeholder={t.recurringAliasesPlaceholder}
           onChange={(e) => {
             setText(e.target.value);
             setProblem(null);
@@ -68,7 +68,7 @@ export const RecurringAliasesField = ({ value, onChange, disabled = false }: Rec
           disabled={disabled || !text.trim()}
           className="px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 hover:opacity-70 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {t.recurringAliasAdd || 'Adicionar'}
+          {t.recurringAliasAdd}
         </button>
       </div>
       {problem && (
@@ -88,7 +88,7 @@ export const RecurringAliasesField = ({ value, onChange, disabled = false }: Rec
                 type="button"
                 disabled={disabled}
                 onClick={() => onChange(removeAlias(value, index))}
-                aria-label={`${t.recurringAliasRemove || 'Remover'} ${alias}`}
+                aria-label={`${t.recurringAliasRemove} ${alias}`}
                 className="text-gray-500 dark:text-gray-400 hover:opacity-70"
               >
                 ×
@@ -98,8 +98,7 @@ export const RecurringAliasesField = ({ value, onChange, disabled = false }: Rec
         </ul>
       )}
       <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">
-        {t.recurringAliasesHelp ||
-          'O banco ou a maquininha pode mostrar outro nome para esta cobrança. Se um lançamento importado tiver o nome da recorrência ou um destes nomes, ele é usado em vez de criar outro no mês.'}
+        {t.recurringAliasesHelp}
       </p>
     </div>
   );

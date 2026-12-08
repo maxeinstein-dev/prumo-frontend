@@ -3,6 +3,7 @@
  * GET /open-finance/investments/income and of the answer of POST /open-finance/investments/income/launch: every number
  * comes from the server, in cents. Nothing here is launched without the user's tap.
  */
+import { dayMonthYear } from './locale';
 
 export interface MissingIncome {
   transactionId: string;
@@ -47,7 +48,7 @@ export interface IncomeCheckScope {
   unrecognized: UnrecognizedIncome[];
 }
 
-const dayText = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+const dayText = (day: string): string => `${dayMonthYear(day)}`;
 const byDate = <T extends { date: string }>(a: T, b: T) => b.date.localeCompare(a.date);
 
 /** Joins the accounts in scope; null when none of them has an Open Finance link (or the check did not come). */

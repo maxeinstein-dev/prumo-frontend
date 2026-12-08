@@ -4,6 +4,7 @@ import { useI18n } from '../context/I18nContext';
 import { TAB_ICONS, screenLabel } from './mobile/MobileShell';
 import { desktopNav } from '../utils/desktopShell';
 import type { ScreenId } from '../utils/mobileShell';
+import { shellTx } from '../utils/shellTexts';
 
 /** The icons of the Mais items of the side menu; the tabs share the phone's icons (TAB_ICONS). */
 const MORE_ICONS: Partial<Record<ScreenId, LucideIcon>> = {
@@ -27,6 +28,7 @@ interface DesktopNavProps {
  */
 export const DesktopNav = ({ pendingCaptures, collapsed, onNavigate }: DesktopNavProps) => {
   const { t } = useI18n();
+  const sx = shellTx(t);
   const { pathname } = useLocation();
   const nav = desktopNav(pathname, pendingCaptures);
 
@@ -53,13 +55,13 @@ export const DesktopNav = ({ pendingCaptures, collapsed, onNavigate }: DesktopNa
                 onClick={onNavigate}
                 aria-current={tab.active ? 'page' : undefined}
                 className={itemClass(tab.active)}
-                title={collapsed ? tab.label : undefined}
+                title={collapsed ? sx(tab.labelKey) : undefined}
               >
                 <Icon className={iconClass(tab.active)} aria-hidden="true" />
-                {!collapsed && tab.label}
+                {!collapsed && sx(tab.labelKey)}
                 {tab.badge && (
                   <span
-                    aria-label={`${tab.badge} capturas esperando confirmação`}
+                    aria-label={sx('shellBadgeAria', { count: tab.badge })}
                     className={
                       collapsed
                         ? 'absolute top-1 right-1 min-w-[1.25rem] h-5 px-1 rounded-full bg-primary-600 text-white text-[11px] leading-5 text-center'
@@ -75,12 +77,12 @@ export const DesktopNav = ({ pendingCaptures, collapsed, onNavigate }: DesktopNa
         })}
       </ul>
 
-      <div className={`mt-4 border-t border-gray-100 dark:border-gray-800 pt-3 ${collapsed ? '' : 'px-1'}`} role="group" aria-label="Mais" data-testid="desktop-more">
-        {!collapsed && <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">Mais</p>}
+      <div className={`mt-4 border-t border-gray-100 dark:border-gray-800 pt-3 ${collapsed ? '' : 'px-1'}`} role="group" aria-label={sx('shellMore')} data-testid="desktop-more">
+        {!collapsed && <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">{sx('shellMore')}</p>}
         <ul className="space-y-1">
           {nav.more.map((item) => {
             const Icon = MORE_ICONS[item.screen] ?? Settings;
-            const label = item.label ?? screenLabel(t, item.screen);
+            const label = item.labelKey ? sx(item.labelKey) : screenLabel(t, item.screen);
             return (
               <li key={item.screen}>
                 <Link

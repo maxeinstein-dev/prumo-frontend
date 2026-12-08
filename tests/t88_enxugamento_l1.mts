@@ -87,7 +87,10 @@ await checkAsync('Fechamento: "Revisar os gastos do mês" goes to the "Onde cort
 });
 
 check('Extrato keeps "Exportar CSV" (guard: the old reports did not take it with them)', () => {
-  assert.ok(read('components/transactions/MobileExtrato.tsx').includes('Exportar CSV'));
+  // English phase 3: the label comes from the translations (statementExportCsv).
+  assert.match(read('components/transactions/MobileExtrato.tsx'), /statementExportCsv/);
+  assert.equal(JSON.parse(read('i18n/pt-BR.json')).statementExportCsv, 'Exportar CSV');
+  assert.ok(!read('components/transactions/MobileExtrato.tsx').includes('tests/t88 looks for these words'), 'the comment that only fed the old check is gone');
 });
 
 // ---- Ctrl+K --------------------------------------------------------------------------------------------------------

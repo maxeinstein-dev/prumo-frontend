@@ -7,7 +7,7 @@
  */
 import type { CentsFormatter } from './homeMobile';
 import { indexerText, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
-import { appLocale } from './locale';
+import { dayMonthYear, dayMonth, appLocale } from './locale';
 
 export type AssetClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK' | 'OTHER';
 export type PortfolioGroupId = 'FIXED_INCOME' | 'VARIABLE_INCOME' | 'OTHER';
@@ -185,7 +185,7 @@ const planText = (n: number): string => `${Number.isInteger(n) ? String(n) : n.t
 const signedMoney = (cents: number, money: CentsFormatter): string => `${cents > 0 ? '+' : ''}${money(cents)}`;
 
 /** 'YYYY-MM-DD' -> 'DD/MM/YYYY'. */
-const dayText = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}`;
+const dayText = (day: string): string => `${dayMonthYear(day)}`;
 
 export function statusText(status: PlanStatus | null): string | null {
   if (status === 'BELOW') return 'abaixo do planejado';
@@ -519,7 +519,7 @@ const MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set'
 
 /** A bar label: 'dez/26' for a month, '07/12' for a day. */
 export function pointLabel(date: string, granularity: 'month' | 'day'): string {
-  if (granularity === 'day') return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  if (granularity === 'day') return `${dayMonth(date)}`;
   return `${MONTHS_PT[Number(date.slice(5, 7)) - 1]}/${date.slice(2, 4)}`;
 }
 
