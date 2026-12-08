@@ -66,7 +66,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
         <p role="status" className="text-sm text-rc-ink2">{query.isError ? 'Não deu para carregar a lista agora.' : 'Carregando…'}</p>
       ) : opened ? (
         <div className="space-y-3">
-          <p className="text-xs text-rc-ink3">{opened.detail} · cotação {opened.price}</p>
+          <p className="text-xs text-rc-ink3">{opened.detail} · cotação {opened.price}{opened.yieldText ? ` · ${opened.yieldText}` : ''}</p>
           <PositionRating positionId={opened.positionId} readOnly={false} />
           {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
           <div className="flex flex-wrap justify-between gap-2">
@@ -88,6 +88,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
                     <span className="min-w-0">
                       <span className="block text-sm font-medium text-rc-ink">{r.title}</span>
                       <span className="block text-xs text-rc-ink3">{r.detail}</span>
+                      {r.yieldText && <span className="block text-xs tabular-nums text-rc-ink2">{r.yieldText}</span>}
                     </span>
                     <span className="flex-none text-sm tabular-nums text-rc-ink">{r.price}</span>
                   </button>
