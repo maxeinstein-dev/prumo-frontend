@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
-import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData, QuestionRule } from '../../utils/portfolio';
+import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData, QuestionRule, StudyListData } from '../../utils/portfolio';
 import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
 import type { ComparisonData, OfferBody } from '../../utils/fixedIncomeCompare';
 
@@ -272,5 +272,42 @@ export function useCompareOffers() {
       if (!response.data) throw new Error('Empty comparison response');
       return response.data;
     },
+  });
+}
+
+// P29 L20: the study list, FIIs and stocks the user typed to weigh before buying. Every write refreshes the keys under
+// ['investments'] ("Quanto comprar" takes the rated ones).
+export function useStudyList(scope: Pick<PortfolioScope, 'householdId' | 'owner'>, enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'study', scope.householdId ?? null, scope.owner ?? null],
+    enabled: !!currentUser && enabled,
+    queryFn: async () => {
+      const response = await apiClient.get<StudyListData>('/investments/study', clean({ householdId: scope.householdId, owner: scope.owner }));
+      if (!response.data) throw new Error('Empty study response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useAddStudyAsset(scope: Pick<PortfolioScope, 'householdId' | 'owner'>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { ticker: string; assetClass: 'REAL_ESTATE_FUND' | 'STOCK'; name?: string; accountId?: string }) => {
+      const response = await apiClient.post<{ positionId: string }>(`/investments/study${scopeQs(scope)}`, body);
+      return response.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
+  });
+}
+
+export function useRemoveStudyAsset() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (positionId: string) => {
+      await apiClient.delete(`/investments/study/${positionId}`);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
   });
 }
