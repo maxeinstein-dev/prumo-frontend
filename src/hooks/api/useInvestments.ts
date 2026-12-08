@@ -1,6 +1,8 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
+import { useDefaultHousehold } from '../useDefaultHousehold';
+import { accountPositionsKey, positionDetailKey } from '../../utils/economiasKeys';
 import type { AccountPositions, Movement, PositionDetail } from '../../utils/investments';
 
 // Investments (P21 L5): the positions of an investment account and their movements. Read: any member; write: editor.
@@ -18,9 +20,10 @@ const fetchPositions = async (accountId: string): Promise<AccountPositions> => {
 /** The positions of an account (open and closed) and its summary. */
 export function useAccountPositions(accountId: string | undefined) {
   const { currentUser } = useAuth();
+  const { householdId } = useDefaultHousehold();
   return useQuery({
-    queryKey: [...KEY, 'positions', accountId ?? null],
-    enabled: !!currentUser && !!accountId,
+    queryKey: accountPositionsKey(accountId, householdId),
+    enabled: !!currentUser && !!accountId && !!householdId,
     queryFn: () => fetchPositions(accountId as string),
     refetchOnWindowFocus: false,
   });
@@ -32,10 +35,11 @@ export function useAccountPositions(accountId: string | undefined) {
  */
 export function useAccountsWithPositions(accountIds: readonly string[]) {
   const { currentUser } = useAuth();
+  const { householdId } = useDefaultHousehold();
   const results = useQueries({
     queries: accountIds.map((id) => ({
-      queryKey: [...KEY, 'positions', id],
-      enabled: !!currentUser,
+      queryKey: accountPositionsKey(id, householdId),
+      enabled: !!currentUser && !!householdId,
       queryFn: () => fetchPositions(id),
       refetchOnWindowFocus: false,
     })),
@@ -52,9 +56,10 @@ export function useAccountsWithPositions(accountIds: readonly string[]) {
 /** One position with its movements, newest first. */
 export function usePositionDetail(positionId: string | undefined) {
   const { currentUser } = useAuth();
+  const { householdId } = useDefaultHousehold();
   return useQuery({
-    queryKey: [...KEY, 'position', positionId ?? null],
-    enabled: !!currentUser && !!positionId,
+    queryKey: positionDetailKey(positionId, householdId),
+    enabled: !!currentUser && !!positionId && !!householdId,
     queryFn: async (): Promise<PositionDetail> => {
       const response = await apiClient.get<PositionDetail>(`/investments/positions/${positionId}`);
       if (!response.data) throw new Error('Empty position response');

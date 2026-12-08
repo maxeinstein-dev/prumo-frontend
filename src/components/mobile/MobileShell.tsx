@@ -11,7 +11,7 @@ import AddTransactionSheet from './AddTransactionSheet';
 import MonthSelector from './MonthSelector';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
-import { pullLabel } from '../../utils/pullToRefresh';
+import { boundedRefresh, pullLabel } from '../../utils/pullToRefresh';
 import { shellNavigation } from '../../utils/backLayers';
 import {
   MORE_ITEMS,
@@ -107,7 +107,8 @@ const MobileShell = ({
   const queryClient = useQueryClient();
   // Pull to refresh: refetch what the screen shows. A request already in flight is kept (cancelRefetch: false), and a
   // second pull while this one runs is ignored (usePullToRefresh), so the API never gets a pile of repeated requests.
-  const pull = usePullToRefresh(mainRef, () => queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }));
+  // Reads paused offline never finish: the wait is bounded, so the indicator does not spin forever.
+  const pull = usePullToRefresh(mainRef, () => boundedRefresh(queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false })));
   const pullText = pullLabel(pull.phase);
 
   const screen = screenForPath(pathname);

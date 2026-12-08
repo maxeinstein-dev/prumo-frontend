@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { isLoadFailure } from '../utils/loadFailure';
 import { AlertTriangle, Info } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import CashFlowChart from '../components/cashflow/CashFlowChart';
@@ -101,7 +102,7 @@ const CashFlow = () => {
       <>
       <MobileCashFlow
         loading={loading}
-        failed={!loading && (query.isError || !data)}
+        failed={!loading && (isLoadFailure(query) || !data)}
         mismatch={(query.error as { status?: number } | null)?.status === 400}
         onRetry={() => void query.refetch()}
         data={data}
@@ -130,7 +131,7 @@ const CashFlow = () => {
   let body: ReactNode;
   if (!householdId || query.isPending) {
     body = <p role="status" className="text-sm font-light text-gray-500 dark:text-gray-400">{tx('cashFlowLoading')}</p>;
-  } else if (query.isError || !data) {
+  } else if (isLoadFailure(query) || !data) {
     const mismatch = (query.error as { status?: number } | null)?.status === 400;
     body = (
       <div className="space-y-3">

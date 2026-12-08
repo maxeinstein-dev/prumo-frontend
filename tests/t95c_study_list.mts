@@ -84,3 +84,11 @@ check('studyAddError: what the server refused, in Portuguese', () => {
   assert.equal(P.studyAddError('The study list needs an investment account of this person'), 'Cadastre uma conta de investimento antes.');
   assert.equal(P.studyAddError(undefined), 'Não deu para adicionar. Tente de novo.');
 });
+
+check('studyListView: the DY of 12 months on the quote, when the informes give it', () => {
+  const v = P.studyListView(list([
+    asset({ dy12mOnPricePct: 7.4321 }),
+    asset({ positionId: 'pos-x', ticker: 'NOVO11', name: 'NOVO11', dy12mOnPricePct: null }),
+  ]), money);
+  assert.deepEqual(v.rows.map((r: { yieldText: string | null }) => r.yieldText), ['DY 12m sobre a cotação: 7,43%', null]);
+});

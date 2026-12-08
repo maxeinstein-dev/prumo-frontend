@@ -1020,7 +1020,8 @@ export type RuleIndicator =
   | 'TOP_PROPERTY_REVENUE'
   | 'ADMIN_FEE_12M'
   | 'DY_MIN_OVER_AVG_12M'
-  | 'CONCENTRATION_BY_TYPE';
+  | 'CONCENTRATION_BY_TYPE'
+  | 'DY_12M_ON_PRICE';
 export type RuleOp = '>=' | '<=' | '>' | '<';
 export interface QuestionRule {
   indicator: RuleIndicator;
@@ -1032,7 +1033,7 @@ export interface AutoAnswer {
   value: number | null;
   /** 'YYYY-MM' of the informe (or of the B3 file), or the end of the quarter 'YYYY-MM-DD'. */
   ref: string | null;
-  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | null;
+  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | 'split' | null;
   /** CONCENTRATION_BY_TYPE (L19b): which measure answered, by the properties in the latest informe trimestral. */
   basis?: 'property_revenue' | 'asset_share';
 }
@@ -1057,6 +1058,8 @@ export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: strin
     label: 'Concentração conforme o tipo (%): com imóveis, maior imóvel na receita; sem imóveis, maior ativo nos ativos',
     short: 'Concentração conforme o tipo (%)',
   },
+  // L20: o DY da CVM é sobre o valor patrimonial; este é sobre o preço (rendimento por cota dos informes ÷ cotação).
+  { value: 'DY_12M_ON_PRICE', label: 'DY em 12 meses sobre a cotação (%): rendimento por cota dos informes ÷ cotação do app', short: 'DY 12 meses sobre a cotação (%)' },
 ];
 export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
   { value: '>', label: '>' },
@@ -1114,6 +1117,8 @@ function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis'
       return `despesa de administração de ${br(v, 2, 2)}% do patrimônio em 12 meses`;
     case 'DY_MIN_OVER_AVG_12M':
       return `menor yield do período em ${br(v, 1, 1)}% da média`;
+    case 'DY_12M_ON_PRICE':
+      return `DY de ${br(v, 2, 2)}% em 12 meses sobre a cotação`;
     case 'CONCENTRATION_BY_TYPE':
       return basis === 'property_revenue' ? `fundo com imóveis, maior imóvel com ${br(v, 1, 1)}% da receita` : `fundo sem imóveis, maior ativo com ${br(v, 1, 1)}% dos ativos`;
   }
@@ -1128,6 +1133,8 @@ function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string {
       return 'faltam informes dos últimos 12 meses';
     case 'no_quote':
       return 'sem cotação do ativo';
+    case 'split':
+      return 'cotas desdobradas ou agrupadas no período: a conta não fecha exata';
     default:
       return 'sem dados públicos deste fundo';
   }
@@ -1355,6 +1362,8 @@ export interface StudyListData {
     pending: number;
     priceCents: number | null;
     quoteDate: string | null;
+    /** DY of 12 months on the quote, in %, from the informes of the CVM; null when not exact (absent from an older server). */
+    dy12mOnPricePct?: number | null;
   }>;
 }
 
@@ -1380,6 +1389,7 @@ export function studyListView(d: StudyListData, money: CentsFormatter) {
         title,
         detail: `${STUDY_KIND[a.assetClass]}${name} · ${studyRating(a.rating, a.pending)}`,
         price: a.priceCents === null ? 'sem cotação ainda' : money(a.priceCents),
+        yieldText: a.dy12mOnPricePct == null ? null : `DY 12m sobre a cotação: ${br(a.dy12mOnPricePct, 2, 2)}%`,
       };
     }),
     empty: d.assets.length === 0 ? 'Nenhum ativo em estudo. Adicione os tickers que você quer avaliar.' : null,

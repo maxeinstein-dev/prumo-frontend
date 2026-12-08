@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
+import { useDefaultHousehold } from '../useDefaultHousehold';
+import { accountValuationsKey } from '../../utils/economiasKeys';
 import type { NetWorthResponse } from '../../utils/netWorth';
 
 export interface NetWorthParams {
@@ -40,9 +42,10 @@ export interface AccountValuation {
 /** The market values informed for an investment account, newest first. */
 export function useAccountValuations(accountId: string | undefined) {
   const { currentUser } = useAuth();
+  const { householdId } = useDefaultHousehold();
   return useQuery({
-    queryKey: ['valuations', accountId ?? null],
-    enabled: !!currentUser && !!accountId,
+    queryKey: accountValuationsKey(accountId, householdId),
+    enabled: !!currentUser && !!accountId && !!householdId,
     queryFn: async (): Promise<AccountValuation[]> => {
       const response = await apiClient.get<AccountValuation[]>(`/accounts/${accountId}/valuations`);
       return response.data ?? [];

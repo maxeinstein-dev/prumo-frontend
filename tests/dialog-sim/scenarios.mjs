@@ -1416,6 +1416,13 @@ if (B.AdjustDialog) {
   registerLiveUpdateScenarios({ B, scenario, flush, all, btn, bodyText, click });
 }
 
+// ---- Economias offline (fix/offline-savings-tab) -----------------------------------------------------------------------
+// Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
+{
+  const { registerOfflineEconomiasScenarios } = await import('./offline-economias-scenarios.mjs');
+  registerOfflineEconomiasScenarios({ B, w, fake, scenario, flush, bodyText });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

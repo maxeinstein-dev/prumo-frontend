@@ -13,6 +13,7 @@ import { useNativeBackBridge } from './native/nativeBack';
 import { useLiveUpdate } from './hooks/useLiveUpdate';
 import { DemoBlurProvider } from './context/DemoBlurContext';
 import { OfflineCacheBoundary, OfflineCardPrefetch } from './components/OfflineCache';
+import OfflineEconomiasPrefetch from './components/OfflineEconomiasPrefetch';
 import { queryClient } from './lib/queryClient';
 import Layout from './components/Layout';
 import { AnalyticsTracker } from './components/AnalyticsTracker';
@@ -168,6 +169,7 @@ const PrivateRoutesWrapper = ({ children }: { children: ReactNode }) => {
     <OfflineCacheBoundary>
       <TransactionsProvider>
         <OfflineCardPrefetch />
+        <OfflineEconomiasPrefetch />
         {children}
       </TransactionsProvider>
     </OfflineCacheBoundary>
