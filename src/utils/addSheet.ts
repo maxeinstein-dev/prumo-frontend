@@ -3,6 +3,9 @@
  * Amounts are in cents while typing and in reais when they leave for the form, as the form itself does.
  */
 
+import { effectiveClosingDay } from './closingDay';
+import { invoiceMonthOf, monthWithYear } from './installmentScreens';
+
 /** Minimal storage shape, so the functions take localStorage or a stub. */
 export interface RecentStorage {
   getItem(key: string): string | null;
@@ -219,4 +222,23 @@ export function suggestedAccountId<T extends { id?: string; type: string }>(
 /** Whether the sheet holds something the user typed or chose (an amount, a description or a category). */
 export function sheetHasData(state: Pick<AddSheetState, 'amountCents' | 'description' | 'category'>): boolean {
   return state.amountCents > 0 || state.description.trim() !== '' || state.category !== '';
+}
+
+/** What the check before sending calls the lançamento: a refund is an income marked "É estorno". */
+export function summaryKind(type: 'EXPENSE' | 'INCOME', isRefund: boolean): 'Despesa' | 'Receita' | 'Estorno' {
+  if (type === 'INCOME') return isRefund ? 'Estorno' : 'Receita';
+  return 'Despesa';
+}
+
+/**
+ * The invoice a card lançamento falls in ("Fatura de janeiro de 2027"), by the rule the app already has (the closing day
+ * starts the next invoice); null for an account that is not a card.
+ */
+export function summaryInvoiceLine(
+  account: { type: string; closingDay?: number | null; dueDay?: number | null } | null | undefined,
+  date: Date,
+): string | null {
+  if (!account || account.type !== 'CREDIT') return null;
+  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return `Fatura de ${monthWithYear(invoiceMonthOf(day, effectiveClosingDay(account)))}`;
 }

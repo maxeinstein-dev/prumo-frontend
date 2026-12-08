@@ -47,3 +47,19 @@ check('sheetHasData: an amount, a description or a category counts; blanks do no
   assert.equal(S.sheetHasData({ amountCents: 0, description: 'x', category: '' }), true);
   assert.equal(S.sheetHasData({ amountCents: 0, description: '', category: 'GROCERIES' }), true);
 });
+
+check('summaryKind: Despesa, Receita, and an income marked "É estorno" reads Estorno', () => {
+  assert.equal(S.summaryKind('EXPENSE', false), 'Despesa');
+  assert.equal(S.summaryKind('INCOME', false), 'Receita');
+  assert.equal(S.summaryKind('INCOME', true), 'Estorno');
+});
+
+check('summaryInvoiceLine: a card names the invoice by its closing day; another account has no invoice line', () => {
+  const card = { type: 'CREDIT', closingDay: 25 };
+  assert.equal(S.summaryInvoiceLine(card, new Date(2026, 11, 8)), 'Fatura de dezembro de 2026', 'before the closing day: this month');
+  assert.equal(S.summaryInvoiceLine(card, new Date(2026, 11, 25)), 'Fatura de janeiro de 2027', 'the closing day starts the next invoice');
+  assert.equal(S.summaryInvoiceLine(card, new Date(2026, 11, 31)), 'Fatura de janeiro de 2027');
+  assert.equal(S.summaryInvoiceLine({ type: 'CREDIT' }, new Date(2026, 11, 8)), 'Fatura de dezembro de 2026', 'no closing day: the calendar month');
+  assert.equal(S.summaryInvoiceLine({ type: 'CHECKING' }, new Date(2026, 11, 8)), null);
+  assert.equal(S.summaryInvoiceLine(undefined, new Date(2026, 11, 8)), null);
+});

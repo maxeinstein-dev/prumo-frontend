@@ -27,7 +27,15 @@ export function useCreateTransaction() {
 
 // The rest of what the transactions context asks of this module: mutations the scenarios never call.
 const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
-export const useUpdateTransaction = useIdleMutation;
+// P33: the update mutation records the body the context built (an edit of a stored refund, ticking and unticking "É estorno").
+export function useUpdateTransaction() {
+  return useMutation({
+    mutationFn: async (data: unknown) => {
+      (globalThis as any).__fake.calls.push({ kind: 'update-transaction', payload: data });
+      return {};
+    },
+  });
+}
 export const useDeleteTransaction = useIdleMutation;
 export const useCreateInstallmentPurchase = useIdleMutation;
 export const useCreateTransfer = useIdleMutation;

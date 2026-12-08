@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import DiscardConfirm from '../DiscardConfirm';
+import LaunchSummary from './LaunchSummary';
 import { useI18n } from '../../context/I18nContext';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -31,6 +32,8 @@ import {
   fullFormLabel,
   situationLabels,
   situationPaid,
+  summaryInvoiceLine,
+  summaryKind,
   toFullFormPrefill,
   toTransactionInput,
   toTransferPrefill,
@@ -100,6 +103,9 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const splitPerson = chosen ?? quickSplitPerson(people, readLastSplitPerson());
   const amountRef = useRef<HTMLInputElement>(null);
   const [confirmingClose, setConfirmingClose] = useState(false);
+  // The check before sending: set by "Lançar" once the sheet is valid, answered by "Confirmar" or "Voltar".
+  const [reviewing, setReviewing] = useState<{ payload: Parameters<typeof addTransaction>[0] } | null>(null);
+  const submitting = useRef(false); // a double tap on "Confirmar" must launch once
   // An account the user tapped is theirs: a change of type keeps it when it still fits.
   const accountPicked = useRef(false);
 
@@ -160,12 +166,15 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   };
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
+  const reviewingRef = useRef(false);
+  reviewingRef.current = reviewing !== null;
   useBackLayer(true, () => requestCloseRef.current());
 
   // Esc closes the sheet.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestCloseRef.current();
+      // With the check open, Esc answers the check (it listens too), not the sheet below.
+      if (e.key === 'Escape' && !reviewingRef.current) requestCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -223,7 +232,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     writeRecent(storage, accountKey, rememberRecent(readRecent(storage, accountKey), accountId));
   };
 
-  const create = async () => {
+  const review = async () => {
     const amountError = sheetCreateError(state);
     if (amountError) {
       setError(amountError);
@@ -255,15 +264,26 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       return;
     }
     const { installments: _installments, fromAccountId: _from, toAccountId: _to, ...data } = parsed.data;
-    const shares = quickSplitBody(split, splitPerson, state.type);
-    setSaving(true);
-    try {
-      const createdId = await addTransaction({
+    // Valid: the user reads what is about to be launched before it is sent (see confirmLaunch).
+    setError(null);
+    setReviewing({
+      payload: {
         ...data,
         category: data.category || undefined,
         competenceMonth: null,
         ...(state.type === 'INCOME' && isRefund && { isRefund: true }),
-      } as Parameters<typeof addTransaction>[0]);
+      } as Parameters<typeof addTransaction>[0],
+    });
+  };
+
+  // "Confirmar" on the check: sends once (a second tap while the first is in flight does nothing).
+  const confirmLaunch = async () => {
+    if (!reviewing || submitting.current) return;
+    submitting.current = true;
+    const shares = quickSplitBody(split, splitPerson, state.type);
+    setSaving(true);
+    try {
+      const createdId = await addTransaction(reviewing.payload);
       remember(state.category, state.accountId);
       if (shares && splitPerson) {
         // The transaction exists: a failed split is told apart, so the user divides it from the statement instead
@@ -281,7 +301,9 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       onClose();
     } catch (err: unknown) {
       showError(err instanceof Error ? err.message : t.error);
+      setReviewing(null);
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -523,7 +545,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           )}
           <button
             type="button"
-            onClick={create}
+            onClick={review}
             disabled={saving}
             className="min-h-[52px] w-full rounded-2xl bg-rc-accent text-[16px] font-semibold text-rc-onAccent disabled:opacity-60"
           >
@@ -531,6 +553,23 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           </button>
         </div>
       </div>
+      {reviewing && (
+        <LaunchSummary
+          kind={summaryKind(state.type, isRefund)}
+          amountText={new Intl.NumberFormat(currency.locale, { style: 'currency', currency: currency.code }).format(state.amountCents / 100)}
+          accountLabel={(() => {
+            const account = accounts.find((a) => a.id === state.accountId);
+            return account ? accountOptionLabel(account, labels, authUser?.id) : '';
+          })()}
+          categoryLabel={state.category ? categoryName(state.category) : 'Sem categoria'}
+          dateLabel={state.date.toLocaleDateString(currency.locale)}
+          situationLabel={situationNow ? situation.paid : situation.pending}
+          invoiceLine={summaryInvoiceLine(accounts.find((a) => a.id === state.accountId), state.date)}
+          saving={saving}
+          onConfirm={confirmLaunch}
+          onBack={() => setReviewing(null)}
+        />
+      )}
       {confirmingClose && <DiscardConfirm onKeep={() => setConfirmingClose(false)} onDiscard={onClose} />}
     </div>
   );

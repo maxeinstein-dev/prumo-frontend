@@ -11,7 +11,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   const ptBR = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
   const ACCOUNTS = [
     { id: 'acc-main', householdId: 'h1', name: 'Conta Principal', type: 'CHECKING', isActive: true, availableBalance: 5000, totalBalance: 5000 },
-    { id: 'acc-card', householdId: 'h1', name: 'Cartao Teste', type: 'CREDIT', isActive: true, availableBalance: 1000, totalBalance: 1000 },
+    { id: 'acc-card', householdId: 'h1', name: 'Cartao Teste', type: 'CREDIT', closingDay: 25, isActive: true, availableBalance: 1000, totalBalance: 1000 },
     { id: 'acc-cash', householdId: 'h1', name: 'Carteira', type: 'CASH', isActive: true, availableBalance: 200, totalBalance: 200 },
   ];
 
@@ -477,5 +477,183 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await click(btn(/^Cancelar$/));
     assert.equal(closes.n, 0);
     assert.ok(confirmShown());
+  });
+
+  // ---- the check before "Lançar" sends (summary with Confirmar / Voltar) ----
+  const summary = () => document.querySelector('[role="alertdialog"][aria-labelledby="launch-summary-title"]');
+  const summaryText = () => (summary()?.textContent ?? '').replace(/\s+/g, ' ');
+  const created = () => fake.calls.filter((c) => c.kind === 'create-transaction');
+  const updated = () => fake.calls.filter((c) => c.kind === 'update-transaction');
+  const amountField = () => document.querySelector('input[aria-label="Valor"]');
+  /** A valid expense: 12,34, the first category pill. Returns that pill's label. */
+  const fillExpense = async () => {
+    await typeInto(amountField(), '1234');
+    const first = groupPills('Categoria')[0];
+    const label = (first.textContent ?? '').trim();
+    await click(first);
+    return label;
+  };
+  const launch = () => click(btn(/^Lançar$/));
+  const today = () => new Date().toLocaleDateString('pt-BR');
+  const tickRefund = async () => { await B.act(async () => { document.querySelector('#refund-toggle').click(); }); await flush(10); };
+  const confirmLaunch = async () => { await launch(); await B.act(async () => { btn(/^Confirmar$/).click(); }); await flush(40); };
+
+  as('P33-S1 "Lançar" opens a summary with the right data and sends nothing', async () => {
+    await mountSheet();
+    const category = await fillExpense();
+    await launch();
+    assert.ok(summary(), 'the summary is on screen');
+    const text = summaryText();
+    assert.match(text, /Despesa/);
+    assert.match(text, /R\$ 12,34/);
+    assert.match(text, /Conta Principal/);
+    assert.ok(text.includes(category), `the category (${category})`);
+    assert.ok(text.includes(today()), 'the date');
+    assert.match(text, /Pago/);
+    assert.doesNotMatch(text, /Fatura/, 'not a card: no invoice line');
+    assert.equal(created().length, 0, 'nothing was sent');
+    assert.ok(btn(/^Confirmar$/) && btn(/^Voltar$/));
+  });
+
+  as('P33-S2 "Confirmar" sends once, even with a double tap', async () => {
+    await mountSheet({ unmountOnClose: true });
+    await fillExpense();
+    await launch();
+    await B.act(async () => {
+      const button = btn(/^Confirmar$/);
+      button.click();
+      button.click();
+    });
+    await flush(40);
+    assert.equal(created().length, 1, 'one request');
+    assert.equal(counts.closed, 1, 'the sheet closed after saving');
+  });
+
+  as('P33-S3 "Voltar" returns to the sheet with everything filled', async () => {
+    await mountSheet();
+    const category = await fillExpense();
+    await typeInto(document.querySelector('input[aria-label="Descrição"]'), 'Almoço inventado');
+    await launch();
+    await click(btn(/^Voltar$/));
+    assert.equal(summary(), null, 'the summary is gone');
+    assert.equal(amountField().value, '12,34');
+    assert.equal(document.querySelector('input[aria-label="Descrição"]').value, 'Almoço inventado');
+    assert.ok(groupPills('Categoria').some((b) => b.getAttribute('aria-pressed') === 'true' && (b.textContent ?? '').trim() === category));
+    assert.equal(created().length, 0);
+    assert.equal(counts.closed, 0);
+  });
+
+  as('P33-S4 the Android back on the summary closes only the summary; the sheet stays armed', async () => {
+    await mountSheet();
+    await fillExpense();
+    await launch();
+    await pressBack();
+    assert.equal(summary(), null, 'the summary closed');
+    assert.equal(amountField().value, '12,34', 'the sheet is still there, filled');
+    assert.equal(counts.closed, 0);
+    assert.equal(confirmShown(), false, 'and no "descartar" question yet');
+    await pressBack();
+    assert.ok(confirmShown(), 'the next back asks about discarding: the sheet kept its layer');
+    assert.equal(counts.closed, 0);
+  });
+
+  as('P33-S5 an invalid sheet shows its error and does not open the summary', async () => {
+    await mountSheet();
+    await launch();
+    assert.equal(summary(), null);
+    assert.match(document.body.textContent ?? '', /Informe um valor maior que zero/);
+    assert.equal(created().length, 0);
+  });
+
+  as('P33-S6 a card purchase tells the invoice it falls in; an income marked "É estorno" reads Estorno', async () => {
+    await mountSheet({ recent: { 'EXPENSE.account': ['acc-card'] } });
+    await fillExpense();
+    await launch();
+    const now = new Date();
+    const onNext = now.getDate() >= 25; // the closing day (25) starts the next invoice
+    const invoice = new Date(now.getFullYear(), now.getMonth() + (onNext ? 1 : 0), 1);
+    const monthName = invoice.toLocaleDateString('pt-BR', { month: 'long' });
+    assert.match(summaryText(), /Cartao Teste/);
+    assert.ok(summaryText().includes(`Fatura de ${monthName} de ${invoice.getFullYear()}`), `the invoice line: ${summaryText()}`);
+    await click(btn(/^Voltar$/));
+    await click(pill(/^Receita$/));
+    await tickRefund();
+    await click(groupPills('Categoria')[0]);
+    await launch();
+    assert.match(summaryText(), /Estorno/);
+  });
+
+  // ---- refunds through the real forms (the quick sheet and the full form), not through the context ----
+  const EXPENSE_CATEGORIES = ['GROCERIES', 'FOOD', 'TRANSPORTATION', 'HEALTHCARE', 'EDUCATION', 'ENTERTAINMENT', 'CLOTHING', 'ONLINE_SHOPPING', 'UTILITIES', 'RENT', 'OTHER'];
+
+  as('P33-RF1 sheet: Receita + "É estorno" + a bank account sends an INCOME refund with the category of the purchase', async () => {
+    await mountSheet({ unmountOnClose: true });
+    await click(pill(/^Receita$/));
+    await tickRefund();
+    await typeInto(amountField(), '3000');
+    await click(pill(/^Conta Principal$/));
+    await click(groupPills('Categoria')[0]);
+    await confirmLaunch();
+    assert.equal(created().length, 1);
+    const [sent] = created().map((c) => c.payload);
+    assert.equal(sent.type, 'INCOME');
+    assert.equal(sent.isRefund, true);
+    assert.equal(sent.accountId, 'acc-main');
+    assert.equal(sent.amount, 30);
+    assert.ok(EXPENSE_CATEGORIES.includes(sent.categoryName), `an expense category, got ${sent.categoryName}`);
+  });
+
+  as('P33-RF2 sheet: a refund on a card picked by hand sends the card as the account', async () => {
+    await mountSheet({ unmountOnClose: true });
+    await click(pill(/^Receita$/));
+    await tickRefund();
+    await typeInto(amountField(), '3000');
+    await click(pill(/Cartão de Crédito - Cartao Teste/));
+    await click(groupPills('Categoria')[0]);
+    await confirmLaunch();
+    const [sent] = created().map((c) => c.payload);
+    assert.equal(sent.type, 'INCOME');
+    assert.equal(sent.isRefund, true);
+    assert.equal(sent.accountId, 'acc-card');
+  });
+
+  const REFUND = { id: 'tx-r', householdId: 'h1', description: 'Estorno inventado', amount: 30, type: 'INCOME', isRefund: true, categoryName: 'GROCERIES', category: 'GROCERIES',
+    accountId: 'acc-main', date: new Date(2026, 11, 5), paid: true, createdAt: new Date(2026, 11, 5), updatedAt: new Date(2026, 11, 5) };
+  const chooseCategory = async (label) => {
+    await click(all('button').find((b) => /^Categoria$/.test((b.textContent ?? '').trim())) ?? all('button').find((b) => /Supermercado|Salário/.test((b.textContent ?? '').trim())));
+    await flush(10);
+    await click(all('button').find((b) => (b.textContent ?? '').trim() === label));
+  };
+  const clickUpdate = async () => { await B.act(async () => { btn(/^Atualizar$/).click(); }); await flush(60); };
+
+  as('P33-RF3 full form editing a stored refund: unticking "É estorno" sends isRefund false; left marked it stays a refund', async () => {
+    await mountModal({ transaction: REFUND });
+    assert.equal(document.querySelector('#refund-toggle').checked, true, 'the stored refund opens marked');
+    await tickBox('#refund-toggle');
+    assert.equal(document.querySelector('#refund-toggle').checked, false);
+    await chooseCategory('Salário');
+    await clickUpdate();
+    assert.equal(updated().length, 1, 'one update');
+    assert.equal(updated()[0].payload.isRefund, false, 'unticked: the mark is cleared');
+    assert.equal(updated()[0].payload.type, 'INCOME');
+    await unmount();
+    fake.calls = [];
+    await mountModal({ transaction: REFUND });
+    await typeInto(document.querySelector('input[name="description"]'), 'Estorno inventado 2');
+    await clickUpdate();
+    assert.equal(updated().length, 1);
+    assert.equal(updated()[0].payload.isRefund, true, 'left marked: stays a refund');
+    assert.equal(updated()[0].payload.categoryName, 'GROCERIES', 'with the category of the purchase');
+  });
+
+  as('P33-RF4 full form editing a stored income: ticking "É estorno" and choosing the purchase category sends isRefund true', async () => {
+    await mountModal({ transaction: { ...REFUND, isRefund: false, categoryName: 'SALARY', category: 'SALARY', description: 'Entrada inventada' } });
+    assert.equal(document.querySelector('#refund-toggle').checked, false);
+    await tickBox('#refund-toggle');
+    await chooseCategory('Supermercado');
+    await clickUpdate();
+    assert.equal(updated().length, 1);
+    assert.equal(updated()[0].payload.isRefund, true);
+    assert.equal(updated()[0].payload.categoryName, 'GROCERIES');
   });
 }

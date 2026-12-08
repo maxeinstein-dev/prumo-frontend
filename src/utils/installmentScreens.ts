@@ -61,6 +61,9 @@ const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
 
 const monthWords = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
 
+/** 'YYYY-MM' as "janeiro de 2027". */
+export const monthWithYear = (month: string): string => `${monthWords(month)} de ${month.slice(0, 4)}`;
+
 const brl = (cents: number) => (cents / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export interface InstallmentPreview {
