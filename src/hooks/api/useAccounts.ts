@@ -2,31 +2,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 
-import { AccountType } from '../../constants/accountTypes';
+import type { Account as AppAccount } from '../../types';
 
-export interface Account {
+/**
+ * An account as the API returns it: the app's single `Account` (src/types) with the fields the
+ * server always fills made required. Kept as a derived type so the two never drift apart.
+ */
+export interface Account extends AppAccount {
   id: string;
   householdId: string;
-  name: string;
-  type: AccountType;
-  balance: number; // Legacy field
-  totalBalance?: number;
-  availableBalance?: number;
-  allocatedBalance?: number;
-  color?: string;
-  icon?: string;
-  creditLimit?: number;
-  totalLimit?: number;
-  availableLimit?: number;
-  dueDay?: number;
-  closingDay?: number;
-  linkedAccountId?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-  // For available accounts endpoint and list accounts (when using personal accounts in shared household)
-  isPersonal?: boolean;
-  accountOwnerId?: string | null; // null for household accounts, userId for shared personal accounts
 }
 
 export interface AccountsSummary {
