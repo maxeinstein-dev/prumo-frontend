@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Capture notice in English. %1$s is the amount, already formatted. -->
+    <string name="capture_title_purchase">Purchase of %1$s captured: confirm?</string>
+    <string name="capture_title_pix">Pix of %1$s captured: confirm?</string>
+    <string name="capture_title_other">Payment of %1$s captured: confirm?</string>
+    <string name="capture_body_open">Tap to open the capture inbox.</string>
+    <string name="capture_button_confirm">Confirm</string>
+    <string name="capture_button_dismiss">Dismiss</string>
+    <string name="capture_button_edit">Edit</string>
+    <string name="capture_button_complete">Complete</string>
+    <string name="capture_pending_confirmed">Confirmed: %1$s</string>
+    <string name="capture_pending_dismissed">Dismissed: %1$s</string>
+    <string name="capture_button_undo">Undo</string>
+    <string name="capture_locked_title">Purchase captured</string>
+    <string name="capture_locked_text">Unlock to see it.</string>
+    <string name="capture_summary_title">Captures to confirm</string>
+    <string name="capture_summary_text">Purchases read from the bank notifications.</string>
+    <string name="capture_channel_name">Captured purchases</string>
+    <string name="capture_channel_description">Lets you know when a purchase read from a bank notification is waiting for confirmation.</string>
+</resources>

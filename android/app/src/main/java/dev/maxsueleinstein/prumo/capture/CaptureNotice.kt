@@ -1,5 +1,7 @@
 package dev.maxsueleinstein.prumo.capture
 
+import dev.maxsueleinstein.prumo.R
+
 /**
  * P01 D3: a new spending the server understood (the `notice` of an item in the answer of POST /captures). What counts
  * as a spending, and its value, come from the server's reader; this side only words and shows it.
@@ -26,24 +28,23 @@ object CaptureNoticeText {
         return CaptureNotice(key = key, kind = kind.orEmpty(), amountCents = amountCents, merchant = cleanMerchant, complete = complete)
     }
 
-    /** "R$ 1.234,56", from integer cents (no floating point). */
-    fun brl(cents: Long): String {
+    /** "R$ 1.234,56", from integer cents (no floating point); "R$ 1,234.56" in English. */
+    fun brl(cents: Long, english: Boolean = false): String {
         val reais = cents / 100
         val rest = (cents % 100).toString().padStart(2, '0')
-        val grouped = reais.toString().reversed().chunked(3).joinToString(".").reversed()
-        return "R$ $grouped,$rest"
+        val grouped = reais.toString().reversed().chunked(3).joinToString(if (english) "," else ".").reversed()
+        return if (english) "R$ $grouped.$rest" else "R$ $grouped,$rest"
     }
 
-    fun title(notice: CaptureNotice): String {
-        val value = brl(notice.amountCents)
-        return when (notice.kind) {
-            "CARD_PURCHASE" -> "Compra de $value capturada: confirmar?"
-            "PIX_OUT", "WALLET_PIX_OUT" -> "Pix de $value capturado: confirmar?"
-            else -> "Saída de $value capturada: confirmar?"
-        }
+    /** The title of the notice: a string with the amount as %1$s (res/values, res/values-en). */
+    fun titleRes(notice: CaptureNotice): Int = when (notice.kind) {
+        "CARD_PURCHASE" -> R.string.capture_title_purchase
+        "PIX_OUT", "WALLET_PIX_OUT" -> R.string.capture_title_pix
+        else -> R.string.capture_title_other
     }
 
-    fun body(notice: CaptureNotice): String = notice.merchant ?: "Toque para abrir a caixa de capturas."
+    /** The body of the notice: the merchant, or null for R.string.capture_body_open. */
+    fun merchant(notice: CaptureNotice): String? = notice.merchant
 
     /** Stable per capture, so the system replaces rather than stacks a notice sent twice. */
     fun notificationId(key: String): Int = key.hashCode()

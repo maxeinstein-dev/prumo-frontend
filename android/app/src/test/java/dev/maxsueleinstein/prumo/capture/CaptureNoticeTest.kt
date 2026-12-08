@@ -1,5 +1,6 @@
 package dev.maxsueleinstein.prumo.capture
 
+import dev.maxsueleinstein.prumo.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -16,22 +17,31 @@ class CaptureNoticeTest {
     }
 
     @Test
+    fun formatsCentsInEnglishWithEnglishSeparators() {
+        assertEquals("R$ 0.05", CaptureNoticeText.brl(5, english = true))
+        assertEquals("R$ 1,234.56", CaptureNoticeText.brl(123456, english = true))
+        assertEquals("R$ 1,000,000.00", CaptureNoticeText.brl(100000000, english = true))
+    }
+
+    @Test
     fun aCardPurchaseAsksToConfirm() {
         val notice = CaptureNoticeText.of("k1", "CARD_PURCHASE", 3750, "PADARIA ZETA")!!
-        assertEquals("Compra de R$ 37,50 capturada: confirmar?", CaptureNoticeText.title(notice))
-        assertEquals("PADARIA ZETA", CaptureNoticeText.body(notice))
+        // The words live in res/values (pt) and res/values-en (en); the code only picks the string
+        assertEquals(R.string.capture_title_purchase, CaptureNoticeText.titleRes(notice))
+        assertEquals("PADARIA ZETA", CaptureNoticeText.merchant(notice))
     }
 
     @Test
     fun aPixOrAnotherSpendingIsNotCalledAPurchase() {
-        assertEquals("Pix de R$ 12,00 capturado: confirmar?", CaptureNoticeText.title(CaptureNoticeText.of("k", "PIX_OUT", 1200, null)!!))
-        assertEquals("Pix de R$ 12,00 capturado: confirmar?", CaptureNoticeText.title(CaptureNoticeText.of("k", "WALLET_PIX_OUT", 1200, null)!!))
-        assertEquals("Saída de R$ 12,00 capturada: confirmar?", CaptureNoticeText.title(CaptureNoticeText.of("k", "DEBIT_PURCHASE_X", 1200, null)!!))
+        assertEquals(R.string.capture_title_pix, CaptureNoticeText.titleRes(CaptureNoticeText.of("k", "PIX_OUT", 1200, null)!!))
+        assertEquals(R.string.capture_title_pix, CaptureNoticeText.titleRes(CaptureNoticeText.of("k", "WALLET_PIX_OUT", 1200, null)!!))
+        assertEquals(R.string.capture_title_other, CaptureNoticeText.titleRes(CaptureNoticeText.of("k", "DEBIT_PURCHASE_X", 1200, null)!!))
     }
 
     @Test
     fun withoutAMerchantTheBodySaysWhereTheTapGoes() {
-        assertEquals("Toque para abrir a caixa de capturas.", CaptureNoticeText.body(CaptureNoticeText.of("k", "CARD_PURCHASE", 100, "  ")!!))
+        // No merchant: the notifier shows R.string.capture_body_open
+        assertNull(CaptureNoticeText.merchant(CaptureNoticeText.of("k", "CARD_PURCHASE", 100, "  ")!!))
     }
 
     @Test
@@ -46,7 +56,7 @@ class CaptureNoticeTest {
     @Test
     fun theMerchantIsCutSoALongTextNeverFillsTheShade() {
         val long = "LOJA ".repeat(40)
-        assertEquals(80, CaptureNoticeText.body(CaptureNoticeText.of("k", "CARD_PURCHASE", 100, long)!!).length)
+        assertEquals(80, CaptureNoticeText.merchant(CaptureNoticeText.of("k", "CARD_PURCHASE", 100, long)!!)!!.length)
     }
 
     @Test

@@ -1,6 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { LOCALE_STORAGE_KEY, currentLocale, isAppLocale, setActiveLocale, type AppLocale } from '../utils/locale';
 import { queryClient } from '../lib/queryClient';
+import { useAuth } from './AuthContext';
+import { useUpdateUserPreferences, useUser } from '../hooks/api/useUsers';
+import { isDemoActive } from '../demo/boot';
+import { accountLocaleToApply, persistLocaleChoice } from '../utils/accountLocale';
 import ptBR from '../i18n/pt-BR.json';
 import enUS from '../i18n/en-US.json';
 import esES from '../i18n/es-ES.json';
@@ -1273,17 +1277,52 @@ export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale;
   }, [locale]);
 
-  const setLocale = useCallback((next: Locale) => {
-    if (!isAppLocale(next)) return;
+  // Phase 5: with a login the choice is also kept in the account (utils/accountLocale.ts), where the API reads it.
+  const { currentUser } = useAuth();
+  const { data: account } = useUser();
+  const { mutateAsync: savePreferences } = useUpdateUserPreferences();
+  const accountLocale = account?.locale ?? null;
+
+  const keepOnDevice = useCallback((next: AppLocale) => {
     try {
       localStorage.setItem(LOCALE_STORAGE_KEY, next);
     } catch {
       // Storage blocked: the choice lasts while the page is open.
     }
     setLocaleState(next);
-    // Data already fetched carries texts of the old language (the demo answers in the chosen one): fetch it again.
-    void queryClient.invalidateQueries();
   }, []);
+
+  // On sign-in the account's language applies when this device has not chosen yet.
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(LOCALE_STORAGE_KEY);
+    } catch {
+      saved = null;
+    }
+    const fromAccount = accountLocaleToApply({ saved, account: accountLocale, demo: isDemoActive() });
+    if (fromAccount && fromAccount !== locale) {
+      keepOnDevice(fromAccount);
+      void queryClient.invalidateQueries();
+    }
+    // Only when the account's language arrives or changes, never on a choice made here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountLocale]);
+
+  const setLocale = useCallback((next: Locale) => {
+    if (!isAppLocale(next)) return;
+    keepOnDevice(next);
+    // Data already fetched carries texts of the old language (the demo answers in the chosen one, the API in the
+    // account's): keep the choice in the account first, then fetch it again.
+    void persistLocaleChoice({
+      next,
+      signedIn: !!currentUser,
+      demo: isDemoActive(),
+      account: accountLocale,
+      save: (locale) => savePreferences({ locale }),
+      refresh: () => queryClient.invalidateQueries(),
+    });
+  }, [keepOnDevice, currentUser, accountLocale, savePreferences]);
 
   const value = useMemo<I18nContextType>(() => ({
     locale,

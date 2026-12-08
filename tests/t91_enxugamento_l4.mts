@@ -158,14 +158,16 @@ check('invites are gone from the app: no dot on the avatar, no invites modal or 
 });
 
 // ---- moeda BRL sempre; idioma: português ou inglês (a P32 decisão 5 fixava pt-BR; em 08/12/2026 o usuário pediu o
-// inglês, specs/estudo-ingles.md, e tests/t113_idioma.mts guarda a escolha). A conta salva não manda no idioma. --------
+// inglês, specs/estudo-ingles.md, e tests/t113_idioma.mts guarda a escolha). Fase 5 do inglês: a conta só vale quando o
+// aparelho ainda não escolheu, e só pela regra de utils/accountLocale.ts (tests/t130_idioma_conta.mts). --------
 
-check('the language is Portuguese or English, chosen on the device; the account and the old "locale" key do not decide it', () => {
+check('the language is Portuguese or English, chosen on the device; the account only fills in a device with no choice', () => {
   const src = read('context/I18nContext.tsx');
   assert.ok(!src.includes("export const APP_LOCALE: Locale = 'pt-BR';"), 'the language is still fixed to pt-BR');
   assert.ok(src.includes('currentLocale()'), 'the provider does not resolve the language');
   assert.ok(!src.includes("localStorage.getItem('locale')"), 'the provider still reads the old saved locale');
-  assert.ok(!src.includes('user?.locale') && !src.includes('useUser('), 'the provider still follows the account locale');
+  assert.ok(!src.includes('user?.locale'), 'the provider reads the account locale outside the phase 5 rule');
+  assert.ok(src.includes('accountLocaleToApply('), 'the account locale must go through accountLocaleToApply (device choice wins)');
   assert.ok(src.includes("ptBR from '../i18n/pt-BR.json'") && src.includes("enUS from '../i18n/en-US.json'"), 'the other translations left the code');
 });
 

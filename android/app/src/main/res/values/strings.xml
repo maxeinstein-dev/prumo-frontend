@@ -4,4 +4,22 @@
     <string name="title_activity_main">Prumo</string>
     <string name="package_name">dev.maxsueleinstein.prumo</string>
     <string name="custom_url_scheme">dev.maxsueleinstein.prumo</string>
+    <!-- Aviso da captura (o inglês fica em values-en). %1$s é o valor já formatado. -->
+    <string name="capture_title_purchase">Compra de %1$s capturada: confirmar?</string>
+    <string name="capture_title_pix">Pix de %1$s capturado: confirmar?</string>
+    <string name="capture_title_other">Saída de %1$s capturada: confirmar?</string>
+    <string name="capture_body_open">Toque para abrir a caixa de capturas.</string>
+    <string name="capture_button_confirm">Confirmar</string>
+    <string name="capture_button_dismiss">Descartar</string>
+    <string name="capture_button_edit">Editar</string>
+    <string name="capture_button_complete">Completar</string>
+    <string name="capture_pending_confirmed">Confirmado: %1$s</string>
+    <string name="capture_pending_dismissed">Descartado: %1$s</string>
+    <string name="capture_button_undo">Desfazer</string>
+    <string name="capture_locked_title">Compra capturada</string>
+    <string name="capture_locked_text">Desbloqueie para ver.</string>
+    <string name="capture_summary_title">Capturas a confirmar</string>
+    <string name="capture_summary_text">Compras lidas das notificações do banco.</string>
+    <string name="capture_channel_name">Compras capturadas</string>
+    <string name="capture_channel_description">Avisa quando uma compra lida da notificação do banco espera confirmação.</string>
 </resources>
