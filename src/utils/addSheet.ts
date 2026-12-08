@@ -195,3 +195,26 @@ export function accountsRowMessage(state: AccountsRowState): string | null {
 export function accountsNotReadyError(state: AccountsRowState, accountId: string): string | null {
   return state === 'loading' && !accountId ? 'Aguarde as contas carregarem.' : null;
 }
+
+/**
+ * The account the sheet suggests for a type: the last one used for that type (the history is kept per type), and an
+ * income never suggests a card (a refund can still be put on one by hand). Without history, the first fitting account.
+ */
+export function suggestedAccountId<T extends { id?: string; type: string }>(
+  accounts: readonly T[],
+  type: 'EXPENSE' | 'INCOME',
+  recentIds: readonly string[],
+): string {
+  const fits = (account: T) => type === 'EXPENSE' || account.type !== 'CREDIT';
+  const fitting = accounts.filter(fits);
+  for (const id of recentIds) {
+    const found = fitting.find((account) => account.id === id);
+    if (found) return found.id ?? '';
+  }
+  return fitting[0]?.id ?? '';
+}
+
+/** Whether the sheet holds something the user typed or chose (an amount, a description or a category). */
+export function sheetHasData(state: Pick<AddSheetState, 'amountCents' | 'description' | 'category'>): boolean {
+  return state.amountCents > 0 || state.description.trim() !== '' || state.category !== '';
+}
