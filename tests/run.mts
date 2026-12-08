@@ -113,7 +113,6 @@ await import('./t98_fixed_income_rates.mts');
 await import('./t88_invoice_payment.mts');
 await import('./t89_card_payer.mts');
 await import('./t89_portfolio_income_check.mts');
-await import('./t92_installment_purchase.mts');
 // Suites that no runner called before the tests moved into the repository.
 await import('./t30_bills_checklist.mts');
 await import('./t43_early_discount.mts');
@@ -130,6 +129,7 @@ await import('./t106_sem_nome_antigo.mts');
 await import('./t107_demo_mode.mts');
 await import('./t108_apresentacao.mts');
 await import('./t109_demo_guard.mts');
+await import('./t111_installment_purchase.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
