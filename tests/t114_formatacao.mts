@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
 // Inglês, fase 2: moeda, número e data seguem o idioma em vigor. A moeda continua BRL (os dados são do Brasil), só o
-// formato muda: R$1,234.50 em inglês, R$ 1.234,50 em português. Ordenar com as regras do português (localeCompare)
+// formato muda: R$9,876.54 em inglês, R$ 9.876,54 em português. Ordenar com as regras do português (localeCompare)
 // não é formatação e fica como está.
 
 console.log('\n[idioma] moeda, número e data pelo idioma');
@@ -26,10 +26,10 @@ check('appLocale segue o idioma ativo que o provedor define', () => {
 
 check('moeda: BRL no formato do idioma', () => {
   L.setActiveLocale('en-US');
-  assert.equal(clean(F.formatCurrency(1234.5)), 'R$1,234.50');
+  assert.equal(clean(F.formatCurrency(9876.54)), 'R$9,876.54');
   assert.equal(clean(F.formatCurrency(null)), 'R$0.00');
   L.setActiveLocale('pt-BR');
-  assert.equal(clean(F.formatCurrency(1234.5)), 'R$ 1.234,50');
+  assert.equal(clean(F.formatCurrency(9876.54)), 'R$ 9.876,54');
 });
 
 check('data: mês/dia em inglês, dia/mês em português', () => {

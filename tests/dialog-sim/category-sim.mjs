@@ -56,6 +56,9 @@ await esbuild.build({
 const req = createRequire(process.env.JSDOM_FROM || new URL('../../package.json', import.meta.url));
 const { JSDOM } = req('jsdom');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
+// The scenarios are written in Portuguese: the simulated browser speaks pt-BR (the app follows the browser language).
+Object.defineProperty(dom.window.navigator, 'language', { value: 'pt-BR', configurable: true });
+Object.defineProperty(dom.window.navigator, 'languages', { value: ['pt-BR'], configurable: true });
 const w = dom.window;
 globalThis.window = w;
 for (const key of Object.getOwnPropertyNames(w)) {

@@ -22,7 +22,7 @@ export const formatCurrency = (value: number | null | undefined, currency?: Curr
   // Validate currency code, fallback to default if invalid
   const validCurrency = isValidCurrencyCode(currency) ? currency : DEFAULT_CURRENCY;
   const currencyInfo = CURRENCIES[validCurrency];
-  // The currency's own code, in the format of the language in effect (R$1,234.50 in English, R$ 1.234,50 in Portuguese).
+  // The currency's own code, in the format of the language in effect (R$9,876.54 in English, R$ 9.876,54 in Portuguese).
   return new Intl.NumberFormat(appLocale(), {
     style: 'currency',
     currency: currencyInfo.code,
