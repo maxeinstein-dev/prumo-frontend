@@ -157,12 +157,14 @@ check('invites are gone from the app: no dot on the avatar, no invites modal or 
   assert.deepEqual(offenders, []);
 });
 
-// ---- pt-BR e BRL valem sempre (P32 decisão 5, idioma só pt-BR): a conta salva não manda ---------------------------
+// ---- moeda BRL sempre; idioma: português ou inglês (a P32 decisão 5 fixava pt-BR; em 08/12/2026 o usuário pediu o
+// inglês, specs/estudo-ingles.md, e tests/t113_idioma.mts guarda a escolha). A conta salva não manda no idioma. --------
 
-check('the app is pt-BR only: the provider fixes the locale and ignores the saved one (the other translations stay)', () => {
+check('the language is Portuguese or English, chosen on the device; the account and the old "locale" key do not decide it', () => {
   const src = read('context/I18nContext.tsx');
-  assert.ok(src.includes("export const APP_LOCALE: Locale = 'pt-BR';"), 'APP_LOCALE is not fixed to pt-BR');
-  assert.ok(!src.includes("localStorage.getItem('locale')"), 'the provider still reads the saved locale');
+  assert.ok(!src.includes("export const APP_LOCALE: Locale = 'pt-BR';"), 'the language is still fixed to pt-BR');
+  assert.ok(src.includes('currentLocale()'), 'the provider does not resolve the language');
+  assert.ok(!src.includes("localStorage.getItem('locale')"), 'the provider still reads the old saved locale');
   assert.ok(!src.includes('user?.locale') && !src.includes('useUser('), 'the provider still follows the account locale');
   assert.ok(src.includes("ptBR from '../i18n/pt-BR.json'") && src.includes("enUS from '../i18n/en-US.json'"), 'the other translations left the code');
 });

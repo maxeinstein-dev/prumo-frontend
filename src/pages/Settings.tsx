@@ -62,6 +62,7 @@ import {
   GoogleAuthProvider,
   reauthenticateWithPopup,
 } from "firebase/auth";
+import { LanguageSwitcher } from '../components/LanguageSwitcher';
 
 const SettingsPage = () => {
   const { baseCurrency } = useCurrency();
@@ -338,6 +339,10 @@ const SettingsPage = () => {
           <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
             {t.themeDescription}
           </p>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <span className="text-sm font-medium text-gray-500 dark:text-gray-300">{t.languageLabel}:</span>
+            <LanguageSwitcher />
+          </div>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <span className="text-sm font-medium text-gray-500 dark:text-gray-300">

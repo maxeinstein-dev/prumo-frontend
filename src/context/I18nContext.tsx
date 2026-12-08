@@ -1,4 +1,6 @@
-import React, { createContext, useContext, ReactNode, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { LOCALE_STORAGE_KEY, currentLocale, isAppLocale, type AppLocale } from '../utils/locale';
+import { queryClient } from '../lib/queryClient';
 import ptBR from '../i18n/pt-BR.json';
 import enUS from '../i18n/en-US.json';
 import esES from '../i18n/es-ES.json';
@@ -11,6 +13,39 @@ import arSA from '../i18n/ar-SA.json';
 export type Locale = 'pt-BR' | 'en-US' | 'es-ES' | 'ja-JP' | 'ru-RU' | 'zh-CN' | 'fr-FR' | 'ar-SA';
 
 export interface Translations {
+  // Language selector, presentation page and demo strip (English phase 1)
+  languageLabel: string;
+  languagePortuguese: string;
+  languageEnglish: string;
+  presentationSignIn: string;
+  presentationHeadline: string;
+  presentationIntro: string;
+  presentationSeeDemo: string;
+  presentationDemoNote: string;
+  presentationFeaturesLabel: string;
+  presentationOpenInDemo: string;
+  presentationHomeTitle: string;
+  presentationHomeText: string;
+  presentationHomeAlt: string;
+  presentationStatementTitle: string;
+  presentationStatementText: string;
+  presentationStatementAlt: string;
+  presentationCardsTitle: string;
+  presentationCardsText: string;
+  presentationCardsAlt: string;
+  presentationFlowTitle: string;
+  presentationFlowText: string;
+  presentationFlowAlt: string;
+  presentationHowBuilt: string;
+  presentationStackFrontend: string;
+  presentationStackAndroid: string;
+  presentationStackKotlin: string;
+  presentationStackApi: string;
+  presentationStackOpenFinance: string;
+  presentationStackTests: string;
+  presentationFooter: string;
+  demoNoticeText: string;
+  demoNoticeLeave: string;
   // Navigation
   dashboard: string;
   transactions: string;
@@ -1225,17 +1260,34 @@ interface I18nProviderProps {
 }
 
 /**
- * The app is pt-BR only (P32 L4, decision 5): the locale of the account and the one saved in the browser are ignored.
- * The other translations stay in this file; the selector is gone. setLocale is kept so the callers still compile.
+ * The language of the app (specs/estudo-ingles.md, phase 1): the choice saved on this device, else the browser
+ * (utils/locale.ts). Only Portuguese and English are offered; the other translation files stay but are not reachable.
+ * The choice is saved on the device and mirrored in <html lang>.
  */
-export const APP_LOCALE: Locale = 'pt-BR';
-
 export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
+  const [locale, setLocaleState] = useState<AppLocale>(() => currentLocale());
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = locale;
+  }, [locale]);
+
+  const setLocale = useCallback((next: Locale) => {
+    if (!isAppLocale(next)) return;
+    try {
+      localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    } catch {
+      // Storage blocked: the choice lasts while the page is open.
+    }
+    setLocaleState(next);
+    // Data already fetched carries texts of the old language (the demo answers in the chosen one): fetch it again.
+    void queryClient.invalidateQueries();
+  }, []);
+
   const value = useMemo<I18nContextType>(() => ({
-    locale: APP_LOCALE,
-    setLocale: () => {},
-    t: translations[APP_LOCALE],
-  }), []);
+    locale,
+    setLocale,
+    t: translations[locale],
+  }), [locale, setLocale]);
 
   return (
     <I18nContext.Provider value={value}>
