@@ -21,7 +21,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   let originalScroll;
   let originalMatchMedia;
 
-  async function mountTree(buildElement, { recent = {} } = {}) {
+  async function mountTree(buildElement, { recent = {}, householdLate = false } = {}) {
     document.body.innerHTML = '<div id="root"></div>';
     w.localStorage.clear();
     for (const [key, value] of Object.entries(recent)) w.localStorage.setItem(`prumo.addSheet.recent.h1.${key}`, JSON.stringify(value));
@@ -39,18 +39,17 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     globalThis.__accountsPayload = { accounts: ACCOUNTS, totals: [] };
     globalThis.__toasts = [];
     globalThis.__currentUser = { uid: 'u1' };
-    globalThis.__defaultHousehold = 'h1';
+    globalThis.__defaultHousehold = householdLate ? undefined : 'h1'; // householdLate: the household arrives after the sheet opened
     globalThis.__household = { id: 'h1', name: 'Pessoal' };
     globalThis.__categoriesPayload = [];
     fake.calls = [];
     fake.people = async () => ({ status: 200, body: { success: true, data: [] } });
     const qc = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
     const root = B.createRoot(document.getElementById('root'));
-    await B.act(async () => {
-      root.render(B.createElement(B.QueryClientProvider, { client: qc }, B.createElement(B.TransactionsProvider, null, buildElement())));
-    });
+    const render = () => root.render(B.createElement(B.QueryClientProvider, { client: qc }, B.createElement(B.TransactionsProvider, null, buildElement())));
+    await B.act(async () => { render(); });
     await flush(40);
-    current = { root };
+    current = { root, render };
   }
   async function unmount() {
     if (!current) return;
@@ -249,6 +248,14 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await pressBack();
     assert.equal(counts.closed, 1);
     assert.equal(layerInHistory(), null);
+  });
+
+  as('P33-D1 the household arrives after the sheet opened: the suggested account is read again with its history', async () => {
+    await mountSheet({ recent: { 'EXPENSE.account': ['acc-cash'] }, householdLate: true });
+    globalThis.__defaultHousehold = 'h1';
+    await B.act(async () => { current.render(); });
+    await flush(30);
+    assert.deepEqual(pressedIn('Pago com'), ['Dinheiro - Carteira'], 'the last account used wins once the household is known');
   });
 
   // ---- the full form ----

@@ -138,6 +138,14 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderedAccounts.length]);
 
+  // The history is kept per household: when the household arrives after the accounts, the suggestion is read again
+  // (unless the user already picked an account by hand).
+  useEffect(() => {
+    if (!householdId || accountPicked.current || orderedAccounts.length === 0) return;
+    setState((prev) => ({ ...prev, accountId: suggestFor(prev.type) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [householdId]);
+
   // Closing with something typed asks first (X, backdrop, Esc, Android back); an empty sheet closes at once.
   // Returns false when it only asked: the Android back layer then stays armed for the next back (useBackLayer).
   const requestClose = (): void | false => {
