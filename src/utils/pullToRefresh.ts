@@ -56,3 +56,17 @@ export function pullLabel(phase: PullPhase): string {
 export function releaseRefreshes(distance: number, refreshing: boolean): boolean {
   return !refreshing && distance >= PULL_THRESHOLD;
 }
+
+/** The indicator never spins longer than this, even when the refresh is still waiting (reads paused offline). */
+export const PULL_REFRESH_MAX_MS = 10_000;
+
+/** Waits for the refresh, but gives up waiting after `ms`; a failure is swallowed (the screens show their own). */
+export function boundedRefresh<T>(refresh: Promise<T>, ms: number = PULL_REFRESH_MAX_MS): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    refresh.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(undefined); },
+    );
+  });
+}

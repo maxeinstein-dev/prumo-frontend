@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { queryClient, staleTracker } from '../lib/queryClient';
@@ -9,6 +9,7 @@ import type { InvoiceMemoInput } from '../utils/cardsMobile';
 import { useTransactions } from '../context/TransactionsContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useToday } from '../hooks/useToday';
+import { useStaleData } from '../hooks/useStaleData';
 import { creditCardInvoiceQueryOptions } from '../hooks/api/useTransactions';
 import { cardCommitmentQueryOptions } from '../hooks/api/useCardCommitment';
 
@@ -56,9 +57,7 @@ export function OfflineCacheBoundary({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export function useStaleData(): boolean {
-  return useSyncExternalStore(staleTracker.subscribe, staleTracker.isStale);
-}
+export { useStaleData };
 
 /** Discreet line on top of the page while the data on screen is the saved copy. */
 export function StaleDataNotice() {

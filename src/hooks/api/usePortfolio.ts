@@ -1,6 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
+import { useDefaultHousehold } from '../useDefaultHousehold';
+import { positionRatingKey } from '../../utils/economiasKeys';
 import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData, QuestionRule, StudyListData } from '../../utils/portfolio';
 import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
 import type { ComparisonData, OfferBody } from '../../utils/fixedIncomeCompare';
@@ -210,9 +212,10 @@ export function useSaveRatingQuestions(scope: Pick<PortfolioScope, 'householdId'
 
 export function usePositionRating(positionId: string, owner?: string) {
   const { currentUser } = useAuth();
+  const { householdId } = useDefaultHousehold();
   return useQuery({
-    queryKey: ['investments', 'position-rating', positionId, owner ?? null],
-    enabled: !!currentUser,
+    queryKey: positionRatingKey(positionId, owner, householdId),
+    enabled: !!currentUser && !!householdId,
     queryFn: async () => {
       const response = await apiClient.get<PositionRatingData>(`/investments/positions/${positionId}/rating`, clean({ owner }));
       if (!response.data) throw new Error('Empty rating response');

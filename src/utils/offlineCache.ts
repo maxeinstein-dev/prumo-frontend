@@ -160,6 +160,14 @@ export function restoreSnapshot(client: QueryClient, storage: CacheStorage, scop
   return true;
 }
 
+/**
+ * react-query assumes the phone is online until a browser "online"/"offline" event, and a page opened in airplane mode
+ * gets none: its reads would fire, fail and retry instead of waiting (paused). Call once at start with the phone's report.
+ */
+export function syncOnlineManager(manager: { setOnline(online: boolean): void }, nav?: { onLine?: boolean }): void {
+  manager.setOnline(nav?.onLine !== false);
+}
+
 export interface StaleTracker {
   /** Call after restoreSnapshot returned true. */
   markRestored(): void;
