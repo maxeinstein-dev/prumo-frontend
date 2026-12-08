@@ -1,5 +1,5 @@
-import { QueryClient } from '@tanstack/react-query';
-import { createGuardedMutationCache, createStaleTracker, staleAwareRetry } from '../utils/offlineCache';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { createGuardedMutationCache, createStaleTracker, staleAwareRetry, syncOnlineManager } from '../utils/offlineCache';
 import { onApiAnswer } from '../utils/apiAnswer';
 
 /**
@@ -8,6 +8,7 @@ import { onApiAnswer } from '../utils/apiAnswer';
  */
 export const staleTracker = createStaleTracker();
 onApiAnswer(() => staleTracker.apiAnswered());
+if (typeof navigator !== 'undefined') syncOnlineManager(onlineManager, navigator);
 
 /**
  * Create and configure QueryClient instance.

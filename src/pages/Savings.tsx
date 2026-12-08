@@ -51,7 +51,7 @@ export default function Savings() {
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
   const online = useSyncExternalStore(onlineManager.subscribe.bind(onlineManager), () => onlineManager.isOnline());
   // The saved numbers stay on screen over a failed or paused refresh; with none saved, offline is told, not "Carregando…".
-  const state = screenLoadState({ hasData: !!query.data, isError: isLoadFailure(query), fetchStatus: query.fetchStatus, online });
+  const state = screenLoadState({ hasData: !!query.data, isError: isLoadFailure(query), fetchStatus: query.fetchStatus, online, unreachable: query.failureCount > 0 && (query.failureReason as { name?: string } | null)?.name === 'NetworkError' });
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4" data-testid="savings-screen">
@@ -60,6 +60,7 @@ export default function Savings() {
         <section className={CARD} aria-labelledby="savings-offline-title" data-testid="savings-offline">
           <h2 id="savings-offline-title" className="text-sm font-semibold text-rc-ink">{OFFLINE_EMPTY_TITLE}</h2>
           <p role="status" className={`${MUTED} mt-2`}>{OFFLINE_EMPTY_TEXT}</p>
+          <button type="button" onClick={() => void query.refetch()} className={`${TOUCH} mt-2 rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>Tentar de novo</button>
         </section>
       ) : state === 'error' ? (
         <section className={CARD} aria-labelledby="savings-error-title" data-testid="savings-error">

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { QueryClient } from '@tanstack/react-query';
 import { check, checkAsync, frontSrc } from './harness.mts';
@@ -113,4 +114,26 @@ await checkAsync('boundedRefresh ends by itself when the refresh never answers (
 await checkAsync('boundedRefresh passes a fast refresh through, and swallows its failure', async () => {
   assert.equal(await P.boundedRefresh(Promise.resolve('ok'), 1000), 'ok');
   assert.equal(await P.boundedRefresh(Promise.reject(new Error('down')), 1000), undefined);
+});
+
+check('screenLoadState: a read that cannot reach the server (no answer, retrying) is "offline" too, not "loading"', () => {
+  const base = { hasData: false, isError: false, fetchStatus: 'fetching', online: true };
+  assert.equal(S.screenLoadState({ ...base, unreachable: true }), 'offline');
+  assert.equal(S.screenLoadState({ ...base, hasData: true, unreachable: true }), 'data');
+  assert.equal(S.screenLoadState({ ...base, unreachable: false }), 'loading');
+});
+
+check('syncOnlineManager: the app starts with what the phone reports (react-query assumes online until an event)', () => {
+  const seen: boolean[] = [];
+  const manager = { setOnline: (v: boolean) => void seen.push(v) };
+  O.syncOnlineManager(manager, { onLine: false });
+  O.syncOnlineManager(manager, { onLine: true });
+  O.syncOnlineManager(manager, undefined);
+  O.syncOnlineManager(manager, {});
+  assert.deepEqual(seen, [false, true, true, true]);
+});
+
+check('the app QueryClient takes the phone state at start', () => {
+  const src = readFileSync(frontSrc('lib/queryClient.ts'), 'utf8');
+  assert.match(src, /syncOnlineManager\(onlineManager, navigator\)/);
 });

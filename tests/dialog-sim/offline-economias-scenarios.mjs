@@ -158,4 +158,12 @@ export function registerOfflineEconomiasScenarios({ B, w, fake, scenario, flush,
     await flush(50);
     assert.equal(savingsCalls(), 0, 'fetched without a household');
   });
+
+  as('OE7 online but the server cannot be reached (no answer, retrying): the tab says so, it does not sit on "Carregando…"', async () => {
+    fake.people = async () => { throw Object.assign(new Error('Network error'), { name: 'NetworkError' }); };
+    await mount(B.createElement(B.SavingsPage));
+    await flush(200);
+    assert.doesNotMatch(bodyText(), /Carregando…/);
+    assert.ok(document.querySelector('[data-testid="savings-offline"]'), 'no offline state');
+  });
 }
