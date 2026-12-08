@@ -13,6 +13,8 @@ import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency, formatDateForAPI } from '../utils/format';
 import { effectiveClosingDay } from '../utils/closingDay';
 import { fullFormOffers } from '../utils/addSheet';
+import DiscardConfirm from './DiscardConfirm';
+import { scrollToFirstError } from '../utils/scrollToError';
 import InstallmentPreviewNote from './transactions/InstallmentPreviewNote';
 import { amountChanged, followLastHint, recurrenceUpdatedMessage } from '../utils/recurringFollow';
 import { competenceToSend, defaultReferenceMonth, isMonthKey, offsetToSend } from '../utils/referenceMonth';
@@ -71,8 +73,6 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const { addTransaction, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
   const { success, error: showError } = useToastContext();
   const { t } = useI18n();
-  // Mobile only (below 768 px): the Android back button closes this modal before it leaves the screen.
-  useBackLayer(true, onClose);
   const { baseCurrency } = useCurrency();
   const currencyMask = useCurrencyMask();
   const { transactionSchema } = createSchemas(t);
@@ -167,7 +167,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
     reset,
     setValue,
     watch,
@@ -187,6 +187,21 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       toAccountId: '',
     },
   });
+
+  // Closing with typed data asks first; a stored lançamento only when it was changed, a read-only one never.
+  const prefillHasData = !transaction && !!prefill && ((prefill.amount ?? 0) > 0 || !!prefill.description?.trim());
+  const hasTypedData = !readOnly && (isDirty || prefillHasData);
+  const [confirmingClose, setConfirmingClose] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const requestClose = () => {
+    if (confirmingClose) return;
+    if (hasTypedData) setConfirmingClose(true);
+    else onClose();
+  };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  // Mobile only (below 768 px): the Android back button closes this modal before it leaves the screen.
+  useBackLayer(true, () => requestCloseRef.current());
 
   const transactionDate = watch('date');
   const transactionType = watch('type');
@@ -314,7 +329,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        requestCloseRef.current();
       }
     };
     window.addEventListener('keydown', handleEscape);
@@ -888,7 +903,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-black/40 animate-fade-in transition-opacity duration-300 ease-out" 
-        onClick={onClose}
+        onClick={requestClose}
         aria-hidden="true"
       />
       
@@ -898,11 +913,11 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           <TransactionModalHeader
             titleId="transaction-modal-title"
             title={readOnly ? t.viewDetails : (transaction ? t.editTransaction : t.newTransaction)}
-            onClose={onClose}
+            onClose={requestClose}
             readOnly={readOnly}
           />
 
-          <form onSubmit={handleSubmit((data) => onSubmit(data, false))} className="space-y-4 min-w-0">
+          <form ref={formRef} onSubmit={handleSubmit((data) => onSubmit(data, false), () => scrollToFirstError(formRef.current))} className="space-y-4 min-w-0">
             {!isCreditCardContext && (
               <TransactionTypeSelector
                 control={control}
@@ -1078,17 +1093,18 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
 
             <TransactionModalFooter
               readOnly={readOnly}
-              onClose={onClose}
+              onClose={requestClose}
               isSubmitting={isSubmitting}
               hasErrors={isSplit && Object.keys(splitBalanceErrors).length > 0}
               isUpdate={!!transaction}
               onSaveAndCreateNew={!transaction ? () => {
-                handleSubmit((data) => onSubmit(data, true))();
+                handleSubmit((data) => onSubmit(data, true), () => scrollToFirstError(formRef.current))();
               } : undefined}
             />
           </form>
         </div>
       </div>
+      {confirmingClose && <DiscardConfirm onKeep={() => setConfirmingClose(false)} onDiscard={onClose} />}
     </div>,
     document.body
   );
