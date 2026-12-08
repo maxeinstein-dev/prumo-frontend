@@ -1,0 +1,273 @@
+/**
+ * Invented data of the demo for Metas, Investimentos and Pessoas. Built from the same "today" as demoData.ts, and kept
+ * coherent with the other tabs: the portfolio adds up to what Economias shows under Investimentos, the goal keeps part
+ * of the reserve account, and each person's ledger ends at that person's balance (tests/t112_demo_more.mts).
+ * Pure: no React, no storage, no network.
+ */
+import type { SavingsGoal, SavingsGoalsSummary } from '../hooks/api/useSavingsGoals';
+import type { LedgerEntry, Person, PersonBalance } from '../hooks/api/usePeople';
+import type { AccountPositions, Movement, Position, PositionDetail } from '../utils/investments';
+import type { AssetClass, BenchmarksData, EvolutionData, Figures, PortfolioClass, PortfolioData, PortfolioPosition } from '../utils/portfolio';
+import { DEMO_BROKER_ID, DEMO_BROKER_NAME, DEMO_HOUSEHOLD_ID, DEMO_SAVINGS_ID, DEMO_USER_ID, addMonths, round2, type DemoWorld } from './demoData';
+
+const stampOf = (w: DemoWorld) => `${w.today}T12:00:00.000Z`;
+
+/* ---------- Metas ---------- */
+
+export const DEMO_GOAL_ID = 'demo-meta-viagem';
+
+export function demoGoals(w: DemoWorld): SavingsGoal[] {
+  return [{
+    id: DEMO_GOAL_ID, householdId: DEMO_HOUSEHOLD_ID, name: 'Viagem de férias', targetAmount: 8000, currentAmount: 3200,
+    targetDate: `${addMonths(w.month, 7)}-01`, accountId: DEMO_SAVINGS_ID, kind: 'RESERVE', monthlyContribution: 500,
+    contributionDay: 10,
+    thisMonth: { month: w.month, status: 'pending', date: null, plannedAmount: 500, contributedAmount: 0 },
+    createdAt: stampOf(w), updatedAt: stampOf(w),
+  }];
+}
+
+export function demoGoalsSummary(w: DemoWorld): SavingsGoalsSummary {
+  const goals = demoGoals(w);
+  const accounts = w.accounts
+    .filter((a) => goals.some((g) => g.accountId === a.id))
+    .map((a) => {
+      const allocated = round2(goals.filter((g) => g.accountId === a.id).reduce((s, g) => s + g.currentAmount, 0));
+      const balance = Number(a.balance);
+      return { accountId: String(a.id), name: String(a.name), type: String(a.type), balance, allocated, free: round2(balance - allocated) };
+    });
+  return { accounts, totalAllocated: round2(accounts.reduce((s, a) => s + a.allocated, 0)) };
+}
+
+/* ---------- Investimentos ---------- */
+
+interface Holding {
+  id: string;
+  kind: Position['kind'];
+  assetClass: AssetClass;
+  ticker: string | null;
+  name: string;
+  indexer: Position['indexer'];
+  rate: number | null;
+  maturityYears: number | null;
+  quantity: number | null;
+  avgPrice: number | null;
+  cost: number;
+  value: number;
+  income12m: number;
+  openedMonthsAgo: number;
+  sector: string | null;
+}
+
+/** Three invented holdings worth R$ 6.400,00 in all (the figure Economias shows). */
+const HOLDINGS: Holding[] = [
+  { id: 'demo-pos-tesouro', kind: 'FIXED_INCOME', assetClass: 'TREASURY', ticker: null, name: 'Tesouro Selic', indexer: 'SELIC', rate: 0.1, maturityYears: 3, quantity: null, avgPrice: null, cost: 2500, value: 2780, income12m: 0, openedMonthsAgo: 14, sector: 'Renda fixa' },
+  { id: 'demo-pos-cdb', kind: 'FIXED_INCOME', assetClass: 'FIXED_INCOME', ticker: null, name: 'CDB 110% do CDI (exemplo)', indexer: 'CDI', rate: 110, maturityYears: 2, quantity: null, avgPrice: null, cost: 1800, value: 1975, income12m: 0, openedMonthsAgo: 11, sector: 'Renda fixa' },
+  { id: 'demo-pos-fii', kind: 'STOCK_EXCHANGE', assetClass: 'REAL_ESTATE_FUND', ticker: 'DEMO11', name: 'Fundo imobiliário de exemplo', indexer: null, rate: null, maturityYears: null, quantity: 17, avgPrice: 92.5, cost: 1572.5, value: 1645, income12m: 140.24, openedMonthsAgo: 9, sector: 'Logística' },
+];
+
+export const DEMO_PORTFOLIO_VALUE = round2(HOLDINGS.reduce((s, h) => s + h.value, 0));
+
+const cents = (reais: number) => Math.round(reais * 100);
+const pct1 = (n: number) => Math.round(n * 10) / 10;
+const dayIn = (w: DemoWorld, monthsAgo: number, day = 15) => `${addMonths(w.month, -monthsAgo)}-${String(day).padStart(2, '0')}`;
+
+function figuresOf(cost: number, value: number, income: number): Figures {
+  const costCents = cents(cost);
+  const valueCents = cents(value);
+  const incomeCents = cents(income);
+  const gain = valueCents - costCents;
+  const profit = gain + incomeCents;
+  return {
+    valueCents, costCents, contributedCents: costCents, withdrawnCents: 0, incomeCents, income12mCents: incomeCents,
+    profitCents: profit, capitalGainCents: gain, unrealizedCents: gain, realizedCents: 0,
+    variationPct: costCents ? pct1((gain / costCents) * 100) : null, returnPct: costCents ? pct1((profit / costCents) * 100) : null,
+  };
+}
+
+function sumFigures(list: Figures[]): Figures {
+  const total = (k: keyof Figures) => list.reduce((s, f) => s + Number(f[k] ?? 0), 0);
+  const costCents = total('costCents');
+  const gain = total('capitalGainCents');
+  const profit = total('profitCents');
+  return {
+    valueCents: total('valueCents'), costCents, contributedCents: total('contributedCents'), withdrawnCents: 0,
+    incomeCents: total('incomeCents'), income12mCents: total('income12mCents'), profitCents: profit, capitalGainCents: gain,
+    unrealizedCents: gain, realizedCents: 0,
+    variationPct: costCents ? pct1((gain / costCents) * 100) : null, returnPct: costCents ? pct1((profit / costCents) * 100) : null,
+  };
+}
+
+function lastQuoteOf(h: Holding, w: DemoWorld): Position['lastQuote'] {
+  return h.quantity ? { price: round2(h.value / h.quantity), date: w.today } : null;
+}
+
+function positionOf(h: Holding, w: DemoWorld): Position {
+  return {
+    id: h.id, accountId: DEMO_BROKER_ID, savingsGoalId: null, kind: h.kind, ticker: h.ticker, name: h.name,
+    indexer: h.indexer, rate: h.rate, maturityDate: h.maturityYears ? `${Number(w.today.slice(0, 4)) + h.maturityYears}-01-01` : null,
+    anchor: null, closedAt: null, sector: h.sector, quantity: h.quantity, avgPrice: h.avgPrice, costAmount: h.cost,
+    incomeLast12Months: h.income12m, currentValue: h.value, result: round2(h.value - h.cost + h.income12m),
+    valueDate: w.today, valueMark: h.quantity ? 'MARKET' : 'ESTIMATED', estimated: !h.quantity, noQuote: false,
+    ratesCarried: false, ratesMissing: false, lastQuote: lastQuoteOf(h, w), assetClass: h.assetClass,
+    effectiveAssetClass: h.assetClass, createdAt: `${dayIn(w, h.openedMonthsAgo)}T12:00:00.000Z`,
+  };
+}
+
+export function demoAccountPositions(w: DemoWorld): AccountPositions {
+  const positions = HOLDINGS.map((h) => positionOf(h, w));
+  const positionsCost = round2(HOLDINGS.reduce((s, h) => s + h.cost, 0));
+  const positionsValue = DEMO_PORTFOLIO_VALUE;
+  return {
+    summary: {
+      accountId: DEMO_BROKER_ID, accountName: DEMO_BROKER_NAME, accountBalance: positionsValue, cashBalance: 0, positionsCost,
+      totalAtCost: positionsCost, valuedAt: w.today, positionsValue, positionsResult: round2(positionsValue - positionsCost),
+      totalValue: positionsValue, hasEstimates: positions.some((p) => p.estimated), hasNoQuote: false,
+    },
+    positions,
+  };
+}
+
+export function demoPositionDetail(w: DemoWorld, id: string): PositionDetail | null {
+  const h = HOLDINGS.find((x) => x.id === id);
+  if (!h) return null;
+  const opened = dayIn(w, h.openedMonthsAgo);
+  const movements: Movement[] = [
+    { id: `${h.id}-abertura`, positionId: h.id, type: 'BUY', date: opened, quantity: h.quantity, unitPrice: h.avgPrice, amount: h.cost, notes: null, sourceRef: null, createdAt: `${opened}T12:00:00.000Z` },
+  ];
+  if (h.income12m > 0) {
+    // One payment a month since the purchase (the month of the purchase and the current one excluded), adding up to
+    // the 12-month income the screens show.
+    const count = h.openedMonthsAgo - 1;
+    for (let i = count; i >= 1; i -= 1) {
+      const date = dayIn(w, i, 14);
+      movements.unshift({ id: `${h.id}-provento-${i}`, positionId: h.id, type: 'INCOME', date, quantity: null, unitPrice: null, amount: round2(h.income12m / count), notes: null, sourceRef: null, createdAt: `${date}T12:00:00.000Z` });
+    }
+  }
+  return { ...positionOf(h, w), movements };
+}
+
+const GROUP_OF: Record<AssetClass, PortfolioData['groups'][number]['group']> = {
+  TREASURY: 'FIXED_INCOME', FIXED_INCOME: 'FIXED_INCOME', REAL_ESTATE_FUND: 'VARIABLE_INCOME', STOCK: 'VARIABLE_INCOME', OTHER: 'OTHER',
+};
+
+export function demoPortfolio(w: DemoWorld): PortfolioData {
+  const totalCents = cents(DEMO_PORTFOLIO_VALUE);
+  const share = (c: number) => pct1((c / totalCents) * 100);
+  const classes: PortfolioClass[] = (['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND'] as AssetClass[]).map((assetClass) => {
+    const held = HOLDINGS.filter((h) => h.assetClass === assetClass);
+    const classCents = cents(held.reduce((s, h) => s + h.value, 0));
+    const positions: PortfolioPosition[] = held.map((h) => ({
+      ...figuresOf(h.cost, h.value, h.income12m), id: h.id, accountId: DEMO_BROKER_ID, accountName: DEMO_BROKER_NAME, kind: h.kind,
+      assetClass, ticker: h.ticker, name: h.name, indexer: h.indexer, rate: h.rate,
+      maturityDate: h.maturityYears ? `${Number(w.today.slice(0, 4)) + h.maturityYears}-01-01` : null, quantity: h.quantity,
+      avgPrice: h.avgPrice, lastQuote: lastQuoteOf(h, w), valueMark: h.quantity ? 'MARKET' : 'ESTIMATED', valueDate: w.today,
+      estimated: !h.quantity, noQuote: false, sharePct: share(cents(h.value)), shareInClassPct: pct1((cents(h.value) / classCents) * 100),
+      sector: h.sector,
+    }));
+    return {
+      ...sumFigures(positions), assetClass, plannedPct: null, status: null, missingCents: 0, positionsCount: positions.length,
+      sharePct: share(classCents), positions,
+    };
+  });
+  const groups = (['FIXED_INCOME', 'VARIABLE_INCOME'] as const).map((group) => {
+    const inGroup = classes.filter((c) => GROUP_OF[c.assetClass] === group);
+    const valueCents = inGroup.reduce((s, c) => s + c.valueCents, 0);
+    return { group, valueCents, sharePct: share(valueCents), plannedPct: null, classes: inGroup };
+  });
+  return {
+    asOf: w.today,
+    since: dayIn(w, Math.max(...HOLDINGS.map((h) => h.openedMonthsAgo))),
+    hasPlan: false,
+    summary: { ...sumFigures(classes), positionsCount: HOLDINGS.length, cashCents: 0, hasEstimates: true, hasNoQuote: false },
+    groups,
+    owners: [{ userId: DEMO_USER_ID, name: 'Visitante', accountsCount: 1 }],
+    ownerUserId: null,
+  };
+}
+
+export function demoEvolution(w: DemoWorld): EvolutionData {
+  const costCents = cents(HOLDINGS.reduce((s, h) => s + h.cost, 0));
+  const valueCents = cents(DEMO_PORTFOLIO_VALUE);
+  const points = Array.from({ length: 12 }, (_, i) => {
+    const monthsAgo = 11 - i;
+    const held = HOLDINGS.filter((h) => h.openedMonthsAgo >= monthsAgo);
+    const applied = cents(held.reduce((s, h) => s + h.cost, 0));
+    const value = monthsAgo === 0 ? valueCents : Math.round(applied + (valueCents - costCents) * (held.length / HOLDINGS.length) * ((12 - monthsAgo) / 12));
+    return { date: `${addMonths(w.month, -monthsAgo)}-01`, appliedCents: applied, gainCents: value - applied, valueCents: value, empty: held.length === 0, noQuote: false, estimated: true };
+  });
+  return {
+    granularity: 'month', short: false, points,
+    returns: { last12mPct: pct1(((valueCents - costCents) / costCents) * 100), last12mAvailableFrom: points[0].date, totalPct: pct1(((valueCents - costCents) / costCents) * 100), since: points[0].date },
+    assetClass: null, period: '12m',
+  };
+}
+
+export function demoBenchmarks(w: DemoWorld): BenchmarksData {
+  const from = `${addMonths(w.month, -12)}-01`;
+  return {
+    asOf: w.today, since: from, days: 365,
+    total: {
+      last12m: { from, to: w.today, pct: 11.4, benchmark: 'CDI', benchmarkPct: 10.8, pctOfCdi: 105.6, diffPoints: 0.6 },
+      last12mAvailableFrom: from, sinceStart: null, annualizedPct: 11.4,
+    },
+    byClass: [],
+    ifixAvailable: false,
+  };
+}
+
+/* ---------- Pessoas ---------- */
+
+const ME: Person = { id: 'demo-pessoa-eu', householdId: DEMO_HOUSEHOLD_ID, name: 'Visitante', aliases: [], userId: DEMO_USER_ID, isActive: true, isMe: true };
+const JULIA: Person = { id: 'demo-pessoa-julia', householdId: DEMO_HOUSEHOLD_ID, name: 'Júlia (exemplo)', aliases: [], userId: null, isActive: true };
+const TIAGO: Person = { id: 'demo-pessoa-tiago', householdId: DEMO_HOUSEHOLD_ID, name: 'Tiago (exemplo)', aliases: [], userId: null, isActive: true };
+
+export function demoPeople(): Person[] {
+  return [ME, JULIA, TIAGO];
+}
+
+type Move = Omit<LedgerEntry, 'signed' | 'balanceAfter'>;
+const SIGN: Record<LedgerEntry['direction'], number> = { THEY_OWE_ME: 1, PAID: 1, I_OWE_THEM: -1, RECEIVED: -1 };
+
+/** Oldest first; split from real demo transactions of the previous month (they always exist). */
+function movesOf(w: DemoWorld, personId: string): Move[] {
+  const prev = addMonths(w.month, -1);
+  const tx = (key: string) => w.transactions.find((t) => t.id === `demo-${prev}-${key}`);
+  const share = (id: string, key: string, description: string, direction: LedgerEntry['direction'], amount: number): Move => {
+    const t = tx(key);
+    return { kind: 'share', id, date: t?.date ?? `${prev}-10`, description, direction, amount, transactionId: t?.id ?? null, transactionAmount: t ? t.amount : null, note: null, source: 'manual' };
+  };
+  if (personId === JULIA.id) {
+    return [
+      share('demo-div-pizza', 'restaurante2', 'Pizzaria (metade)', 'THEY_OWE_ME', 71.25),
+      share('demo-div-cinema', 'cinema', 'Cinema (metade)', 'THEY_OWE_ME', 36),
+      { kind: 'settlement', id: 'demo-acerto-julia', date: `${prev}-25`, description: 'Pix recebido', direction: 'RECEIVED', amount: 21.85, transactionId: null, transactionAmount: null, note: null, source: null },
+    ];
+  }
+  if (personId === TIAGO.id) {
+    return [{ kind: 'share', id: 'demo-div-mercado', date: `${prev}-18`, description: 'Feira (Tiago pagou)', direction: 'I_OWE_THEM', amount: 42, transactionId: null, transactionAmount: null, note: null, source: 'manual' }];
+  }
+  return [];
+}
+
+/** Newest first, as the screen shows it; `balanceAfter` of the first entry is the person's balance. */
+export function demoLedger(w: DemoWorld, personId: string): LedgerEntry[] {
+  let balance = 0;
+  const entries = movesOf(w, personId).map((m) => {
+    const signed = round2(SIGN[m.direction] * m.amount);
+    balance = round2(balance + signed);
+    return { ...m, signed, balanceAfter: balance };
+  });
+  return entries.reverse();
+}
+
+export function demoPeopleBalances(w: DemoWorld): PersonBalance[] {
+  return [JULIA, TIAGO].map((person) => {
+    const moves = movesOf(w, person.id);
+    const total = (d: LedgerEntry['direction']) => round2(moves.filter((m) => m.direction === d).reduce((s, m) => s + m.amount, 0));
+    const owedToMe = total('THEY_OWE_ME');
+    const iOwe = total('I_OWE_THEM');
+    const received = total('RECEIVED');
+    const paid = total('PAID');
+    return { person, owedToMe, iOwe, received, paid, balance: round2(owedToMe - iOwe - received + paid), openShares: moves.filter((m) => m.kind === 'share').length };
+  });
+}

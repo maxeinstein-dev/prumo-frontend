@@ -12,6 +12,11 @@ export const DEMO_EMAIL = 'visitante@demo.prumo';
 const CHECKING = 'demo-conta-corrente';
 const SAVINGS = 'demo-reserva';
 const CARD = 'demo-cartao';
+const BROKER = 'demo-corretora';
+export const DEMO_BROKER_ID = BROKER;
+export const DEMO_BROKER_NAME = 'Corretora';
+/** What the invented portfolio is worth (demoMore.ts adds it up the same; tests/t112_demo_more.mts checks). */
+const BROKER_BALANCE = 6400;
 export const DEMO_CARD_ID = CARD;
 export const DEMO_CASH_ACCOUNT_IDS = [CHECKING, SAVINGS];
 
@@ -168,6 +173,7 @@ export function buildWorld(now: Date): DemoWorld {
       dueDay: CARD_DUE_DAY,
       linkedAccountId: CHECKING,
     },
+    account(BROKER, 'Corretora', 'INVESTMENT', BROKER_BALANCE, '#0f766e', stamp),
   ];
   return { today, month, transactions: lines, accounts };
 }
