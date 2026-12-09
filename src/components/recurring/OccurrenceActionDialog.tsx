@@ -22,6 +22,8 @@ export interface OccurrenceTarget {
   /** 'YYYY-MM-DD' of the occurrence (the recurrence's next run). */
   dueDate: string;
   frequency: string;
+  /** Day of month the recurrence is anchored to (the day of its start date), for the next date of a monthly one. */
+  anchorDay?: number;
   /** What the occurrence is expected to cost, for "Lançar agora". */
   plannedAmount: number;
 }
@@ -67,7 +69,7 @@ const OccurrenceActionDialog = ({ target, onClose }: Props) => {
 
   if (!target) return null;
   const money = (value: number) => formatCurrency(value, baseCurrency);
-  const nextDay = nextOccurrenceAfter(target.dueDate, target.frequency);
+  const nextDay = nextOccurrenceAfter(target.dueDate, target.frequency, target.anchorDay);
 
   const run = async (action: () => Promise<string>) => {
     setFailure(null);

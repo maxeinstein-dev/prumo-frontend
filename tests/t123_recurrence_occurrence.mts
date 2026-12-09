@@ -41,8 +41,22 @@ check('createdNotice: charged on another account adds "cobrado em outra conta"',
   assert.equal(notice.message, 'Lançamento criado, ligado a Servico Mensal (recorrente), cobrado em outra conta');
 });
 
-check('unlinkBody: the undo is PATCH with recurringTransactionId null (nothing else)', () => {
-  assert.deepEqual(M.UNLINK_BODY, { recurringTransactionId: null });
+check('unlinkRequest: the undo is the unlink route of the recurrence (it refuses the pair and reverts the link), never a bare PATCH', () => {
+  assert.deepEqual(M.unlinkRequest('r1', 't1'), { path: '/recurring-transactions/r1/unlink-transaction', body: { transactionId: 't1' } });
+  assert.equal(M.UNLINK_BODY, undefined, 'the old PATCH body is gone: it left the occurrence forecast as covered');
+});
+
+check('undoSkipRequest: "Desfazer pulo" posts the skipped day to the unskip route', () => {
+  assert.deepEqual(M.undoSkipRequest('r1', '2026-12-08'), { path: '/recurring-transactions/r1/unskip', body: { dueDate: '2026-12-08' } });
+});
+
+check('latestUndoableSkip: only the latest skip, and only while the recurrence still stands right after it', () => {
+  assert.equal(M.latestUndoableSkip(['2026-12-08'], '2027-01-08T00:00:00.000Z', 'MONTHLY', 8), '2026-12-08');
+  assert.equal(M.latestUndoableSkip(['2027-01-08', '2026-12-08'], '2027-02-08', 'MONTHLY', 8), '2027-01-08', 'the newest of the history');
+  assert.equal(M.latestUndoableSkip(['2026-12-08'], '2027-02-08', 'MONTHLY', 8), null, 'the recurrence already moved on');
+  assert.equal(M.latestUndoableSkip([], '2027-01-08', 'MONTHLY', 8), null);
+  assert.equal(M.latestUndoableSkip(undefined, '2027-01-08', 'MONTHLY', 8), null);
+  assert.equal(M.latestUndoableSkip(['2027-01-31'], '2027-02-28', 'MONTHLY', 31), '2027-01-31', 'a short month clamps the same way the server does');
 });
 
 const REC = { isActive: true, nextRunAt: '2026-12-08T00:00:00.000Z', endDate: null };
@@ -87,6 +101,14 @@ check('nextOccurrenceAfter: the day the recurrence moves to when an occurrence i
   assert.equal(M.nextOccurrenceAfter('2026-12-08', 'YEARLY'), '2027-12-08');
 });
 
+check('nextOccurrenceAfter: a monthly one anchored to the 31st returns to the 31st after a short month (like the server), not the 28th', () => {
+  assert.equal(M.nextOccurrenceAfter('2027-02-28', 'MONTHLY', 31), '2027-03-31');
+  assert.equal(M.nextOccurrenceAfter('2027-01-31', 'MONTHLY', 31), '2027-02-28');
+  assert.equal(M.nextOccurrenceAfter('2026-12-30', 'MONTHLY', 31), '2027-01-31', 'the anchor day wins over a day that was clamped');
+  assert.equal(M.nextOccurrenceAfter('2026-12-08', 'MONTHLY', 8), '2027-01-08');
+  assert.equal(M.nextOccurrenceAfter('2026-12-08', 'MONTHLY', undefined), '2027-01-08', 'no anchor: the day of the occurrence');
+});
+
 check('frequencyFormValue: the edit form opens with the frequency of the recurrence, in the value its options use', () => {
   for (const raw of ['MONTHLY', 'monthly', 'Monthly']) assert.equal(M.frequencyFormValue(raw), 'MONTHLY');
   for (const raw of ['DAILY', 'WEEKLY', 'BIWEEKLY', 'YEARLY']) assert.equal(M.frequencyFormValue(raw.toLowerCase()), raw);
@@ -98,8 +120,15 @@ check('frequencyFormValue: the edit form opens with the frequency of the recurre
 check('the Recurrences page: the frequency box has options whose values are the ones the form is filled with', () => {
   const page = read('pages/RecurringTransactions.tsx');
   assert.ok(page.includes('FREQUENCY_OPTION_VALUES'), 'the options come from the list that the form values belong to');
-  assert.ok(!/\{ value: 'monthly', label: t\.monthly \}/.test(page), 'no lowercase option left next to an uppercase form value');
+  assert.ok(!/\{ value: ['"]monthly['"], label: t\.monthly \}/.test(page), 'no lowercase option left next to an uppercase form value');
   assert.ok(page.includes('frequencyFormValue('), 'the edit reset goes through the helper');
+});
+
+check('the Recurrences page has "Desfazer pulo" on the history, through the unskip route', () => {
+  const page = read('pages/RecurringTransactions.tsx');
+  assert.ok(page.includes('latestUndoableSkip('), 'the button only shows for the skip that can still be undone');
+  assert.ok(page.includes('useUndoSkip'), 'it calls the undo hook');
+  assert.ok(page.includes('Desfazer pulo'), 'the button says what it undoes');
 });
 
 check('the screens that create an entry show the linked notice with Desfazer', () => {

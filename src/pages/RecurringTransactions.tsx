@@ -28,6 +28,7 @@ import { PageHeader } from '../components/PageHeader';
 import { PageButton } from '../components/PageButton';
 import { RecurringTransactionsSkeleton } from '../components/PageSkeletons';
 import { CategoryType, getCategoriesByType, getCategoryNameFromDisplay, AccountType, TransactionType, CategoryName, RecurrenceFrequency } from '../lib/enums';
+import { useUndoSkip } from '../hooks/api/useRecurringTransactions';
 import { DatePicker } from '../components/DatePicker';
 import { ReferenceOffsetField, RecurringAliasesField, DueToConfirmPanel } from '../components/transactions';
 import { DefaultSplitField } from '../components/transactions/DefaultSplitField';
@@ -39,7 +40,7 @@ import { earlyDiscountText } from '../utils/earlyDiscountTexts';
 import { ForecastStrategyField } from '../components/transactions/ForecastStrategyField';
 import { useConfirmReceipt } from '../hooks/useConfirmReceipt';
 import { benefitOffsetWarning, offsetToSend, recurrenceChip } from '../utils/referenceMonth';
-import { FREQUENCY_OPTION_VALUES, frequencyFormValue, occurrenceActions, skippedHistoryText } from '../utils/recurrenceOccurrence';
+import { FREQUENCY_OPTION_VALUES, frequencyFormValue, latestUndoableSkip, occurrenceActions, skippedHistoryText } from '../utils/recurrenceOccurrence';
 import OccurrenceActionDialog, { type OccurrenceTarget } from '../components/recurring/OccurrenceActionDialog';
 import { FOLLOW_LAST_BADGE, FOLLOW_LAST_HELP, FOLLOW_LAST_LABEL } from '../utils/recurringFollow';
 import {
@@ -78,6 +79,7 @@ const RecurringTransactions = () => {
   const [isHelpModalOpen, setIsHelpModalOpen] = useState<boolean>(false);
   // P34 L3: "Já paguei" / "Pular este mês" on the next occurrence of a recurrence
   const [occurrence, setOccurrence] = useState<OccurrenceTarget | null>(null);
+  const undoSkip = useUndoSkip();
   const dayOf = (date: Date) => formatDateForAPI(date);
   const openOccurrence = (kind: 'paid' | 'skip', recurring: RecurringTransaction) => {
     if (!recurring.id) return;
@@ -87,6 +89,7 @@ const RecurringTransactions = () => {
       description: recurring.description,
       dueDate: dayOf(recurring.nextDueDate),
       frequency: recurring.frequency,
+      anchorDay: recurring.startDate ? Number(dayOf(recurring.startDate).slice(8, 10)) : undefined,
       plannedAmount: forecastOf(recurring)?.amount ?? recurring.amount,
     });
   };
@@ -524,7 +527,27 @@ const RecurringTransactions = () => {
                       <span>{t.next} {formatDate(recurring.nextDueDate)}</span>
                     </div>
                     {skippedHistoryText(recurring.skippedDates) && (
-                      <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="skipped-history">{skippedHistoryText(recurring.skippedDates)}</p>
+                      <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="skipped-history">
+                        {skippedHistoryText(recurring.skippedDates)}
+                        {(() => {
+                          const undoable = recurring.id ? latestUndoableSkip(recurring.skippedDates, dayOf(recurring.nextDueDate), recurring.frequency, recurring.startDate ? Number(dayOf(recurring.startDate).slice(8, 10)) : undefined) : null;
+                          return undoable && recurring.id ? (
+                            <button
+                              type="button"
+                              className="ml-2 min-h-[44px] px-1 text-xs font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400"
+                              disabled={undoSkip.isPending}
+                              onClick={() =>
+                                undoSkip.mutate(
+                                  { recurringId: recurring.id as string, dueDate: undoable },
+                                  { onSuccess: () => success('Pulo desfeito'), onError: (err) => showError(err instanceof Error && err.message ? err.message : 'Não foi possível desfazer o pulo') },
+                                )
+                              }
+                            >
+                              Desfazer pulo
+                            </button>
+                          ) : null;
+                        })()}
+                      </p>
                     )}
                     {forecastLine(recurring) && (
                       <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="forecast-line">{forecastLine(recurring)}</p>

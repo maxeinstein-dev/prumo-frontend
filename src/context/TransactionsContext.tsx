@@ -32,6 +32,7 @@ import {
   useUpdateRecurringTransaction,
   useDeleteRecurringTransaction,
   useExecuteRecurringTransaction,
+  useUnlinkOccurrence,
   type RecurringTransaction as BackendRecurringTransaction,
 } from '../hooks/api/useRecurringTransactions';
 import {
@@ -64,7 +65,7 @@ import { parseDateFromAPI, formatDateForAPI } from '../utils/format';
 import { CONFLICT_MESSAGE, isConflict } from '../utils/transactionConflict';
 import { limitFromApi } from '../utils/spendingScreen';
 import { normalizeStrategy } from '../utils/forecastStrategy';
-import { linkedRecurringOf, UNLINK_BODY, type LinkedRecurring } from '../utils/recurrenceOccurrence';
+import { linkedRecurringOf, type LinkedRecurring } from '../utils/recurrenceOccurrence';
 
 const TransactionsContext = createContext<TransactionsContextType>({} as TransactionsContextType);
 
@@ -580,11 +581,16 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
 
   const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>): Promise<string | undefined> => (await addTransactionLinked(transaction)).id, [addTransactionLinked]);
 
-  /** Undo of the link made on creation: the entry stays, only the recurrence is let go. */
-  const unlinkRecurrence = useCallback(async (transactionId: string): Promise<void> => {
-    await updateTransaction.mutateAsync({ id: transactionId, ...UNLINK_BODY } as never);
-    await queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] });
-  }, [updateTransaction, queryClient]);
+  /** Undo of the link made on creation: the entry stays, the server refuses the pair from now on and reverts what the link changed. */
+  const unlinkOccurrence = useUnlinkOccurrence();
+  const unlinkRecurrence = useCallback(async (recurringId: string, transactionId: string): Promise<void> => {
+    await unlinkOccurrence.mutateAsync({ recurringId, transactionId });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] }),
+      queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+    ]);
+  }, [unlinkOccurrence, queryClient]);
 
   const updateTransactionFn = useCallback(async (id: string, transaction: Partial<Transaction>): Promise<{ recurringUpdated?: { id: string; amount: number } }> => {
     const updateData: Record<string, unknown> = {};

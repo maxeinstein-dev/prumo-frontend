@@ -669,7 +669,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     try { await fn(); } finally { fake.createAnswer = undefined; }
   };
 
-  as('P34-L3-1 the sheet: an entry linked to a recurrence says "ligado a Aluguel (recorrente)" with Desfazer, and Desfazer sends PATCH recurringTransactionId null', async () => {
+  as('P34-L3-1 the sheet: an entry linked to a recurrence says "ligado a Aluguel (recorrente)" with Desfazer, and Desfazer calls the unlink route of that recurrence (never a bare PATCH)', async () => {
     await withAnswer({ id: 't-new', linkedRecurring: { id: 'r-aluguel', description: 'Aluguel', differentAccount: false } }, async () => {
       await mountSheet({ unmountOnClose: true });
       await fillExpense();
@@ -679,8 +679,8 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
       assert.deepEqual(toasts(), ['success | Lançamento criado, ligado a Aluguel (recorrente) | Desfazer']);
       assert.equal(updated().length, 0, 'nothing is undone by itself');
       await pressUndo();
-      assert.equal(updated().length, 1);
-      assert.deepEqual(updated()[0].payload, { id: 't-new', recurringTransactionId: null });
+      assert.equal(updated().length, 0, 'no PATCH: that would leave the occurrence covered');
+      assert.deepEqual(callsOf('unlink-occurrence').map((c) => c.payload), [{ recurringId: 'r-aluguel', transactionId: 't-new' }]);
     });
   });
 
@@ -712,7 +712,8 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
       await submitCreate();
       assert.deepEqual(toasts(), ['success | Lançamento criado, ligado a Aluguel (recorrente) | Desfazer']);
       await pressUndo();
-      assert.deepEqual(updated()[0].payload, { id: 't-new', recurringTransactionId: null });
+      assert.equal(updated().length, 0);
+      assert.deepEqual(callsOf('unlink-occurrence').map((c) => c.payload), [{ recurringId: 'r-aluguel', transactionId: 't-new' }]);
     });
   });
   // ---- P34 L3: "Já paguei" and "Pular este mês" on one occurrence ----

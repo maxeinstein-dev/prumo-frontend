@@ -32,4 +32,6 @@ const recordMutation = (kind: string, answer: (vars: any) => unknown) =>
   });
 export const useLinkOccurrenceTransaction = recordMutation('link-occurrence', () => ({ transaction: { id: 't1' }, nextRunAt: '2027-01-08' }));
 export const useSkipOccurrence = recordMutation('skip-occurrence', () => ({ skippedDate: '2026-12-08', nextRunAt: '2027-01-08' }));
+export const useUnlinkOccurrence = recordMutation('unlink-occurrence', (vars: any) => ({ transactionId: vars.transactionId, reverted: true }));
+export const useUndoSkip = recordMutation('undo-skip', (vars: any) => ({ restoredDate: vars.dueDate, nextRunAt: vars.dueDate }));
 export const usePayNextOccurrence = recordMutation('pay-next', () => ({ transaction: { id: 't2' }, nextRunAt: '2027-01-08' }));

@@ -873,10 +873,10 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         const { id: createdId, linked } = await addTransactionLinked(transactionData);
         // P34 L3: an entry the server took as the occurrence of a recurrence says so, and can be let go
         const notice = createdNotice(t.transactionCreated, linked);
-        if (notice.undo && createdId) {
+        if (notice.undo && createdId && linked) {
           successWithAction(notice.message, {
             label: notice.undo.label,
-            onClick: () => void unlinkRecurrence(createdId).catch((err: unknown) => showError(err instanceof Error ? err.message : t.error)),
+            onClick: () => void unlinkRecurrence(linked.id, createdId).catch((err: unknown) => showError(err instanceof Error ? err.message : t.error)),
           });
         } else {
           success(notice.message);

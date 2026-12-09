@@ -16,8 +16,19 @@ export interface LinkedRecurring {
 }
 
 export const LINKED_UNDO_LABEL = 'Desfazer';
-/** The undo of the link: PATCH /transactions/:id with exactly this body. */
-export const UNLINK_BODY = { recurringTransactionId: null } as const;
+
+/**
+ * The undo of the link: the unlink route of the recurrence. A bare PATCH of recurringTransactionId would leave the occurrence
+ * covered in the forecast and let the job link the same entry again; the route refuses the pair and reverts what the link changed.
+ */
+export function unlinkRequest(recurringId: string, transactionId: string): { path: string; body: { transactionId: string } } {
+  return { path: `/recurring-transactions/${recurringId}/unlink-transaction`, body: { transactionId } };
+}
+
+/** "Desfazer pulo": the skipped day goes back to the unskip route. */
+export function undoSkipRequest(recurringId: string, dueDate: string): { path: string; body: { dueDate: string } } {
+  return { path: `/recurring-transactions/${recurringId}/unskip`, body: { dueDate } };
+}
 
 export function linkedRecurringOf(created: unknown): LinkedRecurring | null {
   const raw = (created as { linkedRecurring?: unknown } | null | undefined)?.linkedRecurring as
@@ -113,8 +124,11 @@ const utcDay = (y: number, m: number, d: number): string => {
   return `${pad(x.getUTCFullYear(), 4)}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`;
 };
 
-/** The day a recurrence moves to after the occurrence of `day` (the server's rule; a short month clamps to its last day). */
-export function nextOccurrenceAfter(day: string, frequency: string): string {
+/**
+ * The day a recurrence moves to after the occurrence of `day` (the server's rule). A monthly one keeps its anchor day (the day
+ * of its start date): a short month clamps to its last day and the next one returns to the anchor, as on the server.
+ */
+export function nextOccurrenceAfter(day: string, frequency: string, anchorDay?: number): string {
   const y = Number(day.slice(0, 4));
   const m = Number(day.slice(5, 7)) - 1;
   const d = Number(day.slice(8, 10));
@@ -123,8 +137,19 @@ export function nextOccurrenceAfter(day: string, frequency: string): string {
     case 'WEEKLY': return utcDay(y, m, d + 7);
     case 'BIWEEKLY': return utcDay(y, m, d + 14);
     case 'YEARLY': return utcDay(y + 1, m, Math.min(d, new Date(Date.UTC(y + 1, m + 1, 0)).getUTCDate()));
-    default: return utcDay(y, m + 1, Math.min(d, new Date(Date.UTC(y, m + 2, 0)).getUTCDate()));
+    default: return utcDay(y, m + 1, Math.min(Math.max(anchorDay ?? 0, d), new Date(Date.UTC(y, m + 2, 0)).getUTCDate()));
   }
+}
+
+/**
+ * The skip that "Desfazer pulo" can still undo: the newest of the history, and only while the recurrence stands right after
+ * it (nothing was generated, paid or skipped since). Null otherwise.
+ */
+export function latestUndoableSkip(skippedDates: readonly string[] | undefined | null, nextRunAt: string, frequency: string, anchorDay?: number): string | null {
+  const latest = skippedDates?.[0];
+  if (!latest) return null;
+  const skipped = day10(latest);
+  return nextOccurrenceAfter(skipped, frequency, anchorDay) === day10(nextRunAt) ? skipped : null;
 }
 
 /** A 'YYYY-MM-DD' day with the year, in the language in effect. */

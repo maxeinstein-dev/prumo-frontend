@@ -24,7 +24,7 @@ export default function BillOccurrenceActions({ bill, recurrences, variant }: Pr
   const info = recurrences?.get(bill.sourceId);
   if (!info || !occurrenceActions(info, bill.dueDate).canMarkPaid) return null;
   const open = (kind: 'paid' | 'skip') =>
-    setTarget({ kind, recurringId: bill.sourceId, description: bill.description, dueDate: bill.dueDate, frequency: info.frequency, plannedAmount: bill.amountCents / 100 });
+    setTarget({ kind, recurringId: bill.sourceId, description: bill.description, dueDate: bill.dueDate, frequency: info.frequency, anchorDay: info.startDate ? Number(info.startDate.slice(8, 10)) : undefined, plannedAmount: bill.amountCents / 100 });
   return (
     <>
       <div className="mt-1 flex flex-wrap gap-x-3">

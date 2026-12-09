@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { CategoryType, RecurrenceFrequency, CategoryName } from '../../lib/enums';
 import type { Transaction } from './useTransactions';
 import type { ForecastDetail, ForecastStrategy } from '../../utils/forecastStrategy';
+import { undoSkipRequest, unlinkRequest } from '../../utils/recurrenceOccurrence';
 
 export interface RecurringTransaction {
   id: string;
@@ -286,6 +287,32 @@ export function useLinkOccurrenceTransaction() {
       return response.data!;
     },
     onSettled: () => refreshAfterOccurrenceAction(queryClient), // a 409 means the screen is stale: refreshed either way
+  });
+}
+
+/** P34: the undo of a link: the entry leaves the recurrence, the pair is refused from now on and what the link changed is reverted. */
+export function useUnlinkOccurrence() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ recurringId, transactionId }: { recurringId: string; transactionId: string }) => {
+      const request = unlinkRequest(recurringId, transactionId);
+      const response = await apiClient.post<{ transactionId: string; reverted: boolean }>(request.path, request.body);
+      return response.data!;
+    },
+    onSettled: () => refreshAfterOccurrenceAction(queryClient),
+  });
+}
+
+/** P34: "Desfazer pulo": the skipped month comes back as the next occurrence (only the latest skip). */
+export function useUndoSkip() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ recurringId, dueDate }: { recurringId: string; dueDate: string }) => {
+      const request = undoSkipRequest(recurringId, dueDate);
+      const response = await apiClient.post<{ restoredDate: string; nextRunAt: string }>(request.path, request.body);
+      return response.data!;
+    },
+    onSettled: () => refreshAfterOccurrenceAction(queryClient),
   });
 }
 

@@ -215,7 +215,7 @@ export interface TransactionsContextType {
   /** Like addTransaction, also saying whether the server linked the entry to a recurrence (P34 L3). */
   addTransactionLinked: (transaction: Omit<Transaction, 'id' | 'userId'>) => Promise<{ id?: string; linked: { id: string; description: string; differentAccount: boolean } | null }>;
   /** Undo of that link (PATCH with recurringTransactionId null). */
-  unlinkRecurrence: (transactionId: string) => Promise<void>;
+  unlinkRecurrence: (recurringId: string, transactionId: string) => Promise<void>;
   /** Resolves with the notice of the recurrence the server updated (phase 5), when it did. */
   updateTransaction: (id: string, transaction: Partial<Transaction>) => Promise<{ recurringUpdated?: { id: string; amount: number } } | void>;
   deleteTransaction: (id: string) => Promise<void>;
