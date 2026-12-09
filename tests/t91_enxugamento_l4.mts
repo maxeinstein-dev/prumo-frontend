@@ -190,7 +190,7 @@ check('the translation keys only the removed items used are gone from the interf
       const t = line.trim();
       return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
     });
-  const left = files.flatMap((file) => L4_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  const left = files.flatMap((file) => L4_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\\/]/).pop()}:${k}`));
   assert.deepEqual(left, []);
 });
 
@@ -218,7 +218,7 @@ check('the install keys and the PWA analytics events and helpers are gone from t
       const t = line.trim();
       return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
     });
-  const left = files.flatMap((file) => keys.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  const left = files.flatMap((file) => keys.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\\/]/).pop()}:${k}`));
   assert.deepEqual(left, []);
   const analytics = read('utils/analytics.ts');
   assert.ok(!/\bPWA_[A-Z_]+\b/.test(analytics), 'the PWA events are still in the enum');
@@ -275,7 +275,7 @@ check('onboarding: the keys only the removed steps used are gone from the interf
       const t = line.trim();
       return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
     });
-  const left = files.flatMap((file) => ONBOARDING_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  const left = files.flatMap((file) => ONBOARDING_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\\/]/).pop()}:${k}`));
   assert.deepEqual(left, []);
 });
 

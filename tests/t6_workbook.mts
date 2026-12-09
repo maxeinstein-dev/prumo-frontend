@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { CONFIRM_CTX, M, check, frontSrc, defaultSelection, mkEntry, mkPreview, mkRow, show } from './harness.mts';
 
 // Set MAXFIN_WORKBOOK_MODULE to a mutated copy (next to a copy of maxfinPayload.ts and ../lib/enums.ts) for bite-checks.

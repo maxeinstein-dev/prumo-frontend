@@ -108,6 +108,6 @@ check('the translation keys of the removed buttons are gone from the interface a
       const t = line.trim();
       return t.startsWith(`"${k}":`) || t.startsWith(`${k}:`) || t.startsWith(`${k}?:`);
     });
-  const left = files.flatMap((file) => ALLOCATION_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\/]/).pop()}:${k}`));
+  const left = files.flatMap((file) => ALLOCATION_KEYS.filter((k) => declares(readFileSync(file, 'utf8'), k)).map((k) => `${file.split(/[\\/]/).pop()}:${k}`));
   assert.deepEqual(left, []);
 });

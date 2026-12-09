@@ -458,7 +458,7 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
   const closeX = () => btn(/^Fechar modal$/);
   const backdrop = () => all('div[aria-hidden="true"]').find((d) => d.className.includes('bg-black/40'));
   const headerLabel = () => document.querySelector('section[aria-label="Fila de importação"] h4')?.textContent ?? null;
-  const progress = () => all('ol[aria-label="Progresso da fila"] > li').map((li) => li.textContent.replace(/\s+/g, ' ').trim());
+  const _progress = () => all('ol[aria-label="Progresso da fila"] > li').map((li) => li.textContent.replace(/\s+/g, ' ').trim());
   const queueSourceSelect = () => sel('card-ofx-queue-source');
   async function release(gates, times = 1) {
     for (let i = 0; i < times; i += 1) {

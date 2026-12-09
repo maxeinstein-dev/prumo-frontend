@@ -19,7 +19,7 @@ import ImportTransactionsDialog from './ImportTransactionsDialog';
 
 function useImportTx(): ImportTextFn {
   const { t } = useI18n();
-  return importTextFor(t);
+  return useMemo(() => importTextFor(t), [t]);
 }
 
 // ---------------------------------------------------------------------------
@@ -224,7 +224,7 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
     } finally {
       if (mountedRef.current) setReading((n) => n - 1);
     }
-  }, []);
+  }, [tx]);
 
   if (!open) return null;
 

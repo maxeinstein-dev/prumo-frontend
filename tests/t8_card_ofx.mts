@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { check, frontSrc, show } from './harness.mts';
 
 // Phase 3: the card invoice (.ofx) import. CARD_OFX_MODULE points at a mutated copy for bite-checks.

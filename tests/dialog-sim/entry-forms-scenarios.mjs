@@ -348,13 +348,13 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   const openNewRecurring = async () => { await click(btn(/^Nova Transação Recorrente$/)); await flush(20); };
   const modalInput = (name) => document.querySelector(`form input[name="${name}"]`);
   /** Esc closes the form; a question about the typed data may come first, and is answered "Descartar". */
-  const escapeAndDiscard = async () => {
+  const _escapeAndDiscard = async () => {
     await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     await flush(10);
     if (btn(/^Descartar$/)) await click(btn(/^Descartar$/));
     await flush(10);
   };
-  /** Like escapeAndDiscard, but the question MUST come: a form with typed data that closes without asking fails here. */
+  /** Like _escapeAndDiscard, but the question MUST come: a form with typed data that closes without asking fails here. */
   const escapeAndDiscardAsked = async () => {
     await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     await flush(10);

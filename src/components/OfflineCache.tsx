@@ -101,7 +101,6 @@ export function OfflineCardPrefetch() {
   useEffect(() => {
     if (stale || !householdId) return;
     const cardsNow: PrefetchCard[] = JSON.parse(cardsKey);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const fetchItem = (item: CardPrefetch) => queryClient.prefetchQuery(optionsFor(item, householdId) as any);
     void Promise.all(cardPrefetchPlan(cardsNow, today).map(fetchItem)).then(() => {
       // The screen may open an older invoice still owed: fetch that one too, read from the peeks just fetched.

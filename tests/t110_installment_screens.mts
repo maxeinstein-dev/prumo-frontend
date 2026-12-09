@@ -12,7 +12,7 @@ const M: any = await import(pathToFileURL(modPath).href);
 
 console.log('\n[installment screens] utils/installmentScreens.ts');
 
-const series = (n: number, extra: Record<string, unknown> = {}) =>
+const _series = (n: number, extra: Record<string, unknown> = {}) =>
   Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, installmentId: 'inst:a', installmentNumber: i + 1, totalInstallments: n, date: `2026-0${i + 1}-10`, ...extra }));
 
 check('installmentTag: "2/3" for an installment, nothing for a single purchase or a broken number', () => {
@@ -221,7 +221,7 @@ check('the delete flow makes one call to the series route: no window read, no lo
   assert.match(api, /installmentSeriesPath\(installmentId, \{ householdId, fromNumber \}\)/);
   assert.match(hook, /deleteSeries\(\{ installmentId, householdId, fromNumber \}\)/, 'the hook sends the household');
   const screens = read('utils/installmentScreens.ts');
-  assert.doesNotMatch(screens, /seriesWindow|seriesToDelete|deleteInstallments/, 'the helpers of the loop are gone');
+  assert.doesNotMatch(screens, /seriesWindow|seriesToDelete|deleteInstallments\b/, 'the helpers of the loop are gone');
 });
 
 check('the transaction form shows the preview under the installments field, with the card closing day and not for a recurrence', () => {

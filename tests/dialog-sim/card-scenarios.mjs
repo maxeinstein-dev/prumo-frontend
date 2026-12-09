@@ -748,8 +748,8 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
 
   cardScenario('RV-S8 latest wins across a close: a preview answering after the dialog was closed and reopened never shows up', async () => {
     let isOpen = true;
-    let closeCount = 0;
-    const m = await mountWith((onClose) => B.createElement(B.CardDialog, { open: isOpen, onClose: () => { closeCount += 1; onClose(); }, accountId: 'acc-card', householdId: 'h1' }));
+    let _closeCount = 0;
+    const m = await mountWith((onClose) => B.createElement(B.CardDialog, { open: isOpen, onClose: () => { _closeCount += 1; onClose(); }, accountId: 'acc-card', householdId: 'h1' }));
     const card = makeCard();
     const gates = serveCard(card, { gate: true });
     await setFileOn('card-ofx-file', 'fatura.ofx');
