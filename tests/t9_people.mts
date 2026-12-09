@@ -449,7 +449,7 @@ console.log('\n[P6] person form');
 
 check('aliases: comma/semicolon list, trimmed, deduped like the server, never the name itself', () => {
   assert.deepEqual(P.parseAliasText(' Fofão , Fofinho;; '), ['Fofão', 'Fofinho']);
-  assert.deepEqual(P.cleanAliases('Maria', ['Fofão', 'fofao', ' FOFÃO ', 'maria', 'Mari', '']), ['Fofão', 'Mari']);
+  assert.deepEqual(P.cleanAliases('Zelinda', ['Fofão', 'fofao', ' FOFÃO ', 'zelinda', 'Mari', '']), ['Fofão', 'Mari']);
 });
 
 check('validatePersonForm: name required; name or alias of ANOTHER person is a conflict; editing yourself is not', () => {

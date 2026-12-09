@@ -658,7 +658,7 @@ const OrganizeSharesDialog = ({ open, onClose, householdId }: OrganizeSharesDial
       ) : (
         <div className="space-y-4 min-w-0">
           <p className={`text-sm ${MUTED_CLS}`}>
-            Lê as notas dos lançamentos (como “*Dividir com Maria”) e propõe as divisões, os acertos das receitas de reembolso e as pessoas novas.
+            Lê as notas dos lançamentos (como “*Dividir com Zelinda”) e propõe as divisões, os acertos das receitas de reembolso e as pessoas novas.
             Nada é gravado antes de aplicar; rodar de novo não duplica.
           </p>
           <label htmlFor="organize-only-imported" className="flex items-center gap-2 text-sm text-gray-900 dark:text-gray-100 cursor-pointer">

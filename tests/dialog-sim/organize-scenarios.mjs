@@ -164,10 +164,10 @@ export function registerOrganizeScenarios(H) {
   ps('P-O6 rename a new person: the detected name stays as an alias so its proposals still resolve', async () => {
     const server = newServer();
     await toPreview(server);
-    await typeInto(byId('rename-new:fofao'), 'Maria');
+    await typeInto(byId('rename-new:fofao'), 'Zelinda');
     await click(applyBtn());
     await flush(30);
-    assert.deepEqual(lastApply().people, [{ name: 'Maria', aliases: ['Fofão'] }, { name: 'Fofinho', aliases: [] }]);
+    assert.deepEqual(lastApply().people, [{ name: 'Zelinda', aliases: ['Fofão'] }, { name: 'Fofinho', aliases: [] }]);
   });
 
   ps('P-O7 a name taken by a registered person blocks the apply and says who', async () => {
@@ -178,7 +178,7 @@ export function registerOrganizeScenarios(H) {
     assert.match(blockerText(), /"ana" já é o nome ou apelido de Ana: junte com essa pessoa/);
     await click(applyBtn());
     assert.equal(applyCalls().length, 0);
-    await typeInto(byId('rename-new:fofao'), 'Maria');
+    await typeInto(byId('rename-new:fofao'), 'Zelinda');
     assert.ok(!applyBtn().disabled);
     assert.equal(blockerText(), null);
   });

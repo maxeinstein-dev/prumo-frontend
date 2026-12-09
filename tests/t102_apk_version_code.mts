@@ -86,13 +86,25 @@ const showAt = (base: string, rel: string): string | null => {
 
 // Arquivos nativos: tudo em android/ (menos version.properties) e capacitor.config.ts, mais as dependências nativas do
 // package.json e as versões resolvidas de @capacitor/* e @capgo/* no package-lock.json. Inclui arquivos novos ainda
-// não rastreados. A regra em si está em scripts/native-guard.mjs (provada mais abaixo com cenários).
+// não rastreados. Os testes JVM (android/app/src/test*, androidTest) não entram no APK e ficam de fora. A regra em si
+// está em scripts/native-guard.mjs (provada mais abaixo com cenários).
+const NATIVE_PATHSPEC = [
+  'android', 'capacitor.config.ts', ':(exclude)android/version.properties',
+  ':(exclude)android/app/src/test', ':(exclude)android/app/src/testDebug', ':(exclude)android/app/src/testRelease',
+  ':(exclude)android/app/src/androidTest',
+];
 function changedNativeFiles(base: string): string[] {
-  const pathspec = ['android', 'capacitor.config.ts', ':(exclude)android/version.properties'];
+  const pathspec = NATIVE_PATHSPEC;
   const tracked = git(['diff', '--name-only', base, '--', ...pathspec]).split('\n');
   const untracked = git(['ls-files', '--others', '--exclude-standard', '--', ...pathspec]).split('\n');
   return [...new Set([...tracked, ...untracked].filter(Boolean))];
 }
+
+check('guarda: mudar só um teste JVM do android/ não é mudança nativa (não pede versionCode)', () => {
+  const listed = git(['ls-files', '--', ...NATIVE_PATHSPEC]).split(String.fromCharCode(10)).filter(Boolean);
+  assert.deepEqual(listed.filter((f) => /^android\/app\/src\/(test|androidTest)/.test(f)), [], 'teste JVM contado como nativo');
+  assert.ok(listed.includes('android/app/src/main/res/values/strings.xml'), 'código do APK deixou de contar');
+});
 
 function baseVersionCode(base: string): number {
   const props = showAt(base, PROPS);

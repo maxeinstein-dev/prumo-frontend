@@ -29,7 +29,7 @@ class GmailSenderFilterTest {
 
     @Test
     fun dropsAnyOtherEmailBeforeItIsStored() {
-        for (sender in listOf("Maria Silva", "XP Investimentos", "XP", "Nubank", "Inter", "Banco Inter", "PagBank", "PagSeguro", "Internacional FC", "2 novas mensagens", "Google", "", "   ")) {
+        for (sender in listOf("Zelinda Trovoada", "XP Investimentos", "XP", "Nubank", "Inter", "Banco Inter", "PagBank", "PagSeguro", "Internacional FC", "2 novas mensagens", "Google", "", "   ")) {
             assertNull(sender, gmail(sender))
         }
         assertNull(gmail(null))
@@ -37,8 +37,8 @@ class GmailSenderFilterTest {
 
     @Test
     fun theSenderRuleIsOnlyForGmail() {
-        assertFalse(AllowedPackages.isAllowedGmailSender("Maria Silva"))
-        assertNotNull(NotificationFilter.build(AllowedPackages.NUBANK, "Maria Silva", "Recebemos sua transferência de R$ 5,00.", null, null, at))
-        assertNotNull(NotificationFilter.build(AllowedPackages.MERCADO_PAGO, null, "O Pix de R$ 10.00 foi feito para MARIA.", null, null, at))
+        assertFalse(AllowedPackages.isAllowedGmailSender("Zelinda Trovoada"))
+        assertNotNull(NotificationFilter.build(AllowedPackages.NUBANK, "Zelinda Trovoada", "Recebemos sua transferência de R$ 5,00.", null, null, at))
+        assertNotNull(NotificationFilter.build(AllowedPackages.MERCADO_PAGO, null, "O Pix de R$ 10.00 foi feito para ZELINDA.", null, null, at))
     }
 }
