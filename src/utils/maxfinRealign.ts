@@ -12,6 +12,7 @@
  *   row that sits on one of them is not imported either;
  * - confirm takes at most 50 decisions, 500 moves and 60 removed rows per decision, and |shift| <= 60.
  */
+import { importTx } from './importTexts';
 import type {
   MaxFinPreviewRow, MaxFinRealignDecision, MaxFinRealignOutcome, MaxFinRealignProposal,
 } from '../hooks/api/useImportMaxFin';
@@ -32,10 +33,10 @@ const lineOfRef = (ref: string): string => {
 
 /** Same labels as MAXFIN_SECTION_LABELS of the hook module (not imported: it pulls axios in). */
 const SECTION_LABELS: Record<string, string> = {
-  income: 'Entradas',
-  bills: 'Contas fixas',
-  credit: 'Cartão',
-  debit: 'Débito/pix',
+  get income() { return importTx('impRealignBlockIncome'); },
+  get bills() { return importTx('impRealignBlockBills'); },
+  get credit() { return importTx('impRealignBlockCredit'); },
+  get debit() { return importTx('impRealignBlockDebit'); },
 };
 
 export const realignSectionLabel = (section: string): string => SECTION_LABELS[section] ?? section;
@@ -337,7 +338,7 @@ export function realignRangeLabel(
 export interface MaxFinRealignCardView {
   id: string;
   section: string;
-  /** 'Cartão' */
+  /** importTx('impRealignBlockCredit') */
   sectionLabel: string;
   /** 'linhas 12 a 18 da planilha' */
   range: string;

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
 import { BarChart3, CreditCard, List, LogOut, LucideIcon, PiggyBank, Plus, RefreshCw, TrendingUp, User, X } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
+import { useAppTx } from '../../utils/appTexts';
 import { cashFlowText } from '../../utils/cashFlowTexts';
 import { incomeText } from '../../utils/incomeTexts';
 import { shellText, shellTx } from '../../utils/shellTexts';
@@ -99,6 +100,7 @@ const MobileShell = ({
 }: MobileShellProps) => {
   const { t } = useI18n();
   const sx = shellTx(t);
+  const ax = useAppTx();
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -111,7 +113,7 @@ const MobileShell = ({
   // second pull while this one runs is ignored (usePullToRefresh), so the API never gets a pile of repeated requests.
   // Reads paused offline never finish: the wait is bounded, so the indicator does not spin forever.
   const pull = usePullToRefresh(mainRef, () => boundedRefresh(queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false })));
-  const pullText = pullLabel(pull.phase);
+  const pullText = pullLabel(pull.phase, ax);
 
   const screen = screenForPath(pathname);
   const activeTab = tabForPath(pathname);

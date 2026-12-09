@@ -1,6 +1,7 @@
 import { Transaction } from '../../types';
 import { formatDate, parseDateFromAPI } from '../../utils/format';
 import { TransactionItem } from './TransactionItem';
+import { useAppTx, type AppTextFn } from '../../utils/appTexts';
 import { useEffect, useRef } from 'react';
 import type React from 'react';
 
@@ -30,7 +31,7 @@ interface TransactionListProps {
   t: Record<string, string>;
 }
 
-const formatDateHeader = (date: Date | string): string => {
+const formatDateHeader = (date: Date | string, tx: AppTextFn): string => {
   const d = date instanceof Date ? date : (typeof date === 'string' ? parseDateFromAPI(date) : new Date());
   
   if (isNaN(d.getTime())) {
@@ -45,9 +46,9 @@ const formatDateHeader = (date: Date | string): string => {
   dateToCompare.setHours(0, 0, 0, 0);
 
   if (dateToCompare.getTime() === today.getTime()) {
-    return 'Hoje';
+    return tx('appToday');
   } else if (dateToCompare.getTime() === yesterday.getTime()) {
-    return 'Ontem';
+    return tx('appYesterday');
   } else {
     return formatDate(d);
   }
@@ -74,6 +75,7 @@ export const TransactionList = ({
   onLoadMore,
   t,
 }: TransactionListProps) => {
+  const tx = useAppTx();
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   // Infinite scroll com Intersection Observer
@@ -124,7 +126,7 @@ export const TransactionList = ({
           {/* Cabeçalho da data */}
           <div className="px-4 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 bg-white dark:bg-gray-900">
             <h3 className="text-sm font-light tracking-tight text-gray-500 dark:text-gray-400">
-              {formatDateHeader(group.date)}
+              {formatDateHeader(group.date, tx)}
             </h3>
           </div>
           {/* Lista de transações do dia */}
@@ -166,12 +168,12 @@ export const TransactionList = ({
           )}
           {totalCount && (
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              Mostrando {currentCount} de {totalCount} transações
+              {tx('appShowingCount', { current: currentCount, total: totalCount })}
             </p>
           )}
           {!isLoadingMore && (
             <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
-              Scroll para carregar mais...
+              {tx('appScrollToLoadMore')}
             </p>
           )}
         </div>
@@ -181,7 +183,7 @@ export const TransactionList = ({
       {!hasMore && totalCount && currentCount > 0 && (
         <div className="py-6 text-center">
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Todas as {totalCount} transações foram carregadas
+            {tx('appAllLoaded', { total: totalCount })}
           </p>
         </div>
       )}

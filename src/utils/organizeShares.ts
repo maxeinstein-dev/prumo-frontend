@@ -9,6 +9,7 @@
  * Amounts are integer cents here; reais only on the wire.
  */
 import { normalizeLabel } from './maxfinPayload';
+import { peopleTx } from './peopleTexts';
 import { MAX_ALIASES, MAX_PERSON_NAME, centsToReais, isValidIsoDate, moneyText, parseMoneyToCents, parsePercentToHundredths, reaisToCents } from './people';
 import type {
   OrganizeApplyInput, OrganizeApplyPerson, OrganizeApplyResult, OrganizeManualEntry, OrganizeOptions, OrganizePreview, Person,
@@ -32,11 +33,11 @@ export interface OrganizeOptionsResult {
 }
 
 export function buildOrganizeOptions(householdId: string, draft: OrganizeOptionsDraft): OrganizeOptionsResult {
-  if (!householdId) return { options: null, error: 'Nenhuma household selecionada.' };
-  if (draft.startDate && !isValidIsoDate(draft.startDate)) return { options: null, error: 'A data inicial é inválida.' };
-  if (draft.endDate && !isValidIsoDate(draft.endDate)) return { options: null, error: 'A data final é inválida.' };
+  if (!householdId) return { options: null, error: peopleTx('pplOrgNoHousehold') };
+  if (draft.startDate && !isValidIsoDate(draft.startDate)) return { options: null, error: peopleTx('pplOrgStartInvalid') };
+  if (draft.endDate && !isValidIsoDate(draft.endDate)) return { options: null, error: peopleTx('pplOrgEndInvalid') };
   if (draft.startDate && draft.endDate && draft.startDate > draft.endDate) {
-    return { options: null, error: 'A data inicial é depois da data final.' };
+    return { options: null, error: peopleTx('pplOrgStartAfterEnd') };
   }
   const options: OrganizeOptions = { householdId, onlyImported: draft.onlyImported };
   if (draft.startDate) options.startDate = draft.startDate;
@@ -375,12 +376,12 @@ export interface ResolvedReviewLine {
 }
 
 export const REVIEW_MESSAGES = {
-  person: 'Escolha a pessoa.',
-  newName: 'Informe o nome da nova pessoa.',
-  amount: 'Informe um valor maior que zero.',
-  percent: 'Informe um percentual entre 0,01 e 100.',
-  over: 'O valor passa do valor da transação.',
-} as const;
+  get person() { return peopleTx('pplOrgRevPerson'); },
+  get newName() { return peopleTx('pplOrgRevNewName'); },
+  get amount() { return peopleTx('pplOrgRevAmount'); },
+  get percent() { return peopleTx('pplOrgRevPercent'); },
+  get over() { return peopleTx('pplOrgRevOver'); },
+};
 
 /** The amount of a review line in cents: typed, or the percentage of the transaction (rounded down). */
 export function reviewAmountCents(line: Pick<ReviewLine, 'transactionAmount'>, res: ReviewResolution): number | null {
@@ -559,7 +560,7 @@ function overTotalMessage(preview: OrganizePreview, entries: ReadonlyArray<{ tra
     const total = amounts.get(transactionId);
     if (total !== undefined && sum > total) {
       const line = preview.proposals.find((p) => p.transactionId === transactionId) ?? preview.review.find((r) => r.transactionId === transactionId);
-      return `As partes de "${line?.description ?? transactionId}" somam ${moneyText(sum)}, mais que o valor da transação (${moneyText(total)}).`;
+      return peopleTx('pplOrgOverTotal', { desc: line?.description ?? transactionId, sum: moneyText(sum), total: moneyText(total) });
     }
   }
   return null;
@@ -659,14 +660,14 @@ function choicesProblem(args: {
 }): OrganizeBlocker | null {
   const badReview = args.review.filter((r) => r.resolution.include && r.error !== null).length;
   if (badReview > 0) {
-    return { code: 'review-invalid', message: `${badReview === 1 ? '1 linha da revisão marcada está incompleta' : `${badReview} linhas da revisão marcadas estão incompletas`}: complete ou desmarque.` };
+    return { code: 'review-invalid', message: badReview === 1 ? peopleTx('pplOrgBadReviewOne') : peopleTx('pplOrgBadReviewOther', { count: badReview }) };
   }
   const badAmount = args.proposals.filter((p) => p.selected && p.error !== null).length;
   if (badAmount > 0) {
-    return { code: 'amount-invalid', message: `${badAmount === 1 ? '1 valor ajustado é inválido' : `${badAmount} valores ajustados são inválidos`}: corrija ou limpe o ajuste.` };
+    return { code: 'amount-invalid', message: badAmount === 1 ? peopleTx('pplOrgBadAmountOne') : peopleTx('pplOrgBadAmountOther', { count: badAmount }) };
   }
   const total = args.totals.proposals.count + args.totals.manual.count + args.totals.settlements.count;
-  if (total === 0) return { code: 'none-selected', message: 'Marque ao menos uma divisão, linha da revisão ou acerto.' };
+  if (total === 0) return { code: 'none-selected', message: peopleTx('pplOrgNoneSelected') };
   const conflict = peopleConflict(args.groups, args.existing);
   if (conflict) return { code: 'people-conflict', message: conflict };
   const over = overTotalMessage(args.preview, args.sums);
@@ -686,18 +687,18 @@ export function peopleConflict(groups: readonly PersonGroup[], existing: readonl
     if (!group.used) continue;
     const own = group.target.kind === 'existing' ? existing.find((p) => p.id === (group.target as { personId: string }).personId) : undefined;
     // What the person ends up with: the server caps the aliases of one person.
-    if (group.aliases.length + (own?.aliases.length ?? 0) > MAX_ALIASES) return `"${group.name}" passaria de ${MAX_ALIASES} apelidos: tire alguns.`;
-    if ([group.name, ...group.aliases].some((n) => n.length > MAX_PERSON_NAME)) return `"${group.name}": nome e apelidos podem ter no máximo ${MAX_PERSON_NAME} caracteres.`;
-    if (group.target.kind === 'new' && !normalizeLabel(group.name)) return 'Uma pessoa nova está sem nome.';
+    if (group.aliases.length + (own?.aliases.length ?? 0) > MAX_ALIASES) return peopleTx('pplOrgAliasesOver', { name: group.name, max: MAX_ALIASES });
+    if ([group.name, ...group.aliases].some((n) => n.length > MAX_PERSON_NAME)) return peopleTx('pplOrgNameMax', { name: group.name, max: MAX_PERSON_NAME });
+    if (group.target.kind === 'new' && !normalizeLabel(group.name)) return peopleTx('pplOrgNewNoName');
     // A new person brings her name too; a registered one only the aliases she receives.
     const names = group.target.kind === 'new' ? [group.name, ...group.aliases] : group.aliases;
     for (const name of names) {
       const key = normalizeLabel(name);
       const owner = taken.get(key);
       if (owner && (group.target.kind === 'new' || owner.id !== (group.target as { personId: string }).personId)) {
-        return `"${name}" já é o nome ou apelido de ${owner.name}: junte com essa pessoa em vez de criar outra.`;
+        return peopleTx('pplOrgNameTaken', { name, owner: owner.name });
       }
-      if (seenNew.has(key)) return `"${name}" aparece em duas pessoas novas: junte-as numa só.`;
+      if (seenNew.has(key)) return peopleTx('pplOrgNameTwice', { name });
     }
     for (const name of names) seenNew.add(normalizeLabel(name));
   }
@@ -709,9 +710,9 @@ export function peopleConflict(groups: readonly PersonGroup[], existing: readonl
  * until it runs again, whatever else is selected.
  */
 export function organizeBlocker(built: BuiltOrganize | null, state: { needsRefresh: boolean; applying: boolean }): OrganizeBlocker | null {
-  if (state.applying) return { code: 'applying', message: 'Aplicando…' };
-  if (state.needsRefresh) return { code: 'needs-refresh', message: 'Atualize a pré-visualização antes de aplicar de novo.' };
-  if (!built) return { code: 'none-selected', message: 'Marque ao menos uma divisão, linha da revisão ou acerto.' };
+  if (state.applying) return { code: 'applying', message: peopleTx('pplOrgApplying') };
+  if (state.needsRefresh) return { code: 'needs-refresh', message: peopleTx('pplOrgNeedsRefresh') };
+  if (!built) return { code: 'none-selected', message: peopleTx('pplOrgNoneSelected') };
   return built.problem;
 }
 
@@ -721,23 +722,23 @@ export function organizeBlocker(built: BuiltOrganize | null, state: { needsRefre
  */
 export function organizeFailureMessage(message: string, status?: number): string {
   const base = message.replace(/[.\s]+$/, '');
-  if (status !== undefined && status >= 400 && status < 500) return `${base}. Nada foi gravado: atualize a pré-visualização.`;
-  return `${base}. A organização pode ter sido parcial: atualize a pré-visualização.`;
+  if (status !== undefined && status >= 400 && status < 500) return peopleTx('pplOrgFailNothing', { base });
+  return peopleTx('pplOrgFailPartial', { base });
 }
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: Parameters<typeof peopleTx>[0], many: Parameters<typeof peopleTx>[0]): string => peopleTx(n === 1 ? one : many, { count: n });
 
 export function organizeResultLines(result: OrganizeApplyResult): string[] {
   const lines: string[] = [];
-  if (result.peopleCreated > 0) lines.push(`${plural(result.peopleCreated, 'pessoa criada', 'pessoas criadas')}.`);
-  if (result.sharesCreated > 0) lines.push(`${plural(result.sharesCreated, 'divisão criada', 'divisões criadas')}.`);
-  if (result.settlementsCreated > 0) lines.push(`${plural(result.settlementsCreated, 'acerto criado', 'acertos criados')}.`);
-  if (result.skipped > 0) lines.push(`${plural(result.skipped, 'item ignorado', 'itens ignorados')} (já feitos ou que já não existem).`);
+  if (result.peopleCreated > 0) lines.push(`${plural(result.peopleCreated, 'pplOrgPeopleOne', 'pplOrgPeopleOther')}.`);
+  if (result.sharesCreated > 0) lines.push(`${plural(result.sharesCreated, 'pplOrgSharesOne', 'pplOrgSharesOther')}.`);
+  if (result.settlementsCreated > 0) lines.push(`${plural(result.settlementsCreated, 'pplOrgSettleOne', 'pplOrgSettleOther')}.`);
+  if (result.skipped > 0) lines.push(`${plural(result.skipped, 'pplOrgSkippedOne', 'pplOrgSkippedOther')}${peopleTx('pplOrgSkippedTail')}`);
   return lines;
 }
 
 export function organizeSummary(result: OrganizeApplyResult): string {
   const lines = organizeResultLines(result);
-  return lines.length > 0 ? lines.join(' ') : 'Nada foi alterado.';
+  return lines.length > 0 ? lines.join(' ') : peopleTx('pplOrgNothingChanged');
 }
 

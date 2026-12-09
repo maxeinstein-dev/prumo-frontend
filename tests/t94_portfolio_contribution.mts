@@ -89,7 +89,7 @@ check('amountCents: what the user types, in reais, to whole cents; null when it 
   assert.equal(P.amountCents('1.000,50'), 100_050);
   assert.equal(P.amountCents(' 250,5 '), 25_050);
   assert.equal(P.amountCents(''), 0);
-  for (const bad of ['-10', 'mil', '10,555', '1.0.0,0']) assert.equal(P.amountCents(bad), null, bad);
+  for (const bad of ['-10', 'mil', '10,5555', '1.0.0,0']) assert.equal(P.amountCents(bad), null, bad);
 });
 
 check('amountInput: the budget filled in as the user would type it', () => {

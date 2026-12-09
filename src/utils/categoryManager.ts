@@ -1,6 +1,8 @@
 // Pure rules of the category manager (Settings), the merge dialog and the inline "Criar" option of the category
 // combobox. No React here: the logic is tested on its own (tests/t20_categories.mts).
 
+import { peopleTx } from './peopleTexts';
+
 export type CategoryKind = 'INCOME' | 'EXPENSE';
 
 export const MAX_CATEGORY_NAME = 100;
@@ -39,17 +41,22 @@ export function usageTotal(usage: CategoryUsage | null | undefined): number {
   return usage ? usage.transactions + usage.recurringTransactions + usage.budgets : 0;
 }
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+type PluralKeys = readonly [Parameters<typeof peopleTx>[0], Parameters<typeof peopleTx>[0]];
+const TX_KEYS: PluralKeys = ['pplCatTxOne', 'pplCatTxOther'];
+const REC_KEYS: PluralKeys = ['pplCatRecOne', 'pplCatRecOther'];
+const BUD_KEYS: PluralKeys = ['pplCatBudOne', 'pplCatBudOther'];
+const plural = (n: number, keys: PluralKeys): string => peopleTx(n === 1 ? keys[0] : keys[1], { count: n });
+const joinParts = (parts: string[]): string => `${parts.slice(0, -1).join(', ')}${peopleTx('pplCatAnd')}${parts[parts.length - 1]}`;
 
 /** "12 transações, 2 recorrências e 1 orçamento" (zero parts left out); "nenhum lançamento" when all are zero. */
 export function usageLabel(usage: CategoryUsage | null | undefined): string {
   const parts: string[] = [];
-  if (usage?.transactions) parts.push(plural(usage.transactions, 'transação', 'transações'));
-  if (usage?.recurringTransactions) parts.push(plural(usage.recurringTransactions, 'recorrência', 'recorrências'));
-  if (usage?.budgets) parts.push(plural(usage.budgets, 'orçamento', 'orçamentos'));
-  if (parts.length === 0) return 'Sem uso';
+  if (usage?.transactions) parts.push(plural(usage.transactions, TX_KEYS));
+  if (usage?.recurringTransactions) parts.push(plural(usage.recurringTransactions, REC_KEYS));
+  if (usage?.budgets) parts.push(plural(usage.budgets, BUD_KEYS));
+  if (parts.length === 0) return peopleTx('pplCatNoUse');
   if (parts.length === 1) return parts[0];
-  return `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
+  return joinParts(parts);
 }
 
 export interface CategoryGroup {
@@ -68,7 +75,7 @@ export function groupCategories(
     label(a).localeCompare(label(b), 'pt-BR', { sensitivity: 'base' });
   return (['INCOME', 'EXPENSE'] as const).map((type) => ({
     type,
-    title: type === 'INCOME' ? 'Receitas' : 'Despesas',
+    title: type === 'INCOME' ? peopleTx('pplCatIncomes') : peopleTx('pplCatExpenses'),
     system: categories.filter((c) => c.isSystem && c.type === type && c.id !== 'TRANSFER' && c.id !== 'ALLOCATION').sort((a, b) => byLabel(a, b, systemLabel)),
     custom: categories.filter((c) => !c.isSystem && c.type === type).sort((a, b) => byLabel(a, b, (c) => c.name)),
   }));
@@ -118,20 +125,20 @@ export interface MergeCounts {
 export function mergePreviewSentence(counts: MergeCounts, targetLabel: string): string {
   const budgets = counts.budgets + counts.budgetsCombined;
   const parts: string[] = [];
-  if (counts.transactions) parts.push(plural(counts.transactions, 'transação', 'transações'));
-  if (counts.recurringTransactions) parts.push(plural(counts.recurringTransactions, 'recorrência', 'recorrências'));
-  if (budgets) parts.push(plural(budgets, 'orçamento', 'orçamentos'));
-  if (parts.length === 0) return `Nada usa esta categoria: ela só será removida, e nada muda em ${targetLabel}.`;
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`;
-  return `Vão para ${targetLabel}: ${list}.`;
+  if (counts.transactions) parts.push(plural(counts.transactions, TX_KEYS));
+  if (counts.recurringTransactions) parts.push(plural(counts.recurringTransactions, REC_KEYS));
+  if (budgets) parts.push(plural(budgets, BUD_KEYS));
+  if (parts.length === 0) return peopleTx('pplCatMergeNothing', { target: targetLabel });
+  const list = parts.length === 1 ? parts[0] : joinParts(parts);
+  return peopleTx('pplCatMergeGoes', { target: targetLabel, list });
 }
 
 /** Extra line when two monthly budgets meet in the target: their limits are added. */
 export function mergeBudgetNote(counts: MergeCounts): string | null {
   if (!counts.budgetsCombined) return null;
   return counts.budgetsCombined === 1
-    ? 'Um orçamento mensal já existia no destino: os limites dos dois serão somados.'
-    : `${counts.budgetsCombined} orçamentos mensais já existiam no destino: os limites serão somados.`;
+    ? peopleTx('pplCatBudgetCombinedOne')
+    : peopleTx('pplCatBudgetCombinedOther', { count: counts.budgetsCombined });
 }
 
 export interface ValidatedName {
@@ -152,8 +159,8 @@ export function validateCategoryName(
   ignoreId?: string | null,
 ): ValidatedName {
   const name = raw.replace(/\s+/g, ' ').trim();
-  if (!name) return { ok: false, name, message: 'Informe um nome.' };
-  if (name.length > MAX_CATEGORY_NAME) return { ok: false, name, message: `Use no máximo ${MAX_CATEGORY_NAME} caracteres.` };
+  if (!name) return { ok: false, name, message: peopleTx('pplCatNameRequired') };
+  if (name.length > MAX_CATEGORY_NAME) return { ok: false, name, message: peopleTx('pplCatNameMax', { max: MAX_CATEGORY_NAME }) };
   const wanted = normalizeCategoryName(name);
   const clash = categories.find(
     (c) => c.type === type && c.id !== ignoreId && normalizeCategoryName(c.isSystem ? systemLabel(c) : c.name) === wanted,
@@ -163,8 +170,8 @@ export function validateCategoryName(
       ok: false,
       name,
       message: clash.isSystem
-        ? `Já existe a categoria padrão "${systemLabel(clash)}". Use-a ou escolha outro nome.`
-        : `Já existe uma categoria "${clash.name}". Escolha outro nome ou una as duas.`,
+        ? peopleTx('pplCatClashSystem', { name: systemLabel(clash) })
+        : peopleTx('pplCatClashCustom', { name: clash.name }),
     };
   }
   return { ok: true, name };
@@ -181,7 +188,7 @@ export function createOptionFor(search: string, options: ComboOption[]): { name:
   if (!name || name.length > MAX_CATEGORY_NAME) return null;
   const wanted = normalizeCategoryName(name);
   if (options.some((o) => o.value !== '' && normalizeCategoryName(o.display) === wanted)) return null;
-  return { name, label: `Criar “${name}”` };
+  return { name, label: peopleTx('pplCatCreateOption', { name }) };
 }
 
 /** The value stored in transactions/recurrences for a custom category id. */
@@ -190,28 +197,28 @@ export function customValue(id: string): string {
 }
 
 /** Message for a failed create/rename/merge/delete, by the server's error code (the texts are the user's, never raw slugs). */
-export function categoryFailureMessage(error: unknown, fallback = 'Não foi possível concluir a operação.'): string {
+export function categoryFailureMessage(error: unknown, fallback: string = peopleTx('pplCatFailDefault')): string {
   const e = error as { code?: string; status?: number; message?: string } | null;
   switch (e?.code) {
     case 'CATEGORY_NAME_TAKEN':
-      return 'Já existe uma categoria com esse nome (maiúsculas, acentos e espaços não contam). Escolha outro nome ou una as duas.';
+      return peopleTx('pplCatFailNameTaken');
     case 'CATEGORY_IN_USE':
-      return 'Esta categoria ainda é usada em transações, recorrências ou orçamentos. Una com outra categoria para movê-los.';
+      return peopleTx('pplCatFailInUse');
     case 'CATEGORY_MERGE_SELF':
-      return 'Escolha outra categoria: não dá para unir uma categoria com ela mesma.';
+      return peopleTx('pplCatFailMergeSelf');
     case 'CATEGORY_MERGE_TYPE_MISMATCH':
-      return 'Só é possível unir categorias do mesmo tipo (receita com receita, despesa com despesa).';
+      return peopleTx('pplCatFailTypeMismatch');
     case 'CATEGORY_MERGE_BUDGET_UNRESOLVABLE':
-      return 'Não dá para somar os orçamentos: um deles é um percentual da renda-base e a renda-base ainda não foi definida nesse mês. Defina a renda-base em Gastos e tente de novo.';
+      return peopleTx('pplCatFailBudgetUnresolvable');
     case 'CATEGORY_MERGE_SHARE_OVER_LIMIT':
-      return 'Não dá para unir: os percentuais dos dois orçamentos somariam mais de 100% da renda-base. Reduza um deles em Gastos e tente de novo.';
+      return peopleTx('pplCatFailShareOver');
     case 'CATEGORY_MERGE_TARGET_INVALID':
-      return 'Esta categoria não pode ser o destino de uma união.';
+      return peopleTx('pplCatFailTargetInvalid');
     default:
       break;
   }
-  if (e?.status === 404) return 'Esta categoria não existe mais (talvez já tenha sido unida ou excluída). A lista foi atualizada.';
-  if (e?.status === 403) return 'Você não tem permissão para alterar categorias nesta conta.';
+  if (e?.status === 404) return peopleTx('pplCatFail404');
+  if (e?.status === 403) return peopleTx('pplCatFail403');
   return e?.message && !/^[A-Z_]+$/.test(e.message) ? e.message : fallback;
 }
 

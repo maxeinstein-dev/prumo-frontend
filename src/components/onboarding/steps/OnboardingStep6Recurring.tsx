@@ -56,10 +56,10 @@ export const OnboardingStep6Recurring = ({
         {(!bankAccountsForRecurring || bankAccountsForRecurring.length === 0) && !hasExistingRecurring && (
           <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
             <p className="text-sm font-medium text-amber-900 dark:text-amber-100 mb-2">
-              {t.noAccountsForRecurring || 'Nenhuma conta bancária disponível'}
+              {t.noAccountsForRecurring}
             </p>
             <p className="text-xs text-amber-700 dark:text-amber-300">
-              {t.noAccountsForRecurringHint || 'Você pode pular este passo e criar recorrências depois no app. Cartões de crédito e investimentos não aceitam recorrências.'}
+              {t.noAccountsForRecurringHint}
             </p>
           </div>
         )}

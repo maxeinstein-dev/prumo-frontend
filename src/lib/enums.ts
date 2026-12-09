@@ -110,17 +110,17 @@ export const CATEGORY_NAME_TO_TRANSLATION_KEY: Record<CategoryName, string> = {
  * @deprecated Use getCategoryDisplayName with translations object instead
  */
 export const CATEGORY_NAME_DISPLAY: Record<CategoryName, string> = {
-  [CategoryName.SALARY]: 'Salário',
+  [CategoryName.SALARY]: 'Salário', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
   [CategoryName.FREELANCE]: 'Freelance',
   [CategoryName.INVESTMENTS]: 'Investimentos',
   [CategoryName.SALES]: 'Vendas',
   [CategoryName.RENTAL_INCOME]: 'Aluguel',
   [CategoryName.OTHER_INCOME]: 'Outras Receitas',
-  [CategoryName.FOOD]: 'Alimentação',
+  [CategoryName.FOOD]: 'Alimentação', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
   [CategoryName.TRANSPORTATION]: 'Transporte',
   [CategoryName.HOUSING]: 'Moradia',
-  [CategoryName.HEALTHCARE]: 'Saúde',
-  [CategoryName.EDUCATION]: 'Educação',
+  [CategoryName.HEALTHCARE]: 'Saúde', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
+  [CategoryName.EDUCATION]: 'Educação', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
   [CategoryName.ENTERTAINMENT]: 'Lazer',
   [CategoryName.CLOTHING]: 'Roupas',
   [CategoryName.UTILITIES]: 'Contas',
@@ -128,11 +128,11 @@ export const CATEGORY_NAME_DISPLAY: Record<CategoryName, string> = {
   [CategoryName.ONLINE_SHOPPING]: 'Compras Online',
   [CategoryName.GROCERIES]: 'Supermercado',
   [CategoryName.RESTAURANT]: 'Restaurante',
-  [CategoryName.FUEL]: 'Combustível',
-  [CategoryName.PHARMACY]: 'Farmácia',
+  [CategoryName.FUEL]: 'Combustível', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
+  [CategoryName.PHARMACY]: 'Farmácia', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
   [CategoryName.OTHER_EXPENSES]: 'Outras Despesas',
-  [CategoryName.TRANSFER]: 'Transferência',
-  [CategoryName.ALLOCATION]: 'Alocação',
+  [CategoryName.TRANSFER]: 'Transferência', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
+  [CategoryName.ALLOCATION]: 'Alocação', // pt-data: reserva dos nomes de categoria; tela usa getCategoryDisplayName
 };
 
 /**

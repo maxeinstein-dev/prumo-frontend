@@ -1,3 +1,4 @@
+import { appTx } from '../utils/appTexts';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Briefcase, Plus, Users } from 'lucide-react';
@@ -73,7 +74,7 @@ const Income = () => {
   const upcoming = useMemo(() => upcomingEvents(sets.filter((s) => shown.some((e) => e.id === s.employmentId)), today).slice(0, UPCOMING_LIMIT), [sets, shown, today]);
   const employerById = useMemo(() => new Map(shown.map((e) => [e.id, e.employer])), [shown]);
   const personByEmployment = useMemo(() => {
-    const byPerson = new Map((people.data ?? []).map((p): [string, string] => [p.id, p.isMe ? 'Você' : p.name]));
+    const byPerson = new Map((people.data ?? []).map((p): [string, string] => [p.id, p.isMe ? appTx('appIncYou') : p.name]));
     return new Map(shown.map((e): [string, string] => [e.id, byPerson.get(e.personId ?? '') ?? '']));
   }, [people.data, shown]);
 
@@ -108,7 +109,7 @@ const Income = () => {
         <p className={`mt-1 text-sm ${MUTED}`}>{tx('incomeNoPeopleText')}</p>
         <div className="mt-4">
           <Link to="/app/people" className="inline-flex min-h-[44px] items-center text-sm text-primary-600 dark:text-primary-400 hover:underline">
-            {t.peoplePage || 'Pessoas'}
+            {t.peoplePage}
           </Link>
         </div>
       </div>

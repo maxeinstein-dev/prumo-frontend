@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useRef, useState } from 'react';
 import { useSaveRatingQuestions } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
@@ -32,6 +33,7 @@ export default function RatingQuestionsDialog({
   initial: ReadonlyArray<{ id: string; text: string; rule?: QuestionRule | null }>;
   onClose: () => void;
 }) {
+  const tx = useInvestTx();
   const { success } = useToastContext();
   const save = useSaveRatingQuestions({ householdId, owner });
   const [lines, setLines] = useState<Line[]>(() =>
@@ -58,10 +60,10 @@ export default function RatingQuestionsDialog({
     sending.current = true;
     try {
       await save.mutateAsync(result.body);
-      success(result.body.questions.length === 0 ? 'Perguntas apagadas.' : 'Perguntas salvas.');
+      success(result.body.questions.length === 0 ? tx('invQuestionsDeleted') : tx('invQuestionsSaved'));
       onClose();
     } catch {
-      setError('Não deu para salvar. Tente de novo.');
+      setError(tx('invPlanSaveFail'));
     } finally {
       sending.current = false;
     }
@@ -69,14 +71,14 @@ export default function RatingQuestionsDialog({
 
   const label = CLASS_LABEL[assetClass];
   return (
-    <DialogShell open onClose={onClose} canClose={!save.isPending} titleId="questions-title" title={`Perguntas de ${label}`} widthClass="max-w-md" zClass="z-[70]">
+    <DialogShell open onClose={onClose} canClose={!save.isPending} titleId="questions-title" title={tx('invQuestionsOf', { label })} widthClass="max-w-md" zClass="z-[70]">
       <div className="space-y-4">
         <p className="text-sm text-rc-ink2">
-          Opcional. Escreva perguntas de sim ou não; a nota de cada ativo vira a proporção de "sim" × 10. As perguntas são suas: o Prumo não traz critério pronto.
+          {tx('invRqOptional')}
         </p>
         {canUseData && (
           <p className="text-xs text-rc-ink3">
-            Uma pergunta pode ser respondida pelos dados públicos ({assetClass === 'STOCK' ? 'demonstrações e cadastro da CVM e cotações da B3' : 'informes da CVM e cotações da B3'}), e a nota se atualiza a cada dado novo. Só responde quando o dado responde exatamente o que você escolheu; senão, fica para você responder.
+            {tx('invRqPublicAnswer', { sources: assetClass === 'STOCK' ? tx('invRqSourcesStock') : tx('invRqSourcesFii') })}
           </p>
         )}
         <ol className="space-y-2">
@@ -90,7 +92,7 @@ export default function RatingQuestionsDialog({
                   maxLength={200}
                   className={`${INPUT_CLS} min-w-0`}
                   value={l.text}
-                  placeholder="Escreva uma pergunta de sim ou não"
+                  placeholder={tx('invRqPlaceholder')}
                   onChange={(e) => patch(l.key, { text: e.target.value })}
                 />
                 <button type="button" className={`${LINK_CLS} min-h-[44px] flex-none px-2`} aria-label={`Tirar a pergunta ${i + 1}`} onClick={() => setLines(lines.filter((x) => x.key !== l.key))}>
@@ -103,13 +105,13 @@ export default function RatingQuestionsDialog({
                   className={`${LINK_CLS} min-h-[44px] text-xs`}
                   onClick={() => patch(l.key, { rule: { indicator: indicators[0]!.value, op: '>', limit: '' } })}
                 >
-                  Responder pelos dados públicos
+                  {tx('invRqRespond')}
                 </button>
               )}
               {canUseData && l.rule && (
                 <fieldset className="space-y-2 rounded-xl bg-rc-card2 p-2">
-                  <legend className="sr-only">{`Dado que responde a pergunta ${i + 1}`}</legend>
-                  <label className="block text-xs text-rc-ink3" htmlFor={`qi-${l.key}`}>Responde com</label>
+                  <legend className="sr-only">{tx('invRqDataLegend', { n: i + 1 })}</legend>
+                  <label className="block text-xs text-rc-ink3" htmlFor={`qi-${l.key}`}>{tx('invRqRespondsWith')}</label>
                   <select
                     id={`qi-${l.key}`}
                     className={`${INPUT_CLS} min-w-0`}
@@ -121,7 +123,7 @@ export default function RatingQuestionsDialog({
                     ))}
                   </select>
                   <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2">
-                    <label className="sr-only" htmlFor={`qo-${l.key}`}>{`Comparação da pergunta ${i + 1}`}</label>
+                    <label className="sr-only" htmlFor={`qo-${l.key}`}>{tx('invRqCompare', { n: i + 1 })}</label>
                     <select
                       id={`qo-${l.key}`}
                       className={INPUT_CLS}
@@ -132,14 +134,14 @@ export default function RatingQuestionsDialog({
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
-                    <label className="sr-only" htmlFor={`ql-${l.key}`}>{`Limite da pergunta ${i + 1}`}</label>
+                    <label className="sr-only" htmlFor={`ql-${l.key}`}>{tx('invRqLimitOf', { n: i + 1 })}</label>
                     <input
                       id={`ql-${l.key}`}
                       inputMode="decimal"
                       autoComplete="off"
                       className={`${INPUT_CLS} min-w-0`}
                       value={l.rule.limit}
-                      placeholder="limite, ex.: 1.000.000.000"
+                      placeholder={tx('invLimitPlaceholder')}
                       onChange={(e) => patch(l.key, { rule: { ...l.rule!, limit: e.target.value } })}
                     />
                   </div>
@@ -158,8 +160,8 @@ export default function RatingQuestionsDialog({
         )}
         {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={save.isPending}>Cancelar</button>
-          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar'}</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={save.isPending}>{tx('invCancelLink')}</button>
+          <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={save.isPending}>{save.isPending ? tx('invSavingDots') : tx('invSaveWord')}</button>
         </div>
       </div>
     </DialogShell>

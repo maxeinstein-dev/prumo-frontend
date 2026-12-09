@@ -35,7 +35,7 @@ export const SavingsGoalsActionsMenu = ({
       <Popover.Trigger asChild>
         <button
           className="text-gray-400 dark:text-gray-500 hover:opacity-70 focus:outline-none rounded p-1 transition-opacity"
-          aria-label={t.moreOptions || 'Mais opções'}
+          aria-label={t.moreOptions}
         >
           <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
         </button>

@@ -45,10 +45,13 @@ export function pullPhase(distance: number, refreshing: boolean): PullPhase {
   return distance > 0 ? 'pulling' : 'idle';
 }
 
-export function pullLabel(phase: PullPhase): string {
-  if (phase === 'pulling') return 'Puxe para atualizar';
-  if (phase === 'ready') return 'Solte para atualizar';
-  if (phase === 'refreshing') return 'Atualizando…';
+/** The text function the indicator needs: the keys of the three phases (appTexts.ts), so this file has no imports. */
+export type PullText = (key: 'appPullPulling' | 'appPullReady' | 'appPullRefreshing') => string;
+
+export function pullLabel(phase: PullPhase, text: PullText): string {
+  if (phase === 'pulling') return text('appPullPulling');
+  if (phase === 'ready') return text('appPullReady');
+  if (phase === 'refreshing') return text('appPullRefreshing');
   return '';
 }
 

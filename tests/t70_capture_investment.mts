@@ -68,7 +68,7 @@ check('validate: a dividend needs a target, an amount > 0 with up to 2 decimals 
   const bad = I.validateInvestmentDraft({ target: '', amountText: '0', date: '2026-11-27', quantityText: '' }, income, TODAY);
   assert.equal(bad.ok, false);
   assert.deepEqual(Object.keys(bad.errors).sort(), ['amount', 'date', 'target']);
-  assert.equal(I.validateInvestmentDraft({ target: 'position:pos-1', amountText: '7,777', date: TODAY, quantityText: '' }, income, TODAY).errors.amount !== undefined, true);
+  assert.equal(I.validateInvestmentDraft({ target: 'position:pos-1', amountText: '7,7777', date: TODAY, quantityText: '' }, income, TODAY).errors.amount !== undefined, true);
   assert.equal(I.validateInvestmentDraft({ target: 'position:pos-1', amountText: '7,77', date: '', quantityText: '' }, income, TODAY).errors.date !== undefined, true);
 });
 

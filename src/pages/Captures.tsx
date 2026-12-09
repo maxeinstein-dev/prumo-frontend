@@ -1,3 +1,4 @@
+import { useAppTx } from '../utils/appTexts';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Inbox } from 'lucide-react';
@@ -47,6 +48,7 @@ const isConflict = (error: unknown): boolean => (error as { status?: number } | 
  */
 const Captures = () => {
   const { t } = useI18n();
+  const ax = useAppTx();
   const tx = (key: CaptureTextKey) => captureText(t, key);
   const { householdId, household } = useDefaultHousehold();
   const canEdit = canWritePeople(household);
@@ -159,7 +161,7 @@ const Captures = () => {
     if (!householdId) return;
     try {
       await confirmTransfer.mutateAsync({ householdId, body });
-      success('Transferência lançada.');
+      success(ax('appCapTransferDone'));
     } catch (error) {
       reportFailure(error);
     }

@@ -1,3 +1,4 @@
+import { useAppTx } from '../utils/appTexts';
 import { useState } from 'react';
 import { MoreHorizontal, Edit, Trash2, Scale } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
@@ -21,6 +22,7 @@ export const AccountActionsMenu = ({
   isAccountOwner = true,
 }: AccountActionsMenuProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
   const [open, setOpen] = useState(false);
 
   const handleEdit = () => {
@@ -46,7 +48,7 @@ export const AccountActionsMenu = ({
       <Popover.Trigger asChild>
         <button
           className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 rounded p-1 transition-colors"
-          aria-label={t.moreOptions || 'Mais opções'}
+          aria-label={t.moreOptions}
         >
           <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -67,7 +69,7 @@ export const AccountActionsMenu = ({
                   ? 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700'
                   : 'text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-50'
               }`}
-              title={!isAccountOwner ? 'Apenas o dono da conta pode editar' : undefined}
+              title={!isAccountOwner ? tx('appAamOwnerEdit') : undefined}
             >
               <Edit className="h-4 w-4 mr-3" aria-hidden="true" />
               <span>{t.edit}</span>
@@ -81,10 +83,10 @@ export const AccountActionsMenu = ({
                     ? 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700'
                     : 'text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-50'
                 }`}
-                title={!isAccountOwner ? 'Apenas o dono da conta pode ajustar o saldo' : undefined}
+                title={!isAccountOwner ? tx('appAamOwnerAdjust') : undefined}
               >
                 <Scale className="h-4 w-4 mr-3" aria-hidden="true" />
-                <span>Ajustar saldo</span>
+                <span>{tx('appAamAdjust')}</span>
               </button>
             )}
             <button
@@ -95,7 +97,7 @@ export const AccountActionsMenu = ({
                   ? 'text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700'
                   : 'text-gray-400 dark:text-gray-600 cursor-not-allowed opacity-50'
               }`}
-              title={!isAccountOwner ? 'Apenas o dono da conta pode deletar' : undefined}
+              title={!isAccountOwner ? tx('appAamOwnerDelete') : undefined}
             >
               <Trash2 className="h-4 w-4 mr-3" aria-hidden="true" />
               <span>{t.delete}</span>

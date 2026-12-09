@@ -1,5 +1,6 @@
 import { CurrencyCode } from '../context/CurrencyContext';
 import { Locale } from '../context/I18nContext';
+import { appLocale } from './locale';
 
 // Mapeamento de país para moeda (usa apenas moedas suportadas, USD como fallback)
 export const COUNTRY_CURRENCY_MAP: Record<string, CurrencyCode> = {
@@ -47,223 +48,246 @@ export const COUNTRY_CURRENCY_MAP: Record<string, CurrencyCode> = {
 // Lista completa de todos os países do mundo (195 países reconhecidos pela ONU)
 export const COUNTRIES = [
   // África (54 países)
-  { code: 'ZA', name: 'África do Sul', currency: 'ZAR' },
-  { code: 'AO', name: 'Angola', currency: 'USD' },
-  { code: 'DZ', name: 'Argélia', currency: 'USD' },
-  { code: 'BJ', name: 'Benin', currency: 'USD' },
-  { code: 'BW', name: 'Botsuana', currency: 'USD' },
-  { code: 'BF', name: 'Burquina Fasso', currency: 'USD' },
-  { code: 'BI', name: 'Burundi', currency: 'USD' },
-  { code: 'CV', name: 'Cabo Verde', currency: 'USD' },
-  { code: 'CM', name: 'Camarões', currency: 'USD' },
-  { code: 'TD', name: 'Chade', currency: 'USD' },
-  { code: 'KM', name: 'Comores', currency: 'USD' },
-  { code: 'CG', name: 'Congo', currency: 'USD' },
-  { code: 'CD', name: 'República Democrática do Congo', currency: 'USD' },
-  { code: 'CI', name: 'Costa do Marfim', currency: 'USD' },
-  { code: 'DJ', name: 'Djibuti', currency: 'USD' },
-  { code: 'EG', name: 'Egito', currency: 'USD' },
-  { code: 'ER', name: 'Eritreia', currency: 'USD' },
-  { code: 'SZ', name: 'Eswatini', currency: 'USD' },
-  { code: 'ET', name: 'Etiópia', currency: 'USD' },
-  { code: 'GA', name: 'Gabão', currency: 'USD' },
-  { code: 'GM', name: 'Gâmbia', currency: 'USD' },
-  { code: 'GH', name: 'Gana', currency: 'USD' },
-  { code: 'GN', name: 'Guiné', currency: 'USD' },
-  { code: 'GW', name: 'Guiné-Bissau', currency: 'USD' },
-  { code: 'GQ', name: 'Guiné Equatorial', currency: 'USD' },
-  { code: 'LS', name: 'Lesoto', currency: 'USD' },
-  { code: 'LR', name: 'Libéria', currency: 'USD' },
-  { code: 'LY', name: 'Líbia', currency: 'USD' },
-  { code: 'MG', name: 'Madagáscar', currency: 'USD' },
-  { code: 'MW', name: 'Maláui', currency: 'USD' },
-  { code: 'ML', name: 'Mali', currency: 'USD' },
-  { code: 'MA', name: 'Marrocos', currency: 'USD' },
-  { code: 'MU', name: 'Maurícia', currency: 'USD' },
-  { code: 'MR', name: 'Mauritânia', currency: 'USD' },
-  { code: 'MZ', name: 'Moçambique', currency: 'USD' },
-  { code: 'NA', name: 'Namíbia', currency: 'USD' },
-  { code: 'NE', name: 'Níger', currency: 'USD' },
-  { code: 'NG', name: 'Nigéria', currency: 'USD' },
-  { code: 'KE', name: 'Quênia', currency: 'USD' },
-  { code: 'CF', name: 'República Centro-Africana', currency: 'USD' },
-  { code: 'RW', name: 'Ruanda', currency: 'USD' },
-  { code: 'ST', name: 'São Tomé e Príncipe', currency: 'USD' },
-  { code: 'SN', name: 'Senegal', currency: 'USD' },
-  { code: 'SL', name: 'Serra Leoa', currency: 'USD' },
-  { code: 'SC', name: 'Seychelles', currency: 'USD' },
-  { code: 'SO', name: 'Somália', currency: 'USD' },
-  { code: 'SD', name: 'Sudão', currency: 'USD' },
-  { code: 'SS', name: 'Sudão do Sul', currency: 'USD' },
-  { code: 'TZ', name: 'Tanzânia', currency: 'USD' },
-  { code: 'TG', name: 'Togo', currency: 'USD' },
-  { code: 'TN', name: 'Tunísia', currency: 'USD' },
-  { code: 'UG', name: 'Uganda', currency: 'USD' },
-  { code: 'ZM', name: 'Zâmbia', currency: 'USD' },
-  { code: 'ZW', name: 'Zimbábue', currency: 'USD' },
+  { code: 'ZA', name: 'África do Sul', currency: 'ZAR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'AO', name: 'Angola', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'DZ', name: 'Argélia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BJ', name: 'Benin', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BW', name: 'Botsuana', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BF', name: 'Burquina Fasso', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BI', name: 'Burundi', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CV', name: 'Cabo Verde', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CM', name: 'Camarões', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TD', name: 'Chade', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KM', name: 'Comores', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CG', name: 'Congo', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CD', name: 'República Democrática do Congo', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CI', name: 'Costa do Marfim', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'DJ', name: 'Djibuti', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'EG', name: 'Egito', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ER', name: 'Eritreia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SZ', name: 'Eswatini', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ET', name: 'Etiópia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GA', name: 'Gabão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GM', name: 'Gâmbia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GH', name: 'Gana', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GN', name: 'Guiné', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GW', name: 'Guiné-Bissau', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GQ', name: 'Guiné Equatorial', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LS', name: 'Lesoto', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LR', name: 'Libéria', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LY', name: 'Líbia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MG', name: 'Madagáscar', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MW', name: 'Maláui', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ML', name: 'Mali', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MA', name: 'Marrocos', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MU', name: 'Maurícia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MR', name: 'Mauritânia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MZ', name: 'Moçambique', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NA', name: 'Namíbia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NE', name: 'Níger', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NG', name: 'Nigéria', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KE', name: 'Quênia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CF', name: 'República Centro-Africana', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'RW', name: 'Ruanda', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ST', name: 'São Tomé e Príncipe', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SN', name: 'Senegal', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SL', name: 'Serra Leoa', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SC', name: 'Seychelles', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SO', name: 'Somália', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SD', name: 'Sudão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SS', name: 'Sudão do Sul', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TZ', name: 'Tanzânia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TG', name: 'Togo', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TN', name: 'Tunísia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'UG', name: 'Uganda', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ZM', name: 'Zâmbia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ZW', name: 'Zimbábue', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
   
   // América (35 países)
-  { code: 'AG', name: 'Antígua e Barbuda', currency: 'USD' },
-  { code: 'AR', name: 'Argentina', currency: 'ARS' },
-  { code: 'BS', name: 'Bahamas', currency: 'USD' },
-  { code: 'BB', name: 'Barbados', currency: 'USD' },
-  { code: 'BZ', name: 'Belize', currency: 'USD' },
-  { code: 'BO', name: 'Bolívia', currency: 'USD' },
-  { code: 'BR', name: 'Brasil', currency: 'BRL' },
-  { code: 'CA', name: 'Canadá', currency: 'CAD' },
-  { code: 'CL', name: 'Chile', currency: 'CLP' },
-  { code: 'CO', name: 'Colômbia', currency: 'COP' },
-  { code: 'CR', name: 'Costa Rica', currency: 'USD' },
-  { code: 'CU', name: 'Cuba', currency: 'USD' },
-  { code: 'DM', name: 'Dominica', currency: 'USD' },
-  { code: 'DO', name: 'República Dominicana', currency: 'USD' },
-  { code: 'EC', name: 'Equador', currency: 'USD' },
-  { code: 'SV', name: 'El Salvador', currency: 'USD' },
-  { code: 'GD', name: 'Granada', currency: 'USD' },
-  { code: 'GT', name: 'Guatemala', currency: 'USD' },
-  { code: 'GY', name: 'Guiana', currency: 'USD' },
-  { code: 'HT', name: 'Haiti', currency: 'USD' },
-  { code: 'HN', name: 'Honduras', currency: 'USD' },
-  { code: 'JM', name: 'Jamaica', currency: 'USD' },
-  { code: 'MX', name: 'México', currency: 'MXN' },
-  { code: 'NI', name: 'Nicarágua', currency: 'USD' },
-  { code: 'PA', name: 'Panamá', currency: 'USD' },
-  { code: 'PY', name: 'Paraguai', currency: 'USD' },
-  { code: 'PE', name: 'Peru', currency: 'USD' },
-  { code: 'KN', name: 'São Cristóvão e Neves', currency: 'USD' },
-  { code: 'LC', name: 'Santa Lúcia', currency: 'USD' },
-  { code: 'VC', name: 'São Vicente e Granadinas', currency: 'USD' },
-  { code: 'SR', name: 'Suriname', currency: 'USD' },
-  { code: 'TT', name: 'Trinidad e Tobago', currency: 'USD' },
-  { code: 'US', name: 'Estados Unidos', currency: 'USD' },
-  { code: 'UY', name: 'Uruguai', currency: 'UYU' },
-  { code: 'VE', name: 'Venezuela', currency: 'USD' },
+  { code: 'AG', name: 'Antígua e Barbuda', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'AR', name: 'Argentina', currency: 'ARS' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BS', name: 'Bahamas', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BB', name: 'Barbados', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BZ', name: 'Belize', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BO', name: 'Bolívia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BR', name: 'Brasil', currency: 'BRL' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CA', name: 'Canadá', currency: 'CAD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CL', name: 'Chile', currency: 'CLP' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CO', name: 'Colômbia', currency: 'COP' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CR', name: 'Costa Rica', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CU', name: 'Cuba', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'DM', name: 'Dominica', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'DO', name: 'República Dominicana', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'EC', name: 'Equador', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SV', name: 'El Salvador', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GD', name: 'Granada', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GT', name: 'Guatemala', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GY', name: 'Guiana', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'HT', name: 'Haiti', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'HN', name: 'Honduras', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'JM', name: 'Jamaica', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MX', name: 'México', currency: 'MXN' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NI', name: 'Nicarágua', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PA', name: 'Panamá', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PY', name: 'Paraguai', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PE', name: 'Peru', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KN', name: 'São Cristóvão e Neves', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LC', name: 'Santa Lúcia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'VC', name: 'São Vicente e Granadinas', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SR', name: 'Suriname', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TT', name: 'Trinidad e Tobago', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'US', name: 'Estados Unidos', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'UY', name: 'Uruguai', currency: 'UYU' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'VE', name: 'Venezuela', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
   
   // Ásia (48 países)
-  { code: 'AF', name: 'Afeganistão', currency: 'USD' },
-  { code: 'SA', name: 'Arábia Saudita', currency: 'USD' },
-  { code: 'AM', name: 'Armênia', currency: 'USD' },
-  { code: 'AZ', name: 'Azerbaijão', currency: 'USD' },
-  { code: 'BH', name: 'Bahrein', currency: 'USD' },
-  { code: 'BD', name: 'Bangladesh', currency: 'USD' },
-  { code: 'BN', name: 'Brunei', currency: 'USD' },
-  { code: 'BT', name: 'Butão', currency: 'USD' },
-  { code: 'KH', name: 'Camboja', currency: 'USD' },
-  { code: 'KZ', name: 'Cazaquistão', currency: 'USD' },
-  { code: 'CN', name: 'China', currency: 'CNY' },
-  { code: 'CY', name: 'Chipre', currency: 'EUR' },
-  { code: 'KP', name: 'Coreia do Norte', currency: 'USD' },
-  { code: 'KR', name: 'Coreia do Sul', currency: 'KRW' },
-  { code: 'AE', name: 'Emirados Árabes Unidos', currency: 'USD' },
-  { code: 'PH', name: 'Filipinas', currency: 'PHP' },
-  { code: 'GE', name: 'Geórgia', currency: 'USD' },
-  { code: 'IN', name: 'Índia', currency: 'INR' },
-  { code: 'ID', name: 'Indonésia', currency: 'IDR' },
-  { code: 'IQ', name: 'Iraque', currency: 'USD' },
-  { code: 'IR', name: 'Irã', currency: 'USD' },
-  { code: 'IL', name: 'Israel', currency: 'USD' },
-  { code: 'YE', name: 'Iêmen', currency: 'USD' },
-  { code: 'JO', name: 'Jordânia', currency: 'USD' },
-  { code: 'JP', name: 'Japão', currency: 'JPY' },
-  { code: 'KW', name: 'Kuwait', currency: 'USD' },
-  { code: 'LA', name: 'Laos', currency: 'USD' },
-  { code: 'LB', name: 'Líbano', currency: 'USD' },
-  { code: 'MY', name: 'Malásia', currency: 'MYR' },
-  { code: 'MV', name: 'Maldivas', currency: 'USD' },
-  { code: 'MM', name: 'Mianmar', currency: 'USD' },
-  { code: 'MN', name: 'Mongólia', currency: 'USD' },
-  { code: 'NP', name: 'Nepal', currency: 'USD' },
-  { code: 'OM', name: 'Omã', currency: 'USD' },
-  { code: 'PK', name: 'Paquistão', currency: 'PKR' },
-  { code: 'QA', name: 'Qatar', currency: 'USD' },
-  { code: 'KG', name: 'Quirguistão', currency: 'USD' },
-  { code: 'RU', name: 'Rússia', currency: 'RUB' },
-  { code: 'SG', name: 'Singapura', currency: 'SGD' },
-  { code: 'SY', name: 'Síria', currency: 'USD' },
-  { code: 'LK', name: 'Sri Lanka', currency: 'USD' },
-  { code: 'TJ', name: 'Tajiquistão', currency: 'USD' },
-  { code: 'TH', name: 'Tailândia', currency: 'THB' },
-  { code: 'TL', name: 'Timor-Leste', currency: 'USD' },
-  { code: 'TM', name: 'Turcomenistão', currency: 'USD' },
-  { code: 'TR', name: 'Turquia', currency: 'TRY' },
-  { code: 'UZ', name: 'Uzbequistão', currency: 'USD' },
-  { code: 'VN', name: 'Vietnã', currency: 'VND' },
-  { code: 'PS', name: 'Palestina', currency: 'USD' },
-  { code: 'TW', name: 'Taiwan', currency: 'USD' },
-  { code: 'HK', name: 'Hong Kong', currency: 'HKD' },
-  { code: 'MO', name: 'Macau', currency: 'USD' },
+  { code: 'AF', name: 'Afeganistão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SA', name: 'Arábia Saudita', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'AM', name: 'Armênia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'AZ', name: 'Azerbaijão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BH', name: 'Bahrein', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BD', name: 'Bangladesh', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BN', name: 'Brunei', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BT', name: 'Butão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KH', name: 'Camboja', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KZ', name: 'Cazaquistão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CN', name: 'China', currency: 'CNY' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CY', name: 'Chipre', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KP', name: 'Coreia do Norte', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KR', name: 'Coreia do Sul', currency: 'KRW' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'AE', name: 'Emirados Árabes Unidos', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PH', name: 'Filipinas', currency: 'PHP' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GE', name: 'Geórgia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'IN', name: 'Índia', currency: 'INR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ID', name: 'Indonésia', currency: 'IDR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'IQ', name: 'Iraque', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'IR', name: 'Irã', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'IL', name: 'Israel', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'YE', name: 'Iêmen', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'JO', name: 'Jordânia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'JP', name: 'Japão', currency: 'JPY' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KW', name: 'Kuwait', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LA', name: 'Laos', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LB', name: 'Líbano', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MY', name: 'Malásia', currency: 'MYR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MV', name: 'Maldivas', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MM', name: 'Mianmar', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MN', name: 'Mongólia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NP', name: 'Nepal', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'OM', name: 'Omã', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PK', name: 'Paquistão', currency: 'PKR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'QA', name: 'Qatar', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KG', name: 'Quirguistão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'RU', name: 'Rússia', currency: 'RUB' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SG', name: 'Singapura', currency: 'SGD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SY', name: 'Síria', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LK', name: 'Sri Lanka', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TJ', name: 'Tajiquistão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TH', name: 'Tailândia', currency: 'THB' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TL', name: 'Timor-Leste', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TM', name: 'Turcomenistão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TR', name: 'Turquia', currency: 'TRY' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'UZ', name: 'Uzbequistão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'VN', name: 'Vietnã', currency: 'VND' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PS', name: 'Palestina', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TW', name: 'Taiwan', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'HK', name: 'Hong Kong', currency: 'HKD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MO', name: 'Macau', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
   
   // Europa (44 países)
-  { code: 'AL', name: 'Albânia', currency: 'USD' },
-  { code: 'DE', name: 'Alemanha', currency: 'EUR' },
-  { code: 'AD', name: 'Andorra', currency: 'EUR' },
-  { code: 'AT', name: 'Áustria', currency: 'EUR' },
-  { code: 'BE', name: 'Bélgica', currency: 'EUR' },
-  { code: 'BY', name: 'Bielorrússia', currency: 'USD' },
-  { code: 'BA', name: 'Bósnia e Herzegovina', currency: 'USD' },
-  { code: 'BG', name: 'Bulgária', currency: 'USD' },
-  { code: 'HR', name: 'Croácia', currency: 'USD' },
-  { code: 'DK', name: 'Dinamarca', currency: 'DKK' },
-  { code: 'SK', name: 'Eslováquia', currency: 'EUR' },
-  { code: 'SI', name: 'Eslovênia', currency: 'EUR' },
-  { code: 'ES', name: 'Espanha', currency: 'EUR' },
-  { code: 'EE', name: 'Estônia', currency: 'EUR' },
-  { code: 'FI', name: 'Finlândia', currency: 'EUR' },
-  { code: 'FR', name: 'França', currency: 'EUR' },
-  { code: 'GR', name: 'Grécia', currency: 'EUR' },
-  { code: 'HU', name: 'Hungria', currency: 'USD' },
-  { code: 'IE', name: 'Irlanda', currency: 'EUR' },
-  { code: 'IS', name: 'Islândia', currency: 'USD' },
-  { code: 'IT', name: 'Itália', currency: 'EUR' },
-  { code: 'LV', name: 'Letônia', currency: 'EUR' },
-  { code: 'LI', name: 'Liechtenstein', currency: 'CHF' },
-  { code: 'LT', name: 'Lituânia', currency: 'EUR' },
-  { code: 'LU', name: 'Luxemburgo', currency: 'EUR' },
-  { code: 'MT', name: 'Malta', currency: 'EUR' },
-  { code: 'MD', name: 'Moldávia', currency: 'USD' },
-  { code: 'MC', name: 'Mônaco', currency: 'EUR' },
-  { code: 'ME', name: 'Montenegro', currency: 'EUR' },
-  { code: 'NL', name: 'Países Baixos', currency: 'EUR' },
-  { code: 'MK', name: 'Macedônia do Norte', currency: 'USD' },
-  { code: 'NO', name: 'Noruega', currency: 'NOK' },
-  { code: 'PL', name: 'Polônia', currency: 'PLN' },
-  { code: 'PT', name: 'Portugal', currency: 'EUR' },
-  { code: 'GB', name: 'Reino Unido', currency: 'GBP' },
-  { code: 'RO', name: 'Romênia', currency: 'USD' },
-  { code: 'SM', name: 'San Marino', currency: 'EUR' },
-  { code: 'RS', name: 'Sérvia', currency: 'USD' },
-  { code: 'SE', name: 'Suécia', currency: 'SEK' },
-  { code: 'CH', name: 'Suíça', currency: 'CHF' },
-  { code: 'UA', name: 'Ucrânia', currency: 'USD' },
-  { code: 'VA', name: 'Vaticano', currency: 'EUR' },
-  { code: 'XK', name: 'Kosovo', currency: 'EUR' },
+  { code: 'AL', name: 'Albânia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'DE', name: 'Alemanha', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'AD', name: 'Andorra', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'AT', name: 'Áustria', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BE', name: 'Bélgica', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BY', name: 'Bielorrússia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BA', name: 'Bósnia e Herzegovina', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'BG', name: 'Bulgária', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'HR', name: 'Croácia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'DK', name: 'Dinamarca', currency: 'DKK' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SK', name: 'Eslováquia', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SI', name: 'Eslovênia', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ES', name: 'Espanha', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'EE', name: 'Estônia', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'FI', name: 'Finlândia', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'FR', name: 'França', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GR', name: 'Grécia', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'HU', name: 'Hungria', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'IE', name: 'Irlanda', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'IS', name: 'Islândia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'IT', name: 'Itália', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LV', name: 'Letônia', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LI', name: 'Liechtenstein', currency: 'CHF' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LT', name: 'Lituânia', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'LU', name: 'Luxemburgo', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MT', name: 'Malta', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MD', name: 'Moldávia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MC', name: 'Mônaco', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'ME', name: 'Montenegro', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NL', name: 'Países Baixos', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MK', name: 'Macedônia do Norte', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NO', name: 'Noruega', currency: 'NOK' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PL', name: 'Polônia', currency: 'PLN' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PT', name: 'Portugal', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'GB', name: 'Reino Unido', currency: 'GBP' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'RO', name: 'Romênia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SM', name: 'San Marino', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'RS', name: 'Sérvia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SE', name: 'Suécia', currency: 'SEK' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'CH', name: 'Suíça', currency: 'CHF' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'UA', name: 'Ucrânia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'VA', name: 'Vaticano', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'XK', name: 'Kosovo', currency: 'EUR' }, // pt-data: reserva; tela usa Intl.DisplayNames
   
   // Oceania (14 países)
-  { code: 'AU', name: 'Austrália', currency: 'AUD' },
-  { code: 'FJ', name: 'Fiji', currency: 'USD' },
-  { code: 'KI', name: 'Kiribati', currency: 'AUD' },
-  { code: 'MH', name: 'Ilhas Marshall', currency: 'USD' },
-  { code: 'FM', name: 'Micronésia', currency: 'USD' },
-  { code: 'NR', name: 'Nauru', currency: 'AUD' },
-  { code: 'NZ', name: 'Nova Zelândia', currency: 'NZD' },
-  { code: 'PW', name: 'Palau', currency: 'USD' },
-  { code: 'PG', name: 'Papua Nova Guiné', currency: 'USD' },
-  { code: 'WS', name: 'Samoa', currency: 'USD' },
-  { code: 'SB', name: 'Ilhas Salomão', currency: 'USD' },
-  { code: 'TO', name: 'Tonga', currency: 'USD' },
-  { code: 'TV', name: 'Tuvalu', currency: 'AUD' },
-  { code: 'VU', name: 'Vanuatu', currency: 'USD' },
+  { code: 'AU', name: 'Austrália', currency: 'AUD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'FJ', name: 'Fiji', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'KI', name: 'Kiribati', currency: 'AUD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'MH', name: 'Ilhas Marshall', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'FM', name: 'Micronésia', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NR', name: 'Nauru', currency: 'AUD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'NZ', name: 'Nova Zelândia', currency: 'NZD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PW', name: 'Palau', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'PG', name: 'Papua Nova Guiné', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'WS', name: 'Samoa', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'SB', name: 'Ilhas Salomão', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TO', name: 'Tonga', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'TV', name: 'Tuvalu', currency: 'AUD' }, // pt-data: reserva; tela usa Intl.DisplayNames
+  { code: 'VU', name: 'Vanuatu', currency: 'USD' }, // pt-data: reserva; tela usa Intl.DisplayNames
 ];
+
+/**
+ * The name of a country in the language in effect, from the browser (Intl.DisplayNames). Portuguese keeps the name of
+ * the table above; any other language falls back to it when the browser does not know the code.
+ */
+export function countryName(code: string, fallback: string): string {
+  const locale = appLocale();
+  if (locale === 'pt-BR') return fallback;
+  try {
+    const name = new Intl.DisplayNames([locale], { type: 'region' }).of(code);
+    if (name && name !== code) return name;
+  } catch {
+    // a browser without the data: the Portuguese name below
+  }
+  return fallback;
+}
+
+/** The options of the country select: the name in the language in effect, in that language's alphabetical order. */
+export function countryOptions(): Array<{ value: string; label: string }> {
+  const locale = appLocale();
+  return COUNTRIES.map((country) => ({ value: country.code, label: countryName(country.code, country.name) }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
+}
 
 // Idiomas disponíveis
 export const LANGUAGES: { code: Locale; name: string; nativeName: string }[] = [
-  { code: 'pt-BR', name: 'Português (Brasil)', nativeName: 'Português' },
-  { code: 'en-US', name: 'English (US)', nativeName: 'English' },
-  { code: 'es-ES', name: 'Español (España)', nativeName: 'Español' },
-  { code: 'ja-JP', name: '日本語 (Japonês)', nativeName: '日本語' },
-  { code: 'ru-RU', name: 'Русский (Russo)', nativeName: 'Русский' },
-  { code: 'zh-CN', name: '中文 (Mandarim)', nativeName: '中文' },
-  { code: 'fr-FR', name: 'Français (Francês)', nativeName: 'Français' },
-  { code: 'ar-SA', name: 'العربية (Árabe)', nativeName: 'العربية' },
+  { code: 'pt-BR', name: 'Português (Brasil)', nativeName: 'Português' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
+  { code: 'en-US', name: 'English (US)', nativeName: 'English' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
+  { code: 'es-ES', name: 'Español (España)', nativeName: 'Español' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
+  { code: 'ja-JP', name: '日本語 (Japonês)', nativeName: '日本語' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
+  { code: 'ru-RU', name: 'Русский (Russo)', nativeName: 'Русский' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
+  { code: 'zh-CN', name: '中文 (Mandarim)', nativeName: '中文' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
+  { code: 'fr-FR', name: 'Français (Francês)', nativeName: 'Français' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
+  { code: 'ar-SA', name: 'العربية (Árabe)', nativeName: 'العربية' }, // pt-data: lista de idiomas sem uso na tela; o nome em português é só de referência
 ];
 

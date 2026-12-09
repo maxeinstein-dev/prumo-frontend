@@ -7,6 +7,7 @@
  * The server owns the candidates and recomputes them on apply. The client only chooses among them (items, by id) and
  * adjusts what the user wants different. Amounts are integer cents here; reais only on the wire.
  */
+import { importTx } from './importTexts';
 import { centsToReais, formatCentsInput, moneyText, parseMoneyToCents, reaisToCents } from './people';
 import type {
   RecurringApplyInput, RecurringApplyItem, RecurringApplyResult, RecurringCandidate, RecurringCandidateKind, RecurringDetectSkipped,
@@ -65,7 +66,7 @@ export interface CandidateGroup {
   candidates: RecurringCandidate[];
 }
 
-export const KIND_LABEL: Record<RecurringCandidateKind, string> = { stable: 'Valor estável', bill: 'Conta do mês' };
+export const KIND_LABEL: Record<RecurringCandidateKind, string> = { get stable() { return importTx('impRecurringKindStable'); }, get bill() { return importTx('impRecurringKindBill'); } };
 
 const isBill = (c: Pick<RecurringCandidate, 'kind'>): boolean => c.kind === 'bill';
 
@@ -125,12 +126,12 @@ export function allFollowLast(draft: DetectDraft, candidates: readonly Recurring
 // ---- A candidate with its adjustments --------------------------------------------------------------------------------
 
 export const DETECT_MESSAGES = {
-  amountEmpty: 'Informe o valor.',
-  amountInvalid: 'Valor inválido.',
+  get amountEmpty() { return importTx('impRecurringAmountEmpty'); },
+  get amountInvalid() { return importTx('impRecurringAmountInvalid'); },
   amountZero: 'O valor precisa ser maior que zero.',
-  dayInvalid: 'Informe um dia de 1 a 31.',
-  descriptionEmpty: 'Informe a descrição.',
-  descriptionLong: `A descrição pode ter no máximo ${MAX_DESCRIPTION} caracteres.`,
+  get dayInvalid() { return importTx('impRecurringDayInvalid'); },
+  get descriptionEmpty() { return importTx('impRecurringDescriptionEmpty'); },
+  descriptionLong: importTx('impRecurringDescriptionLong', { max: MAX_DESCRIPTION }),
 } as const;
 
 export interface ResolvedCandidate {
@@ -265,12 +266,12 @@ export interface DetectBlocker {
  * required on purpose: a failed apply may have created part of the recurrences, so the list on screen is stale.
  */
 export function detectBlocker(built: BuiltDetectApply | null, state: { needsRefresh: boolean; applying: boolean }): DetectBlocker | null {
-  if (state.applying) return { code: 'applying', message: 'Criando as recorrências…' };
-  if (state.needsRefresh) return { code: 'needs-refresh', message: 'Detecte de novo antes de criar: a lista pode estar desatualizada.' };
-  if (!built || built.totals.count === 0) return { code: 'none-selected', message: 'Marque ao menos uma despesa.' };
+  if (state.applying) return { code: 'applying', message: importTx('impRecurringCreating') };
+  if (state.needsRefresh) return { code: 'needs-refresh', message: importTx('impRecurringDetectAgain') };
+  if (!built || built.totals.count === 0) return { code: 'none-selected', message: importTx('impRecurringTickOne') };
   if (built.totals.invalidCount > 0) {
     const n = built.totals.invalidCount;
-    return { code: 'invalid', message: `Corrija ${n === 1 ? 'o ajuste inválido' : `os ${n} ajustes inválidos`} antes de criar.` };
+    return { code: 'invalid', message: importTx('impRecurringFixAdjust', { what: n === 1 ? importTx('impRecurringAdjustOne') : importTx('impRecurringAdjustMany', { n }) }) };
   }
   return null;
 }
@@ -287,7 +288,7 @@ export function amountRangeText(c: Pick<RecurringCandidate, 'minAmount' | 'maxAm
 }
 
 export function monthsSeenText(c: Pick<RecurringCandidate, 'monthsSeen' | 'windowMonths'>): string {
-  return `${c.monthsSeen} de ${c.windowMonths}`;
+  return importTx('impRecurringMonthsSeen', { seen: c.monthsSeen, window: c.windowMonths });
 }
 
 /** 0..1 as "85%". */
@@ -302,27 +303,29 @@ export function skippedLines(skipped: Partial<RecurringDetectSkipped> | null | u
   const add = (n: number | undefined, one: string, many: string) => {
     if (n && n > 0) lines.push(plural(n, one, many));
   };
-  add(skipped?.alreadyRecurring, 'já é uma recorrência', 'já são recorrências');
-  add(skipped?.installments, 'é parcela', 'são parcelas');
-  add(skipped?.sparse, 'aparece com lacunas demais', 'aparecem com lacunas demais');
-  add(skipped?.consumption, 'é consumo variável', 'são consumo variável');
+  add(skipped?.alreadyRecurring, importTx('impRecurringSkipAlreadyOne'), importTx('impRecurringSkipAlreadyMany'));
+  add(skipped?.installments, importTx('impRecurringSkipInstallmentOne'), importTx('impRecurringSkipInstallmentMany'));
+  add(skipped?.sparse, importTx('impRecurringSkipSparseOne'), importTx('impRecurringSkipSparseMany'));
+  add(skipped?.consumption, importTx('impRecurringSkipConsumptionOne'), importTx('impRecurringSkipConsumptionMany'));
   return lines;
 }
 
-export const EMPTY_DETECT_MESSAGE = 'Nenhuma despesa recorrente nova foi encontrada no histórico.';
+export function EMPTY_DETECT_MESSAGE(): string {
+  return importTx('impRecurringEmpty');
+}
 
 /** Result of an apply, one line per non-zero part. */
 export function applyResultLines(result: RecurringApplyResult): string[] {
   const lines: string[] = [];
-  if (result.created > 0) lines.push(`${plural(result.created, 'recorrência criada', 'recorrências criadas')}.`);
-  if (result.linkedTransactions > 0) lines.push(`${plural(result.linkedTransactions, 'transação do histórico vinculada', 'transações do histórico vinculadas')}.`);
-  if (result.skipped > 0) lines.push(`${plural(result.skipped, 'item ignorado', 'itens ignorados')} (já eram recorrentes ou não aparecem mais).`);
+  if (result.created > 0) lines.push(`${plural(result.created, importTx('impRecurringCreatedOne'), importTx('impRecurringCreatedMany'))}.`);
+  if (result.linkedTransactions > 0) lines.push(`${plural(result.linkedTransactions, importTx('impRecurringLinkedOne'), importTx('impRecurringLinkedMany'))}.`);
+  if (result.skipped > 0) lines.push(importTx('impRecurringSkippedLine', { count: plural(result.skipped, importTx('impRecurringItemSkippedOne'), importTx('impRecurringItemSkippedMany')) }));
   return lines;
 }
 
 export function applySummary(result: RecurringApplyResult): string {
   const lines = applyResultLines(result);
-  return lines.length > 0 ? lines.join(' ') : 'Nada foi criado.';
+  return lines.length > 0 ? lines.join(' ') : importTx('impRecurringNothingCreated');
 }
 
 /**
@@ -330,8 +333,8 @@ export function applySummary(result: RecurringApplyResult): string {
  * created part of the recurrences, and the next detection shows them as already recurring.
  */
 export function applyFailureMessage(reason: string, status?: number): string {
-  const head = reason.trim() || 'Não foi possível criar as recorrências.';
+  const head = reason.trim() || importTx('impRecurringCouldNotCreate');
   const ended = /[.!?]$/.test(head) ? head : `${head}.`;
-  if (status !== undefined && status >= 400 && status < 500) return `${ended} Nada foi criado: detecte de novo.`;
-  return `${ended} A criação pode ter sido parcial: detecte de novo (as já criadas aparecem como recorrências).`;
+  if (status !== undefined && status >= 400 && status < 500) return importTx('impRecurringEndedNothing', { ended });
+  return importTx('impRecurringEndedPartial', { ended });
 }

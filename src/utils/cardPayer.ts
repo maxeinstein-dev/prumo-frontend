@@ -4,10 +4,6 @@
  * starts with it. Pure: no React, so tests/t89_card_payer.mts runs it under tsx (CARD_PAYER_MODULE = a mutated copy).
  */
 
-export const PAYING_ACCOUNT_LABEL = 'Conta que paga a fatura';
-export const PAYING_ACCOUNT_HINT = 'A fatura sai desta conta no vencimento: o Fluxo e o "Pode gastar" descontam o valor dela.';
-export const PAYING_ACCOUNT_NONE = 'Nenhuma';
-
 export interface PayingAccountChoice {
   id: string;
   name: string;

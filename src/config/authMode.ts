@@ -40,7 +40,7 @@ export async function fetchAuthConfig(): Promise<AuthMode> {
     if (!res.ok) throw new Error(`GET /auth/config -> HTTP ${res.status}`);
     const config = parseAuthConfig(await res.json());
     if (!config) {
-      throw new Error('GET /auth/config -> resposta sem authMode válido');
+      throw new Error('GET /auth/config -> resposta sem authMode válido'); // pt-data: erro de desenvolvedor (log e reserva de rede), nunca vira texto de tela
     }
     const mode = config.authMode;
     cachedMode = mode;

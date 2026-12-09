@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useState } from 'react';
 import { usePortfolioEvolution, type PortfolioScope } from '../../hooks/api/usePortfolio';
 import {
@@ -23,6 +24,7 @@ const GAIN = 'fill-[#84b9f3] dark:fill-[#9dc8f7]';
  * was applied and light for the gain, which can go below zero. Touching or hovering a bar shows its numbers below.
  */
 export default function PortfolioEvolution({ scope, assetClass, money }: { scope: PortfolioScope; assetClass?: AssetClass; money: (cents: number) => string }) {
+  const tx = useInvestTx();
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
   const [sel, setSel] = useState<number | null>(null);
   const query = usePortfolioEvolution({ ...scope, assetClass, period });
@@ -40,17 +42,17 @@ export default function PortfolioEvolution({ scope, assetClass, money }: { scope
   const slot = (W - L) / Math.max(points.length, 1);
   const bw = Math.max(3, Math.min(22, slot - 3));
   const every = Math.ceil(points.length / 5);
-  const short = (v: number) => (Math.abs(v) >= 100000 ? `${(v / 100000).toLocaleString(appLocale(), { maximumFractionDigits: 1 })} mil` : (v / 100).toLocaleString(appLocale()));
+  const short = (v: number) => (Math.abs(v) >= 100000 ? tx('invAxisThousands', { n: (v / 100000).toLocaleString(appLocale(), { maximumFractionDigits: 1 }) }) : (v / 100).toLocaleString(appLocale()));
   const r = points.length > 0 ? readout(points[chosen]!, evo!.granularity, money) : null;
   const note = evo ? evolutionNote(evo) : null;
 
   return (
     <section className={`${CARD} space-y-3`} aria-labelledby="pf-evo" data-testid="portfolio-evolution">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="pf-evo" className={BLOCK_TITLE}>Evolução</h2>
+        <h2 id="pf-evo" className={BLOCK_TITLE}>{tx('invEvoTitle')}</h2>
         {note && !evo?.short && <span className="text-xs text-rc-ink3">{note}</span>}
       </div>
-      <div role="group" aria-label="Período" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="group" aria-label={tx('invEvoPeriod')} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {periodOptions().map((o) => (
           <button
             key={o.value}
@@ -66,12 +68,12 @@ export default function PortfolioEvolution({ scope, assetClass, money }: { scope
       {query.isLoading ? (
         <p role="status" className="text-sm text-rc-ink2">Carregando…</p>
       ) : query.isError || !evo ? (
-        <p className="text-sm text-rc-ink2">Não deu para carregar a evolução.</p>
+        <p className="text-sm text-rc-ink2">{tx('invEvoLoadFail')}</p>
       ) : points.length === 0 ? (
-        <p className="text-sm text-rc-ink2">Sem posição neste tipo: nada para mostrar ainda.</p>
+        <p className="text-sm text-rc-ink2">{tx('invEvoNoPosition')}</p>
       ) : (
         <>
-          <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Evolução: valor aplicado e ganho por ${evo.granularity === 'day' ? 'dia' : 'mês'}`}>
+          <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={tx('invEvoAria', { unit: evo.granularity === 'day' ? tx('invDayUnit') : tx('invMonthUnit') })}>
             {scale.ticks.map((v) => (
               <g key={v}>
                 <line x1={L} x2={W} y1={y(v)} y2={y(v)} strokeWidth="1" className={v === 0 ? 'stroke-rc-ink3' : 'stroke-rc-line'} />
@@ -105,14 +107,14 @@ export default function PortfolioEvolution({ scope, assetClass, money }: { scope
             })}
           </svg>
           <div className="flex gap-4 text-xs text-rc-ink2">
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[#257de0] dark:bg-[#338ced]" />Valor aplicado</span>
-            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[#84b9f3] dark:bg-[#9dc8f7]" />Ganho de capital</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[#257de0] dark:bg-[#338ced]" />{tx('invLegendInvested')}</span>
+            <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-[#84b9f3] dark:bg-[#9dc8f7]" />{tx('invLegendGain')}</span>
           </div>
           {r && (
             <div className="grid grid-cols-3 gap-2 border-t border-rc-line pt-2.5" aria-live="polite">
-              <div><span className="block text-xs text-rc-ink3">{r.label} · aplicado</span><span className="text-sm font-semibold tabular-nums text-rc-ink">{r.empty ? 'sem posição' : r.applied}</span></div>
-              <div><span className="block text-xs text-rc-ink3">Ganho</span><span className={`text-sm font-semibold tabular-nums ${TONE[r.gainTone]}`}>{r.empty ? '–' : r.gain}</span></div>
-              <div><span className="block text-xs text-rc-ink3">Total</span><span className="text-sm font-semibold tabular-nums text-rc-ink">{r.empty ? '–' : r.total}</span></div>
+              <div><span className="block text-xs text-rc-ink3">{r.label} · {tx('invEvoApplied')}</span><span className="text-sm font-semibold tabular-nums text-rc-ink">{r.empty ? tx('invEvoNoPos') : r.applied}</span></div>
+              <div><span className="block text-xs text-rc-ink3">{tx('invEvoGain')}</span><span className={`text-sm font-semibold tabular-nums ${TONE[r.gainTone]}`}>{r.empty ? '–' : r.gain}</span></div>
+              <div><span className="block text-xs text-rc-ink3">{tx('invTotal')}</span><span className="text-sm font-semibold tabular-nums text-rc-ink">{r.empty ? '–' : r.total}</span></div>
             </div>
           )}
           {evo.short && note && <p className="text-xs text-rc-ink3">{note}</p>}

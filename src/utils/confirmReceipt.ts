@@ -5,6 +5,7 @@
  * month is untouched and a recurrence that follows the last amount learns the new value. Everything here is integer
  * cents; reais appear only at the edges. No React, no axios and no `import.meta`, so it also runs under `tsx`.
  */
+import { appTx } from './appTexts';
 import { followLastHint, dayKey } from './recurringFollow';
 import type { OccurrenceRef, RecurrenceRef } from './recurringFollow';
 import { centsToReais, moneyText, reaisToCents } from './people';
@@ -78,21 +79,21 @@ export interface ConfirmCopy {
 export function confirmCopy(type: string | undefined): ConfirmCopy {
   if (type === 'EXPENSE') {
     return {
-      title: 'Confirmar pagamento',
-      action: 'Confirmar pagamento',
-      amountLabel: 'Valor pago',
-      dateLabel: 'Data do pagamento',
-      received: 'pago',
-      success: (amount, date) => `Pagamento confirmado: ${amount} em ${date}.`,
+      title: appTx('appCfmPayTitle'),
+      action: appTx('appCfmPayTitle'),
+      amountLabel: appTx('appCfmPayAmount'),
+      dateLabel: appTx('appCfmPayDate'),
+      received: appTx('appCfmPayWord'),
+      success: (amount, date) => appTx('appCfmPaySuccess', { amount, date }),
     };
   }
   return {
-    title: 'Confirmar recebimento',
-    action: 'Confirmar recebimento',
-    amountLabel: 'Valor recebido',
-    dateLabel: 'Data em que caiu',
-    received: 'recebido',
-    success: (amount, date) => `Recebimento confirmado: ${amount} em ${date}.`,
+    title: appTx('appCfmRecvTitle'),
+    action: appTx('appCfmRecvTitle'),
+    amountLabel: appTx('appCfmRecvAmount'),
+    dateLabel: appTx('appCfmRecvDate'),
+    received: appTx('appCfmRecvWord'),
+    success: (amount, date) => appTx('appCfmRecvSuccess', { amount, date }),
   };
 }
 
@@ -147,8 +148,8 @@ export function isIsoDay(value: string): boolean {
 export function validateConfirm(draft: ConfirmDraft, format: (cents: number) => string = moneyText): ConfirmCheck {
   const errors: ConfirmCheck['errors'] = {};
   const masked = maskCents(draft.amountText, format);
-  if (masked.cents === null || masked.cents <= 0) errors.amount = 'Informe um valor maior que zero.';
-  if (!isIsoDay(draft.dateKey)) errors.date = 'Informe a data.';
+  if (masked.cents === null || masked.cents <= 0) errors.amount = appTx('appCfmAmountPositive');
+  if (!isIsoDay(draft.dateKey)) errors.date = appTx('appCfmDateEmpty');
   return { ok: Object.keys(errors).length === 0, amountCents: masked.cents, errors };
 }
 
@@ -202,8 +203,8 @@ export function differenceHint(
 ): string | null {
   if (receivedCents === null || receivedCents <= 0 || receivedCents === expectedCents) return null;
   const copy = confirmCopy(type);
-  const base = `Esperado ${format(expectedCents)}, ${copy.received} ${format(receivedCents)}`;
-  if (followsLast) return `${base}; as próximas ocorrências passam a usar ${format(receivedCents)}.`;
+  const base = appTx('appCfmHintBase', { expected: format(expectedCents), word: copy.received, received: format(receivedCents) });
+  if (followsLast) return appTx('appCfmHintFollows', { base, amount: format(receivedCents) });
   const note = confirmedValueNote(strategy);
   return note ? `${base}; ${note}.` : `${base}.`;
 }
@@ -219,7 +220,7 @@ export function followsLastAmount(
 }
 
 /** The toast text when the update changed the recurrence ("Recorrência atualizada para R$ 640,00") is `recurrenceUpdatedMessage`. */
-export const confirmErrorMessage = (err: unknown): string => updateFailureMessage(err, 'Não foi possível confirmar.');
+export const confirmErrorMessage = (err: unknown): string => updateFailureMessage(err, appTx('appCfmFail'));
 
 /** dd/mm/yyyy of a YYYY-MM-DD, without a Date (no time-zone shift). */
 export function dayText(key: string): string {

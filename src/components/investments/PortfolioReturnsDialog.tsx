@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { usePortfolioBenchmarks, type PortfolioScope } from '../../hooks/api/usePortfolio';
 import { returnsSheet, type CompareRow, type Tone } from '../../utils/portfolio';
 import { DialogShell } from '../people/ui';
@@ -29,18 +30,19 @@ function Compare({ row }: { row: CompareRow }) {
  * type (stocks against the IBOV), and the annualized return. Every number comes from GET /investments/portfolio/benchmarks.
  */
 export default function PortfolioReturnsDialog({ scope, onClose }: { scope: PortfolioScope; onClose: () => void }) {
+  const tx = useInvestTx();
   const query = usePortfolioBenchmarks(scope);
   const sheet = query.data ? returnsSheet(query.data) : null;
   return (
     <DialogShell open onClose={onClose} canClose titleId="returns-title" title="Rentabilidade" widthClass="max-w-md">
       {!sheet ? (
-        <p role="status" className="text-sm text-rc-ink2">{query.isError ? 'Não deu para carregar a comparação.' : 'Carregando…'}</p>
+        <p role="status" className="text-sm text-rc-ink2">{query.isError ? tx('invReturnsLoadFail') : tx('invLoadingDots')}</p>
       ) : (
         <div className="space-y-5" data-testid="portfolio-returns">
           <section aria-labelledby="ret-cdi">
             <h3 id="ret-cdi" className={BLOCK_TITLE}>Carteira contra o CDI</h3>
             {sheet.total.length === 0 ? (
-              <p className="pt-2 text-sm text-rc-ink2">Ainda sem um mês fechado: nada para comparar.</p>
+              <p className="pt-2 text-sm text-rc-ink2">{tx('invReturnsNoMonth')}</p>
             ) : (
               <ul className="divide-y divide-rc-line">{sheet.total.map((r) => <Compare key={r.id} row={r} />)}</ul>
             )}

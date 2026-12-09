@@ -1,16 +1,23 @@
+import { useI18n } from '../context/I18nContext';
+import { importTextFor, importTx, type ImportTextFn } from '../utils/importTexts';
 import { CheckCircle2, CircleDashed, CircleDot, FileUp, Loader2, MinusCircle, XCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CURRENT_PHASE_TEXT, currentItem, queueLabel } from '../utils/importQueue';
 import type { CurrentPhase, QueueItem, QueueState, QueueStatus } from '../utils/importQueue';
 
+function useImportTx(): ImportTextFn {
+  const { t } = useI18n();
+  return importTextFor(t);
+}
+
 const MUTED_CLS = 'text-gray-600 dark:text-gray-400';
 
 const STATUS_TEXT: Record<QueueStatus, string> = {
-  pending: 'Aguardando',
-  done: 'Importada',
-  skipped: 'Pulada',
-  uptodate: 'Já importada',
-  failed: 'Falhou',
+  get pending() { return importTx('impQueuePending'); },
+  get done() { return importTx('impQueueDone'); },
+  get skipped() { return importTx('impQueueSkipped'); },
+  get uptodate() { return importTx('impQueueUptodate'); },
+  get failed() { return importTx('impQueueFailed'); },
 };
 
 const STATUS_TONE: Record<QueueStatus, string> = {
@@ -47,8 +54,10 @@ interface ProgressListProps {
 }
 
 /** One line per file with where it stands. */
-export const QueueProgressList = ({ state, phase = 'loading', phaseText, statusText }: ProgressListProps) => (
-  <ol aria-label="Progresso da fila" className="space-y-1 text-sm">
+export const QueueProgressList = ({ state, phase = 'loading', phaseText, statusText }: ProgressListProps) => {
+  const tx = useImportTx();
+  return (
+  <ol aria-label={tx('impQueueProgressLabel')} className="space-y-1 text-sm">
     {state.items.map((item: QueueItem, index) => {
       const isCurrent = index === state.index;
       const label = isCurrent && item.status === 'pending' ? (phaseText?.[phase] ?? CURRENT_PHASE_TEXT[phase]) : (statusText?.[item.status] ?? STATUS_TEXT[item.status]);
@@ -64,7 +73,8 @@ export const QueueProgressList = ({ state, phase = 'loading', phaseText, statusT
       );
     })}
   </ol>
-);
+  );
+};
 
 interface QueueHeaderProps {
   state: QueueState;
@@ -79,9 +89,10 @@ interface QueueHeaderProps {
 
 /** "Fatura 3 de 10", the name of the file, and the progress list; `children` goes below (queue-wide settings). */
 export const QueueHeader = ({ state, noun, statusText, phase, phaseText, children }: QueueHeaderProps) => {
+  const tx = useImportTx();
   const item = currentItem(state);
   return (
-    <section aria-label="Fila de importação" className="space-y-3 rounded-md border border-gray-200 dark:border-gray-800 p-3 min-w-0">
+    <section aria-label={tx('impQueueLabel')} className="space-y-3 rounded-md border border-gray-200 dark:border-gray-800 p-3 min-w-0">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
         <h4 className="text-sm font-medium text-gray-900 dark:text-white">{queueLabel(state, noun)}</h4>
         {item && (

@@ -1,3 +1,5 @@
+import { useI18n } from '../context/I18nContext';
+import { importTextFor, type ImportTextFn } from '../utils/importTexts';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, FastForward, FileUp, RefreshCw, SkipForward, Upload, X } from 'lucide-react';
@@ -24,6 +26,11 @@ import {
   useImportTransactions,
 } from '../hooks/api/useImportTransactions';
 import type { ImportPreview } from '../hooks/api/useImportTransactions';
+
+function useImportTx(): ImportTextFn {
+  const { t } = useI18n();
+  return importTextFor(t);
+}
 
 interface ImportTransactionsDialogProps {
   open: boolean;
@@ -53,6 +60,7 @@ const ImportTransactionsDialog = ({
   defaultAccountId,
   initialFiles,
 }: ImportTransactionsDialogProps) => {
+  const tx = useImportTx();
   const { householdId: defaultHouseholdId } = useDefaultHousehold();
   const householdId = householdIdProp ?? defaultHouseholdId;
   const { success, error: showError } = useToastContext();
@@ -182,7 +190,7 @@ const ImportTransactionsDialog = ({
     seqRef.current += 1;
     const run = seqRef.current;
     if (!householdId || !queueAccountId) {
-      setFormError(!householdId ? 'Nenhuma household selecionada.' : 'Selecione a conta de destino.');
+      setFormError(!householdId ? tx('impNoHousehold') : tx('impSelectTargetAccount'));
       return false;
     }
     try {
@@ -193,7 +201,7 @@ const ImportTransactionsDialog = ({
       return true;
     } catch (err: unknown) {
       if (!mountedRef.current || run !== seqRef.current) return false;
-      showError(getErrorMessage(err, 'Não foi possível pré-visualizar o arquivo.'));
+      showError(getErrorMessage(err, tx('impPreviewFileCouldNot')));
       return false;
     }
   };
@@ -255,7 +263,7 @@ const ImportTransactionsDialog = ({
       try {
         data = await previewMutation.mutateAsync({ householdId, accountId: queueAccountId, file: target });
       } catch (err: unknown) {
-        return { ok: false, written: false, reason: getErrorMessage(err, 'Não foi possível pré-visualizar o arquivo.') };
+        return { ok: false, written: false, reason: getErrorMessage(err, tx('impPreviewFileCouldNot')) };
       }
       loopPreviewRef.current = { index, data };
       const plan = planStatementDefaultApply(data);
@@ -316,7 +324,7 @@ const ImportTransactionsDialog = ({
     const lowerName = selected.name.toLowerCase();
     const isAccepted = ACCEPTED_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
     if (!isAccepted) {
-      setFormError('Formato inválido. Envie um arquivo .csv ou .ofx.');
+      setFormError(tx('impTxFormatInvalid'));
       setFile(null);
       return;
     }
@@ -326,15 +334,15 @@ const ImportTransactionsDialog = ({
   const handlePreview = async () => {
     setFormError(null);
     if (!householdId) {
-      setFormError('Nenhuma household selecionada.');
+      setFormError(tx('impNoHousehold'));
       return;
     }
     if (!accountId) {
-      setFormError('Selecione a conta de destino.');
+      setFormError(tx('impSelectTargetAccount'));
       return;
     }
     if (!file) {
-      setFormError('Selecione um arquivo .csv ou .ofx.');
+      setFormError(tx('impSelectCsvOfx'));
       return;
     }
     // Fatura de cartão em .ofx: gravar as linhas cruas duplicaria o que veio da planilha; vai para a conciliação.
@@ -347,7 +355,7 @@ const ImportTransactionsDialog = ({
       const result = await previewMutation.mutateAsync({ householdId, accountId, file });
       setPreview(result);
     } catch (err: unknown) {
-      showError(getErrorMessage(err, 'Não foi possível pré-visualizar o arquivo.'));
+      showError(getErrorMessage(err, tx('impPreviewFileCouldNot')));
     }
   };
 
@@ -356,14 +364,14 @@ const ImportTransactionsDialog = ({
     if (!queue || queueBusy || confirmingRef.current || applyingRef.current) return;
     if (!statementQueueControls({ busy: false, preview, confirmError }).canContinue) return;
     setQueueStop(null);
-    moveQueueTo(markUpToDateCurrent(queue, STATEMENT_NOTHING_NEW_QUEUE_NOTE));
+    moveQueueTo(markUpToDateCurrent(queue, STATEMENT_NOTHING_NEW_QUEUE_NOTE()));
   };
 
   /** "Aplicar o padrão nas restantes" a partir de um arquivo sem nada novo: ele fica de fora e o loop leva o resto. */
   const handleApplyRestFromNothingNew = async () => {
     if (!queue || queueBusy || confirmingRef.current || applyingRef.current) return;
     if (!statementQueueControls({ busy: false, preview, confirmError }).canContinue) return;
-    const next = markUpToDateCurrent(queue, STATEMENT_NOTHING_NEW_QUEUE_NOTE);
+    const next = markUpToDateCurrent(queue, STATEMENT_NOTHING_NEW_QUEUE_NOTE());
     if (isQueueFinished(next)) {
       moveQueueTo(next);
       return;
@@ -378,7 +386,7 @@ const ImportTransactionsDialog = ({
     if (queue && confirmedIndexRef.current === queue.index) return;
     setFormError(null);
     if (!householdId || !accountId) {
-      setFormError('Selecione a conta de destino.');
+      setFormError(tx('impSelectTargetAccount'));
       return;
     }
     // Vai o arquivo inteiro, duplicatas incluídas: o servidor reconhece o que já está na conta pela mesma regra da
@@ -395,8 +403,8 @@ const ImportTransactionsDialog = ({
       const imported = result?.imported ?? newTotal;
       success(
         imported === 1
-          ? '1 transação importada com sucesso.'
-          : `${imported} transações importadas com sucesso.`,
+          ? tx('impTxImportedOk1')
+          : tx('impTxImportedOkMany', { count: imported }),
       );
       if (queue && !single) {
         if (!mountedRef.current) return;
@@ -466,7 +474,7 @@ const ImportTransactionsDialog = ({
             <button
               onClick={requestClose}
               disabled={isConfirming || applying}
-              aria-label="Fechar modal"
+              aria-label={tx('impCloseModal')}
               className="text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -475,8 +483,8 @@ const ImportTransactionsDialog = ({
 
           {queue && !single && !queueFinished && (
             <div className="mb-4">
-              <QueueHeader state={queue} noun="Arquivo" statusText={{ done: 'Importado', skipped: 'Pulado', uptodate: 'Sem novidades' }}
-                phase={queuePhase} phaseText={{ ready: 'Pronto para revisar', reconciled: 'Sem novidades' }}>
+              <QueueHeader state={queue} noun={tx('impNounFile')} statusText={{ done: tx('impTxImportedStatus'), skipped: tx('impTxSkippedStatus'), uptodate: tx('impNoNews') }}
+                phase={queuePhase} phaseText={{ ready: tx('impTxReady'), reconciled: tx('impNoNews') }}>
                 {queueControls.note && <p role="note" data-queue-note className="text-sm text-gray-900 dark:text-white">{queueControls.note}</p>}
                 <div className="flex flex-wrap gap-2">
                   {queueControls.canContinue && (
@@ -492,10 +500,10 @@ const ImportTransactionsDialog = ({
                     <button type="button"
                       onClick={() => (queueControls.canContinue ? void handleApplyRestFromNothingNew() : void handleConfirm(true))}
                       disabled={!queueControls.applyRestEnabled}
-                      title={`Confirma este arquivo e, nos ${followingCount(queue)} seguintes, pré-visualiza e confirma as linhas novas, uma por vez; para no primeiro que não puder seguir.`}
+                      title={tx('impTxConfirmFollowing', { count: followingCount(queue) })}
                       className={BTN_SECONDARY_SM}>
                       <FastForward className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
-                      {queueControls.canContinue ? 'Aplicar o padrão nas restantes' : 'Confirmar esta e aplicar o padrão nas restantes'}
+                      {queueControls.canContinue ? tx('impCardOfxApplyRest') : tx('impCardOfxConfirmThisApplyRest')}
                     </button>
                   )}
                 </div>
@@ -519,13 +527,13 @@ const ImportTransactionsDialog = ({
           {queue && queueFinished ? (
             <div className="space-y-4 min-w-0">
               <div>
-                <h4 className="text-sm font-medium text-gray-900 dark:text-white">Importação concluída</h4>
+                <h4 className="text-sm font-medium text-gray-900 dark:text-white">{tx('impImportDone')}</h4>
                 <p className="mt-1 text-sm text-gray-900 dark:text-white">
-                  {queueSummaryLine(queue, { done: ['arquivo importado', 'arquivos importados'], skipped: ['pulado', 'pulados'], uptodate: ['sem novidades', 'sem novidades'], failed: ['com falha', 'com falha'] }) || 'Nenhum arquivo foi importado'}.
+                  {queueSummaryLine(queue, { done: [tx('impFileImportedOne'), tx('impFileImportedMany')], skipped: [tx('impFileSkippedOne'), tx('impFileSkippedMany')], uptodate: [tx('impNoNewsWord'), tx('impNoNewsWord')], failed: [tx('impCardOfxFailedWord'), tx('impCardOfxFailedWord')] }) || tx('impNoFileImported')}.
                 </p>
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Total: {statementImportNote(queueImported)}.</p>
               </div>
-              <QueueProgressList state={queue} statusText={{ done: 'Importado', skipped: 'Pulado', uptodate: 'Sem novidades' }} />
+              <QueueProgressList state={queue} statusText={{ done: tx('impTxImportedStatus'), skipped: tx('impTxSkippedStatus'), uptodate: tx('impNoNews') }} />
               <div className="flex justify-end pt-2">
                 <button type="button" onClick={requestClose} autoFocus
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity">
@@ -552,7 +560,7 @@ const ImportTransactionsDialog = ({
                 </button>
                 <button type="button" onClick={() => file && void runQueuePreview(file)} disabled={isPreviewing || !file}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
-                  {isPreviewing ? 'Analisando…' : 'Pré-visualizar'}
+                  {isPreviewing ? tx('impAnalyzing') : tx('impPreview')}
                 </button>
               </div>
             </div>
@@ -574,7 +582,7 @@ const ImportTransactionsDialog = ({
                   className="w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50"
                 >
                   <option value="">
-                    {isLoadingAccounts ? 'Carregando contas…' : 'Selecione uma conta'}
+                    {isLoadingAccounts ? tx('impLoadingAccounts') : tx('impHubPickAccount')}
                   </option>
                   {accounts.map((account) => (
                     <option key={account.id} value={account.id}>
@@ -626,7 +634,7 @@ const ImportTransactionsDialog = ({
                   disabled={isPreviewing || !accountId || !file || !householdId}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isPreviewing ? 'Analisando…' : 'Pré-visualizar'}
+                  {isPreviewing ? tx('impAnalyzing') : tx('impPreview')}
                 </button>
               </div>
             </div>
@@ -709,7 +717,7 @@ const ImportTransactionsDialog = ({
                             {formatCurrency(row.amount, baseCurrency)}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400">
-                            {row.type === 'INCOME' ? 'Receita' : 'Despesa'}
+                            {row.type === 'INCOME' ? tx('impIncomeCap') : tx('impExpenseCap')}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap">
                             {row.duplicate ? (
@@ -756,10 +764,10 @@ const ImportTransactionsDialog = ({
                   type="button"
                   onClick={() => void handleConfirm(false)}
                   disabled={isConfirming || newCount === 0 || confirmError !== null}
-                  title={newCount === 0 ? 'Não há transações novas para importar' : undefined}
+                  title={newCount === 0 ? tx('impNoNewTx') : undefined}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isConfirming ? 'Importando…' : queue && followingCount(queue) > 0 ? 'Confirmar e continuar' : 'Confirmar importação'}
+                  {isConfirming ? tx('impImporting') : queue && followingCount(queue) > 0 ? tx('impConfirmAndContinue') : tx('impConfirmImport')}
                 </button>
               </div>
             </div>

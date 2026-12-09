@@ -32,8 +32,6 @@ export interface CardLimitFigures {
   overLimit: boolean;
 }
 
-export const OVER_LIMIT_TEXT = 'Acima do limite';
-
 export function cardLimitFigures(accountId: string, account: CardLimitAccount, transactions: readonly CardLimitTransaction[]): CardLimitFigures {
   // Para cartões de crédito, o limite usado deve considerar:
   // 1. Saldo atual (account.balance) - que reflete transações pagas

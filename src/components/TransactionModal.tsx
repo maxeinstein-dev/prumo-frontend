@@ -1,3 +1,4 @@
+import { useAppTx } from '../utils/appTexts';
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
@@ -73,6 +74,7 @@ interface TransactionModalProps {
 const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill }: TransactionModalProps) => {
   const { addTransactionLinked, unlinkRecurrence, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
   const { success, successWithAction, error: showError } = useToastContext();
+  const ax = useAppTx();
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const currencyMask = useCurrencyMask();
@@ -739,7 +741,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         ? competenceToSend(refEnabled, refMonth, data.date)
         : null;
       if (refCompetence === undefined) {
-        showError(t.referenceMonthLabel ? `${t.referenceMonthLabel}: ${refMonth || '-'}` : 'Mês de referência inválido.');
+        showError(t.referenceMonthLabel ? `${t.referenceMonthLabel}: ${refMonth || '-'}` : ax('appTmRefInvalid'));
         return;
       }
 

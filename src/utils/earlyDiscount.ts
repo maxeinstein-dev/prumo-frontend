@@ -6,6 +6,7 @@
  *
  * Days are 'YYYY-MM-DD' strings compared by calendar day (no time zone shifts them).
  */
+import { parseMoneyInput, parseTypedNumber } from './locale';
 import { earlyDiscountText, type EarlyDiscountTextKey } from './earlyDiscountTexts';
 
 export type EarlyDiscountType = 'FIXED' | 'PERCENT';
@@ -41,14 +42,12 @@ export function discountedCents(fullCents: number, type: EarlyDiscountType, valu
   return Math.ceil((fullCents * (10_000 - toCents(value))) / 10_000);
 }
 
-/** A typed discount value: "40", "40,5", "40.50", "1.234,56"; at most 2 decimals; null for anything else. */
-export function parseDiscountValue(text: string): number | null {
-  const raw = String(text ?? '').trim();
-  if (!raw) return null;
-  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
+/**
+ * A typed discount value in the language in effect; at most 2 decimals; null for anything else. A fixed discount is
+ * money (one separator and three digits is thousands: "1.000" and "1,000" are 1000), a percentage is read as a number.
+ */
+export function parseDiscountValue(text: string, type: EarlyDiscountType = 'PERCENT'): number | null {
+  return type === 'FIXED' ? parseMoneyInput(text) : parseTypedNumber(text, { maxDecimals: 2 });
 }
 
 export type EarlyDiscountErrorKey =
@@ -85,7 +84,7 @@ export function validateDraft(draft: EarlyDiscountDraft, amount: number): DraftR
   const day = /^\d+$/.test(dayText) ? Number(dayText) : NaN;
   if (!Number.isInteger(day) || day < 1 || day > 31) return { ok: false, field: 'day', key: 'earlyDiscountDayInvalid' };
 
-  const value = parseDiscountValue(valueText);
+  const value = parseDiscountValue(valueText, draft.type);
   if (value === null) return { ok: false, field: 'value', key: 'earlyDiscountValueInvalid' };
 
   if (!(amount > 0)) return { ok: false, field: 'value', key: 'earlyDiscountAmountNeeded' };

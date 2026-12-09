@@ -1,4 +1,5 @@
 import { Account } from '../../types';
+import { useAppTx } from '../../utils/appTexts';
 import { formatCurrency } from '../../utils/format';
 import { getAccountBalance } from '../../utils/accountBalance';
 import { CreditCard, Wallet, PiggyBank, Banknote, Plus, Share2, TrendingUp } from 'lucide-react';
@@ -42,6 +43,7 @@ export const AccountSelector = ({
   currentUserId: _currentUserId,
   t,
 }: AccountSelectorProps) => {
+  const tx = useAppTx();
   return (
     <div className="flex overflow-x-auto pb-2 gap-4 scrollbar-hide">
       {accounts.map((account) => {
@@ -65,7 +67,7 @@ export const AccountSelector = ({
           >
             {isSharedAccount && (
               <div className="absolute top-2 right-2 flex items-center">
-                <Share2 className="h-3 w-3 text-blue-500 dark:text-blue-400" title="Conta compartilhada" />
+                <Share2 className="h-3 w-3 text-blue-500 dark:text-blue-400" title={tx('appSharedAccount')} />
               </div>
             )}
             <div

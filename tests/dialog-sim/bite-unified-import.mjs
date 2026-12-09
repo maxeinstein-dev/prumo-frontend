@@ -96,7 +96,7 @@ const MUTANTS = [
   { name: 'c-closing-day-zero', suite: 'pure', rel: CARDQ,
     old: "!(typeof account.closingDay === 'number' && account.closingDay >= 1 && account.closingDay <= 31)", neu: '!(account.closingDay != null)', expect: 'lacksClosingDay' },
   { name: 's-sends-duplicates', suite: 'pure', rel: STMTQ, old: '.filter((row) => !row.duplicate)', neu: '', expect: 'statementConfirmRows' },
-  { name: 's-empty-file-goes', suite: 'pure', rel: STMTQ, old: "  if (preview.rows.length === 0) return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE };", neu: '', expect: 'planStatementDefaultApply' },
+  { name: 's-empty-file-goes', suite: 'pure', rel: STMTQ, old: "  if (preview.rows.length === 0) return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE() };", neu: '', expect: 'planStatementDefaultApply' },
   // ---- pure: onboarding schema ---------------------------------------------------------------------------------
   { name: 'o-max-day', suite: 'pure', rel: SCHEMA, old: '      z.number().int().min(1, t.dueDayMin).max(31, t.dueDayMax).optional(),\n    ),',
     neu: '      z.number().int().min(1, t.dueDayMin).max(99, t.dueDayMax).optional(),\n    ),', expect: 'closingDay outside 1..31' },
@@ -175,7 +175,7 @@ const MUTANTS = [
   { name: 'p-unreadable-is-statement', suite: 'pure', rel: HUB, old: "if (ext === 'ofx') return text !== null ? (isCardOfxText(text) ? 'card' : 'statement') : null;",
     neu: "if (ext === 'ofx') return text !== null ? (isCardOfxText(text) ? 'card' : 'statement') : 'statement';", expect: '.ofx: CCSTMTRS or CREDITCARDMSGSRSV1' },
   { name: 'p-unknown-kind-ignored', suite: 'pure', rel: HUB, old: '  if (unknown) return {', neu: '  if (false) return {', expect: 'an .ofx over 5 MB is not read' },
-  { name: 's-empty-is-up-to-date', suite: 'pure', rel: STMTQ, old: "return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE };", neu: "return { ok: false, code: 'nothing-new', reason: STATEMENT_EMPTY_FILE };",
+  { name: 's-empty-is-up-to-date', suite: 'pure', rel: STMTQ, old: "return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE() };", neu: "return { ok: false, code: 'nothing-new', reason: STATEMENT_EMPTY_FILE() };",
     expect: 'planStatementDefaultApply' },
   { name: 'o-card-fields-always-checked', suite: 'pure', rel: SCHEMA, old: '.accountType === AccountType.CREDIT) return val;', neu: '.accountType === AccountType.CREDIT || true) return val;',
     expect: 'the card fields only count for a credit card' },

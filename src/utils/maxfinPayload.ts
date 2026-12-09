@@ -3,6 +3,7 @@
  * option rules and input limits. No React, no axios and no `import.meta`, so it also runs outside Vite
  * (e.g. under `tsx`). Types come from the hook module through type-only imports (erased at runtime).
  */
+import { importTx } from './importTexts';
 import { AccountType, CategoryType, getCategoriesByType } from '../lib/enums';
 import type { CategoryName } from '../lib/enums';
 import {
@@ -17,6 +18,7 @@ import type {
   MaxFinConfirmRequest, MaxFinConfirmResponse, MaxFinConfirmRow, MaxFinImportOptions, MaxFinMonth, MaxFinPreviewResponse,
   MaxFinPreviewRow, MaxFinRowStatus, MaxFinSectionKey, MaxFinTransactionType,
 } from '../hooks/api/useImportMaxFin';
+import { decimalText } from './locale';
 
 // ---- Limits (zod limits of the confirm endpoint, and of the upload) ---------------------------------------
 
@@ -58,7 +60,7 @@ const MB = 1024 * 1024;
 
 /** Size shown to the user, rounded UP to one decimal so a file over the limit never reads as the limit itself. */
 function sizeLabel(bytes: number): string {
-  return `${(Math.ceil((bytes / MB) * 10 - 1e-9) / 10).toFixed(1).replace('.', ',')} MB`;
+  return `${decimalText(Number((Math.ceil((bytes / MB) * 10 - 1e-9) / 10).toFixed(1)))} MB`;
 }
 
 /** One monthly tab exported as .csv, or the whole workbook as .xlsx. */
@@ -75,10 +77,10 @@ export function maxfinFileKind(name: string): MaxFinFileKind | null {
 /** Message when the file cannot be uploaded (not .csv/.xlsx, or over the 5 MB limit); null when it is fine. */
 export function validateMaxFinFile(file: { name: string; size: number }): string | null {
   const kind = maxfinFileKind(file.name);
-  if (!kind) return 'Formato inválido. Envie a aba do mês exportada como .csv ou a planilha inteira como .xlsx.';
+  if (!kind) return importTx('impMaxfinBadFormat');
   if (file.size > MAXFIN_MAX_FILE_BYTES) {
-    const hint = kind === 'csv' ? 'exporte só a aba do mês' : 'remova as abas que não são meses ou envie cada mês como .csv';
-    return `Arquivo muito grande (${sizeLabel(file.size)}). O limite é ${MAXFIN_MAX_FILE_BYTES / MB} MB: ${hint}.`;
+    const hint = kind === 'csv' ? importTx('impMaxfinHintCsv') : importTx('impMaxfinHintXlsx');
+    return importTx('impMaxfinTooBig', { size: sizeLabel(file.size), limit: MAXFIN_MAX_FILE_BYTES / MB, hint });
   }
   return null;
 }
@@ -313,15 +315,15 @@ export interface MaxFinInvoiceSelection {
 }
 
 export const INVOICE_REASON = {
-  openMonth: 'mês aberto',
-  optionOff: 'opção desligada',
-  alreadyPaid: 'a fatura deste mês já foi paga',
-  noInvoice: 'a conta do cartão não é de crédito ou o mês não foi identificado',
-  noCardRows: 'nenhuma compra de cartão selecionada',
-  creditsCover: 'os créditos igualam ou superam as compras selecionadas',
-  sourceMissing: 'a conta de contas fixas não foi encontrada',
-  sourceIsCard: 'a conta de contas fixas é um cartão',
-  sourceIsThisCard: 'a conta de contas fixas é o próprio cartão',
+  get openMonth() { return importTx('impMaxfinReasonOpenMonth'); },
+  get optionOff() { return importTx('impMaxfinReasonOptionOff'); },
+  get alreadyPaid() { return importTx('impMaxfinReasonAlreadyPaid'); },
+  get noInvoice() { return importTx('impMaxfinReasonNoInvoice'); },
+  get noCardRows() { return importTx('impMaxfinReasonNoCardRows'); },
+  get creditsCover() { return importTx('impMaxfinReasonCreditsCover'); },
+  get sourceMissing() { return importTx('impMaxfinReasonSourceMissing'); },
+  get sourceIsCard() { return importTx('impMaxfinReasonSourceIsCard'); },
+  get sourceIsThisCard() { return importTx('impMaxfinReasonSourceIsThisCard'); },
 } as const;
 
 /**
@@ -617,9 +619,9 @@ export interface MaxFinConfirmBlocker {
  */
 export function confirmBlocker(built: MaxFinBuiltConfirm | null, needsRefresh: boolean): MaxFinConfirmBlocker | null {
   // A failed confirm may have stored part of the rows: the preview on screen is stale until it is run again.
-  if (needsRefresh) return { code: 'needs-refresh', message: 'Atualize a pré-visualização antes de confirmar de novo.' };
+  if (needsRefresh) return { code: 'needs-refresh', message: importTx('impPreviewRefresh') };
   if (!built || !built.payload) {
-    return { code: 'no-month', message: 'Informe o mês de referência antes de confirmar.' };
+    return { code: 'no-month', message: importTx('impMaxfinPickMonth') };
   }
   const count = built.rowsSent.length;
   const { realign } = built.totals;
@@ -628,12 +630,12 @@ export function confirmBlocker(built: MaxFinBuiltConfirm | null, needsRefresh: b
   }
   // Rows or a ticked realignment: a confirm that only realigns has no rows.
   if (count === 0 && realign.applied === 0) {
-    return { code: 'none-selected', message: realign.total > 0 ? realignTextPt('maxfinRealignNoneSelected') : 'Selecione ao menos uma transação.' };
+    return { code: 'none-selected', message: realign.total > 0 ? realignTextPt('maxfinRealignNoneSelected') : importTx('impSelectAtLeastOneTx') };
   }
   if (count > MAXFIN_MAX_ROWS) {
     return {
       code: 'too-many',
-      message: `Selecione no máximo ${MAXFIN_MAX_ROWS} linhas por vez: desmarque algumas (${count} selecionadas).`,
+      message: importTx('impMaxfinTooManyRows', { max: MAXFIN_MAX_ROWS, count }),
     };
   }
   return null;
@@ -647,10 +649,10 @@ export function buildConfirmSummary(
   formatAmount: (value: number) => string,
   tx: MaxFinRealignTextFn = realignTextPt,
 ): string {
-  const parts: string[] = [countLabel(result.imported, 'transação importada', 'transações importadas')];
-  if (result.replaced > 0) parts.push(countLabel(result.replaced, 'substituída', 'substituídas'));
+  const parts: string[] = [countLabel(result.imported, importTx('impTxImportedOne'), importTx('impTxImportedMany'))];
+  if (result.replaced > 0) parts.push(countLabel(result.replaced, importTx('impTxReplacedOne'), importTx('impTxReplacedMany')));
   const consumed = result.consumedFutureInstallments ?? 0;
-  if (consumed > 0) parts.push(countLabel(consumed, 'parcela futura substituída', 'parcelas futuras substituídas'));
+  if (consumed > 0) parts.push(countLabel(consumed, importTx('impMaxfinFutureReplacedOne'), importTx('impMaxfinFutureReplacedMany')));
   const assumed = result.assumedRecurring ?? 0;
   if (assumed > 0) parts.push(`assumiu ${countLabel(assumed, 'recorrente', 'recorrentes')}`);
   const created = result.createdCategories?.length ?? 0;
@@ -660,7 +662,7 @@ export function buildConfirmSummary(
   }
   const realigned = realignedSummaryPart(result.realigned, tx);
   if (realigned) parts.push(realigned);
-  if (result.invoicePayment) parts.push(`fatura de ${formatAmount(result.invoicePayment.amount)} registrada`);
+  if (result.invoicePayment) parts.push(importTx('impMaxfinInvoicePaid', { amount: formatAmount(result.invoicePayment.amount) }));
   if (result.skipped > 0) parts.push(countLabel(result.skipped, 'linha ignorada', 'linhas ignoradas'));
 
   let text = `${parts.join(', ')}.`;
@@ -683,11 +685,11 @@ export function confirmResultNeedsReview(
 }
 
 export const PARTIAL_IMPORT_NOTICE =
-  'A importação pode ter sido parcial: atualize a pré-visualização para ver o que já foi importado (as linhas já importadas aparecem como duplicadas). O pagamento da fatura só soma as linhas importadas na mesma confirmação: confira a fatura do mês.';
+  importTx('impMaxfinPartialImport');
 
 /** Error text for a failed confirm: the reason plus the warning that part of the rows may already be stored. */
 export function confirmFailureMessage(reason: string): string {
-  const head = reason.trim() || 'Não foi possível confirmar a importação.';
+  const head = reason.trim() || importTx('impCouldNotConfirm');
   return `${/[.!?]$/.test(head) ? head : `${head}.`} ${PARTIAL_IMPORT_NOTICE}`;
 }
 

@@ -8,6 +8,8 @@ import { businessDaysInMonth, isValidNonWorkingDay } from './businessDays';
 import type { OptionalHoliday } from './businessDays';
 import { addMonthsKey, isMonthKey, monthKeyOf, monthLabel } from './referenceMonth';
 import { centsToReais, moneyText, reaisToCents } from './people';
+import { peopleTx } from './peopleTexts';
+import { decimalText } from './locale';
 
 export type ForecastStrategy = 'LAST' | 'FIXED' | 'CONSERVATIVE' | 'PER_BUSINESS_DAY';
 export const FORECAST_STRATEGIES: readonly ForecastStrategy[] = ['LAST', 'FIXED', 'CONSERVATIVE', 'PER_BUSINESS_DAY'];
@@ -110,77 +112,78 @@ export function expectedAmountOf(fields: ForecastFields, kind: Kind, history: re
 // ---- Texts ---------------------------------------------------------------------------------------------------
 
 export const STRATEGY_LABEL: Record<ForecastStrategy, string> = {
-  LAST: 'Último valor',
-  FIXED: 'Valor fixo',
-  CONSERVATIVE: 'Conservador',
-  PER_BUSINESS_DAY: 'Por dia útil',
+  get LAST() { return peopleTx('pplFcLabelLast'); },
+  get FIXED() { return peopleTx('pplFcLabelFixed'); },
+  get CONSERVATIVE() { return peopleTx('pplFcLabelConservative'); },
+  get PER_BUSINESS_DAY() { return peopleTx('pplFcLabelPerDay'); },
 };
 
-export const FORECAST_FIELD_LABEL = 'Como prever o valor';
+export const forecastFieldLabel = (): string => peopleTx('pplFcField');
 
 export function strategyHelp(strategy: ForecastStrategy, kind: Kind): string {
   switch (strategy) {
     case 'LAST':
-      return 'O próximo mês usa o valor do último mês. Com "Acompanhar o último valor", o valor que você confirma passa a valer para os próximos.';
+      return peopleTx('pplFcHelpLast');
     case 'FIXED':
-      return 'Sempre o valor que você digitou. O valor confirmado não muda a previsão.';
+      return peopleTx('pplFcHelpFixed');
     case 'CONSERVATIVE':
       return kind === 'INCOME'
-        ? 'Prevê o MENOR dos últimos valores recebidos, para não contar com dinheiro que pode não vir.'
-        : 'Prevê o MAIOR dos últimos valores pagos, para não ser pego de surpresa.';
+        ? peopleTx('pplFcHelpConsIncome')
+        : peopleTx('pplFcHelpConsExpense');
     case 'PER_BUSINESS_DAY':
-      return 'Valor por dia útil × os dias úteis do mês a que a ocorrência se refere (segunda a sexta, sem feriados). O valor confirmado não muda a previsão.';
+      return peopleTx('pplFcHelpPerDay');
   }
 }
 
 export const AMOUNT_LABEL: Record<ForecastStrategy, string> = {
-  LAST: 'Valor',
-  FIXED: 'Valor fixo',
-  CONSERVATIVE: 'Valor inicial (usado até haver valores confirmados)',
-  PER_BUSINESS_DAY: 'Valor',
+  get LAST() { return peopleTx('pplFcAmount'); },
+  get FIXED() { return peopleTx('pplFcLabelFixed'); },
+  get CONSERVATIVE() { return peopleTx('pplFcAmountConservative'); },
+  get PER_BUSINESS_DAY() { return peopleTx('pplFcAmount'); },
 };
 
-export const WINDOW_LABEL = 'Quantos valores olhar';
-export const DAILY_RATE_LABEL = 'Valor por dia útil';
-export const SAFETY_LABEL = 'Descontar dias úteis (margem de segurança)';
-export const NON_WORKING_LABEL = 'Dias sem vale';
-export const NON_WORKING_HELP = 'Datas em que não há pagamento, separadas por vírgula: 24/06, 08/07 (todo ano) ou 24/06/2026 (só naquele ano).';
-export const CARNIVAL_LABEL = 'Carnaval (segunda e terça) não conta';
-export const CORPUS_CHRISTI_LABEL = 'Corpus Christi não conta';
+export const windowLabel = (): string => peopleTx('pplFcWindow');
+export const dailyRateLabel = (): string => peopleTx('pplFcDailyRate');
+export const safetyLabel = (): string => peopleTx('pplFcSafety');
+export const nonWorkingLabel = (): string => peopleTx('pplFcNonWorking');
+export const nonWorkingHelp = (): string => peopleTx('pplFcNonWorkingHelp');
+export const carnivalLabel = (): string => peopleTx('pplFcCarnival');
+export const corpusChristiLabel = (): string => peopleTx('pplFcCorpus');
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+/** "19 dias úteis" / "1 dia": the count and the unit, in the language in effect. */
+const bizDays = (n: number): string => peopleTx(n === 1 ? 'pplFcBizOne' : 'pplFcBizOther', { count: n });
+const dayCount = (n: number): string => peopleTx(n === 1 ? 'pplFcDayOne' : 'pplFcDayOther', { count: n });
 
 /** 17.5 as "17,5", 18 as "18". */
 export function formatDays(n: number): string {
   const rounded = Math.round(n * 100) / 100;
-  return String(rounded).replace('.', ',');
+  return decimalText(rounded);
 }
 
 /** How the amount was reached, in words: "19 dias úteis × R$ 36,00", "menor dos últimos 3 recebidos: ...". */
 export function howCalculated(detail: ForecastDetail, kind: Kind, format: (cents: number) => string = moneyText): string {
   switch (detail.strategy) {
     case 'PER_BUSINESS_DAY': {
-      if (detail.fellBack || detail.businessDays === undefined || detail.dailyRate === undefined) return 'sem valor por dia: usa o valor cadastrado';
+      if (detail.fellBack || detail.businessDays === undefined || detail.dailyRate === undefined) return peopleTx('pplFcNoRate');
       const rate = format(reaisToCents(detail.dailyRate));
       const safety = detail.safetyBusinessDays ?? 0;
       const counted = detail.countedBusinessDays ?? detail.businessDays;
-      if (safety > 0) return `${plural(detail.businessDays, 'dia útil', 'dias úteis')} − ${safety} de margem = ${plural(counted, 'dia', 'dias')} × ${rate}`;
-      return `${plural(detail.businessDays, 'dia útil', 'dias úteis')} × ${rate}`;
+      if (safety > 0) return peopleTx('pplFcBizSafety', { biz: bizDays(detail.businessDays), safety, counted: dayCount(counted), rate });
+      return peopleTx('pplFcBizRate', { biz: bizDays(detail.businessDays), rate });
     }
     case 'CONSERVATIVE': {
-      if (detail.fellBack || !detail.usedValues || detail.usedValues.length === 0) return 'ainda sem valores confirmados: usa o valor cadastrado';
-      const word = kind === 'INCOME' ? 'menor' : 'maior';
-      const done = kind === 'INCOME' ? 'recebidos' : 'pagos';
+      if (detail.fellBack || !detail.usedValues || detail.usedValues.length === 0) return peopleTx('pplFcNoConfirmed');
+      const word = peopleTx(kind === 'INCOME' ? 'pplFcWordLowest' : 'pplFcWordHighest');
+      const done = peopleTx(kind === 'INCOME' ? 'pplFcDoneReceived' : 'pplFcDonePaid');
       const asked = detail.window ?? detail.usedValues.length;
       const n = detail.usedValues.length;
       const list = detail.usedValues.map((v) => format(reaisToCents(v))).join(', ');
-      const scope = n < asked ? `dos ${n} ${done} até agora (olha até ${asked})` : `dos últimos ${n} ${done}`;
-      return `${word} ${scope}: ${list}`;
+      return peopleTx(n < asked ? 'pplFcScopeSoFar' : 'pplFcScopeLast', { word, n, done, asked, list });
     }
     case 'FIXED':
-      return 'valor fixo';
+      return peopleTx('pplFcHowFixed');
     default:
-      return 'último valor';
+      return peopleTx('pplFcHowLast');
   }
 }
 
@@ -191,10 +194,10 @@ export function nextForecastText(
   format: (cents: number) => string = moneyText,
 ): string | null {
   if (!detail) return null;
-  const month = detail.referenceMonth && isMonthKey(detail.referenceMonth) ? ` de ${monthLabel(detail.referenceMonth)}` : '';
+  const month = detail.referenceMonth && isMonthKey(detail.referenceMonth) ? peopleTx('pplFcMonthPrefix', { month: monthLabel(detail.referenceMonth) }) : '';
   const amount = format(reaisToCents(detail.amount));
-  if (detail.strategy === 'LAST' || detail.strategy === 'FIXED') return `Previsão${month}: ${amount}`;
-  return `Previsão${month}: ${amount} (${howCalculated(detail, kind, format)})`;
+  if (detail.strategy === 'LAST' || detail.strategy === 'FIXED') return peopleTx('pplFcForecast', { month, amount });
+  return peopleTx('pplFcForecastHow', { month, amount, how: howCalculated(detail, kind, format) });
 }
 
 /**
@@ -324,18 +327,18 @@ export function validateForecast(draft: ForecastDraft, frequency: string): Forec
   const errors: ForecastCheck['errors'] = {};
   if (draft.strategy === 'CONSERVATIVE' && draft.windowText.trim() !== '') {
     const n = WHOLE.test(draft.windowText.trim()) ? Number(draft.windowText.trim()) : NaN;
-    if (!(n >= 1 && n <= MAX_WINDOW)) errors.window = `Informe um número de 1 a ${MAX_WINDOW}.`;
+    if (!(n >= 1 && n <= MAX_WINDOW)) errors.window = peopleTx('pplFcErrWindow', { max: MAX_WINDOW });
   }
   if (draft.strategy === 'PER_BUSINESS_DAY') {
-    if (draft.dailyRateCents === null || draft.dailyRateCents <= 0) errors.dailyRate = 'Informe o valor por dia útil.';
+    if (draft.dailyRateCents === null || draft.dailyRateCents <= 0) errors.dailyRate = peopleTx('pplFcErrRate');
     if (draft.safetyText.trim() !== '') {
       const n = WHOLE.test(draft.safetyText.trim()) ? Number(draft.safetyText.trim()) : NaN;
-      if (!(n >= 0 && n <= MAX_SAFETY_DAYS)) errors.safety = `Informe um número de 0 a ${MAX_SAFETY_DAYS}.`;
+      if (!(n >= 0 && n <= MAX_SAFETY_DAYS)) errors.safety = peopleTx('pplFcErrSafety', { max: MAX_SAFETY_DAYS });
     }
     const parsed = parseNonWorkingText(draft.nonWorkingText);
-    if (parsed.invalid.length > 0) errors.nonWorking = `Data inválida: ${parsed.invalid.join(', ')}. Use 24/06 ou 24/06/2026.`;
-    else if (parsed.days.length > MAX_NON_WORKING_DAYS) errors.nonWorking = `No máximo ${MAX_NON_WORKING_DAYS} datas.`;
-    if (frequency.toLowerCase() !== 'monthly') errors.frequency = 'O modo por dia útil só vale para recorrência mensal.';
+    if (parsed.invalid.length > 0) errors.nonWorking = peopleTx('pplFcErrDate', { list: parsed.invalid.join(', ') });
+    else if (parsed.days.length > MAX_NON_WORKING_DAYS) errors.nonWorking = peopleTx('pplFcErrMaxDates', { max: MAX_NON_WORKING_DAYS });
+    if (frequency.toLowerCase() !== 'monthly') errors.frequency = peopleTx('pplFcErrFrequency');
   }
   return { ok: Object.keys(errors).length === 0, errors };
 }
@@ -418,15 +421,15 @@ export function impliedDaysNote(
 ): ImpliedDaysNote | null {
   const days = impliedDays(receivedCents, rateCents);
   if (days === null || receivedCents === null || rateCents === null) return null;
-  const implied = `${formatDays(days)} ${days === 1 ? 'dia' : 'dias'} (${format(receivedCents)} ÷ ${format(rateCents)})`;
+  const implied = peopleTx('pplFcImplied', { days: formatDays(days), unit: peopleTx(days === 1 ? 'pplFcUnitDay' : 'pplFcUnitDays'), received: format(receivedCents), rate: format(rateCents) });
   if (Math.abs(days - countedDays) < 0.005) return { implied, matches: true, suggestion: null };
-  const month = isMonthKey(referenceMonth) ? ` de ${monthLabel(referenceMonth)}` : '';
+  const month = isMonthKey(referenceMonth) ? peopleTx('pplFcMonthPrefix', { month: monthLabel(referenceMonth) }) : '';
   const used = countedDays !== businessDays
-    ? `O cálculo usou ${plural(countedDays, 'dia', 'dias')} (${plural(businessDays, 'dia útil', 'dias úteis')} menos a margem).`
-    : `O cálculo usou ${plural(countedDays, 'dia útil', 'dias úteis')}${month}.`;
+    ? peopleTx('pplFcUsedMargin', { counted: dayCount(countedDays), biz: bizDays(businessDays) })
+    : peopleTx('pplFcUsedBiz', { counted: bizDays(countedDays), month });
   const advice = days < countedDays
-    ? 'Se algum dia não teve vale, cadastre-o como dia sem vale; se o valor do dia mudou, ajuste o valor por dia.'
-    : 'Se um dia que você descontou foi pago, retire-o dos dias sem vale; se o valor do dia mudou, ajuste o valor por dia.';
+    ? peopleTx('pplFcAdviceLess')
+    : peopleTx('pplFcAdviceMore');
   return { implied, matches: false, suggestion: `${used} ${advice}` };
 }
 
@@ -437,11 +440,11 @@ export function impliedDaysNote(
 export function confirmedValueNote(strategy: ForecastStrategy): string | null {
   switch (strategy) {
     case 'CONSERVATIVE':
-      return 'este valor entra no histórico da previsão conservadora';
+      return peopleTx('pplFcNoteConservative');
     case 'FIXED':
-      return 'a previsão dos próximos meses continua o valor fixo';
+      return peopleTx('pplFcNoteFixed');
     case 'PER_BUSINESS_DAY':
-      return 'a previsão dos próximos meses continua pelo valor por dia útil';
+      return peopleTx('pplFcNotePerDay');
     default:
       return null;
   }
@@ -470,12 +473,12 @@ export function confirmExplanation(
 ): ConfirmExplanation | null {
   if (!recurrence || normalizeStrategy(recurrence.forecastStrategy) === 'LAST') return null;
   const detail = explainExpected(recurrence, kind, [], referenceMonth);
-  const month = isMonthKey(referenceMonth) ? ` (${monthLabel(referenceMonth)})` : '';
+  const month = isMonthKey(referenceMonth) ? peopleTx('pplFcMonthParen', { month: monthLabel(referenceMonth) }) : '';
   const perDay = detail.strategy === 'PER_BUSINESS_DAY' && !detail.fellBack && detail.dailyRate !== undefined
     ? { rateCents: reaisToCents(detail.dailyRate), countedDays: detail.countedBusinessDays ?? 0, businessDays: detail.businessDays ?? 0, referenceMonth }
     : null;
   const how = detail.strategy === 'CONSERVATIVE'
-    ? `conservador: ${kind === 'INCOME' ? 'menor' : 'maior'} dos últimos ${windowOf(recurrence, kind)} ${kind === 'INCOME' ? 'recebidos' : 'pagos'}`
+    ? peopleTx('pplFcConservHow', { word: peopleTx(kind === 'INCOME' ? 'pplFcWordLowest' : 'pplFcWordHighest'), n: windowOf(recurrence, kind), done: peopleTx(kind === 'INCOME' ? 'pplFcDoneReceived' : 'pplFcDonePaid') })
     : `${howCalculated(detail, kind, format)}${month}`;
   return { strategy: detail.strategy, how, todayCents: detail.strategy === 'CONSERVATIVE' ? null : reaisToCents(detail.amount), perDay };
 }

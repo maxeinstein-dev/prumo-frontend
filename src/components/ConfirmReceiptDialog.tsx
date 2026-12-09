@@ -1,3 +1,4 @@
+import { useAppTx } from '../utils/appTexts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
@@ -40,6 +41,7 @@ export interface ConfirmReceiptDialogProps {
  * tab) never moves the balance twice.
  */
 const ConfirmReceiptDialog = ({ transaction, baseCurrency, followsLastAmount = false, explanation = null, today = () => new Date(), onConfirm, onConfirmed, onClose, t = {} }: ConfirmReceiptDialogProps) => {
+  const tx = useAppTx();
   const copy = confirmCopy(transaction?.type);
   const format = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
   const [draft, setDraft] = useState<ConfirmDraft>({ amountText: '', dateKey: '', note: '' });
@@ -122,14 +124,14 @@ const ConfirmReceiptDialog = ({ transaction, baseCurrency, followsLastAmount = f
         <div className="space-y-4 min-w-0">
           <p className={`text-sm ${MUTED_CLS}`}>
             <strong className="font-medium text-gray-900 dark:text-white">{transaction.description || '-'}</strong>
-            {' '}· esperado {format(expectedCents)} em {dayText(initialExpectedKey(transaction))}
+            {' '}· {tx('appCfdExpected', { amount: format(expectedCents), date: dayText(initialExpectedKey(transaction)) })}
             {chip ? <> · <span>{chip}</span></> : null}
           </p>
 
           {explanation && (
             <p className={`text-xs ${MUTED_CLS}`} data-testid="confirm-how">
-              Como foi calculado: {explanation.how}.
-              {explanation.todayCents !== null && explanation.todayCents !== expectedCents ? ` Com a configuração de hoje o cálculo daria ${format(explanation.todayCents)}.` : ''}
+              {tx('appCfdHow', { how: explanation.how })}
+              {explanation.todayCents !== null && explanation.todayCents !== expectedCents ? ` ${tx('appCfdToday', { amount: format(explanation.todayCents) })}` : ''}
             </p>
           )}
 
@@ -140,7 +142,7 @@ const ConfirmReceiptDialog = ({ transaction, baseCurrency, followsLastAmount = f
               onChange={(e) => edit((d) => ({ ...d, amountText: maskCents(e.target.value, format).display }))} />
             {check.errors.amount && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.amount}</p>}
             {daysNote && (
-              <p className={`mt-1 text-xs ${MUTED_CLS}`} data-testid="confirm-implied">Equivale a {daysNote.implied}.</p>
+              <p className={`mt-1 text-xs ${MUTED_CLS}`} data-testid="confirm-implied">{tx('appCfdImplied', { implied: daysNote.implied })}</p>
             )}
           </div>
 
@@ -149,18 +151,18 @@ const ConfirmReceiptDialog = ({ transaction, baseCurrency, followsLastAmount = f
             <input id="confirm-date" type="date" value={draft.dateKey} disabled={saving} className={INPUT_CLS}
               aria-invalid={check.errors.date ? true : undefined} onChange={(e) => edit((d) => ({ ...d, dateKey: e.target.value }))} />
             {check.errors.date && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.date}</p>}
-            <p className={`mt-1 text-xs ${MUTED_CLS}`}>O saldo da conta muda nesta data, com o valor acima.</p>
+            <p className={`mt-1 text-xs ${MUTED_CLS}`}>{tx('appCfdBalanceDate')}</p>
           </div>
 
           <div>
-            <label htmlFor="confirm-note" className={LABEL_CLS}>{tr('confirmNoteLabel', 'Observação (opcional)')}</label>
+            <label htmlFor="confirm-note" className={LABEL_CLS}>{tr('confirmNoteLabel', tx('appCfdNote'))}</label>
             <input id="confirm-note" type="text" maxLength={500} value={draft.note} disabled={saving} className={INPUT_CLS}
               onChange={(e) => edit((d) => ({ ...d, note: e.target.value }))} />
           </div>
 
           {kept && (
             <div className={NOTICE_BOX_CLS} aria-live="polite">
-              <p data-testid="confirm-kept-month">Continua contando para {monthLabel(kept)}, o mês em que era esperado.</p>
+              <p data-testid="confirm-kept-month">{tx('appCfdKept', { month: monthLabel(kept) })}</p>
             </div>
           )}
 
@@ -173,9 +175,9 @@ const ConfirmReceiptDialog = ({ transaction, baseCurrency, followsLastAmount = f
           {formError && <p role="alert" className={ERROR_CLS}>{formError}</p>}
 
           <div className="flex gap-3 justify-end pt-2">
-            <button type="button" onClick={onClose} disabled={saving} className={BTN_SECONDARY}>{tr('cancel', 'Cancelar')}</button>
+            <button type="button" onClick={onClose} disabled={saving} className={BTN_SECONDARY}>{tr('cancel', tx('appCfdCancel'))}</button>
             <button type="button" onClick={() => void handleSave()} disabled={saving || !check.ok} className={BTN_PRIMARY}>
-              {saving ? tr('confirming', 'Confirmando…') : actionLabel}
+              {saving ? tr('confirming', tx('appCfdConfirming')) : actionLabel}
             </button>
           </div>
         </div>

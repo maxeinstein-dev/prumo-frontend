@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useState } from 'react';
 import { usePositionRating, useSavePositionRating } from '../../hooks/api/usePortfolio';
 import { ratingView } from '../../utils/portfolio';
@@ -11,6 +12,7 @@ const CHIP = 'min-h-[44px] min-w-[40px] rounded-full px-2 text-sm font-semibold 
  * "Quanto comprar" (0 = buy no more). With the user's own questions for the type, the answers give the rating instead.
  */
 export default function PositionRating({ positionId, readOnly }: { positionId: string; readOnly: boolean }) {
+  const tx = useInvestTx();
   const query = usePositionRating(positionId);
   const save = useSavePositionRating(positionId);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +24,7 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
     try {
       await save.mutateAsync(body);
     } catch {
-      setError('Não deu para salvar a nota. Tente de novo.');
+      setError(tx('invRatingSaveFail'));
     }
   };
 
@@ -30,11 +32,11 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
     <section className={`${CARD} space-y-3`} aria-labelledby="inv-rating-title">
       <div>
         <h3 id="inv-rating-title" className="text-sm font-medium text-rc-ink">Sua nota{v.value === null ? '' : `: ${v.value}`}</h3>
-        <p className="text-xs text-rc-ink3">{v.source}. Divide o valor do tipo entre os ativos em "Quanto comprar".</p>
+        <p className="text-xs text-rc-ink3">{v.source}. {tx('invRatingSplitNote')}</p>
         {v.missing && <p role="status" className="mt-1 text-xs font-semibold text-rc-amber">{v.missing}</p>}
       </div>
       {!v.byAnswers && (
-        <div role="radiogroup" aria-label="Nota de 0 a 10" className="flex flex-wrap gap-1">
+        <div role="radiogroup" aria-label={tx('invRatingScoreAria')} className="flex flex-wrap gap-1">
           {v.options.map((n) => {
             const on = query.data.typed === n;
             return (
@@ -63,7 +65,7 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
                 {q.note ? (
                   <span className={`block text-xs ${q.missing ? 'font-semibold text-rc-amber' : 'text-rc-ink3'}`}>{q.note}</span>
                 ) : (
-                  q.missing && <span className="block text-xs font-semibold text-rc-amber">sem resposta</span>
+                  q.missing && <span className="block text-xs font-semibold text-rc-amber">{tx('invNoAnswer')}</span>
                 )}
               </span>
               <span className="flex flex-none gap-1" role="group" aria-label={q.text}>
@@ -76,7 +78,7 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
                     onClick={() => send({ answers: [{ questionId: q.id, yes: q.yes === yes ? null : yes }] })}
                     className={`${CHIP} px-3 ${q.yes === yes ? 'bg-rc-accent text-white' : 'bg-rc-card2 text-rc-ink2'}`}
                   >
-                    {yes ? 'sim' : 'não'}
+                    {yes ? tx('invYes') : tx('invNo')}
                   </button>
                 ))}
               </span>

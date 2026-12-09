@@ -47,7 +47,7 @@ export const CreditCardFields = ({
               const numericValue = parseCurrencyValue(e.target.value);
               setValue('creditLimit', numericValue, { shouldValidate: true });
             }}
-            placeholder={t.currencyPlaceholder || '0,00'}
+            placeholder={t.currencyPlaceholder}
             className={`block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm ${
               errors.creditLimit ? 'border-red-300 dark:border-red-600' : ''
             }`}
@@ -63,7 +63,7 @@ export const CreditCardFields = ({
         
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {t.dueDay || 'Dia de Vencimento'}
+            {t.dueDay}
           </label>
           <input
             type="number"
@@ -80,7 +80,7 @@ export const CreditCardFields = ({
         
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {t.closingDay || 'Dia de Fechamento'}
+            {t.closingDay}
           </label>
           <input
             type="number"
@@ -91,7 +91,7 @@ export const CreditCardFields = ({
             max="31"
           />
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {t.closingDayFromDueHint || 'Normalmente 7 dias antes do vencimento'}
+            {t.closingDayFromDueHint}
           </p>
           {errors.closingDay && (
             <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.closingDay.message}</p>
@@ -128,7 +128,7 @@ export const CreditCardFields = ({
       <>
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {t.closingDay || 'Dia de Fechamento'}
+            {t.closingDay}
           </label>
           <input
             type="number"
@@ -139,7 +139,7 @@ export const CreditCardFields = ({
             max="31"
           />
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {t.closingDayFromDueHint || 'Normalmente 7 dias antes do vencimento'}
+            {t.closingDayFromDueHint}
           </p>
           {errors.closingDay && (
             <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.closingDay.message}</p>

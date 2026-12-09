@@ -1,3 +1,4 @@
+import { useAppTx } from '../../utils/appTexts';
 import { useId, useState } from 'react';
 import { ArrowRightLeft } from 'lucide-react';
 import { transferAccounts, transferBody, type TransferBody, type TransferCaptureLike } from '../../utils/captureTransfer';
@@ -27,33 +28,34 @@ const CaptureTransferBlock = ({ item, accounts, canEdit, busy, onConfirm, onDism
   const initial = transferAccounts(item);
   const [fromAccountId, setFrom] = useState<string>(initial.fromAccountId ?? '');
   const [toAccountId, setTo] = useState<string>(initial.toAccountId ?? '');
+  const tx = useAppTx();
   const ids = { from: useId(), to: useId(), hint: useId() };
   const result = transferBody(item, { fromAccountId, toAccountId });
   const hint = !result.ok && result.missing.includes('same')
-    ? 'Escolha contas diferentes.'
+    ? tx('appCtbMustDiffer')
     : !result.ok && (result.missing.includes('from') || result.missing.includes('to'))
-      ? 'Escolha as duas contas.'
+      ? tx('appCtbPickBoth')
       : null;
 
   return (
-    <div role="group" aria-label="Pix entre suas contas" className="space-y-2 rounded-xl bg-rc-accentSoft p-3" data-testid="capture-transfer">
+    <div role="group" aria-label={tx('appCtbTitle')} className="space-y-2 rounded-xl bg-rc-accentSoft p-3" data-testid="capture-transfer">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-rc-accentInk">
         <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-        Pix entre suas contas
+        {tx('appCtbTitle')}
       </p>
-      <p className="text-xs text-rc-ink2">A saída e a entrada deste Pix viram uma transferência: sem receita nem despesa.</p>
+      <p className="text-xs text-rc-ink2">{tx('appCtbHelp')}</p>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label htmlFor={ids.from} className="text-xs text-rc-ink2">De</label>
+          <label htmlFor={ids.from} className="text-xs text-rc-ink2">{tx('appCtbFrom')}</label>
           <select id={ids.from} value={fromAccountId} disabled={!canEdit || busy} onChange={(e) => setFrom(e.target.value)} className={SELECT} aria-describedby={hint ? ids.hint : undefined}>
-            <option value="">Escolher</option>
+            <option value="">{tx('appCtbChoose')}</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.label ?? a.name}</option>)}
           </select>
         </div>
         <div>
-          <label htmlFor={ids.to} className="text-xs text-rc-ink2">Para</label>
+          <label htmlFor={ids.to} className="text-xs text-rc-ink2">{tx('appCtbTo')}</label>
           <select id={ids.to} value={toAccountId} disabled={!canEdit || busy} onChange={(e) => setTo(e.target.value)} className={SELECT} aria-describedby={hint ? ids.hint : undefined}>
-            <option value="">Escolher</option>
+            <option value="">{tx('appCtbChoose')}</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.label ?? a.name}</option>)}
           </select>
         </div>
@@ -67,7 +69,7 @@ const CaptureTransferBlock = ({ item, accounts, canEdit, busy, onConfirm, onDism
             onClick={onDismissBoth}
             className={`${TOUCH} flex-1 rounded-xl border border-rc-line px-3 text-sm font-medium text-rc-ink2 disabled:opacity-50`}
           >
-            Descartar as duas
+            {tx('appCtbDismissBoth')}
           </button>
           <button
             type="button"
@@ -75,7 +77,7 @@ const CaptureTransferBlock = ({ item, accounts, canEdit, busy, onConfirm, onDism
             onClick={() => result.ok && onConfirm(result.body)}
             className={`${TOUCH} flex-1 rounded-xl bg-rc-accent px-3 text-sm font-semibold text-rc-onAccent disabled:opacity-50`}
           >
-            {busy ? 'Lançando…' : 'Lançar transferência'}
+            {busy ? tx('appCtbBusy') : tx('appCtbConfirm')}
           </button>
         </div>
       )}
@@ -86,7 +88,7 @@ const CaptureTransferBlock = ({ item, accounts, canEdit, busy, onConfirm, onDism
           onClick={onDismissOne}
           className={`${TOUCH} w-full text-center text-xs font-medium text-rc-ink2 underline-offset-2 hover:underline disabled:opacity-50`}
         >
-          Não é este par: descartar só esta
+          {tx('appCtbDismissOne')}
         </button>
       )}
     </div>

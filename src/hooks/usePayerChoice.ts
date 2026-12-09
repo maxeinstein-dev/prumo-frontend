@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useToastContext } from '../context/ToastContext';
 import { useDefaultHousehold } from './useDefaultHousehold';
 import { useAccounts, useUpdateAccount } from './api/useAccounts';
+import { usePeopleTx } from '../utils/peopleTexts';
 import { payerChoiceCards, payingAccountOptions } from '../utils/cardPayer';
 import type { CashFlowUnassignedInvoice } from '../utils/cashFlow';
 
@@ -12,6 +13,7 @@ import type { CashFlowUnassignedInvoice } from '../utils/cashFlow';
  * refreshes the projection, so the invoice enters the balance and the question does not come back.
  */
 export function usePayerChoice(unassigned: readonly CashFlowUnassignedInvoice[]) {
+  const tx = usePeopleTx();
   const { householdId } = useDefaultHousehold();
   const accountsQuery = useAccounts({ householdId: householdId ?? '' });
   const update = useUpdateAccount();
@@ -28,14 +30,14 @@ export function usePayerChoice(unassigned: readonly CashFlowUnassignedInvoice[])
       try {
         await update.mutateAsync({ id: cardId, linkedAccountId: accountId });
         await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-        success('Conta que paga a fatura salva.');
+        success(tx('pplPayerSaved'));
       } catch (err) {
-        showError(err instanceof Error ? err.message : 'Não foi possível salvar a conta.');
+        showError(err instanceof Error ? err.message : tx('pplPayerErr'));
       } finally {
         setBusyCardId(null);
       }
     },
-    [update, queryClient, success, showError],
+    [update, queryClient, success, showError, tx],
   );
 
   return { cards, accounts, busyCardId, onChoose };

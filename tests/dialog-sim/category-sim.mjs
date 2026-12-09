@@ -21,6 +21,7 @@ const STUBS = {
   'utils/api': 'api-categories.ts',
   'context/ToastContext': 'ToastContext.ts',
   'context/I18nContext': 'I18nContext.ts',
+  'context/i18nCore': 'I18nContext.ts',
 };
 const entryPath = path.join(here, `entry.${variant}.tsx`);
 fs.writeFileSync(entryPath, `

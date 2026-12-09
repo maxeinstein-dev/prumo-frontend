@@ -50,7 +50,7 @@ const ResetAccountModal = ({
   if (!isOpen) return null;
 
   // Verificar se o texto digitado corresponde à confirmação
-  const confirmationPhrase = t.resetAccountConfirmationPhrase || 'eu confirmo que quero deletar todos os dados e começar do zero.';
+  const confirmationPhrase = t.resetAccountConfirmationPhrase;
   const textMatches = confirmationText.trim().toLowerCase() === confirmationPhrase.toLowerCase();
   const canConfirm = textMatches && !isResetting;
 
@@ -85,12 +85,12 @@ const ResetAccountModal = ({
                 <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
               </div>
               <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {t.resetPrumoAccount || 'Resetar Conta do Prumo'}
+                {t.resetPrumoAccount}
               </h3>
             </div>
             <button
               onClick={onClose}
-              aria-label="Fechar modal"
+              aria-label={t.closeModal}
               className="text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400"
               disabled={isResetting}
             >
@@ -101,16 +101,16 @@ const ResetAccountModal = ({
           <div className="mb-6 space-y-4">
             <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
               <p className="text-sm font-medium text-red-800 dark:text-red-300 mb-2">
-                {t.resetAccountWarning || 'Atenção'}
+                {t.resetAccountWarning}
               </p>
               <p className="text-sm text-red-700 dark:text-red-400">
-                {t.resetAccountWarningMessage || 'Esta ação é permanente e não pode ser desfeita. Todos os seus dados serão deletados e você começará do zero, incluindo o onboarding.'}
+                {t.resetAccountWarningMessage}
               </p>
             </div>
 
             <div>
               <label htmlFor="confirmation-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                {t.resetAccountConfirmationLabel || 'Digite a frase de confirmação:'}
+                {t.resetAccountConfirmationLabel}
               </label>
               <p className="text-xs text-gray-500 dark:text-gray-400 mb-2 italic">
                 "{confirmationPhrase}"
@@ -130,7 +130,7 @@ const ResetAccountModal = ({
               />
               {confirmationText && !textMatches && (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                  {t.resetAccountConfirmationMismatch || 'O texto digitado não corresponde à frase de confirmação.'}
+                  {t.resetAccountConfirmationMismatch}
                 </p>
               )}
             </div>
@@ -155,7 +155,7 @@ const ResetAccountModal = ({
                   : 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
               }`}
             >
-              {isResetting ? (t.loading || 'Resetando...') : (t.resetAccount || 'Resetar Conta')}
+              {isResetting ? (t.loading) : (t.resetAccount)}
             </button>
           </div>
         </div>

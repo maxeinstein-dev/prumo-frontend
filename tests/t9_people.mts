@@ -19,7 +19,7 @@ check('parseMoneyToCents: the pt-BR and plain spellings of an amount', () => {
   const cases: Array<[string, number | null]> = [
     ['12', 1200], ['12,5', 1250], ['12.50', 1250], ['1.234,56', 123456], ['R$ 1.234,56', 123456], ['1.234', 123400], ['0,01', 1], ['0', 0],
     ['  7,05 ', 705], ['1.234.567,89', 123456789],
-    ['-5', null], ['12,345', null], ['abc', null], ['', null], ['1,2,3', null], ['12.345', 1234500], ['9999999999', null], ['1e3', null],
+    ['-5', null], ['12,345', 1234500], ['12,3456', null], ['abc', null], ['', null], ['1,2,3', null], ['12.345', 1234500], ['9999999999', null], ['1e3', null],
   ];
   for (const [text, want] of cases) assert.equal(P.parseMoneyToCents(text), want, `"${text}"`);
 });

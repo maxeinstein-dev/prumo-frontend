@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useRef, useState } from 'react';
 import { useRegisterContribution } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
@@ -23,6 +24,7 @@ export default function RegisterContributionDialog({
   positions: readonly PortfolioPosition[];
   onClose: () => void;
 }) {
+  const tx = useInvestTx();
   const { success } = useToastContext();
   const register = useRegisterContribution({ householdId, owner });
   const [draft, setDraft] = useState<RegisterDraft>(() => registerDraft(contribution, positions, todayIsoDate()));
@@ -44,21 +46,21 @@ export default function RegisterContributionDialog({
     try {
       const r = await register.mutateAsync(result.body);
       const created = r.created === 1 ? '1 compra registrada' : `${r.created} compras registradas`;
-      success(r.skipped > 0 ? `${created}; ${r.skipped} já tinha${r.skipped === 1 ? '' : 'm'} vindo da corretora.` : `${created}.`);
+      success(r.skipped > 0 ? tx(r.skipped === 1 ? 'invRegSkippedOne' : 'invRegSkippedMany', { created, count: r.skipped }) : `${created}.`);
       onClose();
     } catch {
-      setError('Não deu para registrar. Tente de novo.');
+      setError(tx('invRegSaveFail'));
     } finally {
       sending.current = false;
     }
   };
 
   return (
-    <DialogShell open onClose={onClose} canClose={!register.isPending} titleId="register-title" title="Registrar compras" widthClass="max-w-md" zClass="z-[70]">
+    <DialogShell open onClose={onClose} canClose={!register.isPending} titleId="register-title" title={tx('invRegTitle')} widthClass="max-w-md" zClass="z-[70]">
       <div className="space-y-4">
-        <p className="text-sm text-rc-ink2">Confira o que você comprou na corretora. Dá para mudar antes de confirmar; o que a captura da XP já trouxe não entra de novo.</p>
+        <p className="text-sm text-rc-ink2">{tx('invRegIntro')}</p>
         <label htmlFor="register-date" className="flex items-center justify-between gap-3 text-sm font-medium text-rc-ink">
-          <span>Data das compras</span>
+          <span>{tx('invPurchaseDate')}</span>
           <input id="register-date" type="date" className={`${INPUT_CLS} w-40`} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
         </label>
         <ul className="divide-y divide-rc-line">
@@ -75,7 +77,7 @@ export default function RegisterContributionDialog({
                     onChange={(e) => setRow(r.key, { positionId: e.target.value === '' ? null : e.target.value })}
                   >
                     {r.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                    <option value="">Não registrar agora</option>
+                    <option value="">{tx('invRegNotNow')}</option>
                   </select>
                 </label>
               )}
@@ -98,8 +100,8 @@ export default function RegisterContributionDialog({
         </ul>
         {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={register.isPending}>Cancelar</button>
-          <button type="button" className={BTN_PRIMARY} onClick={confirm} disabled={register.isPending}>{register.isPending ? 'Registrando…' : 'Registrar'}</button>
+          <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={register.isPending}>{tx('invCancelLink')}</button>
+          <button type="button" className={BTN_PRIMARY} onClick={confirm} disabled={register.isPending}>{register.isPending ? tx('invRegisteringDots') : tx('invRegisterWord')}</button>
         </div>
       </div>
     </DialogShell>

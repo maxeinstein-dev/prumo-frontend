@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { FlaskConical } from 'lucide-react';
 import { EmptyState } from '../EmptyState';
 import { BTN_SECONDARY, MUTED_CLS } from '../people/ui';
@@ -10,17 +11,18 @@ import { studyExpiresText } from '../../utils/captureInvestment';
  * are deleted 60 days after they arrive; once a reader understands one, it moves to the inbox.
  */
 const StudyCaptureList = ({ householdId }: { householdId: string | undefined }) => {
+  const tx = useInvestTx();
   const list = useStudyCaptures(householdId);
   const items = (list.data?.pages ?? []).flatMap((page) => page.data);
 
   if (!householdId || list.isPending) {
-    return <p className={`text-sm font-light ${MUTED_CLS}`} role="status">Carregando...</p>;
+    return <p className={`text-sm font-light ${MUTED_CLS}`} role="status">{tx('invLoadingMore')}</p>;
   }
   if (list.isError) {
     return (
       <div className="space-y-3">
-        <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400">Não foi possível carregar as notificações em estudo.</p>
-        <button type="button" onClick={() => void list.refetch()} className={`${BTN_SECONDARY} min-h-[44px]`}>Tentar de novo</button>
+        <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400">{tx('invStudyLoadError')}</p>
+        <button type="button" onClick={() => void list.refetch()} className={`${BTN_SECONDARY} min-h-[44px]`}>{tx('invRetry')}</button>
       </div>
     );
   }
@@ -28,8 +30,8 @@ const StudyCaptureList = ({ householdId }: { householdId: string | undefined }) 
     return (
       <EmptyState
         icon={FlaskConical}
-        title="Nenhuma notificação em estudo"
-        description="Textos da XP que o Prumo ainda não entende ficam aqui por 60 dias, fora da caixa."
+        title={tx('invStudyEmptyTitle')}
+        description={tx('invStudyEmptyDesc')}
       />
     );
   }
@@ -37,7 +39,7 @@ const StudyCaptureList = ({ householdId }: { householdId: string | undefined }) 
   return (
     <div className="space-y-3">
       <p className={`text-sm font-light ${MUTED_CLS}`}>
-        Textos que o Prumo ainda não entende. Não viram lançamento nem movimento; servem para ensinar o leitor.
+        {tx('invStudyIntro')}
       </p>
       <ul className="space-y-3">
         {items.map((item) => (
@@ -59,7 +61,7 @@ const StudyCaptureList = ({ householdId }: { householdId: string | undefined }) 
           disabled={list.isFetchingNextPage}
           className={`${BTN_SECONDARY} min-h-[44px] w-full sm:w-auto`}
         >
-          {list.isFetchingNextPage ? 'Carregando...' : 'Carregar mais'}
+          {list.isFetchingNextPage ? tx('invLoadingMore') : tx('invLoadMore')}
         </button>
       )}
     </div>

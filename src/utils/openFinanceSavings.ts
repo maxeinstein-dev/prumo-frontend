@@ -7,6 +7,8 @@
  * (aliases), whether it is Prumo money, and an approximate balance with its day (both or neither). The balance keeps
  * itself up to date with the named moves; it only splits the daily yield of the savings.
  */
+import { parseMoneyInput } from './locale';
+import { investTx } from './investTexts';
 import { formatCaptureDateTime } from './captureInbox';
 
 export interface SavingsServer {
@@ -36,13 +38,10 @@ function centsToText(cents: number): string {
   return `${sign}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, '0')}`;
 }
 
-/** "38.250,75" / "512,30" / "512.3" -> reais; null when it is not a number. */
+/** "38.250,75" / "512,30" (Portuguese), "38,250.75" (English) -> reais; null when it is not a number. */
 function parseReais(text: string): number | null {
-  const t = text.trim().replace(/\s/g, '');
-  if (!t) return null;
-  const normalized = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
-  if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  return Math.round(Number(normalized) * 100) / 100;
+  const value = parseMoneyInput(text, { negative: true });
+  return value === null ? null : Math.round(value * 100) / 100;
 }
 
 const splitAliases = (text: string): string[] => [...new Set(text.split(',').map((a) => a.trim()).filter(Boolean))];
@@ -65,15 +64,15 @@ export function isSavingsChanged(rows: readonly SavingsRow[], savings: readonly 
 export function savingsError(rows: readonly SavingsRow[]): string | null {
   const seen = new Set<string>();
   for (const row of rows) {
-    if (!row.name.trim()) return 'Todo cofrinho precisa de um nome.';
+    if (!row.name.trim()) return investTx('invSavingsNameNeeded');
     const hasBalance = row.balance.trim() !== '';
     const hasDay = row.asOf.trim() !== '';
-    if (hasBalance && !hasDay) return `Informe a data do saldo de "${row.name.trim()}".`;
-    if (hasDay && !hasBalance) return `Informe o saldo de "${row.name.trim()}" naquela data.`;
-    if (hasBalance && parseReais(row.balance) === null) return `O saldo de "${row.name.trim()}" não é um valor válido.`;
+    if (hasBalance && !hasDay) return investTx('invEnterBalanceDate', { name: row.name.trim() });
+    if (hasDay && !hasBalance) return investTx('invEnterBalanceOfDate', { name: row.name.trim() });
+    if (hasBalance && parseReais(row.balance) === null) return investTx('invBalanceInvalid', { name: row.name.trim() });
     for (const name of [row.name, ...splitAliases(row.aliases)]) {
       const key = fold(name);
-      if (seen.has(key)) return `O nome "${name.trim()}" está repetido.`;
+      if (seen.has(key)) return investTx('invNameRepeated', { name: name.trim() });
       seen.add(key);
     }
   }
@@ -98,5 +97,5 @@ export function buildSavingsBody(rows: readonly SavingsRow[]) {
 
 /** The sync line of a connection on the screen. */
 export function syncText(item: { lastSyncAt: string | null; lastError: string | null }): string {
-  return item.lastSyncAt ? `Lido pela importação em ${formatCaptureDateTime(item.lastSyncAt)}` : 'Ainda não lido pela importação diária';
+  return item.lastSyncAt ? investTx('invReadOn', { when: formatCaptureDateTime(item.lastSyncAt) }) : investTx('invNotReadYet');
 }

@@ -3,6 +3,7 @@
  * the date used to order card invoices and statements, and whether a selection can go on. Like cardOfx.ts: no
  * React, no axios and no `import.meta`, so it also runs under `tsx`.
  */
+import { importTx } from './importTexts';
 import { AccountType } from '../lib/enums';
 import { MAXFIN_MAX_FILE_BYTES, MAXFIN_SECTION_ORDER, countLabel, normalizeLabel } from './maxfinPayload';
 import { CARD_OFX_MAX_FILE_BYTES } from './cardOfx';
@@ -16,10 +17,10 @@ export type ImportKind = 'card' | 'statement' | 'sheet' | 'workbook';
 export const IMPORT_KIND_ORDER: readonly ImportKind[] = ['card', 'statement', 'sheet', 'workbook'];
 
 export const IMPORT_KIND_LABEL: Record<ImportKind, string> = {
-  card: 'Fatura do cartão (OFX)',
-  statement: 'Extrato (OFX/CSV)',
-  sheet: 'Planilha mensal (CSV)',
-  workbook: 'Pasta de trabalho (XLSX)',
+  get card() { return importTx('impHubKindCard'); },
+  get statement() { return importTx('impHubKindStatement'); },
+  get sheet() { return importTx('impHubKindSheet'); },
+  get workbook() { return importTx('impHubKindWorkbook'); },
 };
 
 /** Extensions the hub takes (the file picker `accept`). */
@@ -170,7 +171,7 @@ export function sniffPlan(name: string, size: number): { read: 'full' | 'head' |
   const ext = importExtension(name);
   if (ext === 'ofx') {
     if (size > CARD_OFX_MAX_FILE_BYTES) {
-      return { read: 'none', note: 'Maior que 5 MB, o limite de uma fatura de cartão: tratado como extrato (mude o Tipo se for outra coisa).' };
+      return { read: 'none', note: importTx('impHubBigFile') };
     }
     return { read: 'full', note: null };
   }
@@ -249,10 +250,10 @@ export function orderByPeriod<T extends { periodStart: string | null }>(items: r
 /** Why this file cannot be imported as `kind`; null when it can. */
 export function fileProblem(kind: ImportKind, file: { name: string; size: number }): string | null {
   const ext = importExtension(file.name);
-  if (!ext) return 'Formato não suportado. Envie arquivos .csv, .ofx ou .xlsx.';
-  if (!kindsForExtension(ext).includes(kind)) return `${IMPORT_KIND_LABEL[kind]} não aceita arquivos .${ext}.`;
+  if (!ext) return importTx('impHubUnsupported');
+  if (!kindsForExtension(ext).includes(kind)) return importTx('impHubKindRejects', { kind: IMPORT_KIND_LABEL[kind], ext });
   const limit = kind === 'card' ? CARD_OFX_MAX_FILE_BYTES : kind === 'sheet' || kind === 'workbook' ? MAXFIN_MAX_FILE_BYTES : null;
-  if (limit !== null && file.size > limit) return `Arquivo acima do limite de ${limit / (1024 * 1024)} MB.`;
+  if (limit !== null && file.size > limit) return importTx('impHubOverLimit', { limit: limit / (1024 * 1024) });
   return null;
 }
 
@@ -274,14 +275,14 @@ export type HubSelectionCheck =
 export function checkHubSelection(entries: readonly HubEntryLike[]): HubSelectionCheck {
   if (entries.length === 0) return { ok: false, kind: null, message: null };
   const unknown = entries.find((entry) => entry.kind === null);
-  if (unknown) return { ok: false, kind: null, message: `${unknown.name}: não foi possível ler o arquivo. Escolha o Tipo.` };
+  if (unknown) return { ok: false, kind: null, message: importTx('impHubUnreadable', { name: unknown.name }) };
   const kinds = IMPORT_KIND_ORDER.filter((kind) => entries.some((entry) => entry.kind === kind));
   if (kinds.length > 1) {
     const names = kinds.map((kind) => IMPORT_KIND_LABEL[kind]).join(' e ');
     return {
       ok: false,
       kind: null,
-      message: `Os arquivos são de tipos diferentes (${names}). Importe cada tipo separadamente: remova os arquivos que não combinam ou ajuste o Tipo.`,
+      message: importTx('impHubMixedTypes', { names }),
     };
   }
   const kind = kinds[0];
@@ -291,7 +292,7 @@ export function checkHubSelection(entries: readonly HubEntryLike[]): HubSelectio
     return {
       ok: false,
       kind: null,
-      message: `${IMPORT_KIND_LABEL[kind]} é importada um arquivo por vez (${countLabel(entries.length, 'arquivo selecionado', 'arquivos selecionados')}).`,
+      message: importTx('impHubOneAtATime', { kind: IMPORT_KIND_LABEL[kind], count: countLabel(entries.length, importTx('impHubFileOne'), importTx('impHubFileMany')) }),
     };
   }
   return { ok: true, kind };
@@ -355,7 +356,7 @@ export interface HubDestination {
 
 /** What is still missing before the hub can hand the files over; null when nothing is. */
 export function destinationProblem(kind: ImportKind, destination: HubDestination): string | null {
-  if (kind === 'card') return destination.accountId ? null : 'Escolha o cartão de crédito da fatura.';
-  if (kind === 'statement') return destination.accountId ? null : 'Escolha a conta de destino do extrato.';
-  return MAXFIN_SECTION_ORDER.every((key) => !!destination.sheetAccounts[key]) ? null : 'Escolha uma conta para cada bloco da planilha.';
+  if (kind === 'card') return destination.accountId ? null : importTx('impHubPickCard');
+  if (kind === 'statement') return destination.accountId ? null : importTx('impHubPickStatement');
+  return MAXFIN_SECTION_ORDER.every((key) => !!destination.sheetAccounts[key]) ? null : importTx('impHubPickSheetBlock');
 }

@@ -14,7 +14,7 @@ import { useI18n } from '../context/I18nContext';
 import { homeTx, type HomeTx } from '../utils/homeTexts';
 import { formatCurrency } from '../utils/format';
 import { isLoadFailure } from '../utils/loadFailure';
-import { OFFLINE_EMPTY_TEXT, OFFLINE_EMPTY_TITLE, screenLoadState } from '../utils/screenLoadState';
+import { offlineEmptyText, offlineEmptyTitle, screenLoadState } from '../utils/screenLoadState';
 import {
   accumulatedBlock,
   confirmedBlock,
@@ -61,8 +61,8 @@ export default function Savings() {
       <h1 className="sr-only">{hx('savingsTitle')}</h1>
       {state === 'offline' ? (
         <section className={CARD} aria-labelledby="savings-offline-title" data-testid="savings-offline">
-          <h2 id="savings-offline-title" className="text-sm font-semibold text-rc-ink">{OFFLINE_EMPTY_TITLE}</h2>
-          <p role="status" className={`${MUTED} mt-2`}>{OFFLINE_EMPTY_TEXT}</p>
+          <h2 id="savings-offline-title" className="text-sm font-semibold text-rc-ink">{offlineEmptyTitle()}</h2>
+          <p role="status" className={`${MUTED} mt-2`}>{offlineEmptyText()}</p>
           <button type="button" onClick={() => void query.refetch()} className={`${TOUCH} mt-2 rounded-xl border border-rc-line px-4 text-sm font-medium text-rc-ink`}>{hx('homeRetry')}</button>
         </section>
       ) : state === 'error' ? (

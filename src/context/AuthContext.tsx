@@ -1,3 +1,4 @@
+import { appTx } from '../utils/appTexts';
 import { createContext, useContext, useEffect, useState, ReactNode, useMemo, useCallback, useRef } from 'react';
 import { 
   signInWithEmailAndPassword, 
@@ -105,7 +106,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const signup = useCallback(async (email: string, password: string, referralCode?: string) => {
     if (isMaintenanceMode()) {
-      throw new Error('O aplicativo está em manutenção. Por favor, tente novamente mais tarde.');
+      throw new Error(appTx('appAuthMaintenance'));
     }
     if (authModeRef.current === 'local') {
       return localSignup(email, password);
@@ -135,7 +136,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const login = useCallback(async (email: string, password: string) => {
     if (isMaintenanceMode()) {
-      throw new Error('O aplicativo está em manutenção. Por favor, tente novamente mais tarde.');
+      throw new Error(appTx('appAuthMaintenance'));
     }
     if (authModeRef.current === 'local') {
       return localLogin(email, password);
@@ -158,10 +159,10 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const loginWithGoogle = useCallback(async (referralCode?: string) => {
     if (isMaintenanceMode()) {
-      throw new Error('O aplicativo está em manutenção. Por favor, tente novamente mais tarde.');
+      throw new Error(appTx('appAuthMaintenance'));
     }
     if (authModeRef.current === 'local') {
-      throw new Error('Login com Google não está disponível no modo de autenticação local.');
+      throw new Error(appTx('appAuthNoGoogleLocal'));
     }
     const provider = new GoogleAuthProvider();
     const result = await signInWithPopup(getFirebaseAuth(), provider);

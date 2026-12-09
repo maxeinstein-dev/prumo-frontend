@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToastContext } from '../context/ToastContext';
+import { appTx } from '../utils/appTexts';
 import { EXIT_CONFIRM_MS, HOME_PATH, backAction, type BackAction } from '../utils/backLayers';
 
 /**
@@ -9,8 +10,6 @@ import { EXIT_CONFIRM_MS, HOME_PATH, backAction, type BackAction } from '../util
  * "toque de novo para sair" and answers 'exit' only to a second back within EXIT_CONFIRM_MS. The rules are in
  * utils/backLayers.ts (backAction). The WebView's canGoBack() is not consulted.
  */
-
-export const EXIT_CONFIRM_TEXT = 'Toque em voltar de novo para sair';
 
 type NativeBackWindow = Window & {
   __prumoNativeBack?: () => BackAction;
@@ -57,6 +56,6 @@ export function useNativeBackBridge(): void {
     goHome = () => navigate(HOME_PATH, { replace: true });
   }, [navigate]);
   useEffect(() => {
-    showExitNotice = () => showToast(EXIT_CONFIRM_TEXT, 'info', EXIT_CONFIRM_MS);
+    showExitNotice = () => showToast(appTx('appExitConfirm'), 'info', EXIT_CONFIRM_MS);
   }, [showToast]);
 }

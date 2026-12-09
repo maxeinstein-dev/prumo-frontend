@@ -1,11 +1,12 @@
+import { usePeopleTx } from '../../utils/peopleTexts';
 import type { ReactNode } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 import SelectCombobox from '../SelectCombobox';
 import { maskCents } from '../../utils/confirmReceipt';
 import {
-  CARNIVAL_LABEL, CORPUS_CHRISTI_LABEL, DAILY_RATE_LABEL, DEFAULT_WINDOW, FORECAST_FIELD_LABEL, FORECAST_STRATEGIES, NON_WORKING_HELP,
-  NON_WORKING_LABEL, SAFETY_LABEL, STRATEGY_LABEL, WINDOW_LABEL, explainExpected, fieldsOfDraft, howCalculated, strategyHelp, validateForecast,
+  DEFAULT_WINDOW, FORECAST_STRATEGIES, carnivalLabel, corpusChristiLabel, dailyRateLabel, forecastFieldLabel, nonWorkingHelp,
+  nonWorkingLabel, safetyLabel, STRATEGY_LABEL, windowLabel, explainExpected, fieldsOfDraft, howCalculated, strategyHelp, validateForecast,
 } from '../../utils/forecastStrategy';
 import type { ForecastDraft, ForecastStrategy, Kind } from '../../utils/forecastStrategy';
 import { monthLabel } from '../../utils/referenceMonth';
@@ -42,6 +43,7 @@ export const ForecastStrategyField = ({
   draft, onChange, kind, frequency, referenceMonth, lastExtra, showErrors = false, format = moneyText, disabled = false,
 }: ForecastStrategyFieldProps) => {
   const { t } = useI18n();
+  usePeopleTx(); // the strategy labels and helps read the language in effect: re-render when it changes
   const tx = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
   const set = (patch: Partial<ForecastDraft>) => onChange({ ...draft, ...patch });
   const check = validateForecast(draft, frequency);
@@ -54,7 +56,7 @@ export const ForecastStrategyField = ({
   return (
     <div className="space-y-3 min-w-0" data-testid="forecast-field">
       <div>
-        <label className={LABEL} id="forecast-strategy-label">{FORECAST_FIELD_LABEL}</label>
+        <label className={LABEL} id="forecast-strategy-label">{forecastFieldLabel()}</label>
         <div aria-labelledby="forecast-strategy-label" data-testid="forecast-strategy">
           <SelectCombobox
             value={draft.strategy}
@@ -71,7 +73,7 @@ export const ForecastStrategyField = ({
 
       {draft.strategy === 'CONSERVATIVE' && (
         <div>
-          <label htmlFor="forecast-window" className={LABEL}>{WINDOW_LABEL}</label>
+          <label htmlFor="forecast-window" className={LABEL}>{windowLabel()}</label>
           <input
             id="forecast-window" type="text" inputMode="numeric" autoComplete="off" value={draft.windowText} disabled={disabled}
             placeholder={tx('statementForecastDefault', { value: kind === 'INCOME' ? DEFAULT_WINDOW.INCOME : DEFAULT_WINDOW.EXPENSE })}
@@ -86,7 +88,7 @@ export const ForecastStrategyField = ({
       {draft.strategy === 'PER_BUSINESS_DAY' && (
         <>
           <div>
-            <label htmlFor="forecast-daily-rate" className={LABEL}>{DAILY_RATE_LABEL}</label>
+            <label htmlFor="forecast-daily-rate" className={LABEL}>{dailyRateLabel()}</label>
             <input
               id="forecast-daily-rate" type="text" inputMode="numeric" autoComplete="off" disabled={disabled} placeholder="R$ 0,00"
               value={draft.dailyRateCents === null ? '' : format(draft.dailyRateCents)}
@@ -102,7 +104,7 @@ export const ForecastStrategyField = ({
           </div>
 
           <div>
-            <label htmlFor="forecast-safety" className={LABEL}>{SAFETY_LABEL}</label>
+            <label htmlFor="forecast-safety" className={LABEL}>{safetyLabel()}</label>
             <input
               id="forecast-safety" type="text" inputMode="numeric" autoComplete="off" value={draft.safetyText} disabled={disabled} placeholder="0"
               aria-invalid={check.errors.safety ? true : undefined} className={INPUT}
@@ -113,26 +115,26 @@ export const ForecastStrategyField = ({
           </div>
 
           <div>
-            <label htmlFor="forecast-non-working" className={LABEL}>{NON_WORKING_LABEL}</label>
+            <label htmlFor="forecast-non-working" className={LABEL}>{nonWorkingLabel()}</label>
             <input
               id="forecast-non-working" type="text" autoComplete="off" value={draft.nonWorkingText} disabled={disabled} placeholder="24/06, 08/07"
               aria-invalid={check.errors.nonWorking ? true : undefined} className={INPUT}
               onChange={(e) => set({ nonWorkingText: e.target.value })}
             />
             {check.errors.nonWorking && <p role="alert" className={ERR}>{check.errors.nonWorking}</p>}
-            <p className={HELP}>{NON_WORKING_HELP}</p>
+            <p className={HELP}>{nonWorkingHelp()}</p>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center">
               <input id="forecast-carnival" type="checkbox" checked={draft.carnival} disabled={disabled} className={CHECK}
                 onChange={(e) => set({ carnival: e.target.checked })} />
-              <label htmlFor="forecast-carnival" className="ml-2 block text-sm font-light text-gray-900 dark:text-white">{CARNIVAL_LABEL}</label>
+              <label htmlFor="forecast-carnival" className="ml-2 block text-sm font-light text-gray-900 dark:text-white">{carnivalLabel()}</label>
             </div>
             <div className="flex items-center">
               <input id="forecast-corpus" type="checkbox" checked={draft.corpusChristi} disabled={disabled} className={CHECK}
                 onChange={(e) => set({ corpusChristi: e.target.checked })} />
-              <label htmlFor="forecast-corpus" className="ml-2 block text-sm font-light text-gray-900 dark:text-white">{CORPUS_CHRISTI_LABEL}</label>
+              <label htmlFor="forecast-corpus" className="ml-2 block text-sm font-light text-gray-900 dark:text-white">{corpusChristiLabel()}</label>
             </div>
             <p className={HELP}>{tx('statementForecastHolidaysHelp')}</p>
           </div>

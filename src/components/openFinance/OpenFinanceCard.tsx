@@ -1,3 +1,4 @@
+import { investTx, useInvestTx } from '../../utils/investTexts';
 import { useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
@@ -28,44 +29,109 @@ import { BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, ERROR_CLS, INPUT_CLS, MUT
 const TOUCH = 'min-h-[44px]';
 
 const TX = {
-  title: 'Open Finance (Meu Pluggy)',
-  intro:
-    'Escolha qual conta do Prumo recebe os movimentos de cada conta do seu banco. Conta sem vínculo é ignorada. Os bancos são lidos pelo Meu Pluggy, uma vez por dia.',
-  readOnly: 'Só quem edita a casa pode mudar os vínculos.',
-  loadError: 'Não foi possível ler as conexões agora.',
-  notConfigured: 'O Open Finance não está configurado no servidor (faltam as chaves da Pluggy).',
-  authFailed: 'A Pluggy recusou as chaves do servidor. Confira se o segredo venceu.',
-  empty: 'Nenhuma conexão cadastrada. Cole abaixo o id de uma conexão do Meu Pluggy.',
-  itemError: 'A Pluggy não conseguiu ler esta conexão agora. Os vínculos salvos dela continuam valendo.',
+  get title() {
+    return 'Open Finance (Meu Pluggy)';
+  },
+  get intro() {
+    return investTx('invOfIntro');
+  },
+  get readOnly() {
+    return investTx('invOfReadOnly');
+  },
+  get loadError() {
+    return investTx('invOfLoadError');
+  },
+  get notConfigured() {
+    return investTx('invOfNotConfigured');
+  },
+  get authFailed() {
+    return investTx('invOfAuthFailed');
+  },
+  get empty() {
+    return investTx('invOfEmpty');
+  },
+  get itemError() {
+    return investTx('invOfItemError');
+  },
   orphan: (n: number) =>
     n === 1
-      ? '1 vínculo aponta para uma conta que este banco não lista mais; ele sai quando você salvar.'
-      : `${n} vínculos apontam para contas que este banco não lista mais; eles saem quando você salvar.`,
-  ignore: 'Não vincular (ignorar)',
-  duplicate: 'A mesma conta do Prumo foi escolhida para duas contas do banco. Escolha só uma.',
-  save: 'Salvar vínculos',
-  saving: 'Salvando…',
-  undo: 'Desfazer',
-  saved: 'Vínculos salvos.',
-  saveFailed: 'Não foi possível salvar os vínculos.',
-  addLabel: 'Id da conexão no Meu Pluggy',
-  addHint: 'No painel da Pluggy: Itens Conectados → copie o id da conexão.',
-  addButton: 'Adicionar conexão',
-  adding: 'Adicionando…',
-  added: 'Conexão adicionada.',
-  addFailed: 'Não foi possível adicionar a conexão (ela já pode estar cadastrada).',
-  invalidId: 'Isso não parece um id de conexão (formato xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).',
-  replace: 'Trocar id',
-  replaceLabel: 'Novo id da conexão',
-  replaceHint: 'Ao renovar a autorização, o Meu Pluggy pode dar um id novo à conexão. Os vínculos são mantidos.',
-  replaceButton: 'Salvar novo id',
-  replaced: 'Id da conexão trocado.',
-  replaceFailed: 'Não foi possível trocar o id da conexão.',
-  remove: 'Remover',
-  removeConfirm: 'Remover conexão e vínculos',
-  removed: 'Conexão removida.',
-  removeFailed: 'Não foi possível remover a conexão.',
-  cancel: 'Cancelar',
+      ? investTx('invOfOrphanOne')
+      : investTx('invOfOrphanMany', { n: n }),
+  get ignore() {
+    return investTx('invOfIgnore');
+  },
+  get duplicate() {
+    return investTx('invOfDuplicate');
+  },
+  get save() {
+    return investTx('invOfSave');
+  },
+  get saving() {
+    return investTx('invOfSaving');
+  },
+  get undo() {
+    return investTx('invOfUndo');
+  },
+  get saved() {
+    return investTx('invOfSaved');
+  },
+  get saveFailed() {
+    return investTx('invOfSaveFailed');
+  },
+  get addLabel() {
+    return investTx('invOfAddLabel');
+  },
+  get addHint() {
+    return investTx('invOfAddHint');
+  },
+  get addButton() {
+    return investTx('invOfAddButton');
+  },
+  get adding() {
+    return investTx('invOfAdding');
+  },
+  get added() {
+    return investTx('invOfAdded');
+  },
+  get addFailed() {
+    return investTx('invOfAddFailed');
+  },
+  get invalidId() {
+    return investTx('invOfInvalidId');
+  },
+  get replace() {
+    return investTx('invOfReplace');
+  },
+  get replaceLabel() {
+    return investTx('invOfReplaceLabel');
+  },
+  get replaceHint() {
+    return investTx('invOfReplaceHint');
+  },
+  get replaceButton() {
+    return investTx('invOfReplaceButton');
+  },
+  get replaced() {
+    return investTx('invOfReplaced');
+  },
+  get replaceFailed() {
+    return investTx('invOfReplaceFailed');
+  },
+  get remove() {
+    return investTx('invOfRemove');
+  },
+  get removeConfirm() {
+    return investTx('invOfRemoveConfirm');
+  },
+  get removed() {
+    return investTx('invOfRemoved');
+  },
+  get removeFailed() {
+    return investTx('invOfRemoveFailed');
+  },
+  get cancel() {
+    return investTx('invCancelLink');
+  },
 };
 
 function loadErrorText(error: unknown): string {
@@ -86,6 +152,7 @@ interface OpenFinanceCardProps {
  * the Prumo account it feeds. The screen edits a draft; saving sends every link at once (see buildLinksBody).
  */
 const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
+  useInvestTx();
   const { success, error: showError } = useToastContext();
   const links = useOpenFinanceLinks(householdId);
   const accounts = useAccounts({ householdId: householdId ?? '' });

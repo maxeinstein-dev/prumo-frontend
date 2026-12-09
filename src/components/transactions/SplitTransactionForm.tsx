@@ -8,6 +8,7 @@ import { AccountType } from '../../lib/enums';
 import SelectCombobox from '../SelectCombobox';
 import type { Account as AccountWithPersonal } from '../../hooks/api/useAccounts';
 import type { HouseholdMember } from '../../hooks/api/useHouseholds';
+import { parseAmountOrZero } from '../../utils/locale';
 
 interface Split {
   userId: string;
@@ -191,8 +192,7 @@ export const SplitTransactionForm = ({
                             const currentInputValue = currentLocalValues[split.userId] !== undefined 
                               ? currentLocalValues[split.userId]
                               : inputValue;
-                            const rawValueFromInput = currentInputValue.replace(/[^\d,.-]/g, '').replace(',', '.');
-                            const finalAmount = Math.max(0, Math.min(transactionAmount, parseFloat(rawValueFromInput) || 0));
+                            const finalAmount = Math.max(0, Math.min(transactionAmount, parseAmountOrZero(currentInputValue)));
                             
                             if (!isNaN(finalAmount)) {
                               onSplitsChange(prevSplits => {
@@ -237,8 +237,7 @@ export const SplitTransactionForm = ({
                         }
                         
                         const inputValue = e.target.value;
-                        const rawValue = inputValue.replace(/[^\d,.-]/g, '').replace(',', '.');
-                        const newAmount = Math.max(0, Math.min(transactionAmount, parseFloat(rawValue) || 0));
+                        const newAmount = Math.max(0, Math.min(transactionAmount, parseAmountOrZero(inputValue)));
                         const roundedAmount = Math.round(newAmount * 100) / 100;
                         const newSplits = [...splits];
                         newSplits[index] = { ...split, amount: roundedAmount };

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { useAppTx } from '../../utils/appTexts';
 
 interface LaunchSummaryProps {
   /** Despesa, Receita or Estorno. */
@@ -32,6 +33,7 @@ const Row = ({ label, value }: { label: string; value: string }) => (
  * Android back button answers "Voltar" (the sheet below keeps its own layer), and Esc does the same.
  */
 const LaunchSummary = ({ kind, amountText, accountLabel, categoryLabel, dateLabel, situationLabel, invoiceLine, saving, onConfirm, onBack }: LaunchSummaryProps) => {
+  const tx = useAppTx();
   useBackLayer(true, onBack);
 
   useEffect(() => {
@@ -54,11 +56,11 @@ const LaunchSummary = ({ kind, amountText, accountLabel, categoryLabel, dateLabe
         <h2 id="launch-summary-title" className="text-[13px] font-medium text-rc-ink3">{kind}</h2>
         <p className="mt-1 text-[34px] font-bold leading-tight tracking-tight tabular-nums">{amountText}</p>
         <dl className="mt-3 divide-y divide-rc-line border-y border-rc-line">
-          <Row label="Conta" value={accountLabel} />
-          <Row label="Categoria" value={categoryLabel} />
-          <Row label="Data" value={dateLabel} />
-          <Row label="Situação" value={situationLabel} />
-          {invoiceLine && <Row label="Cai em" value={invoiceLine} />}
+          <Row label={tx('appSumAccount')} value={accountLabel} />
+          <Row label={tx('appSumCategory')} value={categoryLabel} />
+          <Row label={tx('appSumDate')} value={dateLabel} />
+          <Row label={tx('appSumSituation')} value={situationLabel} />
+          {invoiceLine && <Row label={tx('appSumFallsIn')} value={invoiceLine} />}
         </dl>
         <div className="mt-4 flex flex-col gap-2">
           <button
@@ -68,7 +70,7 @@ const LaunchSummary = ({ kind, amountText, accountLabel, categoryLabel, dateLabe
             disabled={saving}
             className="min-h-[48px] w-full rounded-xl bg-rc-accent px-4 text-[15px] font-semibold text-rc-onAccent disabled:opacity-60"
           >
-            Confirmar
+            {tx('appSumConfirm')}
           </button>
           <button
             type="button"
@@ -76,7 +78,7 @@ const LaunchSummary = ({ kind, amountText, accountLabel, categoryLabel, dateLabe
             disabled={saving}
             className="min-h-[48px] w-full rounded-xl border border-rc-line px-4 text-[15px] font-medium text-rc-ink disabled:opacity-60"
           >
-            Voltar
+            {tx('appSumBack')}
           </button>
         </div>
       </div>

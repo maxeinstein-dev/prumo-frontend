@@ -39,7 +39,7 @@ import {
 import { reviewText, type ReviewTextKey } from '../utils/reviewTexts';
 import {
   BUDGETS_PATH,
-  WATCH_WHY,
+  watchWhy,
   canEditCeilings,
   categoryRows,
   ceilingCategories,
@@ -55,7 +55,8 @@ import {
   type SpendingBlock,
   type SummaryRow,
 } from '../utils/spendingScreen';
-import { monthLabelPt } from '../utils/mobileShell';
+import { monthLabel } from '../utils/mobileShell';
+import { usePeopleTx } from '../utils/peopleTexts';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const MUTED = 'text-sm text-rc-ink2';
@@ -98,6 +99,7 @@ const DECISION_TONE = {
 export default function Spending() {
   const { t } = useI18n();
   const tx: Tx = (key, vars) => reviewText(t, key, vars);
+  const px = usePeopleTx();
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const { monthKey, setMonthKey } = useSelectedMonth();
@@ -132,7 +134,7 @@ export default function Spending() {
     [categories.data],
   );
   const categoryLabel = (name: string): string =>
-    name === 'GENERAL' ? ((t as unknown as Record<string, string>).general ?? 'Geral') : getCategoryDisplayName(name, t as unknown as Record<string, string>, customCategories);
+    name === 'GENERAL' ? ((t as unknown as Record<string, string>).general ?? px('pplSpgGeneral')) : getCategoryDisplayName(name, t as unknown as Record<string, string>, customCategories);
 
   const baseReais = incomeBaseAmount(incomeBase.data);
   const summaryRows = useMemo(() => (summary.data?.budgets ?? []) as SummaryRow[], [summary.data]);
@@ -197,10 +199,10 @@ export default function Spending() {
     if (block === 'categories') {
       return (
         <section key={block} className={CARD} aria-labelledby="spending-cat-title" data-testid="spending-block-categories">
-          <h2 id="spending-cat-title" className={BLOCK_TITLE}>Categorias contra o teto</h2>
+          <h2 id="spending-cat-title" className={BLOCK_TITLE}>{px('pplSpgCatTitle')}</h2>
 
           {(() => {
-            const text = incomeBase.isError ? 'Renda-base dos tetos: não deu para ler' : incomeBase.isPending ? 'Renda-base dos tetos: carregando…' : incomeBaseLine(incomeBase.data, monthKey, money);
+            const text = incomeBase.isError ? px('pplSpgBaseError') : incomeBase.isPending ? px('pplSpgBaseLoading') : incomeBaseLine(incomeBase.data, monthKey, money);
             const origin = incomeBase.isError || incomeBase.isPending ? null : incomeBaseOrigin(incomeBase.data);
             const body = (
               <span className="min-w-0">
@@ -211,7 +213,7 @@ export default function Spending() {
             return editable && !incomeBase.isPending && !incomeBase.isError ? (
               <button type="button" onClick={() => setBaseOpen(true)} className={`${TOUCH} mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-rc-line px-3 py-2 text-left`} data-testid="spending-base-edit">
                 {body}
-                <span className="flex-none text-xs font-medium text-rc-ink2">{incomeBaseAmount(incomeBase.data) === null ? 'Fixar' : 'Editar'}</span>
+                <span className="flex-none text-xs font-medium text-rc-ink2">{incomeBaseAmount(incomeBase.data) === null ? px('pplSpgSet') : px('pplSpgEdit')}</span>
               </button>
             ) : (
               <div className="mt-2" data-testid="spending-base">{body}</div>
@@ -219,13 +221,13 @@ export default function Spending() {
           })()}
           {summary.isError ? (
             <div role="alert" className="mt-3 space-y-2" data-testid="spending-categories-error">
-              <p className="text-sm text-rc-red">Não foi possível carregar os tetos.</p>
-              <button type="button" onClick={() => void summary.refetch()} className={SMALL_BTN}>Tentar de novo</button>
+              <p className="text-sm text-rc-red">{px('pplSpgErrCaps')}</p>
+              <button type="button" onClick={() => void summary.refetch()} className={SMALL_BTN}>{px('pplSpgRetry')}</button>
             </div>
           ) : !summary.data ? (
-            <p role="status" className={`${MUTED} mt-3`}>Carregando…</p>
+            <p role="status" className={`${MUTED} mt-3`}>{px('pplSpgLoading')}</p>
           ) : rows.length === 0 && noCeiling.length === 0 ? (
-            <p className={`${MUTED} mt-3`} data-testid="spending-categories-empty">Nenhuma categoria com teto em {monthLabelPt(monthKey)}.</p>
+            <p className={`${MUTED} mt-3`} data-testid="spending-categories-empty">{px('pplSpgNoCapsIn', { month: monthLabel(monthKey) })}</p>
           ) : (
             <>
               <ul className="mt-3 space-y-4">
@@ -246,7 +248,7 @@ export default function Spending() {
                     <div className="flex items-center justify-between gap-2">
                       <p className="min-w-0 text-xs text-rc-ink2" data-testid="spending-form">{row.formText}</p>
                       {editable && (
-                        <button type="button" onClick={() => openCeiling(row)} className={`${TOUCH} flex-none px-2 text-sm font-semibold text-rc-accentInk`} data-testid="spending-edit-ceiling">Editar teto</button>
+                        <button type="button" onClick={() => openCeiling(row)} className={`${TOUCH} flex-none px-2 text-sm font-semibold text-rc-accentInk`} data-testid="spending-edit-ceiling">{px('pplSpgEditCap')}</button>
                       )}
                     </div>
                   </li>
@@ -254,7 +256,7 @@ export default function Spending() {
               </ul>
               {noCeiling.length > 0 && (
                 <div className={`${rows.length > 0 ? 'mt-4 border-t border-rc-line pt-3' : 'mt-3'}`} data-testid="spending-no-ceiling">
-                  <p className="text-sm font-semibold text-rc-ink">Sem teto e acima do normal</p>
+                  <p className="text-sm font-semibold text-rc-ink">{px('pplSpgNoCapAbove')}</p>
                   <ul className="divide-y divide-rc-line">
                     {noCeiling.map((n) => (
                       <li key={n.key} className="py-3" data-testid="spending-no-ceiling-row">
@@ -262,7 +264,7 @@ export default function Spending() {
                         <p className="text-xs text-rc-ink2">{n.line}</p>
                         {editable && (
                           <div className="mt-2 flex flex-wrap gap-2">
-                            <button type="button" onClick={() => { setCeilingTarget({ categoryName: n.categoryName, name: n.name, row: null }); }} className={PRIMARY_BTN} data-testid="spending-define-ceiling">Definir teto</button>
+                            <button type="button" onClick={() => { setCeilingTarget({ categoryName: n.categoryName, name: n.name, row: null }); }} className={PRIMARY_BTN} data-testid="spending-define-ceiling">{px('pplSpgDefineCap')}</button>
                             {canReduce(n.suggestion) && (
                               <button type="button" onClick={() => { setReduced(null); setReducing({ suggestion: n.suggestion, title: n.name }); }} disabled={busy} className={`${SMALL_BTN} inline-flex items-center gap-1.5`}>
                                 <TrendingDown className="h-4 w-4" aria-hidden="true" />{tx('reviewReduce')}
@@ -284,7 +286,7 @@ export default function Spending() {
     if (block === 'watch') {
       return (
         <section key={block} className={CARD} aria-labelledby="spending-watch-title" data-testid="spending-block-watch">
-          <h2 id="spending-watch-title" className={BLOCK_TITLE}>Para olhar</h2>
+          <h2 id="spending-watch-title" className={BLOCK_TITLE}>{px('pplSpgWatchTitle')}</h2>
           <ul className="mt-1 divide-y divide-rc-line">
             {sections.watch.map((s) => {
               const title = suggestionTitle(s, categoryLabel);
@@ -295,7 +297,7 @@ export default function Spending() {
                     <span className="min-w-0 break-words text-sm font-medium text-rc-ink">{title}</span>
                     <span className="flex-none text-sm font-semibold tabular-nums text-rc-ink">{reviewMoney(amount.cents)}</span>
                   </div>
-                  <p className="text-xs font-medium text-rc-amber">{WATCH_WHY[s.kind] ?? ''}</p>
+                  <p className="text-xs font-medium text-rc-amber">{watchWhy(s.kind)}</p>
                   <p className="text-xs text-rc-ink2">{suggestionDetail(s, tx as never, reviewMoney)}</p>
                   <div className="mt-2">
                     <button type="button" onClick={() => void onDismiss(s, title)} disabled={busy} className={SMALL_BTN}>{tx('reviewDismiss')}</button>
@@ -312,7 +314,7 @@ export default function Spending() {
       const data = review.data!;
       return (
         <section key={block} id="spending-cut" className={CARD} aria-labelledby="spending-cut-title" data-testid="spending-block-cut">
-          <h2 id="spending-cut-title" className={BLOCK_TITLE}>Onde cortar</h2>
+          <h2 id="spending-cut-title" className={BLOCK_TITLE}>{px('pplSpgCutTitle')}</h2>
           {data.totals.yearlyCents > 0 && (
             <p className="mt-1 text-base font-semibold text-rc-ink" data-testid="spending-year-total">{tx('reviewYearTotal', { amount: reviewMoney(data.totals.yearlyCents) })}</p>
           )}
@@ -374,16 +376,16 @@ export default function Spending() {
       const v = comparisonView(overview.data?.monthlyComparison, money);
       return (
         <section key={block} className={CARD} aria-labelledby="spending-cmp-title" data-testid="spending-block-comparison">
-          <h2 id="spending-cmp-title" className={BLOCK_TITLE}>Gastos dos últimos meses</h2>
+          <h2 id="spending-cmp-title" className={BLOCK_TITLE}>{px('pplSpgComparisonTitle')}</h2>
           {overview.isError ? (
             <div role="alert" className="mt-2 space-y-2">
-              <p className="text-sm text-rc-red">Não foi possível carregar o comparativo.</p>
-              <button type="button" onClick={() => void overview.refetch()} className={SMALL_BTN}>Tentar de novo</button>
+              <p className="text-sm text-rc-red">{px('pplSpgErrComparison')}</p>
+              <button type="button" onClick={() => void overview.refetch()} className={SMALL_BTN}>{px('pplSpgRetry')}</button>
             </div>
           ) : !overview.data ? (
-            <p role="status" className={`${MUTED} mt-2`}>Carregando…</p>
+            <p role="status" className={`${MUTED} mt-2`}>{px('pplSpgLoading')}</p>
           ) : v.rows.length === 0 ? (
-            <p className={`${MUTED} mt-2`}>Ainda não há meses para comparar.</p>
+            <p className={`${MUTED} mt-2`}>{px('pplSpgNoMonths')}</p>
           ) : (
             <>
               {v.change && <p className="mt-1 text-sm font-medium text-rc-ink" data-testid="spending-change">{v.change}</p>}
@@ -405,9 +407,9 @@ export default function Spending() {
     }
 
     return (
-      <section key={block} className={CARD} aria-label="Orçamentos" data-testid="spending-block-more">
+      <section key={block} className={CARD} aria-label={px('pplSpgBudgetsLabel')} data-testid="spending-block-more">
         <Link to={BUDGETS_PATH} className={`flex ${TOUCH} items-center justify-between text-xs text-rc-ink2`} data-testid="spending-all-budgets">
-          Todos os orçamentos<ChevronRight className="h-4 w-4" aria-hidden="true" />
+          {px('pplSpgAllBudgets')}<ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </section>
     );
@@ -416,7 +418,7 @@ export default function Spending() {
   const reviewBlocksReady = !!review.data;
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4" data-testid="spending-screen">
-      <h1 className="sr-only">Gastos</h1>
+      <h1 className="sr-only">{px('pplSpgScreenTitle')}</h1>
 
       {undo && (
         <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rc-line p-3 text-sm text-rc-ink">
@@ -426,7 +428,7 @@ export default function Spending() {
       )}
       {reduced && <ReductionDoneNotice saved={reduced.saved} title={reduced.title} tx={tx} money={reviewMoney} />}
       {actionError && <p role="alert" className="text-sm text-rc-red">{actionError}</p>}
-      {review.isError && <p role="alert" className="text-sm text-rc-red" data-testid="spending-review-error">Não foi possível revisar o mês. Os blocos de revisão não aparecem.</p>}
+      {review.isError && <p role="alert" className="text-sm text-rc-red" data-testid="spending-review-error">{px('pplSpgErrReview')}</p>}
 
       {blocks.filter((b) => reviewBlocksReady || (b !== 'watch' && b !== 'cut')).map(renderBlock)}
 

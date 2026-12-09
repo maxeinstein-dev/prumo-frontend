@@ -40,6 +40,8 @@ import { earlyDiscountText } from '../utils/earlyDiscountTexts';
 import { ForecastStrategyField } from '../components/transactions/ForecastStrategyField';
 import { useConfirmReceipt } from '../hooks/useConfirmReceipt';
 import { benefitOffsetWarning, offsetToSend, recurrenceChip } from '../utils/referenceMonth';
+import { useAppTx } from '../utils/appTexts';
+import { importText } from '../utils/importTexts';
 import { FREQUENCY_OPTION_VALUES, frequencyFormValue, latestUndoableSkip, occurrenceActions, skippedHistoryText } from '../utils/recurrenceOccurrence';
 import OccurrenceActionDialog, { type OccurrenceTarget } from '../components/recurring/OccurrenceActionDialog';
 import { FOLLOW_LAST_BADGE, FOLLOW_LAST_HELP, FOLLOW_LAST_LABEL } from '../utils/recurringFollow';
@@ -65,6 +67,7 @@ const RecurringTransactions = () => {
   } = useTransactions();
   const { baseCurrency } = useCurrency();
   const { t } = useI18n();
+  const tx = useAppTx();
   const { success, error: showError } = useToastContext();
   const { recurringTransactionSchema } = createSchemas(t);
   const frequencyLabels = { DAILY: t.daily, WEEKLY: t.weekly, BIWEEKLY: t.biweekly, MONTHLY: t.monthly, YEARLY: t.yearly };
@@ -426,9 +429,9 @@ const RecurringTransactions = () => {
             onClick={() => setIsDetectOpen(true)}
             variant="secondary"
             icon={Repeat}
-            aria-label="Detectar recorrentes"
+            aria-label={importText(t, 'impDetectTitle')}
           >
-            Detectar recorrentes
+            {importText(t, 'impDetectTitle')}
           </PageButton>
         )}
         <PageButton
@@ -505,10 +508,10 @@ const RecurringTransactions = () => {
                       )}
                       {recurring.followLastAmount && (
                         <span
-                          title={FOLLOW_LAST_HELP}
+                          title={FOLLOW_LAST_HELP()}
                           className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400"
                         >
-                          {FOLLOW_LAST_BADGE}
+                          {FOLLOW_LAST_BADGE()}
                         </span>
                       )}
                     </div>
@@ -539,11 +542,11 @@ const RecurringTransactions = () => {
                               onClick={() =>
                                 undoSkip.mutate(
                                   { recurringId: recurring.id as string, dueDate: undoable },
-                                  { onSuccess: () => success('Pulo desfeito'), onError: (err) => showError(err instanceof Error && err.message ? err.message : 'Não foi possível desfazer o pulo') },
+                                  { onSuccess: () => success(tx('appOccSkipUndone')), onError: (err) => showError(err instanceof Error && err.message ? err.message : tx('appOccUndoSkipFail')) },
                                 )
                               }
                             >
-                              Desfazer pulo
+                              {tx('appOccUndoSkip')}
                             </button>
                           ) : null;
                         })()}
@@ -875,10 +878,10 @@ const RecurringTransactions = () => {
                         className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
                       />
                       <label htmlFor="recurring-follow-last" className="ml-2 block text-sm font-light text-gray-900 dark:text-white">
-                        {FOLLOW_LAST_LABEL}
+                        {FOLLOW_LAST_LABEL()}
                       </label>
                     </div>
-                    <p className="mt-1 ml-6 text-xs font-light text-gray-500 dark:text-gray-400">{FOLLOW_LAST_HELP}</p>
+                    <p className="mt-1 ml-6 text-xs font-light text-gray-500 dark:text-gray-400">{FOLLOW_LAST_HELP()}</p>
                   </div>
                 }
               />

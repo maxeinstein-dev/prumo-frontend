@@ -3,6 +3,7 @@ import { MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
 import { useI18n } from '../context/I18nContext';
 import { Budget } from '../types';
+import { usePeopleTx } from '../utils/peopleTexts';
 
 interface BudgetActionsMenuProps {
   budget: Budget;
@@ -16,6 +17,7 @@ export const BudgetActionsMenu = ({
   onDelete,
 }: BudgetActionsMenuProps) => {
   const { t } = useI18n();
+  const tx = usePeopleTx();
   const [open, setOpen] = useState(false);
 
   const handleEdit = () => {
@@ -35,7 +37,7 @@ export const BudgetActionsMenu = ({
       <Popover.Trigger asChild>
         <button
           className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 rounded p-1 transition-colors"
-          aria-label={t.moreOptions || 'Mais opções'}
+          aria-label={t.moreOptions || tx('pplBudMoreOptions')}
         >
           <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
         </button>

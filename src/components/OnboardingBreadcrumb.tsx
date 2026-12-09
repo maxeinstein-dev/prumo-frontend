@@ -1,3 +1,4 @@
+import { useAppTx } from '../utils/appTexts';
 import { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTransactions } from '../context/TransactionsContext';
@@ -25,6 +26,13 @@ const OnboardingBreadcrumb = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useI18n();
+  const tx = useAppTx();
+  const titles: Record<string, string> = {
+    account: tx('appObcAccount'),
+    budget: tx('appObcBudget'),
+    income: tx('appObcIncome'),
+    expense: tx('appObcExpense'),
+  };
 
   const goals = useMemo<Goal[]>(() => {
     const hasAccount = accounts.length > 0;
@@ -59,28 +67,28 @@ const OnboardingBreadcrumb = () => {
     return [
       {
         id: 'account',
-        title: 'Criar uma Conta',
+        title: '',
         icon: <CreditCard className="h-4 w-4" />,
         completed: hasAccount,
         action: () => handleAction('/app/accounts', 'newAccount'),
       },
       {
         id: 'budget',
-        title: 'Definir um Orçamento',
+        title: '',
         icon: <Target className="h-4 w-4" />,
         completed: hasBudget,
         action: () => handleAction('/app/budgets', 'newBudget'),
       },
       {
         id: 'income',
-        title: 'Adicionar uma Receita',
+        title: '',
         icon: <ArrowUpCircle className="h-4 w-4" />,
         completed: hasIncome,
         action: () => handleAction('/app/transactions', 'newTransaction', TransactionType.INCOME),
       },
       {
         id: 'expense',
-        title: 'Adicionar uma Despesa',
+        title: '',
         icon: <ArrowDownCircle className="h-4 w-4" />,
         completed: hasExpense,
         action: () => handleAction('/app/transactions', 'newTransaction', TransactionType.EXPENSE),
@@ -101,7 +109,7 @@ const OnboardingBreadcrumb = () => {
     <div className="mb-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-hide">
         <span className="text-xs font-medium text-gray-600 dark:text-gray-400 whitespace-nowrap mr-2 flex-shrink-0">
-          {t.goals || 'Metas'}:
+          {t.goals}:
         </span>
         <div className="flex items-center gap-2 flex-1 min-w-0">
           {goals.map((goal, index) => (
@@ -128,7 +136,7 @@ const OnboardingBreadcrumb = () => {
                 ) : (
                   <Circle className="h-5 w-5 sm:h-6 sm:w-6 text-yellow-600 flex-shrink-0" />
                 )}
-                <span className="hidden sm:inline">{goal.title}</span>
+                <span className="hidden sm:inline">{titles[goal.id] ?? goal.title}</span>
                 <span className="sm:hidden">{goal.icon}</span>
               </button>
             </div>

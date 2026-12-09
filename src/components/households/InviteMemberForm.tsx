@@ -1,9 +1,10 @@
+import { useAppTx } from '../../utils/appTexts';
 import { z } from 'zod';
 import { UserPlus } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 
 const inviteMemberSchema = z.object({
-  email: z.string().email('Email inválido'),
+  email: z.string().email(),
   role: z.enum(['EDITOR', 'VIEWER']),
 });
 
@@ -31,6 +32,7 @@ export const InviteMemberForm = ({
   handleSubmit,
 }: InviteMemberFormProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
 
   return (
     <div className="mb-6">
@@ -47,7 +49,7 @@ export const InviteMemberForm = ({
                 {t.planLimitReached}
               </p>
               <p className="text-xs font-light text-yellow-600 dark:text-yellow-400 mt-1">
-                {t.currentPlanSupportsUpTo.replace('{{max}}', String(maxMembers)).replace('{{current}}', String(currentCount)).replace('{{currentLabel}}', currentCount === 1 ? 'membro' : 'membros').replace('{{currentPlural}}', currentCount === 1 ? '' : 's')}
+                {t.currentPlanSupportsUpTo.replace('{{max}}', String(maxMembers)).replace('{{current}}', String(currentCount)).replace('{{currentLabel}}', currentCount === 1 ? tx('appImfMember') : tx('appImfMembers')).replace('{{currentPlural}}', currentCount === 1 ? '' : 's')}
               </p>
             </div>
           </div>
@@ -59,7 +61,7 @@ export const InviteMemberForm = ({
           </p>
           <div>
             <label htmlFor="email" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-              Email
+              {tx('appImfEmail')}
             </label>
             <input
               id="email"
@@ -68,7 +70,7 @@ export const InviteMemberForm = ({
               className={`block w-full px-3 py-2.5 border rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight ${
                 errors.email ? 'border-red-300 dark:border-red-600' : 'border-gray-200 dark:border-gray-800'
               }`}
-              placeholder="exemplo@email.com"
+              placeholder={tx('appImfEmailPlaceholder')}
             />
             {errors.email && (
               <p className="mt-1 text-sm font-light text-red-500 dark:text-red-400">{errors.email.message}</p>
@@ -77,7 +79,7 @@ export const InviteMemberForm = ({
 
           <div>
             <label htmlFor="role" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-              Permissão
+              {tx('appImfRole')}
             </label>
             <select
               id="role"

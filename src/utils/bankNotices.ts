@@ -5,6 +5,7 @@
  * A difference is shown on the screen whose number it distorts, once, and the Início keeps only the line of the total
  * (homeNotice). The strips of one kind come one at a time, with "+N" when there are more.
  */
+import { importTx } from './importTexts';
 import { billDiffText, billLabel, cardMismatches, installmentGroups, type CardCheck } from './openFinanceCards';
 import { portfolioMismatches, type PortfolioCheck } from './openFinancePortfolio';
 import { warningStrips, type BalanceGap } from './homeMobile';
@@ -43,10 +44,16 @@ export interface CardNotice {
 }
 
 const CARD_TITLE = {
-  invoice: 'Fatura diferente do banco',
-  installments: 'Parcelas diferentes do banco',
-  both: 'Fatura e parcelas diferentes do banco',
-} as const;
+  get invoice() {
+    return importTx('impNoticeCardInvoice');
+  },
+  get installments() {
+    return importTx('impNoticeCardInstallments');
+  },
+  get both() {
+    return importTx('impNoticeCardBoth');
+  },
+};
 
 /** One notice per card that differs, in the order of the cards: the bill and the installments of a card are joined. */
 export function cardNotices(checks: readonly CardCheck[]): CardNotice[] {

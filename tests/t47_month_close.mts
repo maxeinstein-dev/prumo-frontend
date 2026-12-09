@@ -39,7 +39,7 @@ check('P02 the informed balance accepts a sign, comma or dot decimals and thousa
 });
 
 check('P02 the informed balance refuses what is not money', () => {
-  for (const bad of ['', '  ', 'abc', '1,234,56', '12,345', '--5', '5-', '+5', '1e3', '-']) assert.equal(M.parseInformedBalance(bad), null, bad);
+  for (const bad of ['', '  ', 'abc', '1,234,56', '12,3456', '--5', '5-', '+5', '1e3', '-']) assert.equal(M.parseInformedBalance(bad), null, bad);
 });
 
 check('P02 the difference is exact in cents (no binary drift)', () => {

@@ -1,3 +1,4 @@
+import { appTx } from '../utils/appTexts';
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useTransactions } from "../context/TransactionsContext";
 import { useCurrency } from "../context/CurrencyContext";
@@ -130,7 +131,7 @@ const Accounts = () => {
     if (!selectedAccount || !(selectedAccount as any).isPersonal || !(selectedAccount as any).accountOwnerId || !householdMembers) return null;
     const ownerMember = householdMembers.find(m => m.userId === (selectedAccount as any).accountOwnerId);
     return ownerMember?.user ? {
-      name: ownerMember.user.displayName || ownerMember.user.email?.split('@')[0] || 'Usuário',
+      name: ownerMember.user.displayName || ownerMember.user.email?.split('@')[0] || appTx('appAccUserFallback'),
       email: ownerMember.user.email || '',
     } : null;
   }, [selectedAccount, householdMembers]);
@@ -261,7 +262,7 @@ const Accounts = () => {
   // Format transaction description
   const formatTransactionDescription = useCallback((transaction: Transaction): string => {
     if (transaction.type === TransactionType.TRANSFER) {
-      const transferLabel = t.categoryTRANSFER || 'Transferência';
+      const transferLabel = t.categoryTRANSFER;
       let accountNames = '';
       
       if (transaction.fromAccountId && transaction.toAccountId) {
@@ -288,7 +289,7 @@ const Accounts = () => {
     }
     
     if (transaction.type === TransactionType.ALLOCATION) {
-      const allocationLabel = t.categoryALLOCATION || 'Alocação';
+      const allocationLabel = t.categoryALLOCATION;
       let accountNames = '';
       
       if (transaction.relatedEntityId && transaction.accountId) {
@@ -322,7 +323,7 @@ const Accounts = () => {
       return `${allocationLabel}:`;
     }
     
-    return transaction.description || t.noDescription || '';
+    return transaction.description || t.noDescription;
   }, [accounts, t]);
 
   // Check if transaction is shared and user participated
@@ -421,7 +422,7 @@ const Accounts = () => {
     try {
       await loadMoreMutation.mutateAsync(params);
     } catch (error) {
-      console.error('[Accounts] Erro ao carregar mais transações:', error);
+      console.error('[Accounts] Erro ao carregar mais transações:', error); // pt-data: log de console de desenvolvedor, o usuário não vê
     }
   }, [
     transactionsData?.pagination?.nextCursor,
@@ -594,7 +595,7 @@ const Accounts = () => {
           description={t.accountsDescription}
           icon={Wallet}
           action={{
-            label: t.newAccount || "Adicionar Conta",
+            label: t.newAccount,
             onClick: () => {
               setEditingAccount(null);
               setIsModalOpen(true);
@@ -858,8 +859,7 @@ const Accounts = () => {
         onConfirm={handleConfirmDeleteTransaction}
         title={t.delete}
         message={
-          t.confirmDeleteTransaction ||
-          "Tem certeza que deseja excluir esta transação?"
+          t.confirmDeleteTransaction
         }
         variant="danger"
       />

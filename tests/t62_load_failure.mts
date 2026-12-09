@@ -32,6 +32,6 @@ check('anyLoadFailure: one failed request is enough; none is not', () => {
 });
 
 check('the message and the retry label are in Portuguese', () => {
-  assert.equal(L.LOAD_FAILURE_RETRY, 'Tentar de novo');
-  assert.match(L.LOAD_FAILURE_MESSAGE, /Não foi possível carregar/);
+  assert.equal(L.loadFailureRetry(), 'Tentar de novo');
+  assert.match(L.loadFailureMessage(), /Não foi possível carregar/);
 });

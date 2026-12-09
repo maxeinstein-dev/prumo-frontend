@@ -1,3 +1,4 @@
+import { useAppTx, type AppTextKey } from '../../utils/appTexts';
 import { format, eachDayOfInterval, Locale } from 'date-fns';
 import { useI18n } from '../../context/I18nContext';
 
@@ -11,8 +12,9 @@ export const CalendarWeekDays = ({
   currentLocale,
 }: CalendarWeekDaysProps) => {
   const { locale } = useI18n();
+  const tx = useAppTx();
 
-  const weekDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const weekDays = [0, 1, 2, 3, 4, 5, 6].map((day) => tx(`appWeekdayShort${day}` as AppTextKey));
   if (locale !== 'pt-BR') {
     const weekDayNames = eachDayOfInterval({
       start: calendarStart,

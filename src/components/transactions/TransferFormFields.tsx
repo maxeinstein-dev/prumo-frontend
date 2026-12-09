@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Controller, Control, UseFormWatch, UseFormSetValue, FieldErrors } from 'react-hook-form';
 import { useI18n } from '../../context/I18nContext';
+import { useAppTx } from '../../utils/appTexts';
 import { AccountType, CategoryType, TransactionType } from '../../lib/enums';
 import { TransactionFormData } from '../../schemas';
 import { useCategories } from '../../hooks/api/useCategories';
@@ -30,6 +31,7 @@ export const TransferFormFields = ({
   householdId,
 }: TransferFormFieldsProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
 
   const fromAccountId = watch('fromAccountId');
   const toAccountId = watch('toAccountId');
@@ -151,8 +153,7 @@ export const TransferFormFields = ({
             )}
           />
           <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            Aporte: conta como investido no orçamento desta categoria, no Geral e na divisão da renda. Sem categoria,
-            conta só no Geral.
+            {tx('appContributionHint')}
           </p>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useEffect, useState } from 'react';
 import { useContribution, useContributions, usePortfolio, useRatingQuestions, useStudyList } from '../../hooks/api/usePortfolio';
 import { amountCents, amountInput, CLASS_LABEL, contributionHistory, contributionView, studyLinkText, type PlanClass } from '../../utils/portfolio';
@@ -19,6 +20,7 @@ const TYPING_PAUSE_MS = 400;
  * split; this only shows it. It follows the user's plan and ratings; it is not advice.
  */
 export default function ContributionSection({ householdId, owner, money }: { householdId?: string; owner?: string; money: (cents: number) => string }) {
+  const tx = useInvestTx();
   const [text, setText] = useState<string | null>(null);
   const [asked, setAsked] = useState<number | undefined>(undefined);
   const typed = text === null ? undefined : amountCents(text);
@@ -46,14 +48,14 @@ export default function ContributionSection({ householdId, owner, money }: { hou
   const v = d ? contributionView(d, money) : null;
   return (
     <section className="space-y-3" aria-labelledby="pf-contribution">
-      <h3 id="pf-contribution" className={BLOCK_TITLE}>Quanto comprar</h3>
+      <h3 id="pf-contribution" className={BLOCK_TITLE}>{tx('invHowMuchToBuy')}</h3>
       {!v ? (
-        <p role="status" className="text-sm text-rc-ink2">{query.isError ? 'Não deu para calcular agora.' : 'Calculando…'}</p>
+        <p role="status" className="text-sm text-rc-ink2">{query.isError ? tx('invContribCalcFail') : tx('invContribCalculating')}</p>
       ) : v.empty ? (
         <p className="text-sm text-rc-ink2">{v.empty}</p>
       ) : (
         <>
-          <label htmlFor="pf-contribution-amount" className="block text-sm font-medium text-rc-ink">Vou aportar este mês</label>
+          <label htmlFor="pf-contribution-amount" className="block text-sm font-medium text-rc-ink">{tx('invContribLabel')}</label>
           <span className="flex items-center gap-2">
             <span className="text-sm text-rc-ink2">R$</span>
             <input
@@ -68,7 +70,7 @@ export default function ContributionSection({ householdId, owner, money }: { hou
             />
           </span>
           {typed === null ? (
-            <p role="alert" className={ERROR_CLS}>Use um valor em reais, como 1.000,00.</p>
+            <p role="alert" className={ERROR_CLS}>{tx('invAmountInvalidReais')}</p>
           ) : (
             <p id="pf-contribution-budget" className="text-xs text-rc-ink3">{v.budget}</p>
           )}
@@ -107,7 +109,7 @@ export default function ContributionSection({ householdId, owner, money }: { hou
               <button type="button" className={`${BTN_PRIMARY} w-full`} onClick={() => setRegistering(true)} disabled={query.isFetching || !portfolio.data}>
                 Registrar compras
               </button>
-              <p className="text-xs text-rc-ink3">Depois de comprar na corretora: cria as compras de uma vez (data de hoje, dá para editar antes).</p>
+              <p className="text-xs text-rc-ink3">{tx('invContribHint')}</p>
             </div>
           )}
           <div className="flex flex-wrap gap-x-4">
@@ -115,7 +117,7 @@ export default function ContributionSection({ householdId, owner, money }: { hou
               const n = questions.data?.classes.find((x) => x.assetClass === c)?.questions.length ?? 0;
               return (
                 <button key={c} type="button" className={`${LINK_CLS} min-h-[44px]`} onClick={() => setAsking(c)}>
-                  {`Perguntas de ${CLASS_LABEL[c]}${n > 0 ? ` (${n})` : ''}`}
+                  {`${tx('invQuestionsOf', { label: CLASS_LABEL[c] })}${n > 0 ? ` (${n})` : ''}`}
                 </button>
               );
             })}
@@ -125,7 +127,7 @@ export default function ContributionSection({ householdId, owner, money }: { hou
           </div>
           {(history.data?.length ?? 0) > 0 && (
             <div className="space-y-1">
-              <h4 className={BLOCK_TITLE}>Aportes calculados</h4>
+              <h4 className={BLOCK_TITLE}>{tx('invContribCalcTitle')}</h4>
               <ul className="divide-y divide-rc-line">
                 {contributionHistory(history.data!, money).map((h) => (
                   <li key={h.key} className="flex items-start justify-between gap-3 py-2">

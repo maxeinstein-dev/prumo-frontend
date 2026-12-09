@@ -3,8 +3,9 @@
 // GET /investments/accounts/:id/positions already calculated (value, result, cash balance, totals): nothing here
 // recomputes a position value. The only sum done here is the subtotal of a group ("Sem meta"), in whole cents.
 // Contract: specs/planos/P21-contrato-api.md.
+import { investTx } from './investTexts';
 import { isValidIsoDate, reaisToCents } from './adjustBalance';
-import { appLocale } from './locale';
+import { appLocale, decimalText, parseTypedNumber } from './locale';
 
 export type PositionKind = 'STOCK_EXCHANGE' | 'FIXED_INCOME';
 export type Indexer = 'CDI' | 'IPCA' | 'SELIC' | 'PREFIXED';
@@ -113,7 +114,7 @@ export function formatQuantity(quantity: number | null | undefined): string {
   return new Intl.NumberFormat(appLocale(), { maximumFractionDigits: 6 }).format(Number(quantity.toFixed(6)));
 }
 
-const rateNumber = (rate: number): string => String(Math.round(rate * 10000) / 10000).replace('.', ',');
+const rateNumber = (rate: number): string => decimalText(Math.round(rate * 10000) / 10000);
 
 /** '100% do CDI', '100% da Selic', 'IPCA + 6,5% a.a.', 'Prefixado 12% a.a.'; empty without an indexer. */
 export function indexerText(indexer: Indexer | null | undefined, rate: number | null | undefined): string {
@@ -121,13 +122,13 @@ export function indexerText(indexer: Indexer | null | undefined, rate: number | 
   const r = rateNumber(rate);
   switch (indexer) {
     case 'CDI':
-      return `${r}% do CDI`;
+      return investTx('invIdxCdi', { rate: r });
     case 'SELIC':
-      return `${r}% da Selic`;
+      return investTx('invIdxSelic', { rate: r });
     case 'IPCA':
-      return `IPCA + ${r}% a.a.`;
+      return investTx('invIdxIpca', { rate: r });
     case 'PREFIXED':
-      return `Prefixado ${r}% a.a.`;
+      return investTx('invIdxPrefixed', { rate: r });
     default:
       return '';
   }
@@ -287,17 +288,9 @@ export function valuationAccounts<T extends { id: string }>(accounts: readonly T
 
 /* ---------- forms ---------- */
 
-/** Up to [maxDecimals] decimals, comma or dot; dots are thousands separators when there is a comma or more than one dot. */
+/** A quantity, price or rate with up to [maxDecimals] decimals, read in the language in effect. */
 export function parseDecimal(text: string, maxDecimals: number): number | null {
-  let s = text.trim();
-  if (!s) return null;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-  else if ((s.match(/\./g) ?? []).length >= 2) s = s.replace(/\./g, '');
-  if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  const decimals = s.split('.')[1]?.length ?? 0;
-  if (decimals > maxDecimals) return null;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  return parseTypedNumber(text, { maxDecimals });
 }
 
 export type FormError =
@@ -360,14 +353,14 @@ function dateError(date: string, today: string): FormError | null {
 export function assetClassOptions(kind: PositionKind): Array<{ value: string; label: string }> {
   return kind === 'STOCK_EXCHANGE'
     ? [
-        { value: 'REAL_ESTATE_FUND', label: 'Fundo imobiliário (FII)' },
-        { value: 'STOCK', label: 'Ação' },
-        { value: 'OTHER', label: 'Outro' },
+        { value: 'REAL_ESTATE_FUND', label: investTx('invKindFii') },
+        { value: 'STOCK', label: investTx('invStudyKindStock') },
+        { value: 'OTHER', label: investTx('invKindOther') },
       ]
     : [
-        { value: 'FIXED_INCOME', label: 'CDB, LCA ou LCI' },
-        { value: 'TREASURY', label: 'Tesouro Direto' },
-        { value: 'OTHER', label: 'Outro' },
+        { value: 'FIXED_INCOME', label: investTx('invKindFixedOr') },
+        { value: 'TREASURY', label: investTx('invClassTreasury') },
+        { value: 'OTHER', label: investTx('invKindOther') },
       ];
 }
 
@@ -511,21 +504,21 @@ export const reopenBody = (): { closed: false } => ({ closed: false });
 export function movementTypeOptions(kind: PositionKind): Array<{ value: MovementType; label: string }> {
   return kind === 'STOCK_EXCHANGE'
     ? [
-        { value: 'BUY', label: 'Compra' },
-        { value: 'SELL', label: 'Venda' },
-        { value: 'INCOME', label: 'Provento' },
+        { value: 'BUY', label: investTx('invBuy') },
+        { value: 'SELL', label: investTx('invSell') },
+        { value: 'INCOME', label: investTx('invIncomeMove') },
       ]
     : [
-        { value: 'BUY', label: 'Aplicação' },
-        { value: 'SELL', label: 'Resgate' },
+        { value: 'BUY', label: investTx('invInvestmentMove') },
+        { value: 'SELL', label: investTx('invRedemption') },
       ];
 }
 
 export function movementTypeLabel(kind: PositionKind, type: MovementType): string {
-  if (type === 'OPENING') return 'Saldo inicial';
-  if (type === 'INCOME') return 'Provento';
-  if (kind === 'FIXED_INCOME') return type === 'BUY' ? 'Aplicação' : 'Resgate';
-  return type === 'BUY' ? 'Compra' : 'Venda';
+  if (type === 'OPENING') return investTx('invOpeningBalance');
+  if (type === 'INCOME') return investTx('invIncomeMove');
+  if (kind === 'FIXED_INCOME') return type === 'BUY' ? investTx('invInvestmentMove') : investTx('invRedemption');
+  return type === 'BUY' ? investTx('invBuy') : investTx('invSell');
 }
 
 /** What the movement does to the cash balance of the broker: a purchase takes money out, a sale or provento puts it in. */
@@ -539,35 +532,37 @@ export function movementEffect(type: MovementType): 'in' | 'out' | 'none' {
 
 export type ErrorContext = 'close' | 'deleteMovement' | 'movement' | 'createPosition' | 'link' | 'anchor' | 'quote' | 'generic';
 
-export const CLOSE_REFUSED_TEXT =
-  'Não dá para encerrar: a posição ainda tem cotas ou valor aplicado. Venda ou resgate tudo antes (lance a venda ou o resgate) e encerre depois.';
-const DELETE_REFUSED_TEXT =
-  'Não dá para apagar este movimento: uma venda posterior ficaria sem as cotas que a sustentam. Apague ou ajuste a venda primeiro.';
+export function closeRefusedText(): string {
+  return investTx('invCloseRefused');
+}
+function deleteRefusedText(): string {
+  return investTx('invDeleteRefused');
+}
 
 /** The text of an API error in Portuguese, by status and by what the user was doing. Never the server's English text. */
 export function investmentErrorText(context: ErrorContext, err: { status?: number; message?: string }): string {
   const message = err.message ?? '';
   const status = err.status;
-  if (status === undefined) return message || 'Não foi possível concluir. Tente de novo em instantes.';
-  if (status === 403) return 'Só quem é editor da casa pode alterar investimentos.';
-  if (status === 404) return 'Não foi encontrado: a conta, a posição, o movimento ou a meta pode ter sido apagado. Atualize a página.';
+  if (status === undefined) return message || investTx('invRefusedGeneric');
+  if (status === 403) return investTx('invOnlyEditorChange');
+  if (status === 404) return investTx('invNotFoundInv');
   if (status === 409) {
-    if (context === 'createPosition') return 'Já existe uma posição aberta com este código na conta.';
-    if (context === 'movement') return 'Este movimento já foi registrado.';
-    return 'Este registro já existe.';
+    if (context === 'createPosition') return investTx('invPositionExists');
+    if (context === 'movement') return investTx('invMovementExists');
+    return investTx('invRecordExists');
   }
   if (status === 400) {
-    if (context === 'close') return CLOSE_REFUSED_TEXT;
-    if (context === 'deleteMovement') return DELETE_REFUSED_TEXT;
-    if (context === 'quote' && /stock exchange|closed/i.test(message)) return 'Só posição de bolsa aberta recebe cotação.';
-    if (/sell more|more than|exceed|insufficient/i.test(message)) return 'A venda é maior do que a quantidade que a posição tem.';
-    if (/closed/i.test(message)) return 'Esta posição está encerrada: reabra para lançar movimentos.';
-    if (/inactive/i.test(message)) return 'A conta está inativa: reative a conta para mexer nos investimentos.';
-    if (/future/i.test(message)) return 'A data não pode ser futura.';
-    return 'O servidor recusou os dados. Confira os campos e tente de novo.';
+    if (context === 'close') return closeRefusedText();
+    if (context === 'deleteMovement') return deleteRefusedText();
+    if (context === 'quote' && /stock exchange|closed/i.test(message)) return investTx('invQuoteOnlyOpen');
+    if (/sell more|more than|exceed|insufficient/i.test(message)) return investTx('invSellTooMuch');
+    if (/closed/i.test(message)) return investTx('invPositionClosed');
+    if (/inactive/i.test(message)) return investTx('invAccountInactive');
+    if (/future/i.test(message)) return investTx('invDateFuture');
+    return investTx('invServerRefusedData');
   }
-  if (status >= 500) return 'Erro no servidor. Tente de novo em instantes.';
-  return message || 'Não foi possível concluir. Tente de novo em instantes.';
+  if (status >= 500) return investTx('invServerError');
+  return message || investTx('invRefusedGeneric');
 }
 
 /** The status and message of an error thrown by the API client (utils/api.ts); empty for anything else. */
@@ -580,11 +575,11 @@ export function apiErrorParts(err: unknown): { status?: number; message?: string
 /* ---------- setor do ativo (carteira L17) ---------- */
 
 /** The FII sectors the user approved on 07/12/2026 (spec fase 2, section 8). */
-const FII_SECTORS = ['Logística', 'Recebíveis', 'Shoppings', 'Lajes corporativas', 'Híbrido', 'Outros'] as const;
+const FII_SECTORS = ['Logística', 'Recebíveis', 'Shoppings', 'Lajes corporativas', 'Híbrido', 'Outros'] as const; // pt-data: setor gravado no banco (valor que a API guarda e devolve)
 /** The economic sectors of the B3. */
 const STOCK_SECTORS = [
-  'Bens industriais', 'Comunicações', 'Consumo cíclico', 'Consumo não cíclico', 'Financeiro', 'Materiais básicos',
-  'Petróleo, gás e biocombustíveis', 'Saúde', 'Tecnologia da informação', 'Utilidade pública', 'Outros',
+  'Bens industriais', 'Comunicações', 'Consumo cíclico', 'Consumo não cíclico', 'Financeiro', 'Materiais básicos', // pt-data: setor gravado no banco (valor que a API guarda e devolve)
+  'Petróleo, gás e biocombustíveis', 'Saúde', 'Tecnologia da informação', 'Utilidade pública', 'Outros', // pt-data: setor gravado no banco (valor que a API guarda e devolve)
 ] as const;
 export const SECTOR_OTHER = '__other';
 export const SECTOR_MAX = 40;
@@ -611,8 +606,8 @@ export function sectorBody(form: SectorForm): { ok: true; body: { sector: string
   if (form.choice === '') return { ok: true, body: { sector: null } };
   if (form.choice !== SECTOR_OTHER) return { ok: true, body: { sector: form.choice } };
   const typed = form.other.trim().replace(/\s+/g, ' ');
-  if (!typed) return { ok: false, error: 'Escreva o setor.' };
-  if (typed.length > SECTOR_MAX) return { ok: false, error: `Use até ${SECTOR_MAX} caracteres.` };
+  if (!typed) return { ok: false, error: investTx('invSectorWrite') };
+  if (typed.length > SECTOR_MAX) return { ok: false, error: investTx('invSectorMax', { max: SECTOR_MAX }) };
   return { ok: true, body: { sector: typed } };
 }
 
@@ -624,13 +619,17 @@ export interface SectorSuggestion {
 }
 
 const SUGGESTION_SOURCE: Record<SectorSuggestion['source'], string> = {
-  CVM: 'pelos dados públicos da CVM',
-  B3: 'pela classificação setorial da B3',
+  get CVM() {
+    return investTx('invSourceCvm');
+  },
+  get B3() {
+    return investTx('invSourceB3');
+  },
 };
 
 /** What the detail shows while the asset has no sector and public data suggests one; null otherwise. */
 export function sectorSuggestionView(p: { sector?: string | null; sectorSuggestion?: SectorSuggestion | null }) {
   if (p.sector || !p.sectorSuggestion) return null;
   const { sector, source } = p.sectorSuggestion;
-  return { text: `Sugestão: ${sector}`, source: SUGGESTION_SOURCE[source] ?? '', body: { sector } };
+  return { text: investTx('invSuggestionText', { sector: sector }), source: SUGGESTION_SOURCE[source] ?? '', body: { sector } };
 }

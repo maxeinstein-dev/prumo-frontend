@@ -8,6 +8,7 @@
  * screen, and a save must never drop them). Links to accounts Pluggy no longer lists, on an item it did read, are
  * dropped: that account is gone (e.g. the item was renewed with new ids).
  */
+import { investTx } from './investTexts';
 import { accountLabels } from './accountLabels';
 
 export interface PluggyLinkAccount {
@@ -119,12 +120,12 @@ export function normalizeItemId(text: string): string | null {
 export function itemTitle(item: Pick<LinksItem, 'itemId' | 'accounts'>): string {
   const bank = item.accounts.find((a) => a.type === 'BANK') ?? item.accounts[0];
   const name = (bank?.marketingName || bank?.name || '').trim();
-  return name || `Conexão ${item.itemId.slice(0, 8)}`;
+  return name || investTx('invConnectionName', { id: item.itemId.slice(0, 8) });
 }
 
 /** "Conta final 00000-1" / "Cartão de crédito final 1234". */
 export function pluggyAccountLabel(account: Pick<PluggyLinkAccount, 'type' | 'number'>): string {
-  const kind = account.type === 'CREDIT' ? 'Cartão de crédito' : 'Conta';
+  const kind = account.type === 'CREDIT' ? investTx('invCreditCard') : investTx('invAccountWord');
   const number = (account.number ?? '').trim();
-  return number ? `${kind} final ${number.slice(-8)}` : kind;
+  return number ? investTx('invKindEnding', { kind: kind, number: number.slice(-8) }) : kind;
 }

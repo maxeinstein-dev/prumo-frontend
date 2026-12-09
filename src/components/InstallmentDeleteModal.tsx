@@ -82,7 +82,7 @@ const InstallmentDeleteModal = ({
             </div>
             <button
               onClick={onClose}
-              aria-label="Fechar modal"
+              aria-label={t.closeModal}
               className="text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400 transition-colors"
             >
               <X className="h-6 w-6" />

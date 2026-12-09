@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useOpenFinanceBalances } from '../hooks/api/useOpenFinance';
+import { useAppTx } from '../utils/appTexts';
 import { balanceNotice, type NoticeStrip } from '../utils/bankNotices';
 
 /**
@@ -17,6 +18,7 @@ export function BankNoticeStrip({
   onOpen: () => void;
   testId: string;
 }) {
+  const tx = useAppTx();
   return (
     <button
       type="button"
@@ -30,7 +32,7 @@ export function BankNoticeStrip({
         <span className="block break-words text-rc-ink2">{strip.subtitle}</span>
       </span>
       {strip.more > 0 && (
-        <span className="flex-none rounded-full bg-rc-card px-2 py-0.5 text-xs font-semibold tabular-nums text-rc-ink" aria-label={`e mais ${strip.more}`}>
+        <span className="flex-none rounded-full bg-rc-card px-2 py-0.5 text-xs font-semibold tabular-nums text-rc-ink" aria-label={tx('appAndMore', { count: strip.more })}>
           +{strip.more}
         </span>
       )}

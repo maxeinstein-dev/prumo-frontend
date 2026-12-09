@@ -1,3 +1,4 @@
+import { useAppTx } from '../../utils/appTexts';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addMonths, subMonths, format } from 'date-fns';
 import { ptBR as ptBRLocale } from 'date-fns/locale/pt-BR';
@@ -35,6 +36,7 @@ export const MonthNavigator = ({
   locale = appLocale(),
   className = '' 
 }: MonthNavigatorProps) => {
+  const tx = useAppTx();
   const currentLocale = localeMap[locale] || ptBRLocale;
 
   const handlePrevMonth = () => {
@@ -53,7 +55,7 @@ export const MonthNavigator = ({
         onClick={handlePrevMonth}
         type="button"
         className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-        aria-label="Mês anterior"
+        aria-label={tx('appMnPrev')}
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
@@ -66,7 +68,7 @@ export const MonthNavigator = ({
         onClick={handleNextMonth}
         type="button"
         className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-        aria-label="Próximo mês"
+        aria-label={tx('appMnNext')}
       >
         <ChevronRight className="h-5 w-5" />
       </button>

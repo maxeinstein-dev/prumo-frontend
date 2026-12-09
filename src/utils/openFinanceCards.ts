@@ -3,6 +3,7 @@
  * same due day (GET /open-finance/cards). A closed bill that differs by more than R$ 1 warns; the bank limit is shown
  * only as information, because the bank changes it over time.
  */
+import { investMonthLong, investTx } from './investTexts';
 import { dayMonth } from './locale';
 
 export interface CardBillLine {
@@ -61,7 +62,6 @@ export interface InstallmentCheck {
 /** Differences up to R$ 1 are rounding of the bank, not a missing purchase. */
 export const CARD_TOLERANCE_CENTS = 100;
 
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 /** "R$ 1.234,56" without the sign (the text says more or less). */
 export function brlCents(cents: number): string {
@@ -73,8 +73,8 @@ export function brlCents(cents: number): string {
 
 /** "Fatura de novembro", or the due day when Prumo has no invoice with it. */
 export function billLabel(line: CardBillLine): string {
-  if (!line.month) return `Fatura de vencimento ${dayMonth(line.dueDate)}`;
-  return `Fatura de ${MONTHS[Number(line.month.slice(5, 7)) - 1] ?? line.month}`;
+  if (!line.month) return investTx('invBillDueOn', { date: dayMonth(line.dueDate) });
+  return investTx('invBillOf', { month: investMonthLong(Number(line.month.slice(5, 7)) - 1) ?? line.month });
 }
 
 const isMismatch = (line: CardBillLine) => line.diffCents !== null && Math.abs(line.diffCents) > CARD_TOLERANCE_CENTS;
@@ -87,7 +87,7 @@ export function cardMismatches(check: CardCheck): CardBillLine[] {
 
 /** "o banco tem R$ 10,00 a mais que o Prumo" */
 export function billDiffText(diffCents: number): string {
-  return `o banco tem ${brlCents(diffCents)} a ${diffCents > 0 ? 'mais' : 'menos'} que o Prumo`;
+  return investTx('invBankHasDiff', { amount: brlCents(diffCents), dir: diffCents > 0 ? investTx('invMore') : investTx('invLess') });
 }
 
 export interface CardBillRow {
@@ -105,9 +105,9 @@ export function cardBillRows(check: CardCheck): CardBillRow[] {
     .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
     .map((line) => {
       let note: string;
-      if (line.diffCents === null) note = 'Sem fatura no Prumo com esse vencimento';
-      else if (line.diffCents === 0) note = `Vence ${dayMonth(line.dueDate)} · igual ao banco`;
-      else note = `Vence ${dayMonth(line.dueDate)} · ${brlCents(line.diffCents)} a ${line.diffCents > 0 ? 'mais' : 'menos'} no banco`;
+      if (line.diffCents === null) note = investTx('invNoBillPrumo');
+      else if (line.diffCents === 0) note = investTx('invDueSameBank', { date: dayMonth(line.dueDate) });
+      else note = investTx('invDueDiffBank', { date: dayMonth(line.dueDate), amount: brlCents(line.diffCents), dir: line.diffCents > 0 ? investTx('invMore') : investTx('invLess') });
       return { label: billLabel(line), note, bankCents: line.bankCents, prumoCents: line.prumoCents, alert: isMismatch(line) };
     });
 }
@@ -135,20 +135,23 @@ export interface InstallmentGroup {
   count: number;
 }
 
-const monthName = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym} de ${ym.slice(0, 4)}`;
+const monthName = (ym: string) => investTx('invMonthYearLong', { month: investMonthLong(Number(ym.slice(5, 7)) - 1) ?? ym, year: ym.slice(0, 4) });
 const monthIndex = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
 
 function numbersText(numbers: number[], total: number): string {
   const sorted = [...numbers].sort((a, b) => a - b);
-  if (sorted.length === 1) return `Parcela ${sorted[0]}/${total}`;
+  if (sorted.length === 1) return investTx('invInstallmentOne', { n: sorted[0], total: total });
   const consecutive = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
-  if (consecutive && sorted.length > 2) return `Parcelas ${sorted[0]} a ${sorted[sorted.length - 1]} de ${total}`;
-  return `Parcelas ${sorted.slice(0, -1).join(', ')} e ${sorted[sorted.length - 1]} de ${total}`;
+  if (consecutive && sorted.length > 2) return investTx('invInstallmentsRange', { first: sorted[0], last: sorted[sorted.length - 1], total: total });
+  return investTx('invInstallmentsList', { list: sorted.slice(0, -1).join(', '), last: sorted[sorted.length - 1], total: total });
 }
 
 function shiftText(months: number): string {
   const n = Math.abs(months);
-  return `no Prumo ${n === 1 ? 'um mês' : `${n} meses`} ${months > 0 ? 'depois' : 'antes'} do banco`;
+  return investTx('invShiftText', {
+    span: n === 1 ? investTx('invShiftOneMonth') : investTx('invShiftMonths', { count: n }),
+    when: months > 0 ? investTx('invShiftAfter') : investTx('invShiftBefore'),
+  });
 }
 
 /** The bank and Prumo already split a purchase in cents (33,33 / 33,34): installments 1 cent apart are one purchase. */
@@ -185,16 +188,16 @@ export function installmentGroups(check: CardCheck): InstallmentGroup[] {
     let where: string;
     if (first.kind === 'MONTH') {
       short = shiftText(monthIndex(first.prumoMonth!) - monthIndex(first.bankMonth!));
-      where = `(fatura de ${monthName(first.prumoMonth!)} no Prumo, ${monthName(first.bankMonth!)} no banco)`;
+      where = investTx('invBillMonthSides', { prumo: monthName(first.prumoMonth!), bank: monthName(first.bankMonth!) });
     } else {
-      short = first.kind === 'ONLY_PRUMO' ? 'só no Prumo, o banco não tem' : 'só no banco, falta no Prumo';
+      short = first.kind === 'ONLY_PRUMO' ? investTx('invOnlyPrumoNoBank') : investTx('invOnlyBankMissingPrumo');
       const month = (first.kind === 'ONLY_PRUMO' ? first.prumoMonth : first.bankMonth) ?? '';
-      where = month ? `(${items.length > 1 ? 'desde a fatura' : 'fatura'} de ${monthName(month)})` : '';
+      where = month ? investTx('invBillOfMonth', { since: items.length > 1 ? investTx('invSinceBill') : investTx('invBill'), month: monthName(month) }) : '';
     }
     return {
       key,
       kind: first.kind,
-      title: first.description || 'Compra sem descrição',
+      title: first.description || investTx('invPurchaseNoDescription'),
       note: `${numbers} · ${short}${where ? ` ${where}` : ''}`,
       short,
       amountCents: first.amountCents,
@@ -206,12 +209,12 @@ export function installmentGroups(check: CardCheck): InstallmentGroup[] {
 /** One line over the installments of the card; null when there is no check to talk about. */
 export function installmentSummary(check: CardCheck): string | null {
   if (check.blocked !== null || check.installments === undefined) return null;
-  if (check.installments === null) return 'O banco não respondeu sobre as parcelas agora; as faturas acima seguem conferidas.';
+  if (check.installments === null) return investTx('invBankNoAnswer');
   const { matched, waiting } = check.installments;
   const groups = installmentGroups(check).length;
   const parts: string[] = [];
-  if (matched > 0) parts.push(`${matched} ${matched === 1 ? 'parcela igual' : 'parcelas iguais'} ao banco`);
-  if (waiting > 0) parts.push(`${waiting} aguardando o OFX da fatura aberta`);
-  if (groups > 0) parts.push(`${groups} ${groups === 1 ? 'compra diferente' : 'compras diferentes'}`);
-  return parts.length ? `${parts.join(' · ')}.` : 'Nenhuma parcela no período conferido.';
+  if (matched > 0) parts.push(investTx('invMatchedBank', { count: matched, words: matched === 1 ? investTx('invInstEqualOne') : investTx('invInstEqualMany') }));
+  if (waiting > 0) parts.push(investTx('invWaitingOfx', { count: waiting }));
+  if (groups > 0) parts.push(investTx('invGroupsDiff', { count: groups, words: groups === 1 ? investTx('invDiffPurchaseOne') : investTx('invDiffPurchaseMany') }));
+  return parts.length ? `${parts.join(' · ')}.` : investTx('invNoInstallment');
 }

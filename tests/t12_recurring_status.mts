@@ -205,8 +205,8 @@ check('update notice: "Recorrência atualizada para R$ X" only when the response
 });
 
 check('texts of the toggle are the ones the spec names', () => {
-  assert.equal(F.FOLLOW_LAST_LABEL, 'Acompanhar o último valor');
-  assert.equal(F.FOLLOW_LAST_HINT, 'Este valor será usado nos próximos meses');
+  assert.equal(F.FOLLOW_LAST_LABEL(), 'Acompanhar o último valor');
+  assert.equal(F.FOLLOW_LAST_HINT(), 'Este valor será usado nos próximos meses');
   assert.equal(F.LATEST_WINDOW_DAYS, 31);
 });
 

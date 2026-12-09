@@ -6,6 +6,8 @@
  * split. The bar is drawn from the values in whole cents, not from the rounded shares, which may not add up to 100%.
  */
 
+import { peopleTx } from './peopleTexts';
+
 /* ---------- contract (see specs/planos/P05-grupos-de-gasto.md) ---------- */
 
 export interface IncomeSplitGroup {
@@ -55,13 +57,14 @@ export interface CategoryGroupList {
 export type CentsFormatter = (cents: number) => string;
 
 const OTHER_KEY = 'OTHER';
-export const OTHER_NAME = 'Outros';
+/** The name of the group of categories without a group, in the language in effect. */
+export const otherName = (): string => peopleTx('pplIsOtherName');
 export const LEFTOVER_KEY = 'leftover';
 /**
  * Name of the last part of the bar. Never "Sobra": that is the big number of the Início (R5), a cash figure where the
  * card invoice counts on its due date; this bar is by purchase date and category, so the two differ (decided 13/11/2026).
  */
-export const LEFTOVER_LABEL = 'Livre da renda';
+export const leftoverLabel = (): string => peopleTx('pplIsLeftover');
 /** Colours of the bar: the leftover is green (the only green of the screen), "Outros" neutral. */
 export const LEFTOVER_COLOR = 'var(--rc-green)';
 export const OTHER_COLOR = '#94A3B8';
@@ -106,7 +109,7 @@ export function incomeBar(split: IncomeSplit): IncomeBar {
     .filter((p) => p.cents > 0);
   const spentCents = parts.reduce((t, p) => t + p.cents, 0);
   const leftoverCents = incomeCents - spentCents;
-  if (leftoverCents > 0) parts.push({ key: LEFTOVER_KEY, label: LEFTOVER_LABEL, color: LEFTOVER_COLOR, cents: leftoverCents });
+  if (leftoverCents > 0) parts.push({ key: LEFTOVER_KEY, label: leftoverLabel(), color: LEFTOVER_COLOR, cents: leftoverCents });
   const base = Math.max(incomeCents, spentCents);
   if (base === 0) return { segments: [], overCents: 0, empty: true };
   return {
@@ -148,13 +151,13 @@ export function incomeLegend(split: IncomeSplit, format: CentsFormatter): Legend
         color: colorOf(g, index),
         amount: format(toCents(g.amount)),
         share: shareLabel(g.percentOfIncome),
-        committed: committed > 0 ? `${format(committed)} a vencer` : null,
+        committed: committed > 0 ? peopleTx('pplIsDue', { amount: format(committed) }) : null,
       };
     });
   const leftover = toCents(split.leftover?.amount);
   items.push({
     key: LEFTOVER_KEY,
-    label: leftover < 0 ? 'Falta' : LEFTOVER_LABEL,
+    label: leftover < 0 ? peopleTx('pplIsMissing') : leftoverLabel(),
     color: leftover < 0 ? 'var(--rc-red)' : LEFTOVER_COLOR,
     amount: format(Math.abs(leftover)),
     share: shareLabel(split.leftover?.percentOfIncome),
@@ -173,8 +176,8 @@ export function investedLine(split: IncomeSplit, format: CentsFormatter): { amou
 /** Which income the bar measures: always the expected one. */
 export function incomeBasisText(split: IncomeSplit, format: CentsFormatter): string {
   const income = toCents(split.income?.amount);
-  if (income <= 0) return 'Sem renda esperada para o mês: cadastre o salário ou outra receita mensal em Renda.';
-  return `Sobre a renda esperada do mês (${format(income)}); compras no cartão contam na data da compra.`;
+  if (income <= 0) return peopleTx('pplIsNoIncome');
+  return peopleTx('pplIsBasis', { amount: format(income) });
 }
 
 /* ---------- moradia ---------- */
@@ -223,7 +226,7 @@ export function categoryRows(list: CategoryGroupList): CategoryRow[] {
 
 /** Options of the group selector of a category: the groups in order, then "Outros" (empty value). */
 export function groupOptions(list: CategoryGroupList): Array<{ value: string; label: string }> {
-  return [...list.groups.map((g) => ({ value: g.id, label: g.name })), { value: '', label: OTHER_NAME }];
+  return [...list.groups.map((g) => ({ value: g.id, label: g.name })), { value: '', label: otherName() }];
 }
 
 /** The list with one category moved to a group (null = Outros), for the optimistic update. Unknown category: same list. */
@@ -244,9 +247,9 @@ const normalize = (name: string): string => name.normalize('NFD').replace(/\p{M}
 /** The same rules the server applies to a group name, said before the request. Null = fine. */
 export function groupNameError(name: string, groups: ReadonlyArray<{ id: string; name: string }>, ignoreId?: string): string | null {
   const trimmed = name.trim();
-  if (!trimmed) return 'Dê um nome ao grupo.';
-  if (trimmed.length > 60) return 'Use até 60 caracteres.';
-  if (normalize(trimmed) === normalize(OTHER_NAME)) return '"Outros" é o grupo das categorias sem grupo.';
-  if (groups.some((g) => g.id !== ignoreId && normalize(g.name) === normalize(trimmed))) return 'Já existe um grupo com esse nome.';
+  if (!trimmed) return peopleTx('pplIsErrName');
+  if (trimmed.length > 60) return peopleTx('pplIsErrLength');
+  if (normalize(trimmed) === normalize(otherName())) return peopleTx('pplIsErrOther', { other: otherName() });
+  if (groups.some((g) => g.id !== ignoreId && normalize(g.name) === normalize(trimmed))) return peopleTx('pplIsErrExists');
   return null;
 }

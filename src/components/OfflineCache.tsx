@@ -1,9 +1,10 @@
+import { useAppTx } from '../utils/appTexts';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { queryClient, staleTracker } from '../lib/queryClient';
 import { loadHouseholdFromLocalStorage } from '../utils/householdStorage';
-import { OFFLINE_NOTICE_TEXT, restoreSnapshot, startPersisting, type CacheScope } from '../utils/offlineCache';
+import { offlineNoticeText, restoreSnapshot, startPersisting, type CacheScope } from '../utils/offlineCache';
 import { cardPrefetchPlan, openingInvoicePrefetch, type CardPrefetch, type PrefetchCard } from '../utils/offlinePrefetch';
 import type { InvoiceMemoInput } from '../utils/cardsMobile';
 import { useTransactions } from '../context/TransactionsContext';
@@ -61,6 +62,7 @@ export { useStaleData };
 
 /** Discreet line on top of the page while the data on screen is the saved copy. */
 export function StaleDataNotice() {
+  useAppTx(); // follows the language: offlineNoticeText() reads the one in effect
   const stale = useStaleData();
   if (!stale) return null;
   return (
@@ -69,7 +71,7 @@ export function StaleDataNotice() {
       className="flex items-center gap-2 border-b border-rc-line bg-amber-50 px-4 py-1.5 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
     >
       <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{OFFLINE_NOTICE_TEXT}</span>
+      <span>{offlineNoticeText()}</span>
     </div>
   );
 }

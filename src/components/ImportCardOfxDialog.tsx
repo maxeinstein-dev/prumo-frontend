@@ -1,3 +1,5 @@
+import { useI18n } from '../context/I18nContext';
+import { importTextFor, importTx, type ImportTextFn } from '../utils/importTexts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,7 +13,7 @@ import { useToastContext } from '../context/ToastContext';
 import { useCurrency } from '../context/CurrencyContext';
 import type { CurrencyCode } from '../context/CurrencyContext';
 import { formatCurrency, formatDate, parseDateFromAPI } from '../utils/format';
-import { CATEGORY_NAME_DISPLAY, CategoryType } from '../lib/enums';
+import { CategoryType, getCategoryDisplayName } from '../lib/enums';
 import { loadSavedCategoryChoices, monthLabel, saveCategoryChoices } from '../hooks/api/useImportMaxFin';
 import type { MaxFinCategoryMapEntry, MaxFinCategoryTargetInput, MaxFinMonth, MaxFinTransactionType } from '../hooks/api/useImportMaxFin';
 import { useCardOfxConfirm, useCardOfxPreview } from '../hooks/api/useImportCardOfx';
@@ -29,7 +31,7 @@ import { monthKeyLabel } from '../utils/maxfinWorkbook';
 import {
   PROPOSAL_KIND_LABEL, buildCardOfxConfirm, buildCardOfxSections, buildCardOfxSummary, cardOfxConfirmBlocker, cardOfxFailureMessage,
   cardOfxMonthSourceLabel, cardOfxResultLines, clearGroups, defaultPaymentChoice, isGroupSelected, isKnownProposalKind,
-  ADVANCE_PAYMENT_HEADLINE, advancePaymentEffect, isOtherPersonAssignable, otherPeopleSummary, setOtherPerson, counterpartNote, isPaymentActionable, lineKindLabel, mergeAbsorbedNotice, mergeSummary, nearChange, nearChangeText, recurrenceAmbiguityNotice, recurrenceChange, recurrenceChangeText, neighbourMonthLabel, newLinesNotice, paymentNeedsSource, paymentSourceAccounts,
+  ADVANCE_PAYMENT_HEADLINE, advancePaymentEffect, isOtherPersonAssignable, otherPeopleSummary, setOtherPerson, counterpartNote, isPaymentActionable, lineKindLabel, mergeAbsorbedNotice, mergeRowsPhrase, nearChange, nearChangeText, recurrenceAmbiguityNotice, recurrenceChange, recurrenceChangeText, neighbourMonthLabel, newLinesNotice, paymentNeedsSource, paymentSourceAccounts,
   proposalHeadline, proposalReasonChip, reconcileGroupSelection, reconcilePaymentChoice, selectAllGroups, setGroupSelected, validateCardOfxFile,
 } from '../utils/cardOfx';
 import { buildClosingView, closingBasisLabel, closingHeadline, closingResidualStatus, closingRows } from '../utils/cardOfxClosing';
@@ -49,6 +51,11 @@ import {
   queueSummaryLine, retryCurrent, skipCurrent,
 } from '../utils/importQueue';
 import type { ApplyOutcome, QueueState } from '../utils/importQueue';
+
+function useImportTx(): ImportTextFn {
+  const { t } = useI18n();
+  return importTextFor(t);
+}
 
 // ---------------------------------------------------------------------------
 // Shared styles (mirrors ImportMaxFinDialog)
@@ -138,7 +145,9 @@ interface FileStepProps {
   onFileChange: (file: File | null) => boolean; onPreview: () => void; onCancel: () => void;
 }
 
-const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, onFileChange, onPreview, onCancel }: FileStepProps) => (
+const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, onFileChange, onPreview, onCancel }: FileStepProps) => {
+  const tx = useImportTx();
+  return (
   <div className="space-y-4 min-w-0">
     <p className={`text-sm ${MUTED_CLS}`}>
       Envie a fatura do cartão <strong className="font-medium text-gray-900 dark:text-white">{cardName}</strong> exportada como .ofx. As
@@ -154,7 +163,7 @@ const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, on
       )
     ) : (
     <div>
-      <label htmlFor="card-ofx-file" className={LABEL_CLS}>Fatura do cartão (.ofx, até 5 MB)</label>
+      <label htmlFor="card-ofx-file" className={LABEL_CLS}>{tx('impCardOfxFileLabel')}</label>
       <input id="card-ofx-file" type="file" accept=".ofx" disabled={isPreviewing} className={FILE_INPUT_CLS}
         onChange={(e) => {
           if (!onFileChange(e.target.files?.[0] ?? null)) e.target.value = '';
@@ -168,13 +177,14 @@ const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, on
     </div>
     )}
     <div className="flex gap-3 justify-end pt-2">
-      <button type="button" onClick={onCancel} className={BTN_SECONDARY}>Cancelar</button>
+      <button type="button" onClick={onCancel} className={BTN_SECONDARY}>{tx('impCancel')}</button>
       <button type="button" onClick={onPreview} disabled={!canPreview} className={BTN_PRIMARY}>
-        {isPreviewing ? 'Analisando…' : 'Pré-visualizar'}
+        {isPreviewing ? tx('impAnalyzing') : tx('impPreview')}
       </button>
     </div>
   </div>
-);
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Step 2 pieces
@@ -185,21 +195,24 @@ interface PreviewHeaderProps {
   monthDisabled: boolean; currency: CurrencyCode; onMonthInputChange: (value: string) => void; onApplyMonth: () => void;
 }
 
-const PRUMO_TOTAL_HINT =
-  'Linhas já conciliadas, linhas da planilha e parcelas futuras que as propostas apontam (marcadas ou não), novas e pares marcados, e as transações do mês sem par no OFX. Pagamentos ficam fora, como no total do OFX.';
+function PRUMO_TOTAL_HINT(): string {
+  return importTx('impCardOfxPrumoTotalHint');
+}
 
-const CLOSING_TOTAL_HINT =
-  'O que o cartão guarda no período do extrato (por data), como fica depois de aplicar as propostas marcadas. Veja o fechamento da fatura abaixo.';
+function CLOSING_TOTAL_HINT(): string {
+  return importTx('impCardOfxClosingHint');
+}
 
 /** The statement closing: the OFX total against the card total, the delta and what explains it. */
 const ClosingPanel = ({ view, currency }: { view: ClosingView; currency: CurrencyCode }) => {
+  const tx = useImportTx();
   const rows = closingRows(view);
   const delta = view.deltaCents;
   const residual = closingResidualStatus(view, (cents) => money(cents, currency));
   return (
     <section aria-labelledby="card-ofx-closing-title" className={BOX_CLS}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 id="card-ofx-closing-title" className={H4_CLS}>Fechamento da fatura</h4>
+        <h4 id="card-ofx-closing-title" className={H4_CLS}>{tx('impCardOfxClosingTitle')}</h4>
         <span data-closing-basis={view.basis} className={`text-xs ${view.basis === 'server-default' ? 'text-orange-700 dark:text-orange-300' : MUTED_CLS}`}>
           {closingBasisLabel(view)}
         </span>
@@ -209,24 +222,24 @@ const ClosingPanel = ({ view, currency }: { view: ClosingView; currency: Currenc
       </p>
       <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`}>Total do OFX</dt>
+          <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxTotalOfx')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white">{money(view.ofxCents, currency)}</dd>
         </div>
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`}>No cartão após importar</dt>
+          <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxOnCardAfter')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white">{money(view.recordedCents, currency)}</dd>
         </div>
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`}>Diferença (OFX − cartão)</dt>
+          <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxDifference')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white">{delta > 0 ? '+' : delta < 0 ? '−' : ''}{money(Math.abs(delta), currency)}</dd>
         </div>
       </dl>
       <p className={`text-xs ${MUTED_CLS}`}>
         Período {fmtDate(view.periodStart)} a {fmtDate(view.periodEnd)}
-        {view.endInclusive ? ' (o último dia entra)' : ' (o último dia pertence à próxima fatura)'}.
+        {view.endInclusive ? tx('impCardOfxLastDayIn') : tx('impCardOfxLastDayNext')}.
       </p>
       <div>
-        <p className="text-xs font-medium text-gray-700 dark:text-gray-200 mb-1">O que explica a diferença</p>
+        <p className="text-xs font-medium text-gray-700 dark:text-gray-200 mb-1">{tx('impCardOfxExplainsDiff')}</p>
         <ul className="text-sm space-y-0.5">
           {rows.map((row) => (
             <li key={row.key} data-closing-row={row.key} className="flex flex-wrap items-baseline justify-between gap-x-3" title={row.hint}>
@@ -252,6 +265,7 @@ const ClosingPanel = ({ view, currency }: { view: ClosingView; currency: Currenc
 const PreviewHeader = ({
   preview, cardName, totals, closing, monthInput, isRefreshing, monthDisabled, currency, onMonthInputChange, onApplyMonth,
 }: PreviewHeaderProps) => {
+  const tx = useImportTx();
   const source = cardOfxMonthSourceLabel(preview.monthSource);
   const canApply = !monthDisabled && !!parseMonthInput(monthInput) && monthInput !== preview.monthKey;
   // With the server's closing the total in the card and the difference come from it (the period count by date); without it, from the client's estimate.
@@ -261,43 +275,43 @@ const PreviewHeader = ({
     <div className="space-y-3">
       <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm">
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`}>Cartão</dt>
+          <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxCard')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white truncate" title={cardName}>{cardName}</dd>
         </div>
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`}>Fatura</dt>
+          <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxBill')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white">
             {monthLabel(preview.month)}
             {source && <span className={`block text-xs font-normal ${MUTED_CLS}`}>{source}</span>}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`}>Período do extrato</dt>
+          <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxStatementPeriod')}</dt>
           <dd className="text-gray-900 dark:text-white">{fmtDate(preview.period.start)} a {fmtDate(preview.period.end)}</dd>
         </div>
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`}>Total do OFX</dt>
+          <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxTotalOfx')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white">{money(totals.ofxCents, currency)}</dd>
         </div>
         <div className="min-w-0">
-          <dt className={`text-xs ${MUTED_CLS}`} title={closing ? CLOSING_TOTAL_HINT : PRUMO_TOTAL_HINT}>Total no Prumo após importar</dt>
-          <dd className="font-medium text-gray-900 dark:text-white" title={closing ? CLOSING_TOTAL_HINT : PRUMO_TOTAL_HINT}>
+          <dt className={`text-xs ${MUTED_CLS}`} title={closing ? CLOSING_TOTAL_HINT() : PRUMO_TOTAL_HINT()}>{tx('impCardOfxPrumoTotalAfter')}</dt>
+          <dd className="font-medium text-gray-900 dark:text-white" title={closing ? CLOSING_TOTAL_HINT() : PRUMO_TOTAL_HINT()}>
             {money(prumoCents, currency)}
             {diff === 0 ? (
-              <span className="block text-xs font-normal text-green-700 dark:text-green-400">igual ao OFX</span>
+              <span className="block text-xs font-normal text-green-700 dark:text-green-400">{tx('impSameAsOfx')}</span>
             ) : (
               <span className="block text-xs font-normal text-orange-700 dark:text-orange-300">
-                {money(Math.abs(diff), currency)} {diff > 0 ? 'a menos' : 'a mais'} que o OFX
+                {tx(diff > 0 ? 'impLessThanOfx' : 'impMoreThanOfx', { amount: money(Math.abs(diff), currency) })}
               </span>
             )}
           </dd>
         </div>
       </dl>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <label htmlFor="card-ofx-month" className={MUTED_CLS}>Mês da fatura</label>
+        <label htmlFor="card-ofx-month" className={MUTED_CLS}>{tx('impCardOfxBillMonth')}</label>
         <input id="card-ofx-month" type="month" value={monthInput} min={MONTH_MIN} max={MONTH_MAX} disabled={monthDisabled}
           className={MONTH_INPUT_CLS} onChange={(e) => onMonthInputChange(e.target.value)} />
-        <button type="button" onClick={onApplyMonth} disabled={!canApply} className={BTN_SECONDARY_SM}>Reprocessar</button>
+        <button type="button" onClick={onApplyMonth} disabled={!canApply} className={BTN_SECONDARY_SM}>{tx('impReprocess')}</button>
         {isRefreshing && (
           <span className={`inline-flex items-center gap-1 text-xs ${MUTED_CLS}`} role="status">
             <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -349,6 +363,7 @@ const ResultCell = ({ result }: { result: CardOfxResult }) => (
  * or a sum by merchant.
  */
 const MergeCell = ({ proposal, netCents, currency }: { proposal: CardOfxGroupView['proposal']; netCents: number; currency: CurrencyCode }) => {
+  const tx = useImportTx();
   const absorbed = proposal.absorbed ?? [];
   const notice = mergeAbsorbedNotice(proposal);
   const near = nearChange(proposal, netCents);
@@ -366,13 +381,13 @@ const MergeCell = ({ proposal, netCents, currency }: { proposal: CardOfxGroupVie
         {proposal.target && (
           <li className="min-w-0">
             <TargetCell target={proposal.target} currency={currency} />
-            <span className={`text-[11px] ${MUTED_CLS}`}>fica</span>
+            <span className={`text-[11px] ${MUTED_CLS}`}>{tx('impStaysTag')}</span>
           </li>
         )}
         {absorbed.map((row, index) => (
           <li key={`${index}-${row.transactionId}`} className="min-w-0" data-absorbed={row.transactionId}>
             <TargetCell target={row} currency={currency} />
-            <span className="text-[11px] text-red-700 dark:text-red-400">absorvido e apagado</span>
+            <span className="text-[11px] text-red-700 dark:text-red-400">{tx('impAbsorbedDeleted')}</span>
           </li>
         ))}
       </ul>
@@ -387,35 +402,38 @@ const groupCheckboxLabel = (group: CardOfxGroupView): string => {
   const about = group.proposal.target?.description || first?.memo || group.proposal.group;
   switch (group.section) {
     case 'matched':
-      if (group.proposal.kind === 'enrich-merge') return `Somar ${mergeSummary(group.proposal)?.replace('Soma de ', '') ?? 'lançamentos da planilha'} e enriquecer com o OFX: ${about}`;
-      if (group.proposal.kind === 'enrich-recurrence') return `Parear com o lançamento gerado pela recorrência: ${about}`;
-      return `Enriquecer com o OFX: ${about}`;
+      if (group.proposal.kind === 'enrich-merge') return importTx('impCardOfxEnrichMerge', { rows: mergeRowsPhrase(group.proposal), about });
+      if (group.proposal.kind === 'enrich-recurrence') return importTx('impCardOfxPairRecurrence', { about });
+      return importTx('impCardOfxEnrichOfx', { about });
     case 'futures':
-      return `Consumir parcela futura: ${about}`;
+      return importTx('impCardOfxConsumeFuture', { about });
     case 'new':
-      return `Importar nova: ${first?.memo ?? about}${group.lines.length > 1 ? ` (+${group.lines.length - 1})` : ''}`;
+      return importTx('impCardOfxImportNew', { memo: first?.memo ?? about, more: group.lines.length > 1 ? ` (+${group.lines.length - 1})` : '' });
     case 'reversal':
-      return `Importar compra e estorno: ${first?.merchant || first?.memo || about}`;
+      return importTx('impCardOfxImportRefund', { name: first?.merchant || first?.memo || about });
     case 'advance':
-      return `Registrar pagamento antecipado como crédito no cartão: ${first?.memo ?? about}`;
+      return importTx('impCardOfxAdvanceAsCredit', { memo: first?.memo ?? about });
     default:
-      return `Proposta de tipo desconhecido, não pode ser importada: ${about}`;
+      return importTx('impCardOfxUnknownType', { about });
   }
 };
 
 /** "De outra pessoa": the line becomes the holder's expense split 100% to the person (a purchase) or a settlement with them (an advance payment). */
 const OtherPersonSelect = ({ group, people, value, disabled, onChange }: {
   group: CardOfxGroupView; people: readonly Person[]; value: string; disabled: boolean; onChange: (group: string, personId: string) => void;
-}) => (
+}) => {
+  const tx = useImportTx();
+  return (
   <label className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-    <span>{group.section === 'advance' ? 'Quem pagou?' : 'De quem é?'}</span>
+    <span>{group.section === 'advance' ? tx('impCardOfxWhoPaid') : tx('impCardOfxWhoOwns')}</span>
     <select value={value} disabled={disabled} onChange={(e) => onChange(group.proposal.group, e.target.value)}
-      aria-label={`Pessoa da linha: ${group.lines[0]?.memo ?? group.proposal.group}`} className={`${SELECT_SM_CLS} !w-auto !min-w-[140px]`}>
-      <option value="">{group.section === 'advance' ? 'Ninguém (crédito sem acerto)' : 'Meu'}</option>
+      aria-label={tx('impCardOfxPersonLine', { name: group.lines[0]?.memo ?? group.proposal.group })} className={`${SELECT_SM_CLS} !w-auto !min-w-[140px]`}>
+      <option value="">{group.section === 'advance' ? tx('impCardOfxNobody') : tx('impCardOfxMine')}</option>
       {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
     </select>
   </label>
-);
+  );
+};
 
 interface GroupRowProps {
   group: CardOfxGroupView; checked: boolean; disabled: boolean; currency: CurrencyCode;
@@ -424,6 +442,7 @@ interface GroupRowProps {
 }
 
 const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], otherPeople = {}, onOtherPerson }: GroupRowProps) => {
+  const tx = useImportTx();
   const { proposal, section } = group;
   const twoColumns = section === 'matched' || section === 'futures' || section === 'advance';
   const counterpart = counterpartNote(proposal, (value, type) => signedAmount(value, type, currency), fmtDate);
@@ -441,10 +460,10 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
           {reasonChip ? (
             <Chip tone={reasonChip.tone} title={reasonChip.title}>{reasonChip.text}</Chip>
           ) : (
-            proposal.ambiguous && <Chip tone="orange" title="Mais de uma combinação de linhas do OFX fecha este valor">ambígua</Chip>
+            proposal.ambiguous && <Chip tone="orange" title={tx('impCardOfxAmbiguousShort')}>{tx('impCardOfxAmbiguousChip')}</Chip>
           )}
           {reasonChip && proposal.ambiguous && reasonChip.reason !== 'ambiguous' && (
-            <Chip tone="orange" title="Mais de uma combinação de linhas do OFX fecha este valor">ambígua</Chip>
+            <Chip tone="orange" title={tx('impCardOfxAmbiguousShort')}>{tx('impCardOfxAmbiguousChip')}</Chip>
           )}
           {section === 'new' && proposal.futureInstallments > 0 && (
             <Chip tone="blue">+{countLabel(proposal.futureInstallments, 'parcela futura', 'parcelas futuras')}</Chip>
@@ -464,7 +483,7 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
       {section === 'advance' && (
         <td className={`${TD_CLS} min-w-[240px]`}>
           <div className="space-y-0.5 min-w-0">
-            <p className="font-medium text-gray-900 dark:text-white">{ADVANCE_PAYMENT_HEADLINE}</p>
+            <p className="font-medium text-gray-900 dark:text-white">{ADVANCE_PAYMENT_HEADLINE()}</p>
             <p className={`text-xs ${MUTED_CLS}`}>{advancePaymentEffect(group.lines, (value) => formatCurrency(value, currency), fmtDate)}</p>
           </div>
         </td>
@@ -482,19 +501,21 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
         </>
       )}
       {section === 'reversal' && <td className={`${TD_CLS} whitespace-nowrap`}>{money(group.netCents, currency)}</td>}
-      {section === 'other' && <td className={`${TD_CLS} ${MUTED_CLS}`}>Tipo de proposta desconhecido</td>}
+      {section === 'other' && <td className={`${TD_CLS} ${MUTED_CLS}`}>{tx('impCardOfxUnknownKind')}</td>}
     </tr>
   );
 };
 
-const SECTION_HEADERS: Record<CardOfxGroupSection, string[]> = {
-  matched: ['No OFX', 'Na planilha', 'Como fica'],
-  futures: ['No OFX', 'Parcela futura', 'Como fica'],
-  new: ['Compra do OFX (será criada)'],
-  reversal: ['No OFX', 'Soma'],
-  advance: ['Pagamento no OFX', 'Como fica'],
-  other: ['No OFX', 'Tipo'],
-};
+function SECTION_HEADERS(): Record<CardOfxGroupSection, string[]> {
+  return {
+  matched: [importTx('impCardOfxInOfx'), importTx('impCardOfxInSheet'), importTx('impCardOfxHowItEnds')],
+  futures: [importTx('impCardOfxInOfx'), importTx('impCardOfxFutureInstallment'), importTx('impCardOfxHowItEnds')],
+  new: [importTx('impCardOfxNewPurchase')],
+  reversal: [importTx('impCardOfxInOfx'), importTx('impCardOfxSumWord')],
+  advance: [importTx('impCardOfxPaymentInOfx'), importTx('impCardOfxHowItEnds')],
+  other: [importTx('impCardOfxInOfx'), importTx('impCardOfxTypeWord')],
+  };
+}
 
 interface GroupSectionProps {
   id: string; title: string; groups: CardOfxGroupView[]; selection: CardOfxSelection; disabled: boolean; currency: CurrencyCode;
@@ -508,6 +529,7 @@ interface GroupSectionProps {
 const GroupSection = ({
   id, title, groups, selection, disabled, currency, hint, bulk, children, onToggle, onSelectAll, onClear, people, otherPeople, onOtherPerson,
 }: GroupSectionProps) => {
+  const tx = useImportTx();
   if (groups.length === 0) return null;
   const section = groups[0].section;
   const ticked = groups.filter((group) => isGroupSelected(selection, group)).length;
@@ -531,8 +553,8 @@ const GroupSection = ({
         <table className="w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
-              <th className={`${TH_CLS} w-8`} aria-label="Incluir" />
-              {SECTION_HEADERS[section].map((label) => <th key={label} className={TH_CLS}>{label}</th>)}
+              <th className={`${TH_CLS} w-8`} aria-label={tx('impIncludeAria')} />
+              {SECTION_HEADERS()[section].map((label) => <th key={label} className={TH_CLS}>{label}</th>)}
             </tr>
           </thead>
           <tbody className={TBODY_CLS}>
@@ -548,16 +570,17 @@ const GroupSection = ({
 };
 
 /** The new lines came unticked because the month already has sheet rows: what is left on each side. */
-const NewLinesNoticeBox = ({ notice, currency }: { notice: CardOfxNewLinesNotice; currency: CurrencyCode }) => (
+const NewLinesNoticeBox = ({ notice, currency }: { notice: CardOfxNewLinesNotice; currency: CurrencyCode }) => {
+  const tx = useImportTx();
+  return (
   <div role="note" className={NOTICE_BOX_CLS}>
-    <p className="font-medium">Este mês já tem linhas da planilha: as novas vieram desmarcadas.</p>
+    <p className="font-medium">{tx('impCardOfxMonthHasRows')}</p>
     <p>
-      Sobram no OFX {countLabel(notice.ofxLines, 'lançamento', 'lançamentos')} ({money(notice.ofxCents, currency)}); na planilha, sem par no
-      OFX, {countLabel(notice.sheetRows, 'transação', 'transações')} ({money(notice.sheetCents, currency)}). Marque as novas que faltam no
-      Prumo antes de confirmar.
+      {tx('impCardOfxNoticeBody', { ofxCount: countLabel(notice.ofxLines, tx('impTxOne'), tx('impTxMany')), ofxAmount: money(notice.ofxCents, currency), sheetCount: countLabel(notice.sheetRows, tx('impSheetTxOne'), tx('impSheetTxMany')), sheetAmount: money(notice.sheetCents, currency) })}
     </p>
   </div>
-);
+  );
+};
 
 interface CategoryTableProps {
   entries: MaxFinCategoryMapEntry[]; choices: Record<string, MaxFinCategoryTargetInput>; customCategories: Category[];
@@ -566,18 +589,20 @@ interface CategoryTableProps {
 
 /** Category of the new lines, per merchant (the choices are remembered with the monthly sheet ones). */
 const CategoryTable = ({ entries, choices, customCategories, disabled, onChange }: CategoryTableProps) => {
+  const tx = useImportTx();
+  const { t } = useI18n();
   if (entries.length === 0) return null;
   return (
     <div>
-      <p className="text-xs font-medium text-gray-700 dark:text-gray-200 mb-1">Categoria das novas, por comerciante</p>
+      <p className="text-xs font-medium text-gray-700 dark:text-gray-200 mb-1">{tx('impCardOfxCategoryByMerchant')}</p>
       <div className={TABLE_WRAP_CLS}>
         <table className="w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
-              <th className={TH_CLS}>Comerciante</th>
-              <th className={TH_CLS}>Tipo</th>
-              <th className={`${TH_CLS} text-right`}>Linhas</th>
-              <th className={TH_CLS}>Categoria no Prumo</th>
+              <th className={TH_CLS}>{tx('impMerchant')}</th>
+              <th className={TH_CLS}>{tx('impCardOfxTypeWord')}</th>
+              <th className={`${TH_CLS} text-right`}>{tx('impLinesWord')}</th>
+              <th className={TH_CLS}>{tx('impCardOfxCategoryInPrumo')}</th>
             </tr>
           </thead>
           <tbody className={TBODY_CLS}>
@@ -590,25 +615,25 @@ const CategoryTable = ({ entries, choices, customCategories, disabled, onChange 
               return (
                 <tr key={key}>
                   <td className={`${TD_CLS} max-w-[240px] truncate`} title={entry.key || undefined}>
-                    {entry.key || <span className={`italic ${MUTED_CLS}`}>(sem comerciante)</span>}
+                    {entry.key || <span className={`italic ${MUTED_CLS}`}>{tx('impCardOfxNoMerchant')}</span>}
                   </td>
-                  <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{isIncome ? 'Crédito' : 'Despesa'}</td>
+                  <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{isIncome ? tx('impCardOfxCreditWord') : tx('impCardOfxExpenseWord')}</td>
                   <td className={`${TD_CLS} text-right`}>{entry.count}</td>
                   <td className={TD_CLS}>
-                    <select value={value} disabled={disabled} aria-label={`Categoria para ${entry.key || 'sem comerciante'}`} className={SELECT_SM_CLS}
+                    <select value={value} disabled={disabled} aria-label={tx('impCardOfxCategoryFor', { key: entry.key || tx('impCardOfxNoMerchantWord') })} className={SELECT_SM_CLS}
                       onChange={(e) => onChange(entry, e.target.value)}>
-                      <optgroup label="Sistema">
+                      <optgroup label={tx('impSystemGroup')}>
                         {systemCategoryNames(entry.type).map((name) => (
-                          <option key={name} value={`system:${name}`}>{CATEGORY_NAME_DISPLAY[name]}</option>
+                          <option key={name} value={`system:${name}`}>{getCategoryDisplayName(name, t as unknown as Record<string, string>, customCategories)}</option>
                         ))}
                       </optgroup>
                       {customs.length > 0 && (
-                        <optgroup label="Suas categorias">
+                        <optgroup label={tx('impYourCategories')}>
                           {customs.map((c) => <option key={c.id} value={`custom:${c.id}`}>{c.name}</option>)}
                         </optgroup>
                       )}
                       {entry.key && <option value="create">Criar nova: {entry.key}</option>}
-                      <option value="default">{isIncome ? 'Padrão (Outras receitas)' : 'Padrão (Outras despesas)'}</option>
+                      <option value="default">{isIncome ? tx('impCardOfxDefaultIncome') : tx('impCardOfxDefaultExpense')}</option>
                     </select>
                   </td>
                 </tr>
@@ -623,6 +648,7 @@ const CategoryTable = ({ entries, choices, customCategories, disabled, onChange 
 
 /** Lines already in Prumo: collapsed (a re-import lists every line here). */
 const ReconciledSection = ({ lines, currency }: { lines: CardOfxLine[]; currency: CurrencyCode }) => {
+  const tx = useImportTx();
   const [expanded, setExpanded] = useState(false);
   if (lines.length === 0) return null;
   const Icon = expanded ? ChevronDown : ChevronRight;
@@ -633,25 +659,26 @@ const ReconciledSection = ({ lines, currency }: { lines: CardOfxLine[]; currency
         <Icon className="h-4 w-4" aria-hidden="true" />
         Já conciliadas ({lines.length})
       </button>
-      <p className={`text-xs ${MUTED_CLS}`}>Já estão no Prumo: nada muda nelas.</p>
+      <p className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxAlreadyInPrumo')}</p>
       {expanded && <div className="rounded-md border border-gray-200 dark:border-gray-800 p-3 text-sm"><LineList lines={lines} currency={currency} /></div>}
     </section>
   );
 };
 
 const SheetOnlySection = ({ rows, currency }: { rows: CardOfxSheetOnly[]; currency: CurrencyCode }) => {
+  const tx = useImportTx();
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="card-ofx-sheet-only-title" className="space-y-2 min-w-0">
       <h4 id="card-ofx-sheet-only-title" className={H4_CLS}>Na planilha, mas não na fatura ({rows.length})</h4>
-      <p className={`text-xs ${MUTED_CLS}`}>Só aviso: ficam como estão (nada é apagado). Podem ser de outra fatura ou ter sido lançadas à mão.</p>
+      <p className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxWarnOnly')}</p>
       <div className={TABLE_WRAP_CLS}>
         <table className="w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
-              <th className={TH_CLS}>Data</th>
-              <th className={TH_CLS}>Descrição</th>
-              <th className={`${TH_CLS} text-right`}>Valor</th>
+              <th className={TH_CLS}>{tx('impDate')}</th>
+              <th className={TH_CLS}>{tx('impDescription')}</th>
+              <th className={`${TH_CLS} text-right`}>{tx('impAmount')}</th>
             </tr>
           </thead>
           <tbody className={TBODY_CLS}>
@@ -676,6 +703,7 @@ interface PaymentBlockProps {
 
 /** The "Pagamento recebido" that pays the previous invoice: adjust the recorded payment, or create it. */
 const PaymentBlock = ({ payment, choice, accounts, problem, disabled, currency, accountName, onChange }: PaymentBlockProps) => {
+  const tx = useImportTx();
   const month = monthKeyLabel(payment.invoiceMonthKey);
   const amount = formatCurrency(payment.amount, currency);
   const when = fmtDate(payment.date);
@@ -689,20 +717,20 @@ const PaymentBlock = ({ payment, choice, accounts, problem, disabled, currency, 
       <p className="text-sm text-gray-900 dark:text-white">No OFX: <strong className="font-medium">{amount}</strong> em {when} (Pagamento recebido).</p>
       {recorded && (
         <p className={`text-sm ${MUTED_CLS}`}>
-          Registrado no Prumo: {formatCurrency(recorded.amount, currency)} em {fmtDate(recorded.date)}
-          {recorded.sourceAccountId ? `, da conta ${accountName(recorded.sourceAccountId)}` : ''}.
+          {tx('impRecordedLine', { amount: formatCurrency(recorded.amount, currency), date: fmtDate(recorded.date) })}
+          {recorded.sourceAccountId ? tx('impRecordedFromAccount', { name: accountName(recorded.sourceAccountId) }) : ''}.
         </p>
       )}
       {payment.proposal === 'ok' && <p className={`text-sm ${MUTED_CLS}`}>Mesmo valor e data: nada a fazer.</p>}
       {actionable && (
         <>
-          {payment.proposal === 'create' && !recorded && <p className={`text-sm ${MUTED_CLS}`}>Nenhum pagamento registrado para essa fatura.</p>}
+          {payment.proposal === 'create' && !recorded && <p className={`text-sm ${MUTED_CLS}`}>{tx('impCardOfxNoPaymentRecorded')}</p>}
           <label htmlFor="card-ofx-payment" className="inline-flex items-center gap-2 text-sm text-gray-900 dark:text-gray-100 cursor-pointer">
             <input id="card-ofx-payment" type="checkbox" checked={choice.apply} disabled={disabled} className={CHECKBOX_CLS}
               onChange={(e) => onChange({ apply: e.target.checked })} />
             {payment.proposal === 'adjust' && recorded
-              ? `Substituir o pagamento registrado (${formatCurrency(recorded.amount, currency)} em ${fmtDate(recorded.date)}) por um novo de ${amount} em ${when}`
-              : `Registrar o pagamento de ${amount} em ${when}`}
+              ? tx('impCardOfxReplacePayment', { recorded: `${formatCurrency(recorded.amount, currency)} em ${fmtDate(recorded.date)}`, amount, when })
+              : tx('impCardOfxRecordPayment', { amount, when })}
           </label>
           {payment.proposal === 'adjust' && (
             <p className={`text-xs ${MUTED_CLS}`}>
@@ -712,24 +740,24 @@ const PaymentBlock = ({ payment, choice, accounts, problem, disabled, currency, 
           {needsSource && choice.apply && (
             <div className="max-w-sm">
               {payment.proposal === 'adjust' && (
-                <p className={`mb-1 text-xs ${MUTED_CLS}`}>O pagamento registrado não tem conta de origem: escolha de qual conta ele sai.</p>
+                <p className={`mb-1 text-xs ${MUTED_CLS}`}>{tx('impCardOfxPaymentNoSource')}</p>
               )}
-              <label htmlFor="card-ofx-payment-source" className={LABEL_CLS}>Conta de origem</label>
+              <label htmlFor="card-ofx-payment-source" className={LABEL_CLS}>{tx('impCardOfxSourceAccount')}</label>
               <select id="card-ofx-payment-source" value={choice.sourceAccountId} disabled={disabled} className={INPUT_CLS}
                 aria-describedby={problem ? 'card-ofx-payment-problem' : undefined} onChange={(e) => onChange({ sourceAccountId: e.target.value })}>
-                <option value="">Selecione a conta</option>
+                <option value="">{tx('impSelectAccountOpt')}</option>
                 {sources.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
               </select>
               {problem && <p id="card-ofx-payment-problem" className="mt-1 text-xs text-red-600 dark:text-red-400">{problem}</p>}
             </div>
           )}
           {payment.proposal === 'adjust' && !needsSource && (
-            <p className={`text-xs ${MUTED_CLS}`}>O novo pagamento sai da mesma conta de origem.</p>
+            <p className={`text-xs ${MUTED_CLS}`}>{tx('impSameSourceNote')}</p>
           )}
         </>
       )}
       {!isPaymentActionable(payment) && payment.proposal !== 'ok' && (
-        <p className={`text-sm ${MUTED_CLS}`}>Proposta de pagamento desconhecida: nada será feito com ele.</p>
+        <p className={`text-sm ${MUTED_CLS}`}>{tx('impCardOfxUnknownPayment')}</p>
       )}
     </section>
   );
@@ -737,18 +765,19 @@ const PaymentBlock = ({ payment, choice, accounts, problem, disabled, currency, 
 
 /** Payment lines other than the one of the previous invoice: paired with a sheet credit, or information only. */
 const AdvancePayments = ({ lines, paired, currency }: { lines: CardOfxLine[]; paired: CardOfxLine[]; currency: CurrencyCode }) => {
+  const tx = useImportTx();
   if (lines.length === 0 && paired.length === 0) return null;
   return (
     <section aria-labelledby="card-ofx-advance-title" className={BOX_CLS}>
       <h4 id="card-ofx-advance-title" className={H4_CLS}>Pagamentos antecipados ({lines.length + paired.length})</h4>
       {paired.length > 0 && (
         <p className={`text-xs ${MUTED_CLS}`}>
-          {countLabel(paired.length, 'pareado com um crédito da planilha', 'pareados com créditos da planilha')}: em “Pareadas com a planilha”.
+          {countLabel(paired.length, tx('impCardOfxPairedOne'), tx('impCardOfxPairedMany'))}: {tx('impCardOfxSeeMatched')}.
         </p>
       )}
       {lines.length > 0 && (
         <>
-          <p className={`text-xs ${MUTED_CLS}`}>Sem par na planilha: ficam só como informação, não são importados.</p>
+          <p className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxNoSheetPair')}</p>
           <div className="text-sm"><LineList lines={lines} currency={currency} /></div>
         </>
       )}
@@ -757,11 +786,12 @@ const AdvancePayments = ({ lines, paired, currency }: { lines: CardOfxLine[]; pa
 };
 
 const OrphanLines = ({ lines, currency }: { lines: CardOfxLine[]; currency: CurrencyCode }) => {
+  const tx = useImportTx();
   if (lines.length === 0) return null;
   return (
     <section aria-labelledby="card-ofx-orphans-title" className={BOX_CLS}>
       <h4 id="card-ofx-orphans-title" className={H4_CLS}>Outras linhas do OFX ({lines.length})</h4>
-      <p className={`text-xs ${MUTED_CLS}`}>Sem proposta do servidor: não são importadas.</p>
+      <p className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxNoServerProposal')}</p>
       <div className="text-sm"><LineList lines={lines} currency={currency} /></div>
     </section>
   );
@@ -779,8 +809,10 @@ interface PreviewFooterProps {
 /** Numbers come from buildCardOfxConfirm, the same groups the request is built from. */
 const PreviewFooter = ({
   built, blocker, payment, busy, isConfirming, confirmError, currency, accountName, onBack, onConfirm, onRefresh,
-  confirmLabel = 'Confirmar importação',
+  confirmLabel,
 }: PreviewFooterProps) => {
+  const tx = useImportTx();
+  const confirmLabelText = confirmLabel ?? tx('impConfirmImport');
   const { totals } = built;
   // After a failed confirm the preview is stale: nothing about the payment is promised until it is refreshed.
   const stale = blocker?.code === 'needs-refresh';
@@ -796,11 +828,11 @@ const PreviewFooter = ({
   const othersText = otherPeopleSummary(totals.otherPeople);
   if (othersText) parts.push(othersText);
   const sourceId = built.payload.payment?.sourceAccountId ?? '';
-  const sourceText = sourceId ? `, da conta ${accountName(sourceId)}` : '';
+  const sourceText = sourceId ? tx('impCardOfxFromAccount', { name: accountName(sourceId) }) : '';
   const promise = payment && totals.payment.action
     ? totals.payment.action === 'adjust'
-      ? `O pagamento registrado da fatura de ${monthKeyLabel(payment.invoiceMonthKey)} será desfeito e registrado de novo: ${formatCurrency(payment.amount, currency)} em ${fmtDate(payment.date)}${sourceText}.`
-      : `O pagamento da fatura de ${monthKeyLabel(payment.invoiceMonthKey)} será registrado: ${formatCurrency(payment.amount, currency)} em ${fmtDate(payment.date)}${sourceText}.`
+      ? tx('impCardOfxPaymentRedo', { month: monthKeyLabel(payment.invoiceMonthKey), amount: formatCurrency(payment.amount, currency), date: fmtDate(payment.date), source: sourceText })
+      : tx('impCardOfxPaymentRecord', { month: monthKeyLabel(payment.invoiceMonthKey), amount: formatCurrency(payment.amount, currency), date: fmtDate(payment.date), source: sourceText })
     : null;
   return (
     <div className="pt-3 border-t border-gray-200 dark:border-gray-800 space-y-3">
@@ -821,7 +853,7 @@ const PreviewFooter = ({
           )}
           <button type="button" onClick={onConfirm} disabled={busy || blocker !== null} title={blocker?.message}
             aria-describedby={blocker ? BLOCKER_ID : undefined} className={BTN_PRIMARY}>
-            {isConfirming ? 'Importando…' : confirmLabel}
+            {isConfirming ? tx('impImporting') : confirmLabelText}
           </button>
         </div>
       </div>
@@ -834,7 +866,7 @@ const PreviewFooter = ({
       {confirmError && (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">{confirmError}</p>
-          <button type="button" onClick={onRefresh} disabled={busy} className={BTN_SECONDARY_SM}>Atualizar pré-visualização</button>
+          <button type="button" onClick={onRefresh} disabled={busy} className={BTN_SECONDARY_SM}>{tx('impRefreshPreview')}</button>
         </div>
       )}
     </div>
@@ -845,28 +877,33 @@ const PreviewFooter = ({
 // Step 3: result
 // ---------------------------------------------------------------------------
 
-const REVIEW_BUTTON_LABEL = 'Revisar lançamentos sem comprovante';
-const REVIEW_HINT = 'Linhas da planilha deste cartão que não acharam par no OFX: mantenha, mova para outra conta ou exclua.';
+function REVIEW_BUTTON_LABEL(): string {
+  return importTx('impCardOfxReviewButton');
+}
+function REVIEW_HINT(): string {
+  return importTx('impCardOfxReviewHint');
+}
 
 const ReviewButton = ({ onReview }: { onReview: () => void }) => (
-  <button type="button" onClick={onReview} title={REVIEW_HINT} className={BTN_SECONDARY}>
+  <button type="button" onClick={onReview} title={REVIEW_HINT()} className={BTN_SECONDARY}>
     <ClipboardCheck className="h-4 w-4 mr-2" aria-hidden="true" />
-    {REVIEW_BUTTON_LABEL}
+    {REVIEW_BUTTON_LABEL()}
   </button>
 );
 
 const ResultStep = ({ result, lines, onClose, onReview }: { result: CardOfxConfirmResponse; lines: string[]; onClose: () => void; onReview: () => void }) => {
+  const tx = useImportTx();
   const warnings = result.warnings ?? [];
   return (
     <div className="space-y-4 min-w-0">
       <div>
-        <h4 className={H4_CLS}>Importação concluída</h4>
+        <h4 className={H4_CLS}>{tx('impImportDone')}</h4>
         {lines.length > 0 ? (
           <ul className="mt-1 text-sm text-gray-900 dark:text-white list-disc list-inside space-y-1">
             {lines.map((line, index) => <li key={index}>{line}</li>)}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-gray-900 dark:text-white">Nada foi alterado.</p>
+          <p className="mt-1 text-sm text-gray-900 dark:text-white">{tx('impCardOfxNothingChanged')}</p>
         )}
       </div>
       {warnings.length > 0 && (
@@ -879,7 +916,7 @@ const ResultStep = ({ result, lines, onClose, onReview }: { result: CardOfxConfi
       )}
       <div className="flex flex-wrap justify-end gap-3 pt-2">
         <ReviewButton onReview={onReview} />
-        <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>Fechar</button>
+        <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>{tx('impClose')}</button>
       </div>
     </div>
   );
@@ -890,20 +927,21 @@ const ResultStep = ({ result, lines, onClose, onReview }: { result: CardOfxConfi
 // ---------------------------------------------------------------------------
 
 /** A file the loop or the user found with nothing to apply is "already reconciled" for an invoice. */
-const CARD_STATUS_TEXT = { uptodate: 'Já conciliada' } as const;
+const CARD_STATUS_TEXT = { get uptodate() { return importTx('impQueueReconciled'); } } as const;
 
 interface QueueSummaryProps {
   state: QueueState; results: ReadonlyArray<{ name: string; data: CardOfxConfirmResponse }>; onClose: () => void; onReview: () => void;
 }
 
 const QueueSummary = ({ state, results, onClose, onReview }: QueueSummaryProps) => {
-  const counts = queueSummaryLine(state, { done: ['fatura importada', 'faturas importadas'], skipped: ['pulada', 'puladas'], uptodate: ['já conciliada', 'já conciliadas'], failed: ['com falha', 'com falha'] });
+  const tx = useImportTx();
+  const counts = queueSummaryLine(state, { done: [tx('impCardOfxBillImportedOne'), tx('impCardOfxBillImportedMany')], skipped: [tx('impCardOfxSkipOne'), tx('impCardOfxSkipMany')], uptodate: [tx('impCardOfxAlreadyOne'), tx('impCardOfxAlreadyMany')], failed: [tx('impCardOfxFailedWord'), tx('impCardOfxFailedWord')] });
   const warnings = results.flatMap((r) => (r.data.warnings ?? []).map((warning) => `${r.name}: ${warning}`));
   return (
     <div className="space-y-4 min-w-0">
       <div>
-        <h4 className={H4_CLS}>Importação concluída</h4>
-        <p className="mt-1 text-sm text-gray-900 dark:text-white">{counts || 'Nenhuma fatura foi importada'}.</p>
+        <h4 className={H4_CLS}>{tx('impImportDone')}</h4>
+        <p className="mt-1 text-sm text-gray-900 dark:text-white">{counts || tx('impCardOfxNoBillImported')}.</p>
         {results.length > 0 && (
           <p className={`mt-1 text-sm ${MUTED_CLS}`}>Total: {cardQueueTotalsLine(sumCardOfxResults(results.map((r) => r.data)))}.</p>
         )}
@@ -919,7 +957,7 @@ const QueueSummary = ({ state, results, onClose, onReview }: QueueSummaryProps) 
       )}
       <div className="flex flex-wrap justify-end gap-3 pt-2">
         <ReviewButton onReview={onReview} />
-        <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>Fechar</button>
+        <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>{tx('impClose')}</button>
       </div>
     </div>
   );
@@ -946,6 +984,7 @@ interface ImportCardOfxDialogProps {
 }
 
 const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdIdProp, initialFile = null, files }: ImportCardOfxDialogProps) => {
+  const tx = useImportTx();
   const { householdId: defaultHouseholdId } = useDefaultHousehold();
   const householdId = householdIdProp ?? defaultHouseholdId;
   const { success, error: showError, showToast } = useToastContext();
@@ -1180,7 +1219,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
       return 'ok';
     } catch (err: unknown) {
       if (!isCurrent()) return 'stale';
-      showError(getErrorMessage(err, 'Não foi possível pré-visualizar a fatura.'));
+      showError(getErrorMessage(err, tx('impCardOfxCouldNotPreview')));
       return 'error';
     }
   };
@@ -1245,13 +1284,13 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   const handleContinueReconciled = () => {
     if (!queue || queueBusy || confirmingRef.current || applyingRef.current || blocker?.code !== 'nothing-to-do') return;
     setQueueStop(null);
-    moveQueueTo(markUpToDateCurrent(queue, CARD_RECONCILED_QUEUE_NOTE));
+    moveQueueTo(markUpToDateCurrent(queue, CARD_RECONCILED_QUEUE_NOTE()));
   };
 
   /** "Aplicar o padrão nas restantes" from a file with nothing to apply: it is left out and the loop takes the rest. */
   const handleApplyRestFromReconciled = async () => {
     if (!queue || queueBusy || confirmingRef.current || applyingRef.current || blocker?.code !== 'nothing-to-do') return;
-    const next = markUpToDateCurrent(queue, CARD_RECONCILED_QUEUE_NOTE);
+    const next = markUpToDateCurrent(queue, CARD_RECONCILED_QUEUE_NOTE());
     if (isQueueFinished(next)) {
       moveQueueTo(next);
       return;
@@ -1279,7 +1318,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
       try {
         data = await previewMutation.mutateAsync({ accountId, file: target });
       } catch (err: unknown) {
-        return { ok: false, written: false, reason: getErrorMessage(err, 'Não foi possível pré-visualizar a fatura.') };
+        return { ok: false, written: false, reason: getErrorMessage(err, tx('impCardOfxCouldNotPreview')) };
       }
       loopPreviewRef.current = { index, data };
       const plan = planCardDefaultApply(
@@ -1288,7 +1327,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
         { sourceAccountId: queueSourceRef.current, savedChoices: loadSavedCategoryChoices(data.householdId || householdId) },
       );
       if (!plan.ok) {
-        if (plan.code === 'nothing-to-do') return { ok: true, upToDate: true, note: 'Nada a importar: já está no Prumo' };
+        if (plan.code === 'nothing-to-do') return { ok: true, upToDate: true, note: tx('impCardOfxNothingToImportInPrumo') };
         return { ok: false, written: false, reason: plan.reason };
       }
       confirmingRef.current = true;
@@ -1299,7 +1338,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
         results.push({ name: target.name, data: confirmed });
         return { ok: true, note: text.replace(/^Fatura importada:\s*/, '') };
       } catch (err: unknown) {
-        const message = cardOfxFailureMessage(getErrorMessage(err, 'Não foi possível confirmar a importação.'));
+        const message = cardOfxFailureMessage(getErrorMessage(err, tx('impCouldNotConfirm')));
         showToast(message, 'error', ERROR_TOAST_MS);
         return { ok: false, written: true, reason: message };
       } finally {
@@ -1355,8 +1394,8 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
 
   const handlePreview = () => {
     setFormError(null);
-    if (!householdId) return setFormError('Nenhuma household selecionada.');
-    if (!file) return setFormError('Selecione o arquivo .ofx da fatura.');
+    if (!householdId) return setFormError(tx('impNoHousehold'));
+    if (!file) return setFormError(tx('impCardOfxPickFile'));
     void runPreview(file, monthOverride ? { monthOverride } : undefined);
   };
 
@@ -1428,11 +1467,11 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
         setResult(data);
       }
     } catch (err: unknown) {
-      const message = cardOfxFailureMessage(getErrorMessage(err, 'Não foi possível confirmar a importação.'));
+      const message = cardOfxFailureMessage(getErrorMessage(err, tx('impCouldNotConfirm')));
       showToast(message, 'error', ERROR_TOAST_MS);
       if (mountedRef.current) {
         setConfirmError(message);
-        if (queue) setQueue(failCurrent(queue, getErrorMessage(err, 'Não foi possível confirmar a importação.')));
+        if (queue) setQueue(failCurrent(queue, getErrorMessage(err, tx('impCouldNotConfirm'))));
       }
     } finally {
       confirmingRef.current = false;
@@ -1460,7 +1499,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
                 Importar fatura do cartão (OFX)
               </h3>
             </div>
-            <button type="button" onClick={requestClose} disabled={isConfirming || applying} aria-label="Fechar modal"
+            <button type="button" onClick={requestClose} disabled={isConfirming || applying} aria-label={tx('impCloseModal')}
               className="text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1 disabled:opacity-40 disabled:cursor-not-allowed">
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -1468,13 +1507,13 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
 
           {queue && !queueFinished && (
             <div className="mb-4">
-              <QueueHeader state={queue} noun="Fatura" statusText={CARD_STATUS_TEXT} phase={queuePhase}>
+              <QueueHeader state={queue} noun={tx('impNounBill')} statusText={CARD_STATUS_TEXT} phase={queuePhase}>
                 <div className="space-y-2">
                   <div className="max-w-sm">
-                    <label htmlFor="card-ofx-queue-source" className={LABEL_CLS}>Conta de origem dos pagamentos</label>
+                    <label htmlFor="card-ofx-queue-source" className={LABEL_CLS}>{tx('impQueueSourceLabel')}</label>
                     <select id="card-ofx-queue-source" value={queueSource} disabled={queueBusy} className={INPUT_CLS}
                       onChange={(e) => handleQueueSourceChange(e.target.value)}>
-                      <option value="">Escolha a conta</option>
+                      <option value="">{tx('impChooseAccountOpt')}</option>
                       {paymentSourceAccounts(accounts).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
                     </select>
                     <p className={`mt-1 text-xs ${MUTED_CLS}`}>
@@ -1496,10 +1535,10 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
                       <button type="button"
                         onClick={() => (blocker?.code === 'nothing-to-do' ? void handleApplyRestFromReconciled() : void handleConfirm(true))}
                         disabled={!queueControls?.applyRestEnabled}
-                        title={queueControls?.canContinue ? 'Esta fatura já está conciliada: segue para as restantes, pré-visualizando e confirmando só o que o servidor marca, uma por vez.' : (blocker?.message ?? `Confirma esta fatura com as suas marcações e, nas ${followingCount(queue)} seguintes, pré-visualiza e confirma só o que o servidor marca, uma por vez; para na primeira que não puder seguir.`)}
+                        title={queueControls?.canContinue ? tx('impCardOfxReconciledTitle') : (blocker?.message ?? tx('impCardOfxConfirmFollowing', { count: followingCount(queue) }))}
                         className={BTN_SECONDARY_SM}>
                         <FastForward className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
-                        {queueControls?.canContinue ? 'Aplicar o padrão nas restantes' : 'Confirmar esta e aplicar o padrão nas restantes'}
+                        {queueControls?.canContinue ? tx('impCardOfxApplyRest') : tx('impCardOfxConfirmThisApplyRest')}
                       </button>
                     )}
                   </div>
@@ -1515,7 +1554,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
             </p>
           )}
 
-          {showClosingNotice && <p role="note" className={`mb-4 ${INFO_BOX_CLS}`}>{NO_CLOSING_DAY_NOTICE}</p>}
+          {showClosingNotice && <p role="note" className={`mb-4 ${INFO_BOX_CLS}`}>{NO_CLOSING_DAY_NOTICE()}</p>}
           {derivedNotice && <p role="note" className={`mb-4 ${INFO_BOX_CLS}`}>{derivedNotice}</p>}
 
           {formError && <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">{formError}</p>}
@@ -1547,30 +1586,30 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
               {/* Kept visible (dimmed) while the preview is being recomputed. */}
               <div className={`space-y-6 min-w-0 transition-opacity ${isRefreshing ? 'opacity-60' : ''}`} aria-busy={isRefreshing}>
                 {sections.groups.length === 0 && (
-                  <p className={`text-sm ${MUTED_CLS}`}>Nenhuma proposta: as linhas do OFX já estão conciliadas.</p>
+                  <p className={`text-sm ${MUTED_CLS}`}>{tx('impCardOfxNoProposal')}</p>
                 )}
                 <ReconciledSection lines={sections.reconciled} currency={baseCurrency} />
-                <GroupSection id="card-ofx-matched" title="Pareadas com a planilha" groups={sections.matched} {...groupSectionProps}
-                  hint="A linha da planilha fica, com categoria, notas e marcações; “Como fica” mostra a data e a descrição que ela recebe. Na “recorrência”, o lançamento gerado mantém o nome e passa a ter o valor e a data do banco; o nome do banco vai para as notas."
-                  bulk={{ selectAll: 'Marcar todas as pareadas', clear: 'Desmarcar todas as pareadas' }} />
-                <GroupSection id="card-ofx-futures" title="Parcelas futuras consumidas" groups={sections.futures} {...groupSectionProps}
-                  hint="A parcela futura já registrada passa a ser a compra real (data, descrição e pagamento do banco)."
-                  bulk={{ selectAll: 'Marcar todas as futuras', clear: 'Desmarcar todas as futuras' }} />
-                <GroupSection id="card-ofx-new" title="Novas" groups={sections.created} {...groupSectionProps}
-                  hint="Compras do OFX sem par: viram transações no cartão, com as parcelas futuras quando houver."
-                  bulk={{ selectAll: 'Marcar todas as novas', clear: 'Desmarcar todas as novas' }}>
+                <GroupSection id="card-ofx-matched" title={tx('impCardOfxMatchedSection')} groups={sections.matched} {...groupSectionProps}
+                  hint={tx('impCardOfxMatchedHint')}
+                  bulk={{ selectAll: tx('impCardOfxSelectMatched'), clear: tx('impCardOfxClearMatched') }} />
+                <GroupSection id="card-ofx-futures" title={tx('impCardOfxFuturesSection')} groups={sections.futures} {...groupSectionProps}
+                  hint={tx('impCardOfxFuturesHint')}
+                  bulk={{ selectAll: tx('impCardOfxSelectFuture'), clear: tx('impCardOfxClearFuture') }} />
+                <GroupSection id="card-ofx-new" title={tx('impCardOfxNewSection')} groups={sections.created} {...groupSectionProps}
+                  hint={tx('impCardOfxNewHint')}
+                  bulk={{ selectAll: tx('impCardOfxSelectNew'), clear: tx('impCardOfxClearNew') }}>
                   {notice && <NewLinesNoticeBox notice={notice} currency={baseCurrency} />}
                   <CategoryTable entries={preview.categoryMap ?? []} choices={effectiveChoices} customCategories={customCategories} disabled={busy}
                     onChange={handleCategoryChange} />
                 </GroupSection>
-                <GroupSection id="card-ofx-reversal" title="Compra e estorno" groups={sections.reversal} {...groupSectionProps}
-                  hint="Compra estornada na mesma fatura (soma zero). A marcação inicial é a sugestão do servidor; marque para registrar as duas."
-                  bulk={{ selectAll: 'Marcar todos os pares', clear: 'Desmarcar todos os pares' }} />
-                <GroupSection id="card-ofx-advance" title="Pagamentos antecipados a registrar" groups={sections.advance} {...groupSectionProps}
-                  hint="Pagamento recebido antes do vencimento que não é o da fatura anterior: vira um crédito no cartão, na data do banco, e abate a dívida."
-                  bulk={{ selectAll: 'Marcar todos os pagamentos', clear: 'Desmarcar todos os pagamentos' }} />
-                <GroupSection id="card-ofx-other" title="Propostas desconhecidas" groups={sections.other} {...groupSectionProps}
-                  hint="Tipo de proposta que esta versão não conhece: não é enviada." />
+                <GroupSection id="card-ofx-reversal" title={tx('impCardOfxRefundSection')} groups={sections.reversal} {...groupSectionProps}
+                  hint={tx('impCardOfxReversalHint')}
+                  bulk={{ selectAll: tx('impCardOfxSelectPairs'), clear: tx('impCardOfxClearPairs') }} />
+                <GroupSection id="card-ofx-advance" title={tx('impCardOfxAdvanceSection')} groups={sections.advance} {...groupSectionProps}
+                  hint={tx('impCardOfxAdvanceHint')}
+                  bulk={{ selectAll: tx('impCardOfxSelectPayments'), clear: tx('impCardOfxClearPayments') }} />
+                <GroupSection id="card-ofx-other" title={tx('impCardOfxUnknownSection')} groups={sections.other} {...groupSectionProps}
+                  hint={tx('impCardOfxUnknownKindHint')} />
                 <SheetOnlySection rows={sections.sheetOnly} currency={baseCurrency} />
                 {preview.payment && (
                   <PaymentBlock payment={preview.payment} choice={paymentChoice} accounts={accounts} problem={built.paymentProblem} disabled={busy}
@@ -1583,7 +1622,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
               <PreviewFooter built={built} blocker={blocker} payment={preview.payment} busy={busy} isConfirming={isConfirming}
                 confirmError={confirmError} currency={baseCurrency} accountName={accountName}
                 onBack={queue ? undefined : handleBack} onConfirm={() => void handleConfirm(false)} onRefresh={() => void handleRefresh()}
-                confirmLabel={queue && followingCount(queue) > 0 ? 'Confirmar e continuar' : undefined} />
+                confirmLabel={queue && followingCount(queue) > 0 ? tx('impConfirmAndContinue') : undefined} />
             </div>
           ) : (
             <FileStep cardName={cardName} file={file} isPreviewing={isPreviewing} canPreview={!isPreviewing && !!file && !!householdId}

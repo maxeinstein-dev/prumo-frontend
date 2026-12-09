@@ -12,6 +12,7 @@
  * Where that cannot be done exactly (a kind this client does not know, a proposal with a ref missing from the lines,
  * a match with no target) the server value is shown and labelled "com a seleção padrão".
  */
+import { importTx } from './importTexts';
 import { signedCents } from './cardOfx';
 import type { CardOfxGroupView, CardOfxSelection } from './cardOfx';
 import { countLabel, toSignedCents } from './maxfinPayload';
@@ -193,33 +194,33 @@ export interface ClosingRow {
 
 const ROW_TEXT: Record<ClosingRowKey, { label: string; hint: string; sign: 1 | -1 }> = {
   uncreated: {
-    label: 'Compras do OFX não importadas',
-    hint: 'Linhas de propostas desmarcadas (compras novas, pares de compra e estorno): ficam faltando no cartão.',
+    get label() { return importTx('impClosingNotImportedLabel'); },
+    get hint() { return importTx('impClosingNotImportedHint'); },
     sign: 1,
   },
   heldMatches: {
-    label: 'Pareamentos desmarcados',
-    hint: 'Linhas do OFX de pareamentos desmarcados, menos as linhas da planilha que as representam (essas ficam no cartão com o valor da planilha).',
+    get label() { return importTx('impClosingUnpairedLabel'); },
+    get hint() { return importTx('impClosingUnpairedHint'); },
     sign: 1,
   },
   sheetOnlyInPeriod: {
-    label: 'Planilha sem par dentro do período',
-    hint: 'Linhas da planilha do mês sem linha no OFX, datadas dentro do período: sobram no cartão.',
+    get label() { return importTx('impClosingSheetNoPairLabel'); },
+    get hint() { return importTx('impClosingSheetNoPairHint'); },
     sign: -1,
   },
   foreignInPeriod: {
-    label: 'Outros lançamentos do cartão no período',
-    hint: 'Lançamentos do cartão dentro do período que esta fatura não explica (linha de outro mês da planilha, lançamento manual).',
+    get label() { return importTx('impClosingOtherLabel'); },
+    get hint() { return importTx('impClosingOtherHint'); },
     sign: -1,
   },
   advancePayments: {
-    label: 'Créditos de pagamentos antecipados',
-    hint: 'Créditos do cartão (da planilha, ou registrados a partir do OFX) de pagamentos antecipados: estão no total do cartão e não no total do OFX.',
+    get label() { return importTx('impClosingAdvanceLabel'); },
+    get hint() { return importTx('impClosingAdvanceHint'); },
     sign: -1,
   },
   residual: {
-    label: 'Resto sem explicação',
-    hint: 'O que nada acima explica: centavos de arredondamento e linhas pareadas datadas fora do período.',
+    get label() { return importTx('impClosingRestLabel'); },
+    get hint() { return importTx('impClosingRestHint'); },
     sign: 1,
   },
 };
@@ -236,21 +237,21 @@ export function closingRows(view: Pick<ClosingView, 'components'>): ClosingRow[]
 export function closingBasisLabel(view: Pick<ClosingView, 'basis' | 'changedGroups'>): string {
   switch (view.basis) {
     case 'live':
-      return `recalculado com a sua seleção (${countLabel(view.changedGroups, 'proposta diferente', 'propostas diferentes')} do padrão do servidor)`;
+      return importTx('impClosingRecalc', { count: countLabel(view.changedGroups, importTx('impClosingDiffOne'), importTx('impClosingDiffMany')) });
     case 'server-default':
-      return 'com a seleção padrão do servidor (não recalculado: a sua seleção tem uma proposta que o cálculo não cobre)';
+      return importTx('impClosingDefaultNotRecalc');
     default:
-      return 'com a seleção padrão do servidor';
+      return importTx('impClosingDefault');
   }
 }
 
 /** One line on the state of the account: closes, or by how much and which way it does not. */
 export function closingHeadline(view: Pick<ClosingView, 'deltaCents'>, formatCents: (cents: number) => string): string {
-  if (view.deltaCents === 0) return 'Fecha com o OFX: o cartão guarda exatamente o total da fatura.';
+  if (view.deltaCents === 0) return importTx('impClosingMatches');
   const amount = formatCents(Math.abs(view.deltaCents));
   return view.deltaCents > 0
-    ? `O cartão fica ${amount} a menos que o total do OFX.`
-    : `O cartão fica ${amount} a mais que o total do OFX.`;
+    ? importTx('impClosingLess', { amount })
+    : importTx('impClosingMore', { amount });
 }
 
 export interface ClosingResidualStatus {
@@ -271,17 +272,17 @@ export function closingResidualStatus(
   formatCents: (cents: number) => string,
 ): ClosingResidualStatus {
   const left = Math.abs(view.components.residual);
-  if (left === 0 && view.explained) return { tone: 'green', chip: 'explicada', verdict: 'Diferença explicada pelos itens acima.' };
+  if (left === 0 && view.explained) return { tone: 'green', chip: importTx('impClosingChipExplained'), verdict: importTx('impClosingVerdictExplained') };
   if (view.explained) {
     return {
       tone: 'yellow',
-      chip: `dentro da tolerância: restam ${formatCents(left)}`,
-      verdict: `Os itens acima explicam a diferença, exceto ${formatCents(left)} (arredondamento do banco, dentro da tolerância de ${CLOSING_TOLERANCE_CENTS} centavos).`,
+      chip: importTx('impClosingChipTolerance', { left: formatCents(left) }),
+      verdict: importTx('impClosingVerdictTolerance', { left: formatCents(left), tolerance: CLOSING_TOLERANCE_CENTS }),
     };
   }
   return {
     tone: 'orange',
-    chip: `não explicada: restam ${formatCents(left)}`,
-    verdict: 'Parte da diferença não é explicada pelos itens acima: confira as datas e as linhas do cartão no período.',
+    chip: importTx('impClosingChipUnexplained', { left: formatCents(left) }),
+    verdict: importTx('impClosingVerdictUnexplained'),
   };
 }

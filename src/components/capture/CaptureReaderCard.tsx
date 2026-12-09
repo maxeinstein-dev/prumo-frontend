@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAppTx, type AppTextFn } from '../../utils/appTexts';
 import { Link } from 'react-router-dom';
 import { CreditCard, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
@@ -19,11 +20,13 @@ import { BTN_PRIMARY, BTN_SECONDARY, ERROR_CLS, INPUT_CLS, MUTED_CLS } from '../
 
 const TOUCH = 'min-h-[44px]';
 
-const ERROR_TEXT: Record<CardRuleError, string> = {
-  digits: 'Use os 4 últimos dígitos do cartão.',
-  account: 'Escolha a conta.',
-  duplicate: 'Este final já está em outra linha do mesmo app.',
-  tooMany: `No máximo ${MAX_CARD_RULES} cartões.`,
+const errorText = (tx: AppTextFn, error: CardRuleError): string => {
+  switch (error) {
+    case 'digits': return tx('appRdrDigits');
+    case 'account': return tx('appRdrPickAccount');
+    case 'duplicate': return tx('appRdrDuplicate');
+    default: return tx('appRdrTooMany', { max: MAX_CARD_RULES });
+  }
 };
 
 const APP_OPTIONS = CAPTURE_APPS.map((app) => ({ value: app.package, label: app.label }));
@@ -40,6 +43,7 @@ interface CaptureReaderCardProps {
  * replaces every rule, so the screen edits the whole list.
  */
 const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => {
+  const tx = useAppTx();
   const { success, error: showError } = useToastContext();
   const reparse = useReparseCaptures(householdId);
   const rules = useCaptureCardRules(householdId);
@@ -66,11 +70,11 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
     if (reparse.isPending) return;
     try {
       const result = await reparse.mutateAsync();
-      const text = result ? reparseSummary(result) : 'Capturas lidas de novo.';
+      const text = result ? reparseSummary(result) : tx('appRdrReparsed');
       setLastReparse(text);
       success(text);
     } catch {
-      showError('Não foi possível reprocessar agora. Tente de novo em instantes.');
+      showError(tx('appRdrReparseFail'));
     }
   };
 
@@ -84,10 +88,10 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
       await save.mutateAsync(draft);
       setDraft(null);
       setShowErrors(false);
-      success('Cartões salvos.');
+      success(tx('appRdrSaved'));
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
-      showError(status === 404 ? 'Uma das contas não existe mais ou está inativa.' : 'Não foi possível salvar os cartões.');
+      showError(status === 404 ? tx('appRdrAccountGone') : tx('appRdrSaveFail'));
     }
   };
 
@@ -95,17 +99,16 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
     <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
       <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-2 flex items-center">
         <CreditCard className="h-5 w-5 mr-2" aria-hidden="true" />
-        Leitura das notificações
+        {tx('appRdrTitle')}
       </h2>
       <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>
-        O Prumo lê valor, tipo, estabelecimento e final do cartão do texto da notificação. Avisos e promoções são
-        descartados sozinhos e podem ser restaurados.
+        {tx('appRdrIntro')}
       </p>
 
       <section aria-labelledby="capture-reparse-title" className="mb-6">
-        <h3 id="capture-reparse-title" className="text-sm font-medium text-gray-900 dark:text-white mb-1">Reprocessar</h3>
+        <h3 id="capture-reparse-title" className="text-sm font-medium text-gray-900 dark:text-white mb-1">{tx('appRdrReparse')}</h3>
         <p className={`text-sm font-light mb-3 ${MUTED_CLS}`}>
-          Lê de novo as capturas pendentes que uma versão anterior do leitor não entendeu. As confirmadas não mudam.
+          {tx('appRdrReparseHelp')}
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button
@@ -115,13 +118,13 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
             className={`${BTN_SECONDARY} ${TOUCH} w-full sm:w-auto`}
           >
             <RefreshCw className={`h-4 w-4 mr-2 ${reparse.isPending ? 'animate-spin' : ''}`} aria-hidden="true" />
-            {reparse.isPending ? 'Reprocessando…' : 'Reprocessar'}
+            {reparse.isPending ? tx('appRdrReparsing') : tx('appRdrReparse')}
           </button>
           <Link
             to="/app/captures?status=DISMISSED"
             className={`${TOUCH} inline-flex items-center text-sm font-light text-primary-600 dark:text-primary-400 hover:underline`}
           >
-            Ver avisos descartados
+            {tx('appRdrSeeDismissed')}
           </Link>
         </div>
         {lastReparse && (
@@ -131,16 +134,16 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
 
       <section aria-labelledby="capture-card-rules-title">
         <h3 id="capture-card-rules-title" className="text-sm font-medium text-gray-900 dark:text-white mb-1">
-          Conta pelo final do cartão
+          {tx('appRdrByCardTitle')}
         </h3>
         <p className={`text-sm font-light mb-3 ${MUTED_CLS}`}>
-          Uma compra no cartão com este final vai para a conta escolhida. Vale antes da conta por tipo de notificação.
+          {tx('appRdrByCardHelp')}
         </p>
-        {rules.isError && <p role="alert" className={`${ERROR_CLS} mb-3`}>Não foi possível carregar os cartões.</p>}
-        {!canEdit && <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>Só quem edita a casa pode mudar os cartões.</p>}
+        {rules.isError && <p role="alert" className={`${ERROR_CLS} mb-3`}>{tx('appRdrLoadFail')}</p>}
+        {!canEdit && <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>{tx('appRdrViewerOnly')}</p>}
 
         {rows.length === 0 && !rules.isPending && (
-          <p className={`text-sm font-light mb-3 ${MUTED_CLS}`}>Nenhum cartão cadastrado.</p>
+          <p className={`text-sm font-light mb-3 ${MUTED_CLS}`}>{tx('appRdrNoCards')}</p>
         )}
 
         <ul className="space-y-3">
@@ -160,7 +163,7 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
                     />
                   </div>
                   <div className="min-w-0">
-                    <label htmlFor={digitsId} className={`block text-xs font-light mb-1 ${MUTED_CLS}`}>Final</label>
+                    <label htmlFor={digitsId} className={`block text-xs font-light mb-1 ${MUTED_CLS}`}>{tx('appRdrEnding')}</label>
                     <input
                       id={digitsId}
                       inputMode="numeric"
@@ -175,12 +178,12 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
                     />
                   </div>
                   <div className="min-w-0">
-                    <span className={`block text-xs font-light mb-1 ${MUTED_CLS}`}>Conta</span>
+                    <span className={`block text-xs font-light mb-1 ${MUTED_CLS}`}>{tx('appRdrAccount')}</span>
                     <SelectCombobox
                       value={row.accountId}
                       onValueChange={(value) => change(index, { accountId: value })}
                       options={options}
-                      placeholder="Escolha a conta"
+                      placeholder={tx('appRdrChooseAccount')}
                       disabled={!canEdit || busy}
                     />
                   </div>
@@ -189,15 +192,15 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
                       type="button"
                       onClick={() => remove(index)}
                       disabled={busy}
-                      aria-label={`Remover o cartão final ${row.cardLast4 || 'sem número'}`}
+                      aria-label={tx('appRdrRemoveAria', { last4: row.cardLast4 || tx('appRdrNoNumber') })}
                       className={`${BTN_SECONDARY} ${TOUCH} sm:w-11 px-3`}
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      <span className="ml-2 sm:hidden">Remover</span>
+                      <span className="ml-2 sm:hidden">{tx('appRdrRemove')}</span>
                     </button>
                   )}
                 </div>
-                {error && <p role="alert" className={`${ERROR_CLS} mt-2`}>{ERROR_TEXT[error]}</p>}
+                {error && <p role="alert" className={`${ERROR_CLS} mt-2`}>{errorText(tx, error)}</p>}
               </li>
             );
           })}
@@ -212,7 +215,7 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
               className={`${BTN_SECONDARY} ${TOUCH} w-full sm:w-auto`}
             >
               <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-              Adicionar cartão
+              {tx('appRdrAddCard')}
             </button>
             <div className="flex flex-col gap-2 sm:flex-row">
               {draft !== null && (
@@ -222,7 +225,7 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
                   disabled={save.isPending}
                   className={`${BTN_SECONDARY} ${TOUCH} w-full sm:w-auto`}
                 >
-                  Desfazer
+                  {tx('appRdrUndo')}
                 </button>
               )}
               <button
@@ -231,7 +234,7 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
                 disabled={!dirty || save.isPending}
                 className={`${BTN_PRIMARY} ${TOUCH} w-full sm:w-auto`}
               >
-                {save.isPending ? 'Salvando…' : 'Salvar cartões'}
+                {save.isPending ? tx('appRdrSaving') : tx('appRdrSaveCards')}
               </button>
             </div>
           </div>

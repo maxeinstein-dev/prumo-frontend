@@ -1,3 +1,4 @@
+import { importTx } from '../../utils/importTexts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, axiosInstance } from '../../utils/api';
 import type { ApiResponse } from '../../utils/api';
@@ -459,33 +460,35 @@ export function useMaxFinConfirm() {
 // ============================================================================
 
 export const MAXFIN_SECTION_LABELS: Record<MaxFinSectionKey, string> = {
-  income: 'Entradas',
-  bills: 'Contas fixas',
-  credit: 'Cartão',
-  debit: 'Débito/pix',
+  get income() { return importTx('impMaxfinSectionIncome'); },
+  get bills() { return importTx('impMaxfinSectionBills'); },
+  get credit() { return importTx('impMaxfinSectionCredit'); },
+  get debit() { return importTx('impMaxfinSectionDebit'); },
 };
 
-const MONTHS_PT = [
-  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
-];
+function monthNamesPt(): string[] {
+  return [
+    importTx('impMonthNameJan'), importTx('impMonthNameFeb'), importTx('impMonthNameMar'), importTx('impMonthNameApr'), importTx('impMonthNameMay'), importTx('impMonthNameJun'),
+    importTx('impMonthNameJul'), importTx('impMonthNameAug'), importTx('impMonthNameSep'), importTx('impMonthNameOct'), importTx('impMonthNameNov'), importTx('impMonthNameDec'),
+  ];
+}
 
 /** "Outubro/2026" */
 export function monthLabel(month: MaxFinMonth): string {
-  const name = MONTHS_PT[month.month - 1] ?? String(month.month);
+  const name = monthNamesPt()[month.month - 1] ?? String(month.month);
   return `${name}/${month.year}`;
 }
 
 export function monthSourceLabel(source: MaxFinPreviewResponse['monthSource']): string {
   switch (source) {
     case 'title':
-      return 'pelo título';
+      return importTx('impMonthSourceTitle');
     case 'sheet':
-      return 'pelo nome da aba';
+      return importTx('impMonthSourceSheet');
     case 'filename':
-      return 'pelo nome do arquivo';
+      return importTx('impMonthSourceFile');
     case 'override':
-      return 'informado manualmente';
+      return importTx('impMonthSourceOverride');
     default:
       return '';
   }
@@ -494,13 +497,13 @@ export function monthSourceLabel(source: MaxFinPreviewResponse['monthSource']): 
 export function describeShareHint(hint: ShareHint): string {
   switch (hint.kind) {
     case 'split':
-      return `divide com ${hint.person} (${hint.percent}%)`;
+      return importTx('impShareSplit', { person: hint.person, percent: hint.percent });
     case 'owed_to_me':
-      return `${hint.person} paga ${hint.percent}%`;
+      return importTx('impShareOwedToMe', { person: hint.person, percent: hint.percent });
     case 'reimbursable':
-      return 'reembolsável';
+      return importTx('impShareReimbursable');
     case 'owed_by_me':
-      return `devo a ${hint.person}`;
+      return importTx('impShareOwedByMe', { person: hint.person });
   }
 }
 

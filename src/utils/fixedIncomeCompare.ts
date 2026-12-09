@@ -1,3 +1,4 @@
+import { investTx } from './investTexts';
 import type { CentsFormatter } from './homeMobile';
 import { indexerText, parseDecimal, type Indexer } from './investments';
 import { dayMonthYear, appLocale } from './locale';
@@ -41,9 +42,9 @@ export function offersBody(forms: readonly OfferForm[]): { ok: true; body: { off
   forms.forEach((f, i) => {
     const rate = parseDecimal(f.rateText, 4);
     const months = /^\s*\d+\s*$/.test(f.monthsText) ? Number(f.monthsText) : NaN;
-    if (rate === null || rate <= 0) errors[i]!.rate = 'Informe a taxa';
-    if (!Number.isInteger(months) || months < 1 || months > 600) errors[i]!.months = 'Prazo de 1 a 600 meses';
-    if (!(f.amountCents > 0)) errors[i]!.amount = 'Informe o valor';
+    if (rate === null || rate <= 0) errors[i]!.rate = investTx('invEnterRate');
+    if (!Number.isInteger(months) || months < 1 || months > 600) errors[i]!.months = investTx('invTermRange');
+    if (!(f.amountCents > 0)) errors[i]!.amount = investTx('invEnterValue');
     if (Object.keys(errors[i]!).length === 0) offers.push({ product: f.product, indexer: f.indexer, rate: rate!, days: monthsToDays(months), amount: f.amountCents / 100 });
   });
   if (forms.length < 2 || forms.length > 3 || errors.some((e) => Object.keys(e).length > 0)) return { ok: false, errors };
@@ -73,10 +74,10 @@ export interface ComparisonData {
 
 /** "2 anos", "18 meses", "10 dias". */
 export function termText(days: number): string {
-  if (days >= 365 && days % 365 === 0) return days === 365 ? '1 ano' : `${days / 365} anos`;
+  if (days >= 365 && days % 365 === 0) return days === 365 ? investTx('invOneYear') : investTx('invYearsCount', { count: days / 365 });
   const months = Math.round((days * 12) / 365);
-  if (days >= 28 && Math.abs(monthsToDays(months) - days) <= 1) return months === 1 ? '1 mês' : `${months} meses`;
-  return days === 1 ? '1 dia' : `${days} dias`;
+  if (days >= 28 && Math.abs(monthsToDays(months) - days) <= 1) return months === 1 ? investTx('invOneMonth') : investTx('invMonthsCount', { count: months });
+  return days === 1 ? investTx('invOneDay') : investTx('invDaysCount', { count: days });
 }
 
 const dayText = (day: string): string => `${dayMonthYear(day)}`;
@@ -84,20 +85,20 @@ const pctText = (pct: number): string => pct.toLocaleString(appLocale(), { maxim
 
 /** The offers side by side: net at the maturity, the tax (or "isenta" and its CDB equivalent) and the one that yields more. */
 export function comparisonView(data: ComparisonData, money: CentsFormatter) {
-  if (!data.available) return { rows: [], note: 'Sem o CDI ou o IPCA guardados, não dá para comparar agora.' };
+  if (!data.available) return { rows: [], note: investTx('invNoIndexesSaved') };
   const rows = data.offers.map((o, i) => {
     const rate = indexerText(o.indexer, o.rate).replace(/^Prefixado /, 'prefixado ');
     const exempt = o.product !== 'CDB';
     const extra = exempt
-      ? `isenta${o.equivalentCdiPct !== null ? `, equivale a CDB ${pctText(o.equivalentCdiPct)}%` : ''}`
+      ? investTx('invExemptEq', { eq: o.equivalentCdiPct !== null ? investTx('invEquivalentCdb', { pct: pctText(o.equivalentCdiPct) }) : '' })
       : `IR ${money(o.taxCents)}`;
     return {
       title: `${o.product} ${rate} · ${termText(o.days)}`,
-      detail: `${money(o.amountCents)} → líquido no vencimento · ${extra}`,
+      detail: investTx('invNetAtMaturityLine', { amount: money(o.amountCents), extra: extra }),
       value: money(o.netCents),
       best: data.offers.length > 1 && i === data.bestIndex,
     };
   });
-  const since = data.cdiDate ? ` CDI de ${dayText(data.cdiDate)} mantido até o vencimento.` : '';
-  return { rows, note: `Conta, não recomendação: não considera risco do emissor nem liquidez.${since}` };
+  const since = data.cdiDate ? investTx('invCdiKept', { date: dayText(data.cdiDate) }) : '';
+  return { rows, note: investTx('invNotRecommendation', { since: since }) };
 }

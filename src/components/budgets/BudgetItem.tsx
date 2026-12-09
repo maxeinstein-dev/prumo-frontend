@@ -1,5 +1,6 @@
+import { usePeopleTx } from '../../utils/peopleTexts';
 import { Budget } from '../../types';
-import { NO_CEILING_TEXT, percentText } from '../../utils/spendingScreen';
+import { noCeilingText, percentText } from '../../utils/spendingScreen';
 import { formatCurrency } from '../../utils/format';
 import { BudgetActionsMenu } from '../BudgetActionsMenu';
 import { isGeneralBudget } from '../../utils/categories';
@@ -39,6 +40,7 @@ export const BudgetItem = ({
   onDelete,
   t,
 }: BudgetItemProps) => {
+  usePeopleTx(); // the texts of the budget helpers read the language in effect: re-render when it changes
   return (
     <li key={budget.id} className="px-5 sm:px-6 py-5 hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -62,7 +64,7 @@ export const BudgetItem = ({
                   {t.budgetAmount}
                 </div>
                 <div className="text-base font-light text-gray-900 dark:text-white">
-                  {budget.amount === null ? NO_CEILING_TEXT : formatCurrency(budget.amount, baseCurrency)}
+                  {budget.amount === null ? noCeilingText() : formatCurrency(budget.amount, baseCurrency)}
                 </div>
                 {budget.limitForm === 'share' && typeof budget.incomeSharePercent === 'number' && (
                   <div className="mt-0.5 text-xs font-light text-gray-500 dark:text-gray-400">{percentText(budget.incomeSharePercent)}% da renda-base</div>

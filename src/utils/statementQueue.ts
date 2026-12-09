@@ -2,6 +2,7 @@
  * Bank statements imported as a queue: what a confirm sends for a preview and whether "apply the default to the
  * rest" can go on with it. Pure, like cardOfxQueue.ts.
  */
+import { importTx } from './importTexts';
 import { countLabel } from './maxfinPayload';
 import type { ConfirmImportRow, ImportPreview } from '../hooks/api/useImportTransactions';
 
@@ -20,8 +21,12 @@ export function statementNewCount(preview: Pick<ImportPreview, 'rows'>): number 
   return preview.rows.filter((row) => !row.duplicate).length;
 }
 
-export const STATEMENT_EMPTY_FILE = 'Nenhuma transação encontrada no arquivo.';
-export const STATEMENT_NOTHING_NEW = 'Nenhuma transação nova neste arquivo: todas as linhas já estão no Prumo.';
+export function STATEMENT_EMPTY_FILE(): string {
+  return importTx('impStatementEmptyFile');
+}
+export function STATEMENT_NOTHING_NEW(): string {
+  return importTx('impStatementNothingNew');
+}
 
 export type StatementDefaultPlan =
   | { ok: true; rows: ConfirmImportRow[]; newCount: number }
@@ -32,14 +37,18 @@ export type StatementDefaultPlan =
 
 /** The default for a statement is to import what is new. A file with only duplicates is up to date; one with no rows at all is an error. */
 export function planStatementDefaultApply(preview: Pick<ImportPreview, 'rows'>): StatementDefaultPlan {
-  if (preview.rows.length === 0) return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE };
+  if (preview.rows.length === 0) return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE() };
   const newCount = statementNewCount(preview);
-  if (newCount === 0) return { ok: false, code: 'nothing-new', reason: STATEMENT_NOTHING_NEW };
+  if (newCount === 0) return { ok: false, code: 'nothing-new', reason: STATEMENT_NOTHING_NEW() };
   return { ok: true, rows: statementConfirmRows(preview), newCount };
 }
 
-export const STATEMENT_NOTHING_NEW_NOTE = 'Este arquivo não tem novidades: todas as linhas já estão no Prumo.';
-export const STATEMENT_NOTHING_NEW_QUEUE_NOTE = 'Sem novidades: nada a importar';
+export function STATEMENT_NOTHING_NEW_NOTE(): string {
+  return importTx('impStatementNothingNewNote');
+}
+export function STATEMENT_NOTHING_NEW_QUEUE_NOTE(): string {
+  return importTx('impStatementNoNewsShort');
+}
 
 export interface StatementQueueControls {
   canContinue: boolean;
@@ -60,15 +69,15 @@ export function statementQueueControls(input: {
 }): StatementQueueControls {
   if (input.busy || !input.preview) return { canContinue: false, applyRestEnabled: false, note: null, blockerText: null };
   if (input.confirmError !== null) {
-    return { canContinue: false, applyRestEnabled: false, note: null, blockerText: 'Atualize a pré-visualização antes de confirmar de novo.' };
+    return { canContinue: false, applyRestEnabled: false, note: null, blockerText: importTx('impPreviewRefresh') };
   }
   const plan = planStatementDefaultApply(input.preview);
   if (plan.ok) return { canContinue: false, applyRestEnabled: true, note: null, blockerText: null };
-  if (plan.code === 'nothing-new') return { canContinue: true, applyRestEnabled: true, note: STATEMENT_NOTHING_NEW_NOTE, blockerText: null };
+  if (plan.code === 'nothing-new') return { canContinue: true, applyRestEnabled: true, note: STATEMENT_NOTHING_NEW_NOTE(), blockerText: null };
   return { canContinue: false, applyRestEnabled: false, note: null, blockerText: plan.reason };
 }
 
 /** "3 transações importadas" for the progress list. */
 export function statementImportNote(imported: number): string {
-  return countLabel(imported, 'transação importada', 'transações importadas');
+  return countLabel(imported, importTx('impTxImportedOne'), importTx('impTxImportedMany'));
 }

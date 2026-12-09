@@ -3,6 +3,7 @@
  * progress list and the loop of "apply the default to the rest". Pure (no React, no axios): the dialogs own the
  * requests and hand them in as callbacks, so the rules below run under `tsx` too.
  */
+import { importTx } from './importTexts';
 import { countLabel } from './maxfinPayload';
 
 /**
@@ -39,7 +40,7 @@ export const currentItem = (state: QueueState): QueueItem | null => state.items[
 
 /** "Fatura 3 de 10" (the noun is the caller's). Empty once the queue is finished. */
 export function queueLabel(state: QueueState, noun: string): string {
-  return isQueueFinished(state) ? '' : `${noun} ${state.index + 1} de ${state.items.length}`;
+  return isQueueFinished(state) ? '' : importTx('impQueueProgress', { noun, index: state.index + 1, total: state.items.length });
 }
 
 /** The file on screen plus the ones after it that are still waiting. */
@@ -148,19 +149,19 @@ export async function applyDefaultsToRemaining(
     const item = state.items[index];
     // A file that failed must be refreshed first: the loop does not walk over it.
     if (item.status === 'failed') {
-      return { state, stop: { index, name: item.name, reason: item.note ?? 'A confirmação falhou: atualize a pré-visualização.' } };
+      return { state, stop: { index, name: item.name, reason: item.note ?? importTx('impQueueConfirmFailed') } };
     }
     let outcome: ApplyOutcome;
     try {
       outcome = await applyOne(index, item);
     } catch (err) {
-      outcome = { ok: false, reason: err instanceof Error && err.message ? err.message : 'Erro inesperado.', written: false };
+      outcome = { ok: false, reason: err instanceof Error && err.message ? err.message : importTx('impUnexpectedError'), written: false };
     }
     if (outcome.ok) {
       const next = 'upToDate' in outcome ? markUpToDateCurrent(state, outcome.note) : completeCurrent(state, outcome.note);
       // The queue refused to move on (it cannot happen for a pending file): stop, never ask for the same file again.
       if (next.index === state.index) {
-        return { state, stop: { index, name: item.name, reason: 'A fila não avançou depois de importar este arquivo.' } };
+        return { state, stop: { index, name: item.name, reason: importTx('impQueueNotAdvanced') } };
       }
       state = next;
       options.onProgress?.(state);
@@ -183,11 +184,11 @@ export async function applyDefaultsToRemaining(
 export type CurrentPhase = 'loading' | 'confirming' | 'ready' | 'reconciled' | 'idle';
 
 export const CURRENT_PHASE_TEXT: Record<CurrentPhase, string> = {
-  loading: 'Em análise',
-  confirming: 'Importando',
-  ready: 'Pronta para revisar',
-  reconciled: 'Já conciliada',
-  idle: 'Aguardando',
+  get loading() { return importTx('impQueueLoading'); },
+  get confirming() { return importTx('impQueueImporting'); },
+  get ready() { return importTx('impQueueReady'); },
+  get reconciled() { return importTx('impQueueReconciled'); },
+  get idle() { return importTx('impQueueWaiting'); },
 };
 
 /** "Em análise" only while a request is in flight; with the preview on screen it is ready, or has nothing to apply. */

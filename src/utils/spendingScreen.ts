@@ -9,9 +9,11 @@
  *
  * Money: the budget endpoints speak reais, the review and the home speak cents; every text goes through `money(cents)`.
  */
+import { decimalText, parseMoneyInput, parseTypedNumber } from './locale';
 import { watchView, type CentsFormatter, type HomeSummaryData } from './homeMobile';
 import { KIND_ORDER, type ReviewSuggestion } from './review';
-import { monthLabelPt } from './mobileShell';
+import { monthLabel } from './mobileShell';
+import { peopleTx } from './peopleTexts';
 
 export const SPENDING_PATH = '/app/spending';
 export const BUDGETS_PATH = '/app/budgets';
@@ -43,11 +45,12 @@ export function limitFromApi(value: unknown): number | null {
   return null;
 }
 
-export const NO_CEILING_TEXT = 'Sem teto calculável';
+/** "Sem teto calculável", in the language in effect. */
+export const noCeilingText = (): string => peopleTx('pplSpNoCeiling');
 
 /** "R$ 625,00", or "Sem teto calculável" for a ceiling that has no value. */
 export function limitText(limit: number | null, money: CentsFormatter): string {
-  return limit === null ? NO_CEILING_TEXT : money(toCents(limit));
+  return limit === null ? noCeilingText() : money(toCents(limit));
 }
 
 /* ---------- GET /budgets/summary ---------- */
@@ -90,7 +93,7 @@ export function summaryRowView(row: Pick<SummaryRow, 'budgetId' | 'categoryName'
 
 /** 12.5 -> "12,5", 10 -> "10" (pt-BR, up to four decimals like the server keeps). */
 export function percentText(percent: number): string {
-  return String(Math.round(percent * 10000) / 10000).replace('.', ',');
+  return decimalText(Math.round(percent * 10000) / 10000);
 }
 
 type FormFields = Pick<SummaryRow, 'limitForm' | 'incomeSharePercent' | 'monthlyLimit'>;
@@ -105,10 +108,10 @@ export function ceilingFormText(row: FormFields, baseReais: number | null, money
   const limit = limitFromApi(row.monthlyLimit);
   if (row.limitForm === 'share' && typeof row.incomeSharePercent === 'number') {
     const pct = percentText(row.incomeSharePercent);
-    if (baseReais === null || limit === null) return `${pct}% da renda-base, que ainda não foi definida`;
-    return `${pct}% de ${money(toCents(baseReais))} = ${money(toCents(limit))}`;
+    if (baseReais === null || limit === null) return peopleTx('pplSpShareNoBase', { pct });
+    return peopleTx('pplSpPreviewShare', { percent: pct, base: money(toCents(baseReais)), amount: money(toCents(limit)) });
   }
-  return limit === null ? 'Valor fixo' : `Valor fixo de ${money(toCents(limit))}`;
+  return limit === null ? peopleTx('pplSpFixed') : peopleTx('pplSpFixedOf', { amount: money(toCents(limit)) });
 }
 
 export type CeilingTone = 'ok' | 'warn' | 'ahead' | 'forecast' | 'over';
@@ -163,14 +166,14 @@ export function categoryRows(
         source: r,
       };
       if (limit === null) {
-        return { order: [2, 0], row: { ...base, kind: 'uncalculable' as const, limit: null, percent: 0, tone: 'ok' as const, amounts: null, situation: NO_CEILING_TEXT } };
+        return { order: [2, 0], row: { ...base, kind: 'uncalculable' as const, limit: null, percent: 0, tone: 'ok' as const, amounts: null, situation: noCeilingText() } };
       }
       const measured = limitFromApi(r.measured) ?? limitFromApi(r.spending) ?? 0;
       const pct = limitFromApi(r.percentage) ?? (limit > 0 ? (measured / limit) * 100 : 0);
       const over = r.isOverBudget === true || measured > limit;
       const hit = flagged.get(r.categoryName);
       let tone: CeilingTone = over ? 'over' : pct >= 80 ? 'warn' : 'ok';
-      let situation = over ? `Passou ${money(toCents(measured - limit))}` : `Restam ${money(toCents(limit - measured))}`;
+      let situation = over ? peopleTx('pplSpOver', { amount: money(toCents(measured - limit)) }) : peopleTx('pplSpLeft', { amount: money(toCents(limit - measured)) });
       if (hit && home) {
         const view = watchView({ elapsedPercent: home.elapsedPercent, watch: { items: [], categories: [hit] } }, categoryLabel, money).categories[0];
         tone = view.tone;
@@ -184,7 +187,7 @@ export function categoryRows(
           limit: money(toCents(limit)),
           percent: Math.min(100, Math.max(0, Math.round(pct))),
           tone,
-          amounts: `Hoje ${money(toCents(measured))} de ${money(toCents(limit))}`,
+          amounts: peopleTx('pplSpToday', { spent: money(toCents(measured)), limit: money(toCents(limit)) }),
           situation,
         },
       };
@@ -200,21 +203,10 @@ export function ceilingCategories(rows: readonly SummaryRow[] | undefined): Set<
 
 /* ---------- dialog of the ceiling ---------- */
 
-/** "12,5", "1.234,56", "625", "12.5" -> number; anything else is null. */
-export function parseDecimal(text: string): number | null {
-  const t = text.trim();
-  if (!t) return null;
-  let normalized: string;
-  if (t.includes(',')) {
-    if ((t.match(/,/g) ?? []).length > 1) return null;
-    normalized = t.replace(/\./g, '').replace(',', '.');
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(t)) {
-    normalized = t.replace(/\./g, '');
-  } else {
-    normalized = t;
-  }
-  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
-  return Number(normalized);
+/** "13,7", "1.234,56", "625", "13.7" -> number, read in the language in effect (`money`: with the money rule of
+ *  parseMoneyInput); anything else is null. */
+export function parseDecimal(text: string, money = false): number | null {
+  return money ? parseMoneyInput(text) : parseTypedNumber(text);
 }
 
 /** The ceiling in cents for `percent` of the base, to the cent, half up (the server's own rounding). */
@@ -232,14 +224,14 @@ const has = (v: number | null | undefined): v is number => v !== null && v !== u
 export function ceilingRequest(input: { monthlyLimit?: number | null; incomeSharePercent?: number | null }): CeilingCheck {
   const amount = input.monthlyLimit;
   const percent = input.incomeSharePercent;
-  if (has(amount) && has(percent)) return { ok: false, error: 'Escolha só uma forma: valor fixo ou percentual da renda-base.' };
-  if (!has(amount) && !has(percent)) return { ok: false, error: 'Digite o valor do teto ou o percentual da renda-base.' };
+  if (has(amount) && has(percent)) return { ok: false, error: peopleTx('pplSpErrBoth') };
+  if (!has(amount) && !has(percent)) return { ok: false, error: peopleTx('pplSpErrNone') };
   if (has(amount)) {
-    if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'O valor do teto deve ser maior que zero.' };
+    if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: peopleTx('pplSpErrAmountPositive') };
     return { ok: true, body: { monthlyLimit: amount } };
   }
-  if (!Number.isFinite(percent as number) || (percent as number) <= 0) return { ok: false, error: 'O percentual deve ser maior que 0.' };
-  if ((percent as number) > 100) return { ok: false, error: 'O percentual deve ser no máximo 100%.' };
+  if (!Number.isFinite(percent as number) || (percent as number) <= 0) return { ok: false, error: peopleTx('pplSpErrPercentPositive') };
+  if ((percent as number) > 100) return { ok: false, error: peopleTx('pplSpErrPercentMax') };
   return { ok: true, body: { incomeSharePercent: percent as number } };
 }
 
@@ -250,9 +242,9 @@ export interface CeilingForm {
 
 /** What the dialog sends: the chosen form decides which field travels; the other one never does. */
 export function ceilingFromForm(input: CeilingForm): CeilingCheck {
-  const n = parseDecimal(input.text);
+  const n = parseDecimal(input.text, input.form !== 'share');
   if (n === null) {
-    return { ok: false, error: input.form === 'share' ? 'Digite o percentual, por exemplo 12,5.' : 'Digite o valor do teto, por exemplo 600,00.' };
+    return { ok: false, error: input.form === 'share' ? peopleTx('pplSpErrTypePercent') : peopleTx('pplSpErrTypeAmount') };
   }
   return input.form === 'share' ? ceilingRequest({ incomeSharePercent: n }) : ceilingRequest({ monthlyLimit: n });
 }
@@ -261,10 +253,10 @@ export function ceilingFromForm(input: CeilingForm): CeilingCheck {
 export function ceilingPreview(input: CeilingForm, baseReais: number | null, money: CentsFormatter): string {
   const check = ceilingFromForm(input);
   if (!check.ok) return '';
-  if ('monthlyLimit' in check.body) return `Teto de ${money(toCents(check.body.monthlyLimit))} por mês`;
-  if (baseReais === null) return 'Defina a renda-base para calcular o teto em reais';
+  if ('monthlyLimit' in check.body) return peopleTx('pplSpPreviewMonthly', { amount: money(toCents(check.body.monthlyLimit)) });
+  if (baseReais === null) return peopleTx('pplSpPreviewNoBase');
   const pct = check.body.incomeSharePercent;
-  return `${percentText(pct)}% de ${money(toCents(baseReais))} = ${money(shareCeilingCents(toCents(baseReais), pct))}`;
+  return peopleTx('pplSpPreviewShare', { percent: percentText(pct), base: money(toCents(baseReais)), amount: money(shareCeilingCents(toCents(baseReais), pct)) });
 }
 
 /** The ceiling in reais of what is typed; null when it is not valid or a percentage has no base to apply to. */
@@ -285,8 +277,8 @@ export function equivalentText(to: LimitForm, reais: number | null, baseReais: n
 
 /** Which form is in force today, for the top of the dialog. */
 export function ceilingNow(row: FormFields | null, baseReais: number | null, money: CentsFormatter): string {
-  if (!row) return 'Hoje: sem teto';
-  return `Hoje: ${lowerFirst(ceilingFormText(row, baseReais, money))}`;
+  if (!row) return peopleTx('pplSpNowNone');
+  return peopleTx('pplSpNow', { text: lowerFirst(ceilingFormText(row, baseReais, money)) });
 }
 
 export type SavePlan = { kind: 'update'; budgetId: string } | { kind: 'create'; month: string };
@@ -340,19 +332,19 @@ export function incomeBaseAmount(view: IncomeBaseView | null | undefined): numbe
  * Without an answer yet, the safer (wider) wording.
  */
 export function incomeBaseScope(view: IncomeBaseView | null | undefined, month: string): string {
-  return view && isMonthlyFormat(view) ? `só em ${monthLabelPt(month)}` : `de ${monthLabelPt(month)} em diante`;
+  return view && isMonthlyFormat(view) ? peopleTx('pplSpScopeOnly', { month: monthLabel(month) }) : peopleTx('pplSpScopeFrom', { month: monthLabel(month) });
 }
 
 export function incomeBaseLine(view: IncomeBaseView | null | undefined, month: string, money: CentsFormatter): string {
   const amount = incomeBaseAmount(view);
-  return amount === null ? 'Sem renda-base neste mês' : `Renda-base de ${monthLabelPt(month)}: ${money(toCents(amount))}`;
+  return amount === null ? peopleTx('pplSpNoBase') : peopleTx('pplSpBaseOf', { month: monthLabel(month), amount: money(toCents(amount)) });
 }
 
 /** Where the base in force comes from; the old format only knows it was set before. */
 export function incomeBaseOrigin(view: IncomeBaseView | null | undefined): string | null {
   if (!view || incomeBaseAmount(view) === null) return null;
-  if (!isMonthlyFormat(view)) return 'definida antes';
-  return view.source === 'manual' ? 'fixada à mão neste mês' : view.source === 'automatic' ? 'automática' : null;
+  if (!isMonthlyFormat(view)) return peopleTx('pplSpOriginBefore');
+  return view.source === 'manual' ? peopleTx('pplSpOriginManual') : view.source === 'automatic' ? peopleTx('pplSpOriginAuto') : null;
 }
 
 /** The automatic base as an account: salary + each benefit (received or forecast by business days) = total. */
@@ -361,8 +353,8 @@ export function incomeBaseAccount(view: IncomeBaseView | null | undefined, money
   const a = view.automatic;
   return {
     lines: [
-      `Salário ${money(toCents(a.salary))}`,
-      ...a.benefits.map((b) => `${b.name} ${money(toCents(b.amount))} (${b.source === 'received' ? 'recebido' : 'previsto por dias úteis'})`),
+      peopleTx('pplSpSalary', { amount: money(toCents(a.salary)) }),
+      ...a.benefits.map((b) => peopleTx(b.source === 'received' ? 'pplSpBenefitReceived' : 'pplSpBenefitForecast', { name: b.name, amount: money(toCents(b.amount)) })),
     ],
     total: money(toCents(a.amount)),
   };
@@ -394,16 +386,18 @@ export function incomeBaseRevertPath(month: string, householdId: string | null |
 export const INCOME_BASE_MAX = 10_000_000;
 
 export function validateIncomeBase(text: string): { ok: true; amount: number } | { ok: false; error: string } {
-  const n = parseDecimal(text);
-  if (n === null || n <= 0) return { ok: false, error: 'Digite um valor maior que zero.' };
-  if (n > INCOME_BASE_MAX) return { ok: false, error: 'O valor é alto demais para uma renda-base.' };
+  const n = parseDecimal(text, true);
+  if (n === null || n <= 0) return { ok: false, error: peopleTx('pplSpErrBasePositive') };
+  if (n > INCOME_BASE_MAX) return { ok: false, error: peopleTx('pplSpErrBaseHigh') };
   return { ok: true, amount: n };
 }
 
 /* ---------- para olhar, onde cortar ---------- */
 
-/** Why an entry of "Para olhar" is there (the same words as the Início). */
-export const WATCH_WHY: Readonly<Record<string, string>> = { DUPLICATE: 'Possível cobrança em dobro', NEW: 'Lugar novo' };
+/** Why an entry of "Para olhar" is there (the same words as the Início), in the language in effect; '' for another kind. */
+export function watchWhy(kind: string): string {
+  return kind === 'DUPLICATE' ? peopleTx('pplSpWatchDuplicate') : kind === 'NEW' ? peopleTx('pplSpWatchNew') : '';
+}
 
 const WATCH_KINDS: readonly string[] = ['DUPLICATE', 'NEW'];
 const CUT_KINDS: readonly string[] = ['FIXED', 'ANT'];
@@ -449,7 +443,7 @@ export function noCeilingRows(suggestions: readonly ReviewSuggestion[], category
     key: `${s.kind}:${s.key}`,
     name: categoryLabel(s.categoryName ?? s.label),
     categoryName: s.categoryName as string,
-    line: `Sem teto. ${money(num(s.detail?.currentCents))} no mês, média de ${money(num(s.detail?.baselineCents))}`,
+    line: peopleTx('pplSpNoCeilingLine', { current: money(num(s.detail?.currentCents)), baseline: money(num(s.detail?.baselineCents)) }),
     suggestion: s,
   }));
 }
@@ -476,7 +470,9 @@ export function comparisonView(items: readonly ComparisonItem[] | undefined, mon
   let change: string | null = null;
   if (before && before.expense > 0) {
     const diff = Math.round(((last.expense - before.expense) / before.expense) * 100);
-    change = diff === 0 ? `${last.month}: igual a ${before.month}` : `${last.month}: ${Math.abs(diff)}% ${diff < 0 ? 'a menos' : 'a mais'} que ${before.month}`;
+    change = diff === 0
+      ? peopleTx('pplSpChangeSame', { last: last.month, before: before.month })
+      : peopleTx(diff < 0 ? 'pplSpChangeLess' : 'pplSpChangeMore', { last: last.month, pct: Math.abs(diff), before: before.month });
   }
   return { rows, change };
 }

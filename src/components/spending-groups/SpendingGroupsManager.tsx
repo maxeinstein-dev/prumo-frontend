@@ -9,7 +9,8 @@ import {
   useDeleteCategoryGroup,
   useUpdateCategoryGroup,
 } from '../../hooks/api/useCategoryGroups';
-import { categoryRows, groupNameError, groupOptions, OTHER_NAME, type CategoryGroup } from '../../utils/incomeSplit';
+import { categoryRows, groupNameError, groupOptions, otherName, type CategoryGroup } from '../../utils/incomeSplit';
+import { usePeopleTx } from '../../utils/peopleTexts';
 import ConfirmModal from '../ConfirmModal';
 import { BTN_PRIMARY, BTN_SECONDARY_SM, ERROR_CLS, INPUT_SM_CLS, MUTED_CLS } from '../people/ui';
 
@@ -32,6 +33,8 @@ const errorMessage = (err: unknown, fallback: string): string => {
  * Reached from Ajustes (on the phone, in the "Mais" menu) and from the Início through #grupos-de-gasto.
  */
 export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
+  const px = usePeopleTx();
+  const OTHER_NAME = otherName();
   const { success, error: showError } = useToastContext();
   const location = useLocation();
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -58,7 +61,7 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
   const assign = (categoryName: string, value: string) => {
     assignMutation.mutate(
       { categoryName, groupId: value || null },
-      { onError: (err) => showError(errorMessage(err, 'Não foi possível mover a categoria.')) },
+      { onError: (err) => showError(errorMessage(err, px('pplSgErrMove'))) },
     );
   };
 
@@ -68,9 +71,9 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
     try {
       await createMutation.mutateAsync({ name: newName.trim() });
       setNewName('');
-      success('Grupo criado.');
+      success(px('pplSgCreated'));
     } catch (e) {
-      showError(errorMessage(e, 'Não foi possível criar o grupo.'));
+      showError(errorMessage(e, px('pplSgErrCreate')));
     }
   };
 
@@ -82,20 +85,20 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
       await updateMutation.mutateAsync({ id: editing.id, name: editing.name.trim() });
       setEditing(null);
     } catch (e) {
-      showError(errorMessage(e, 'Não foi possível renomear o grupo.'));
+      showError(errorMessage(e, px('pplSgErrRename')));
     }
   };
 
   const toggleHousing = (g: CategoryGroup) =>
-    updateMutation.mutate({ id: g.id, isHousing: !g.isHousing }, { onError: (e) => showError(errorMessage(e, 'Não foi possível mudar a moradia.')) });
+    updateMutation.mutate({ id: g.id, isHousing: !g.isHousing }, { onError: (e) => showError(errorMessage(e, px('pplSgErrHousing'))) });
 
   const confirmDelete = async () => {
     if (!deleting) return;
     try {
       await deleteMutation.mutateAsync(deleting.id);
-      success('Grupo excluído. As categorias dele foram para "Outros".');
+      success(px('pplSgDeleted', { other: OTHER_NAME }));
     } catch (e) {
-      showError(errorMessage(e, 'Não foi possível excluir o grupo.'));
+      showError(errorMessage(e, px('pplSgErrDelete')));
     }
     setDeleting(null);
   };
@@ -134,15 +137,14 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
     <div id="grupos-de-gasto" ref={sectionRef} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6 scroll-mt-20" data-testid="spending-groups">
       <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-2 flex items-center">
         <Layers className="h-5 w-5 mr-2" aria-hidden="true" />
-        Grupos de gasto
+        {px('pplSgTitle')}
       </h2>
       <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>
-        Os grupos juntam categorias de despesa para mostrar, no Início, para onde vai a renda do mês. Marque o grupo da
-        moradia para ver quanto dela vai para a casa. Categoria sem grupo entra em "{OTHER_NAME}".
+        {px('pplSgIntro', { other: OTHER_NAME })}
       </p>
 
-      {isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">Carregando grupos…</p>}
-      {isError && <p className="text-sm text-red-600 dark:text-red-400" role="alert">Não foi possível carregar os grupos.</p>}
+      {isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">{px('pplSgLoading')}</p>}
+      {isError && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{px('pplSgErrLoad')}</p>}
 
       {data && (
         <>
@@ -151,7 +153,7 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
             {groups.map((g) => (
               <section
                 key={g.id}
-                aria-label={`Grupo ${g.name}`}
+                aria-label={px('pplSgGroupLabel', { name: g.name })}
                 className={`rounded-md border p-3 ${dragging ? 'border-primary-400 border-dashed' : 'border-gray-100 dark:border-gray-800'}`}
                 {...dropProps(g.id)}
                 data-testid={`group-${g.name}`}
@@ -160,24 +162,24 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
                   <span className="inline-block h-3 w-3 rounded-full" style={{ backgroundColor: g.color ?? '#94A3B8' }} aria-hidden="true" />
                   {editing?.id === g.id ? (
                     <form className="flex flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); void rename(); }}>
-                      <input className={INPUT_SM_CLS} value={editing.name} onChange={(e) => setEditing({ id: g.id, name: e.target.value })} aria-label={`Novo nome de ${g.name}`} autoFocus maxLength={80} />
-                      <button type="submit" className={BTN_SECONDARY_SM} disabled={updateMutation.isPending}>Salvar</button>
-                      <button type="button" className={BTN_SECONDARY_SM} onClick={() => setEditing(null)}>Cancelar</button>
+                      <input className={INPUT_SM_CLS} value={editing.name} onChange={(e) => setEditing({ id: g.id, name: e.target.value })} aria-label={px('pplSgNewNameOf', { name: g.name })} autoFocus maxLength={80} />
+                      <button type="submit" className={BTN_SECONDARY_SM} disabled={updateMutation.isPending}>{px('pplSgSave')}</button>
+                      <button type="button" className={BTN_SECONDARY_SM} onClick={() => setEditing(null)}>{px('pplSgCancel')}</button>
                     </form>
                   ) : (
                     <span className="flex-1 font-medium text-gray-900 dark:text-white">{g.name}</span>
                   )}
                   {g.isHousing && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 text-xs text-primary-700 dark:text-primary-300">
-                      <Home className="h-3 w-3" aria-hidden="true" /> Moradia
+                      <Home className="h-3 w-3" aria-hidden="true" /> {px('pplSgHousingBadge')}
                     </span>
                   )}
                   {canEdit && editing?.id !== g.id && (
                     <span className="flex items-center">
-                      <button type="button" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-0 md:min-w-0 p-2 text-gray-500 hover:text-primary-600" onClick={() => setEditing({ id: g.id, name: g.name })} aria-label={`Renomear ${g.name}`} title="Renomear">
+                      <button type="button" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-0 md:min-w-0 p-2 text-gray-500 hover:text-primary-600" onClick={() => setEditing({ id: g.id, name: g.name })} aria-label={px('pplSgRenameOf', { name: g.name })} title={px('pplSgRename')}>
                         <Pencil className="h-4 w-4" />
                       </button>
-                      <button type="button" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-0 md:min-w-0 p-2 text-gray-500 hover:text-red-600" onClick={() => setDeleting(g)} aria-label={`Excluir ${g.name}`} title="Excluir">
+                      <button type="button" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-0 md:min-w-0 p-2 text-gray-500 hover:text-red-600" onClick={() => setDeleting(g)} aria-label={px('pplSgDeleteOf', { name: g.name })} title={px('pplSgDelete')}>
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </span>
@@ -186,21 +188,21 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
                 {canEdit && (
                   <label className={`mt-2 flex items-center gap-2 text-sm ${MUTED_CLS}`}>
                     <input type="checkbox" checked={g.isHousing} onChange={() => toggleHousing(g)} className="h-5 w-5 shrink-0" />
-                    É moradia (aluguel, condomínio, luz, internet, financiamento)
+                    {px('pplSgIsHousing')}
                   </label>
                 )}
-                <ul className="mt-2 flex flex-wrap gap-1.5 min-h-[28px]" aria-label={`Categorias de ${g.name}`}>
+                <ul className="mt-2 flex flex-wrap gap-1.5 min-h-[28px]" aria-label={px('pplSgCategoriesOf', { name: g.name })}>
                   {g.categories.map(chip)}
-                  {g.categories.length === 0 && <li className={`text-xs ${MUTED_CLS}`}>Nenhuma categoria.</li>}
+                  {g.categories.length === 0 && <li className={`text-xs ${MUTED_CLS}`}>{px('pplSgNoCategories')}</li>}
                 </ul>
               </section>
             ))}
-            <section aria-label={`Grupo ${OTHER_NAME}`} className={`rounded-md border p-3 ${dragging ? 'border-primary-400 border-dashed' : 'border-gray-100 dark:border-gray-800'} bg-gray-50/50 dark:bg-gray-800/30`} {...dropProps(OTHER_DROP)} data-testid="group-Outros">
+            <section aria-label={px('pplSgGroupLabel', { name: OTHER_NAME })} className={`rounded-md border p-3 ${dragging ? 'border-primary-400 border-dashed' : 'border-gray-100 dark:border-gray-800'} bg-gray-50/50 dark:bg-gray-800/30`} {...dropProps(OTHER_DROP)} data-testid="group-Outros">
               <span className="font-medium text-gray-900 dark:text-white">{OTHER_NAME}</span>
-              <span className={`ml-2 text-xs ${MUTED_CLS}`}>categorias sem grupo</span>
-              <ul className="mt-2 flex flex-wrap gap-1.5 min-h-[28px]" aria-label="Categorias sem grupo">
+              <span className={`ml-2 text-xs ${MUTED_CLS}`}>{px('pplSgUngroupedNote')}</span>
+              <ul className="mt-2 flex flex-wrap gap-1.5 min-h-[28px]" aria-label={px('pplSgUngroupedLabel')}>
                 {data.ungrouped.map(chip)}
-                {data.ungrouped.length === 0 && <li className={`text-xs ${MUTED_CLS}`}>Todas as categorias têm grupo.</li>}
+                {data.ungrouped.length === 0 && <li className={`text-xs ${MUTED_CLS}`}>{px('pplSgAllGrouped')}</li>}
               </ul>
             </section>
           </div>
@@ -208,9 +210,9 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
           {canEdit && (
             <form className="mb-5" onSubmit={(e) => { e.preventDefault(); void create(); }}>
               <div className="flex gap-2">
-                <input className={INPUT_SM_CLS} placeholder="Novo grupo (ex.: Viagens)" value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="Nome do novo grupo" maxLength={80} />
+                <input className={INPUT_SM_CLS} placeholder={px('pplSgNewGroupPlaceholder')} value={newName} onChange={(e) => setNewName(e.target.value)} aria-label={px('pplSgNewGroupName')} maxLength={80} />
                 <button type="submit" className={`${BTN_PRIMARY} gap-1 !px-3 !py-1.5 whitespace-nowrap`} disabled={!newName.trim() || !!newNameError || createMutation.isPending}>
-                  <Plus className="h-4 w-4" aria-hidden="true" /> Criar
+                  <Plus className="h-4 w-4" aria-hidden="true" /> {px('pplSgCreate')}
                 </button>
               </div>
               {newNameError && <p className={`${ERROR_CLS} mt-1`}>{newNameError}</p>}
@@ -218,7 +220,7 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
           )}
 
           {/* One selector per category: the way to move a category on a phone (and without a mouse) */}
-          <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-2">Categoria por grupo</h3>
+          <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-2">{px('pplSgByGroup')}</h3>
           <ul className="divide-y divide-gray-100 dark:divide-gray-800" data-testid="category-group-rows">
             {rows.map((r) => (
               <li key={r.categoryName} className="flex items-center justify-between gap-3 py-2">
@@ -228,7 +230,7 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
                   value={r.groupId}
                   disabled={!canEdit}
                   onChange={(e) => assign(r.categoryName, e.target.value)}
-                  aria-label={`Grupo de ${r.name}`}
+                  aria-label={px('pplSgGroupOf', { name: r.name })}
                 >
                   {options.map((o) => (
                     <option key={o.value || 'other'} value={o.value}>{o.label}</option>
@@ -244,8 +246,8 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
         isOpen={!!deleting}
         onClose={() => { if (!deleteMutation.isPending) setDeleting(null); }}
         onConfirm={() => void confirmDelete()}
-        title="Excluir grupo"
-        message={`Excluir o grupo "${deleting?.name ?? ''}"? As categorias dele vão para "${OTHER_NAME}". Nenhum lançamento muda.`}
+        title={px('pplSgDeleteTitle')}
+        message={px('pplSgDeleteMessage', { name: deleting?.name ?? '', other: OTHER_NAME })}
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

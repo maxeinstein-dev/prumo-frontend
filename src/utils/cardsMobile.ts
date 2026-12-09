@@ -175,7 +175,7 @@ const BRANDS: readonly BrandRule[] = [
   { keys: ['itau'], color: '#ec7000' },
   { keys: ['bradesco'], color: '#cc092f' },
   { keys: ['santander'], color: '#ec0000' },
-  { keys: ['banco do brasil'], color: '#fcd000' },
+  { keys: ['banco do brasil'], color: '#fcd000' }, // pt-data: nome de banco procurado no nome da conta, nao e texto de tela
   { keys: ['caixa'], color: '#005ca9' },
   { keys: ['inter'], color: '#ff7a00' },
   { keys: ['c6'], color: '#242424' },

@@ -5,6 +5,7 @@ import { useBackLayer } from '../../hooks/useBackLayer';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useToastContext } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/format';
+import { useAppTx } from '../../utils/appTexts';
 import { useLinkOccurrenceTransaction, useOccurrenceCandidates, usePayNextOccurrence, useSkipOccurrence } from '../../hooks/api/useRecurringTransactions';
 import { candidateLine, dayWithYear, nextOccurrenceAfter, skipConfirmText } from '../../utils/recurrenceOccurrence';
 
@@ -33,8 +34,6 @@ interface Props {
   onClose: () => void;
 }
 
-const errorText = (err: unknown): string => (err instanceof Error && err.message ? err.message : 'Não foi possível concluir. Tente de novo.');
-
 const panel = 'relative w-full sm:w-96 max-w-md p-5 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800';
 const ghostButton = 'px-4 py-2.5 text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity disabled:opacity-50';
 const mainButton = 'px-4 py-2.5 text-sm font-light tracking-tight text-white bg-blue-600 dark:bg-blue-500 border border-blue-600 dark:border-blue-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50';
@@ -42,6 +41,7 @@ const mainButton = 'px-4 py-2.5 text-sm font-light tracking-tight text-white bg-
 const OccurrenceActionDialog = ({ target, onClose }: Props) => {
   const { baseCurrency } = useCurrency();
   const { success, error: showError } = useToastContext();
+  const tx = useAppTx();
   const open = target !== null;
   useBackLayer(open, onClose);
   const [failure, setFailure] = useState<string | null>(null);
@@ -70,6 +70,7 @@ const OccurrenceActionDialog = ({ target, onClose }: Props) => {
   if (!target) return null;
   const money = (value: number) => formatCurrency(value, baseCurrency);
   const nextDay = nextOccurrenceAfter(target.dueDate, target.frequency, target.anchorDay);
+  const errorText = (err: unknown): string => (err instanceof Error && err.message ? err.message : tx('appOccFailGeneric'));
 
   const run = async (action: () => Promise<string>) => {
     setFailure(null);
@@ -86,24 +87,25 @@ const OccurrenceActionDialog = ({ target, onClose }: Props) => {
   const linkTo = (transactionId: string) =>
     run(async () => {
       const result = await link.mutateAsync({ recurringId: target.recurringId, transactionId });
-      return `${target.description}: ligado ao lançamento. Próxima data ${dayWithYear(result.nextRunAt)}`;
+      return tx('appOccLinkedToast', { description: target.description, date: dayWithYear(result.nextRunAt) });
     });
   const launchNow = () =>
     run(async () => {
       await payNow.mutateAsync({ recurringId: target.recurringId });
-      return `${target.description}: lançado como pago`;
+      return tx('appOccPaidToast', { description: target.description });
     });
   const skipIt = () =>
     run(async () => {
       const result = await skip.mutateAsync({ recurringId: target.recurringId, dueDate: target.dueDate });
-      return `${target.description}: pulado. Próxima data ${dayWithYear(result.nextRunAt)}`;
+      return tx('appOccSkippedToast', { description: target.description, date: dayWithYear(result.nextRunAt) });
     });
 
   const list = candidates.data?.candidates ?? [];
   const Icon = target.kind === 'paid' ? CheckCircle2 : SkipForward;
+  const title = target.kind === 'paid' ? tx('appOccPaidTitle') : tx('appOccSkipTitle');
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] overflow-y-auto" role="dialog" aria-modal="true" aria-label={target.kind === 'paid' ? 'Já paguei' : 'Pular este mês'}>
+    <div className="fixed inset-0 z-[70] overflow-y-auto" role="dialog" aria-modal="true" aria-label={title}>
       <div className="fixed inset-0 bg-black/40" onClick={busy ? undefined : onClose} aria-hidden="true" />
       <div className="flex min-h-full items-center justify-center p-4">
         <div className={panel}>
@@ -111,10 +113,10 @@ const OccurrenceActionDialog = ({ target, onClose }: Props) => {
             <div className="flex items-center min-w-0">
               <Icon className="h-5 w-5 text-blue-500 mr-3 flex-shrink-0" aria-hidden="true" />
               <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white break-words">
-                {target.kind === 'paid' ? 'Já paguei' : 'Pular este mês'}
+                {title}
               </h3>
             </div>
-            <button onClick={onClose} disabled={busy} aria-label="Fechar" className="text-gray-400 dark:text-gray-500 hover:opacity-70 p-1 flex-shrink-0">
+            <button onClick={onClose} disabled={busy} aria-label={tx('appOccClose')} className="text-gray-400 dark:text-gray-500 hover:opacity-70 p-1 flex-shrink-0">
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
@@ -123,21 +125,21 @@ const OccurrenceActionDialog = ({ target, onClose }: Props) => {
             <>
               <p className="text-sm font-light text-gray-600 dark:text-gray-400 leading-relaxed mb-6">{skipConfirmText(target.description, target.dueDate, nextDay)}</p>
               <div className="flex gap-3 justify-end">
-                <button type="button" onClick={onClose} disabled={busy} className={ghostButton}>Cancelar</button>
-                <button type="button" onClick={() => void skipIt()} disabled={busy} className={mainButton}>{skip.isPending ? 'Pulando…' : 'Pular'}</button>
+                <button type="button" onClick={onClose} disabled={busy} className={ghostButton}>{tx('appOccCancel')}</button>
+                <button type="button" onClick={() => void skipIt()} disabled={busy} className={mainButton}>{skip.isPending ? tx('appOccSkipping') : tx('appOccSkipAction')}</button>
               </div>
             </>
           ) : (
             <>
               <p className="text-sm font-light text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
-                {target.description}: qual lançamento já é esta conta?
+                {tx('appOccWhichEntry', { description: target.description })}
               </p>
               {candidates.isPending ? (
-                <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">Procurando lançamentos…</p>
+                <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">{tx('appOccSearching')}</p>
               ) : candidates.isError ? (
-                <p className="text-sm font-light text-red-600 dark:text-red-400 mb-4" role="alert">Não foi possível buscar os lançamentos. Você ainda pode lançar agora.</p>
+                <p className="text-sm font-light text-red-600 dark:text-red-400 mb-4" role="alert">{tx('appOccSearchFail')}</p>
               ) : list.length === 0 ? (
-                <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4" data-testid="no-candidates">Nenhum lançamento parecido com esta conta neste mês.</p>
+                <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4" data-testid="no-candidates">{tx('appOccNoCandidates')}</p>
               ) : (
                 <ul className="mb-4 space-y-2" data-testid="candidates">
                   {list.map((candidate) => {
@@ -159,9 +161,9 @@ const OccurrenceActionDialog = ({ target, onClose }: Props) => {
                 </ul>
               )}
               <div className="border-t border-gray-100 dark:border-gray-800 pt-4">
-                <p className="text-sm font-light text-gray-600 dark:text-gray-400 mb-3">Ainda não lançou?</p>
+                <p className="text-sm font-light text-gray-600 dark:text-gray-400 mb-3">{tx('appOccNotYetPaid')}</p>
                 <button type="button" onClick={() => void launchNow()} disabled={busy} className={`${mainButton} w-full`}>
-                  {payNow.isPending ? 'Lançando…' : `Lançar agora, ${money(target.plannedAmount)} (valor previsto)`}
+                  {payNow.isPending ? tx('appOccLaunching') : tx('appOccLaunchNow', { amount: money(target.plannedAmount) })}
                 </button>
               </div>
             </>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Bill, RecurrenceInfo } from '../../utils/billsChecklist';
+import { useAppTx } from '../../utils/appTexts';
 import { occurrenceActions } from '../../utils/recurrenceOccurrence';
 import OccurrenceActionDialog, { type OccurrenceTarget } from './OccurrenceActionDialog';
 
@@ -19,6 +20,7 @@ const rcLinkCls = 'min-h-[44px] px-1 text-xs font-semibold text-rc-accent underl
 
 export default function BillOccurrenceActions({ bill, recurrences, variant }: Props) {
   const cls = variant === 'rc' ? rcLinkCls : linkCls;
+  const tx = useAppTx();
   const [target, setTarget] = useState<OccurrenceTarget | null>(null);
   if (bill.kind !== 'recurrence') return null;
   const info = recurrences?.get(bill.sourceId);
@@ -28,8 +30,8 @@ export default function BillOccurrenceActions({ bill, recurrences, variant }: Pr
   return (
     <>
       <div className="mt-1 flex flex-wrap gap-x-3">
-        <button type="button" className={cls} onClick={() => open('paid')}>Já paguei</button>
-        <button type="button" className={cls} onClick={() => open('skip')}>Pular este mês</button>
+        <button type="button" className={cls} onClick={() => open('paid')}>{tx('appOccPaidTitle')}</button>
+        <button type="button" className={cls} onClick={() => open('skip')}>{tx('appOccSkipTitle')}</button>
       </div>
       <OccurrenceActionDialog target={target} onClose={() => setTarget(null)} />
     </>

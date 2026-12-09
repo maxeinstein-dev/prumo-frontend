@@ -39,7 +39,7 @@ export const AccountSidebar = ({
       <div className="flex items-center justify-between mb-6 pb-6 border-b border-gray-100 dark:border-gray-800">
         <div className="flex-1">
           <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white">
-            {t.account || "Conta"}
+            {t.account}
           </h3>
           {(account as any).isPersonal && accountOwnerInfo && (
             <p className="text-xs font-light text-gray-500 dark:text-gray-400 mt-1">
@@ -82,7 +82,7 @@ export const AccountSidebar = ({
           <div className="grid grid-cols-2 gap-4 pt-6 border-t border-gray-100 dark:border-gray-800">
             <div className="p-4 border border-gray-100 dark:border-gray-800 rounded-lg">
               <div className="text-xs font-medium text-gray-500 dark:text-gray-300 mb-2">
-                {t.availableBalance || "Disponível"}
+                {t.availableBalance}
               </div>
               <div className="text-sm font-light text-green-500">
                 {formatCurrency(accountBalance.availableBalance, baseCurrency)}
@@ -90,7 +90,7 @@ export const AccountSidebar = ({
             </div>
             <div className="p-4 border border-gray-100 dark:border-gray-800 rounded-lg">
               <div className="text-xs font-medium text-gray-500 dark:text-gray-300 mb-2">
-                {t.allocatedBalance || "Alocado"}
+                {t.allocatedBalance}
               </div>
               <div className="text-sm font-light text-blue-500">
                 {formatCurrency(accountBalance.allocatedBalance, baseCurrency)}

@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { useI18n } from '../context/I18nContext';
+import { useAppTx } from '../utils/appTexts';
 import { Smartphone } from 'lucide-react';
 
 const MOBILE_BANNER_DISMISSED_KEY = 'mobile-banner-dismissed';
 
 const MobileBanner = () => {
   const { t } = useI18n();
+  const tx = useAppTx();
   // Check localStorage synchronously on initial render
   const dismissed = typeof window !== 'undefined' && localStorage.getItem(MOBILE_BANNER_DISMISSED_KEY) === 'true';
   const [isVisible, setIsVisible] = useState(() => {
@@ -77,7 +79,7 @@ const MobileBanner = () => {
           <button
             onClick={handleDismiss}
             className="w-full px-3 py-1.5 text-sm font-medium text-yellow-800 dark:text-yellow-200 bg-yellow-100/90 dark:bg-yellow-900/90 backdrop-blur-sm hover:bg-yellow-200/90 dark:hover:bg-yellow-900 rounded-md transition-colors"
-            aria-label="Fechar banner"
+            aria-label={tx('appCloseBanner')}
           >
             de boas Primo
           </button>

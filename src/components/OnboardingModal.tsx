@@ -17,7 +17,7 @@ import { ChevronRight, ChevronLeft, Sun, Moon } from 'lucide-react';
 import SelectCombobox from './SelectCombobox';
 import { useTheme } from '../context/ThemeContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
-import { COUNTRIES } from '../utils/onboardingData';
+import { countryOptions } from '../utils/onboardingData';
 import { getCategoriesByType, getCategoryDisplayName, CategoryType } from '../lib/enums';
 import { createSchemas, NameFormData, CountryCurrencyFormData, OnboardingAccountFormData, OnboardingRecurringFormData, OnboardingBudgetFormData } from '../schemas';
 import { getAccountTypeLabel as getAccountTypeLabelHelper } from '../constants/accountTypes';
@@ -501,7 +501,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         } catch (recurringError: unknown) {
           const errorMessage = recurringError instanceof Error 
             ? recurringError.message 
-            : t.errorCreatingRecurring || 'Erro ao criar recorrência';
+            : t.errorCreatingRecurring;
           showError(errorMessage);
           return; // Não avançar para próxima etapa se houver erro
         }
@@ -727,7 +727,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
                       <SelectCombobox
                         value={watchedCountry}
                         onValueChange={(value) => countryForm.setValue('country', value, { shouldValidate: true })}
-                        options={COUNTRIES.map(country => ({ value: country.code, label: country.name }))}
+                        options={countryOptions()}
                         placeholder={t.selectCountry}
                         searchable={true}
                       />

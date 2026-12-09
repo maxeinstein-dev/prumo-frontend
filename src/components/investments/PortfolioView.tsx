@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronRight, Plus } from 'lucide-react';
@@ -62,6 +63,7 @@ export default function PortfolioView({
   goals: GoalRef[];
   onAccountChange: (accountId: string | undefined) => void;
 }) {
+  const tx = useInvestTx();
   const { t } = useI18n();
   const navigate = useNavigate();
   const { baseCurrency } = useCurrency();
@@ -117,7 +119,7 @@ export default function PortfolioView({
       {(owners || accounts.length > 1) && (
         <div className="flex flex-wrap items-center gap-2">
           {owners && (
-            <div role="group" aria-label="De quem é a carteira" className="inline-flex rounded-full border border-rc-line bg-rc-card2 p-0.5">
+            <div role="group" aria-label={tx('invPfWhose')} className="inline-flex rounded-full border border-rc-line bg-rc-card2 p-0.5">
               {owners.map((o) => {
                 const on = (owner ?? p.ownerUserId) === o.value || (o.value === 'all' && owner === 'all');
                 return (
@@ -130,7 +132,7 @@ export default function PortfolioView({
           )}
           {accounts.length > 1 && (
             <select aria-label={invText(t, 'invAccount')} className="min-h-[36px] rounded-full border border-rc-line bg-rc-card px-3 text-sm text-rc-ink" value={accountId ?? ''} onChange={(e) => onAccountChange(e.target.value || undefined)}>
-              <option value="">Todas as contas</option>
+              <option value="">{tx('invAllAccounts')}</option>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           )}
@@ -164,7 +166,7 @@ export default function PortfolioView({
         </section>
       ) : (
         <>
-          <div role="group" aria-label="Tipo de ativo" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div role="group" aria-label={tx('invFieldAssetClass')} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {filterOptions(p).map((o) => {
               const on = filter === o.value;
               return (
@@ -188,8 +190,8 @@ export default function PortfolioView({
             <div>
               <p className="text-3xl font-bold tabular-nums text-rc-ink" data-testid="portfolio-value">{head.value}</p>
               <p className={`${MUTED} tabular-nums`}>
-                Investido {head.invested} · <span className={`font-semibold ${TONE[head.variation.tone]}`}>{head.variation.text}</span>
-                {head.count > 0 && <> · {head.count} {head.count === 1 ? 'ativo' : 'ativos'}</>}
+                {tx('invInvestedWord')} {head.invested} · <span className={`font-semibold ${TONE[head.variation.tone]}`}>{head.variation.text}</span>
+                {head.count > 0 && <> · {head.count} {head.count === 1 ? tx('invAssetOne') : tx('invAssetMany')}</>}
               </p>
               {head.net && <p className="mt-0.5 text-sm font-semibold tabular-nums text-rc-ink2" data-testid="portfolio-net">{head.net}</p>}
             </div>
@@ -228,19 +230,19 @@ export default function PortfolioView({
           {/* 2. Onde está */}
           <section className={`${CARD} space-y-3`} aria-labelledby="pf-where" data-testid="portfolio-where">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 id="pf-where" className={BLOCK_TITLE}>Onde está</h2>
+              <h2 id="pf-where" className={BLOCK_TITLE}>{tx('invPfWhere')}</h2>
               {where.mode === 'positions' && <span className="text-xs text-rc-ink2">dentro de {where.sub}</span>}
               {where.mode === 'groups' && !bySector && canPlan && (
                 <button type="button" onClick={() => setPlanning(true)} className="min-h-[32px] text-sm font-semibold text-rc-accentInk">
-                  {p.hasPlan ? 'Alocação planejada' : 'Definir alocação planejada'}
+                  {p.hasPlan ? tx('invPfPlanned') : tx('invPfDefinePlan')}
                 </button>
               )}
             </div>
             {where.mode === 'groups' && sectors && (
-              <div role="group" aria-label="Dividir por" className="inline-flex rounded-full bg-rc-card2 p-0.5 text-xs font-semibold">
+              <div role="group" aria-label={tx('invSplitBy')} className="inline-flex rounded-full bg-rc-card2 p-0.5 text-xs font-semibold">
                 {(['type', 'sector'] as const).map((v) => (
                   <button key={v} type="button" aria-pressed={whereBy === v} onClick={() => setWhereBy(v)} className={`min-h-[32px] rounded-full px-3 ${whereBy === v ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'}`}>
-                    {v === 'type' ? 'Por tipo' : 'Por setor'}
+                    {v === 'type' ? tx('invByType') : tx('invBySector')}
                   </button>
                 ))}
               </div>
@@ -249,10 +251,10 @@ export default function PortfolioView({
               <PortfolioDonut parts={donut} center={bySector ? sectors!.center : where.center} sub={bySector ? sectors!.sub : where.sub} />
               <p className={MUTED}>
                 {bySector
-                  ? 'Quanto cada setor pesa na carteira.'
+                  ? tx('invSectorWeight')
                   : where.mode === 'groups'
-                  ? p.hasPlan ? 'A barra é o quanto você tem; o traço é o planejado. Toque num tipo para ver só ele.' : 'Toque num tipo para ver só ele.'
-                  : 'Quanto cada ativo pesa dentro do tipo.'}
+                  ? p.hasPlan ? tx('invPfBarNote') : tx('invPfTapType')
+                  : tx('invAssetWeight')}
               </p>
             </div>
             {bySector ? (
@@ -297,7 +299,7 @@ export default function PortfolioView({
                 </div>
               ))
             ) : where.positions.length === 0 ? (
-              <p className={MUTED}>Nada para dividir aqui ainda.</p>
+              <p className={MUTED}>{tx('invNothingToSplit')}</p>
             ) : (
               where.positions.map((x, i) => (
                 <Link key={x.id} to={x.to} className="block space-y-1.5 border-b border-rc-line py-2.5 last:border-0">
@@ -324,11 +326,11 @@ export default function PortfolioView({
           {/* 4. Ativos */}
           <section className={`${CARD} space-y-1`} aria-labelledby="pf-assets" data-testid="portfolio-assets">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 id="pf-assets" className={BLOCK_TITLE}>Ativos</h2>
-              <span className="text-xs text-rc-ink3">por tipo</span>
+              <h2 id="pf-assets" className={BLOCK_TITLE}>{tx('invAssetsTitle')}</h2>
+              <span className="text-xs text-rc-ink3">{tx('invByTypeLower')}</span>
             </div>
-            {assets.length === 0 && <p className={`${MUTED} lg:hidden`}>Nenhum ativo neste tipo.</p>}
-            {table.groups.length === 0 && <p className={`${MUTED} hidden lg:block`}>Nenhum ativo neste tipo.</p>}
+            {assets.length === 0 && <p className={`${MUTED} lg:hidden`}>{tx('invNoAssetsInType')}</p>}
+            {table.groups.length === 0 && <p className={`${MUTED} hidden lg:block`}>{tx('invNoAssetsInType')}</p>}
             {table.groups.length > 0 && (
               <div className="hidden overflow-x-auto lg:block" data-testid="portfolio-assets-table">
                 <table className="w-full border-collapse text-sm tabular-nums">
@@ -365,9 +367,9 @@ export default function PortfolioView({
                           <tr key={x.id} className="cursor-pointer border-b border-rc-line text-rc-ink last:border-0 hover:bg-rc-card2" onClick={() => navigate(x.to)}>
                             <td className="min-w-[170px] py-2.5 pl-0 pr-2 text-left">
                               <Link to={x.to} className="font-semibold text-rc-ink hover:underline" onClick={(e) => e.stopPropagation()}>{x.title}</Link>
-                              {x.estimated && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">estimado</span>}
-                              {x.noQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">sem cotação</span>}
-                              {x.staleQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">cotação antiga</span>}
+                              {x.estimated && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invEstimatedTag')}</span>}
+                              {x.noQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfNoQuote')}</span>}
+                              {x.staleQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfStaleQuote')}</span>}
                               {x.sub && <span className="block text-xs text-rc-ink3">{x.sub}</span>}
                               {x.tax && <span className="block text-xs text-rc-ink3">{x.tax}</span>}
                               {x.equivalence && <span className="block text-xs tabular-nums text-rc-ink2">{x.equivalence}</span>}
@@ -404,9 +406,9 @@ export default function PortfolioView({
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
                             <span className="break-words font-semibold text-rc-ink">{x.title}</span>
-                            {x.estimated && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">estimado</span>}
-                            {x.noQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">sem cotação</span>}
-                            {x.staleQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">cotação antiga</span>}
+                            {x.estimated && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invEstimatedTag')}</span>}
+                            {x.noQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfNoQuote')}</span>}
+                            {x.staleQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfStaleQuote')}</span>}
                           </span>
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.sub}</span>
                           <span className="block text-xs tabular-nums text-rc-ink3">{x.figures}</span>
@@ -437,7 +439,7 @@ export default function PortfolioView({
             {invText(t, 'invNewPosition')}
           </button>
         ) : (
-          <p className="text-xs text-rc-ink3">Escolha uma conta para cadastrar uma posição.</p>
+          <p className="text-xs text-rc-ink3">{tx('invPfChooseAccount')}</p>
         )}
       </div>
 

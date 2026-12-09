@@ -7,6 +7,9 @@
  * like the other screens built on a plain texts file (the other locales read the same words).
  */
 
+import { decimalText, parseMoneyInput } from './locale';
+import { peopleTx } from './peopleTexts';
+
 /* ---------- contract (see specs/planos/P20-simulador-de-compra-parcelada.md) ---------- */
 
 export interface SimulationMonth {
@@ -59,27 +62,13 @@ export const INSTALLMENT_SHORTCUTS = [3, 6, 10, 12] as const;
 /* ---------- the request ---------- */
 
 /**
- * The amount as typed ("1.234,56", "1234,56", "1234.56", "R$ 100") in reais with at most 2 decimals; null when it is empty,
+ * The amount as typed ("1.234,56", "1234,56", "1234.56", "R$ 100"; "1,234.56" in English) in reais with at most 2 decimals; null when it is empty,
  * zero, negative or not a number.
  */
 export function parseAmountText(text: string): number | null {
-  const cleaned = text.replace(/R\$/gi, '').replace(/\s/g, '');
-  if (!cleaned || !/^\d[\d.,]*$/.test(cleaned)) return null;
-  let normalized: string;
-  if (cleaned.includes(',')) {
-    // Brazilian: dots are thousands, the comma is the decimal separator (only one allowed)
-    if (cleaned.indexOf(',') !== cleaned.lastIndexOf(',')) return null;
-    normalized = cleaned.replace(/\./g, '').replace(',', '.');
-  } else if ((cleaned.match(/\./g) ?? []).length > 1 || /^\d{1,3}(\.\d{3})+$/.test(cleaned)) {
-    normalized = cleaned.replace(/\./g, ''); // 1.200 or 1.234.567: thousands
-  } else {
-    normalized = cleaned;
-  }
-  const value = Number(normalized);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  const cents = Math.round(value * 100);
-  if (Math.abs(value * 100 - cents) > 1e-6) return null; // more than 2 decimals
-  return cents / 100;
+  const value = parseMoneyInput(text, { currency: true });
+  if (value === null || value <= 0) return null;
+  return Math.round(value * 100) / 100;
 }
 
 export interface SimulatorForm {
@@ -170,17 +159,17 @@ export function simulationSummary(
 ): SimulationSummary {
   const t = sim.tightest;
   const tightest = t
-    ? `O mês mais apertado é ${monthLabel(t.month)}: ${t.leftover < 0 ? `faltam ${money(abs(t.leftover))}` : `sobra ${money(t.leftover)}`} (sem a compra seria ${money(t.leftoverWithoutPurchase)}).`
+    ? peopleTx('pplPsTightest', { month: monthLabel(t.month), detail: t.leftover < 0 ? peopleTx('pplPsShort', { amount: money(abs(t.leftover)) }) : peopleTx('pplPsSurplus', { amount: money(t.leftover) }), without: money(t.leftoverWithoutPurchase) })
     : null;
 
   const incomeNote = sim.hasExpectedIncome
-    ? 'A receita é uma estimativa: soma as entradas recorrentes cadastradas, não o que vai de fato entrar.'
-    : 'Nenhuma receita prevista nesses meses: a sobra mostrada é só o negativo do que já está comprometido mais a compra.';
+    ? peopleTx('pplPsIncomeEstimate')
+    : peopleTx('pplPsIncomeNone');
 
   const overruns = sim.budgetOverruns.map((o) => {
     const label = o.scope === 'GENERAL' ? '' : categoryLabel(o.categoryName);
-    const what = o.scope === 'GENERAL' ? 'o orçamento geral' : label && !label.startsWith('CUSTOM:') ? `o orçamento de ${label}` : 'o orçamento da categoria';
-    return `${monthLabel(o.month)} estoura ${what}: ${money(o.projected)} para um limite de ${money(o.limit)} (sem a compra seria ${money(o.withoutPurchase)}).`;
+    const what = o.scope === 'GENERAL' ? peopleTx('pplPsBudgetGeneral') : label && !label.startsWith('CUSTOM:') ? peopleTx('pplPsBudgetOf', { label }) : peopleTx('pplPsBudgetCategory');
+    return peopleTx('pplPsOverrun', { month: monthLabel(o.month), what, projected: money(o.projected), limit: money(o.limit), without: money(o.withoutPurchase) });
   });
 
   let average: string | null = null;
@@ -188,20 +177,20 @@ export function simulationSummary(
   const row = t ? sim.months.find((m) => m.month === t.month) : undefined;
   if (avg.amount > 0 && row) {
     const diff = Math.round((row.total - avg.amount) * 100) / 100;
-    const relation = diff === 0 ? 'fica igual à média' : `fica ${money(abs(diff))} ${diff > 0 ? 'acima' : 'abaixo'}`;
-    average = `Média de despesa dos últimos ${avg.months} meses: ${money(avg.amount)}. Com a compra, ${monthLabel(row.month)} ${relation}.`;
+    const relation = diff === 0 ? peopleTx('pplPsRelEqual') : peopleTx(diff > 0 ? 'pplPsRelAbove' : 'pplPsRelBelow', { amount: money(abs(diff)) });
+    average = peopleTx('pplPsAverage', { months: avg.months, amount: money(avg.amount), month: monthLabel(row.month), relation });
   }
   const percent = sim.ownSharePercent ?? 100;
   const share = percent < 100
-    ? `Conta só a sua parte (${String(percent).replace('.', ',')}%) da compra: na parcela nova, na sobra e nos orçamentos que medem a sua parte.`
+    ? peopleTx('pplPsShare', { percent: decimalText(percent) })
     : null;
   return { tightest, incomeNote, overruns, average, share };
 }
 
 /** The messages for a refused form. */
 export const SIMULATOR_ERRORS = {
-  amount: 'Informe o valor da compra.',
-  installments: `Informe de 1 a ${MAX_INSTALLMENTS} parcelas.`,
-  tooSmall: 'O valor é pequeno demais para essa quantidade de parcelas.',
-  ownShare: 'Informe a sua parte de 1 a 100%, com até 2 casas.',
-} as const;
+  get amount() { return peopleTx('pplPsErrAmount'); },
+  get installments() { return peopleTx('pplPsErrInstallments', { max: MAX_INSTALLMENTS }); },
+  get tooSmall() { return peopleTx('pplPsErrTooSmall'); },
+  get ownShare() { return peopleTx('pplPsErrOwnShare'); },
+};

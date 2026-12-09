@@ -1,3 +1,4 @@
+import { importTextFor, importTx, type ImportTextFn } from '../utils/importTexts';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,7 +13,7 @@ import { useToastContext } from '../context/ToastContext';
 import { useCurrency } from '../context/CurrencyContext';
 import type { CurrencyCode } from '../context/CurrencyContext';
 import { formatCurrency, formatDate, parseDateFromAPI } from '../utils/format';
-import { AccountType, CATEGORY_NAME_DISPLAY, CategoryType } from '../lib/enums';
+import { AccountType, CategoryType, getCategoryDisplayName } from '../lib/enums';
 import {
   MAXFIN_SECTION_LABELS, describeShareHint, groupRowsBySection, installmentLabel, loadSavedAccountIds, loadSavedCategoryChoices,
   monthLabel, monthSourceLabel, prepaidLabel, saveAccountIds, saveCategoryChoices, useMaxFinConfirm, useMaxFinPreview,
@@ -45,6 +46,11 @@ import {
 import type { MaxFinRealignSelection, MaxFinRealignTotals } from '../utils/maxfinRealign';
 import { realignPlural, realignTextFor } from '../utils/maxfinRealignTexts';
 import type { MaxFinRealignTextFn } from '../utils/maxfinRealignTexts';
+
+function useImportTx(): ImportTextFn {
+  const { t } = useI18n();
+  return importTextFor(t);
+}
 
 // ---------------------------------------------------------------------------
 // Shared styles (mirrors ImportTransactionsDialog)
@@ -90,16 +96,16 @@ const Chip = ({ tone, title, children }: { tone: ChipTone; title?: string; child
 
 // Keyed by plain strings on purpose: the server may send a status this client does not know yet.
 const STATUS_CHIP: Partial<Record<string, { label: string; tone: ChipTone }>> = {
-  new: { label: 'Nova', tone: 'green' },
-  duplicate: { label: 'Duplicada', tone: 'yellow' },
-  changed: { label: 'Alterada', tone: 'orange' },
-  'replaces-future': { label: 'Substitui futuras', tone: 'blue' },
-  'legacy-duplicate': { label: 'Possível duplicata', tone: 'yellow' },
-  'matches-recurring': { label: 'Recorrente', tone: 'blue' },
+  new: { get label() { return importTx('impMaxfinStatusNew'); }, tone: 'green' },
+  duplicate: { get label() { return importTx('impMaxfinStatusDup'); }, tone: 'yellow' },
+  changed: { get label() { return importTx('impMaxfinStatusChanged'); }, tone: 'orange' },
+  'replaces-future': { get label() { return importTx('impMaxfinStatusReplacesFuture'); }, tone: 'blue' },
+  'legacy-duplicate': { get label() { return importTx('impMaxfinLegacyDuplicate'); }, tone: 'yellow' },
+  'matches-recurring': { get label() { return importTx('impMaxfinStatusRecurring'); }, tone: 'blue' },
   // Only moved to another line of the sheet; the label comes from the i18n texts (see PreviewRowItem).
-  shifted: { label: 'Deslocada', tone: 'blue' },
+  shifted: { get label() { return importTx('impMaxfinStatusShifted'); }, tone: 'blue' },
 };
-const FALLBACK_CHIP: { label: string; tone: ChipTone } = { label: 'Status desconhecido', tone: 'gray' };
+const FALLBACK_CHIP: { label: string; tone: ChipTone } = { get label() { return importTx('impMaxfinStatusUnknown'); }, tone: 'gray' };
 const ROW_TONE: Partial<Record<string, string>> = {
   duplicate: 'bg-yellow-50/50 dark:bg-yellow-900/10',
   changed: 'bg-orange-50/50 dark:bg-orange-900/10',
@@ -151,14 +157,16 @@ interface SetupStepProps {
 
 const SetupStep = ({
   file, accountIds, accounts, isLoadingAccounts, isPreviewing, canPreview, onFileChange, onAccountChange, onPreview, onCancel,
-}: SetupStepProps) => (
+}: SetupStepProps) => {
+  const ix = useImportTx();
+  return (
   <div className="space-y-4 min-w-0">
     <p className={`text-sm ${MUTED_CLS}`}>
       Envie a aba de um mês exportada como CSV ou a planilha inteira como .xlsx, com todos os meses (blocos: entradas, contas fixas,
       cartão, débito/pix), e escolha a conta de destino de cada bloco.
     </p>
     <div>
-      <label htmlFor="maxfin-file" className={LABEL_CLS}>Arquivo da planilha (.csv ou .xlsx, até 5 MB)</label>
+      <label htmlFor="maxfin-file" className={LABEL_CLS}>{ix('impMaxfinFileLabel')}</label>
       <input id="maxfin-file" type="file" accept=".csv,.xlsx" disabled={isPreviewing} className={FILE_INPUT_CLS}
         onChange={(e) => {
           if (!onFileChange(e.target.files?.[0] ?? null)) e.target.value = '';
@@ -176,20 +184,21 @@ const SetupStep = ({
           <label htmlFor={`maxfin-account-${key}`} className={LABEL_CLS}>{MAXFIN_SECTION_LABELS[key]}</label>
           <select id={`maxfin-account-${key}`} value={accountIds[key]} disabled={isLoadingAccounts || isPreviewing} className={INPUT_CLS}
             onChange={(e) => onAccountChange(key, e.target.value)}>
-            <option value="">{isLoadingAccounts ? 'Carregando contas…' : 'Selecione uma conta'}</option>
+            <option value="">{isLoadingAccounts ? ix('impLoadingAccounts') : ix('impHubPickAccount')}</option>
             {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
           </select>
         </div>
       ))}
     </div>
     <div className="flex gap-3 justify-end pt-2">
-      <button type="button" onClick={onCancel} className={BTN_SECONDARY}>Cancelar</button>
+      <button type="button" onClick={onCancel} className={BTN_SECONDARY}>{ix('impCancel')}</button>
       <button type="button" onClick={onPreview} disabled={!canPreview} className={BTN_PRIMARY}>
-        {isPreviewing ? 'Analisando…' : 'Pré-visualizar'}
+        {isPreviewing ? ix('impAnalyzing') : ix('impPreview')}
       </button>
     </div>
   </div>
-);
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Step 2 pieces
@@ -211,7 +220,9 @@ interface PreviewHeaderProps {
 
 const PreviewHeader = ({
   preview, options, monthInput, isRefreshing, disabled, onMonthInputChange, onReprocess, onOptionChange,
-}: PreviewHeaderProps) => (
+}: PreviewHeaderProps) => {
+  const ix = useImportTx();
+  return (
   <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-3 text-sm">
       {preview.month ? (
@@ -224,11 +235,11 @@ const PreviewHeader = ({
         </span>
       ) : (
         <>
-          <span className="text-red-600 dark:text-red-400">Mês não identificado na planilha.</span>
-          <input type="month" value={monthInput} min={MONTH_MIN} max={MONTH_MAX} disabled={disabled} aria-label="Mês de referência"
+          <span className="text-red-600 dark:text-red-400">{ix('impMaxfinMonthNotIdentified')}</span>
+          <input type="month" value={monthInput} min={MONTH_MIN} max={MONTH_MAX} disabled={disabled} aria-label={ix('impMaxfinRefMonthAria')}
             className={MONTH_INPUT_CLS} onChange={(e) => onMonthInputChange(e.target.value)} />
           <button type="button" onClick={onReprocess} disabled={disabled || !parseMonthInput(monthInput)} className={BTN_SECONDARY_SM}>
-            Reprocessar
+            {ix('impReprocess')}
           </button>
         </>
       )}
@@ -240,15 +251,16 @@ const PreviewHeader = ({
       )}
     </div>
     <div className="flex flex-wrap gap-x-6 gap-y-2">
-      <OptionCheckbox id="maxfin-opt-closed" label="Mês fechado (tudo pago; permite registrar a fatura)" checked={options.closedMonth}
+      <OptionCheckbox id="maxfin-opt-closed" label={ix('impMaxfinOptClosed')} checked={options.closedMonth}
         disabled={disabled} onChange={(checked) => onOptionChange({ closedMonth: checked })} />
-      <OptionCheckbox id="maxfin-opt-invoice" label="Registrar pagamento da fatura" checked={options.payInvoice}
+      <OptionCheckbox id="maxfin-opt-invoice" label={ix('impMaxfinOptInvoice')} checked={options.payInvoice}
         disabled={disabled || !options.closedMonth} onChange={(checked) => onOptionChange({ payInvoice: checked })} />
-      <OptionCheckbox id="maxfin-opt-future" label="Gerar parcelas futuras" checked={options.generateFutureInstallments}
+      <OptionCheckbox id="maxfin-opt-future" label={ix('impOptFutureLabel')} checked={options.generateFutureInstallments}
         disabled={disabled || options.closedMonth} onChange={(checked) => onOptionChange({ generateFutureInstallments: checked })} />
     </div>
   </div>
-);
+  );
+};
 
 interface SectionSummaryProps { preview: MaxFinPreviewResponse; accountName: (id: string) => string; currency: CurrencyCode }
 
@@ -281,6 +293,7 @@ interface InvoiceNoticeProps {
 
 /** What confirm will record as the invoice payment, for the credit rows ticked right now. */
 const InvoiceNotice = ({ preview, selection, accountName, currency }: InvoiceNoticeProps) => {
+  const ix = useImportTx();
   const { invoice } = preview;
   // No invoice from the server (month unknown, card account not of credit type): nothing to promise or to show.
   if (!invoice) return null;
@@ -291,7 +304,7 @@ const InvoiceNotice = ({ preview, selection, accountName, currency }: InvoiceNot
       <p>
         Pagamento da fatura{selection.cents > 0 && <>: <strong>{formatCurrency(selection.amount, currency)}</strong></>}
         <> em {fmtDate(invoice.paymentDate)}, da conta {accountName(invoice.sourceAccountId)}</> —{' '}
-        <strong>{selection.willPay ? 'será registrado' : 'não será registrado'}</strong>
+        <strong>{selection.willPay ? ix('impMaxfinWillRecord') : ix('impMaxfinWillNotRecord')}</strong>
         {selection.reason && <> ({selection.reason})</>}.
       </p>
       {selection.refundCents > 0 && (
@@ -315,18 +328,20 @@ interface CategoryMapTableProps {
 }
 
 const CategoryMapTable = ({ entries, choices, customCategories, disabled, onChange }: CategoryMapTableProps) => {
+  const ix = useImportTx();
+  const { t } = useI18n();
   if (entries.length === 0) return null;
   return (
     <div>
-      <h4 className={`${H4_CLS} mb-2`}>Categorias da planilha</h4>
+      <h4 className={`${H4_CLS} mb-2`}>{ix('impMaxfinCategoriesTitle')}</h4>
       <div className={TABLE_WRAP_CLS}>
         <table className="w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
-              <th className={TH_CLS}>Chave na planilha</th>
-              <th className={TH_CLS}>Tipo</th>
-              <th className={`${TH_CLS} text-right`}>Linhas</th>
-              <th className={TH_CLS}>Destino no Prumo</th>
+              <th className={TH_CLS}>{ix('impMaxfinKeyInSheet')}</th>
+              <th className={TH_CLS}>{ix('impCardOfxTypeWord')}</th>
+              <th className={`${TH_CLS} text-right`}>{ix('impLinesWord')}</th>
+              <th className={TH_CLS}>{ix('impMaxfinTargetInPrumo')}</th>
             </tr>
           </thead>
           <tbody className={TBODY_CLS}>
@@ -339,25 +354,25 @@ const CategoryMapTable = ({ entries, choices, customCategories, disabled, onChan
               return (
                 <tr key={key}>
                   <td className={`${TD_CLS} max-w-[220px] truncate`} title={entry.key || undefined}>
-                    {entry.key || <span className={`italic ${MUTED_CLS}`}>(sem categoria)</span>}
+                    {entry.key || <span className={`italic ${MUTED_CLS}`}>{ix('impMaxfinNoCategory')}</span>}
                   </td>
-                  <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{isIncome ? 'Receita' : 'Despesa'}</td>
+                  <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{isIncome ? ix('impIncomeCap') : ix('impExpenseCap')}</td>
                   <td className={`${TD_CLS} text-right`}>{entry.count}</td>
                   <td className={TD_CLS}>
-                    <select value={value} disabled={disabled} aria-label={`Destino para ${entry.key || 'sem categoria'}`} className={SELECT_SM_CLS}
+                    <select value={value} disabled={disabled} aria-label={ix('impMaxfinDestinationFor', { key: entry.key || ix('impMaxfinNoCategoryWord') })} className={SELECT_SM_CLS}
                       onChange={(e) => onChange(entry, e.target.value)}>
-                      <optgroup label="Sistema">
+                      <optgroup label={ix('impSystemGroup')}>
                         {systemCategoryNames(entry.type).map((name) => (
-                          <option key={name} value={`system:${name}`}>{CATEGORY_NAME_DISPLAY[name]}</option>
+                          <option key={name} value={`system:${name}`}>{getCategoryDisplayName(name, t as unknown as Record<string, string>, customCategories)}</option>
                         ))}
                       </optgroup>
                       {customs.length > 0 && (
-                        <optgroup label="Suas categorias">
+                        <optgroup label={ix('impYourCategories')}>
                           {customs.map((c) => <option key={c.id} value={`custom:${c.id}`}>{c.name}</option>)}
                         </optgroup>
                       )}
                       {entry.key && <option value="create">Criar nova: {entry.key}</option>}
-                      <option value="default">{isIncome ? 'Padrão (Outras receitas)' : 'Padrão (Outras despesas)'}</option>
+                      <option value="default">{isIncome ? ix('impCardOfxDefaultIncome') : ix('impCardOfxDefaultExpense')}</option>
                     </select>
                   </td>
                 </tr>
@@ -381,26 +396,27 @@ interface PreviewRowItemProps {
 
 /** Accessible name of the row checkbox: what ticking it does, plus the description of the row. */
 const rowCheckboxLabel = (row: MaxFinPreviewRow): string => {
-  const what = row.description || '(sem descrição)';
+  const what = row.description || importTx('impNoDescription');
   switch (row.status) {
     case 'new':
-      return `Importar linha: ${what}`;
+      return importTx('impMaxfinImportRow', { what });
     case 'changed':
-      return `Substituir transação existente: ${what}`;
+      return importTx('impMaxfinReplaceTx', { what });
     case 'replaces-future':
-      return `Importar e substituir parcelas futuras: ${what}`;
+      return importTx('impMaxfinImportReplaceFuture', { what });
     case 'matches-recurring':
-      return `Importar e assumir a conta recorrente: ${what}`;
+      return importTx('impMaxfinImportAssumeRecurring', { what });
     case 'legacy-duplicate':
-      return `Importar mesmo assim (possível duplicata): ${what}`;
+      return importTx('impMaxfinImportAnyway', { what });
     case 'duplicate':
-      return `Linha já importada: ${what}`;
+      return importTx('impMaxfinAlreadyImported', { what });
     default:
-      return `Linha com status desconhecido, não pode ser importada: ${what}`;
+      return importTx('impMaxfinUnknownStatus', { what });
   }
 };
 
 const PreviewRowItem = ({ row, checked, disabled, currency, onToggle, held, shiftedDetail, tx }: PreviewRowItemProps) => {
+  const ix = useImportTx();
   const key = rowKey(row);
   const knownChip = STATUS_CHIP[row.status];
   const shifted = isShiftedRow(row);
@@ -425,17 +441,17 @@ const PreviewRowItem = ({ row, checked, disabled, currency, onToggle, held, shif
           <label className="inline-flex items-center gap-1">
             <input type="checkbox" checked={checked && !held} disabled={disabled || held || !isSendableStatus(row.status)} className={CHECKBOX_CLS}
               aria-label={rowCheckboxLabel(row)} onChange={(e) => onToggle(key, e.target.checked)} />
-            {isChanged && <span className="text-[11px] text-orange-700 dark:text-orange-300">substituir</span>}
-            {replacesFuture && <span className="text-[11px] text-blue-700 dark:text-blue-300">substitui futuras</span>}
-            {matchesRecurring && <span className="text-[11px] text-blue-700 dark:text-blue-300">assume a recorrente</span>}
+            {isChanged && <span className="text-[11px] text-orange-700 dark:text-orange-300">{ix('impReplaceTag')}</span>}
+            {replacesFuture && <span className="text-[11px] text-blue-700 dark:text-blue-300">{ix('impReplacesFutureTag')}</span>}
+            {matchesRecurring && <span className="text-[11px] text-blue-700 dark:text-blue-300">{ix('impTakesRecurringTag')}</span>}
           </label>
         )}
       </td>
       <td className={`${TD_CLS} max-w-[280px]`}>
         <div className="flex flex-wrap items-center gap-1 min-w-0">
           <span className="truncate max-w-full" title={row.description}>{row.description}</span>
-          {reversed === 'credit' && <Chip tone="green" title="Valor negativo na planilha: lançado como crédito">crédito</Chip>}
-          {reversed === 'debit' && <Chip tone="orange" title="Valor negativo na planilha: lançado como despesa">despesa</Chip>}
+          {reversed === 'credit' && <Chip tone="green" title={ix('impMaxfinNegativeCredit')}>{ix('impCreditWord')}</Chip>}
+          {reversed === 'debit' && <Chip tone="orange" title={ix('impMaxfinNegativeDebit')}>{ix('impExpenseWord')}</Chip>}
           {row.installment && <Chip tone="gray">{installmentLabel(row.installment)}</Chip>}
           {prepaid && <Chip tone="blue">{prepaid}</Chip>}
           {row.futureInstallments > 0 && <Chip tone="blue">+{row.futureInstallments} futuras</Chip>}
@@ -443,7 +459,7 @@ const PreviewRowItem = ({ row, checked, disabled, currency, onToggle, held, shif
         {showDetail && <p className={`mt-0.5 text-[11px] leading-snug ${MUTED_CLS}`}>{detail}</p>}
         {held && <p className="mt-0.5 text-[11px] leading-snug text-orange-700 dark:text-orange-300">{tx('maxfinRealignRowBlocked')}</p>}
       </td>
-      <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{row.categoryKey || '(sem)'}</td>
+      <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{row.categoryKey || ix('impMaxfinNoCategoryShort')}</td>
       <td className={`${TD_CLS} whitespace-nowrap text-right`}>{sign}{formatCurrency(row.amount, currency)}</td>
       <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{row.paid ? 'pago' : 'pendente'}</td>
       <td className={`${TD_CLS} max-w-[180px]`}>
@@ -467,6 +483,7 @@ interface RowsTableProps {
 const RowsTable = ({
   preview, selected, accountName, currency, disabled, onToggle, onSelectAllNew, onClear, proposals, realignSelection, tx,
 }: RowsTableProps) => {
+  const ix = useImportTx();
   const groups = useMemo(() => groupRowsBySection(preview), [preview]);
   // Counted from the rows themselves, so the chips always match what the table lists.
   const counts = useMemo(() => countByStatus(preview.rows), [preview.rows]);
@@ -480,37 +497,37 @@ const RowsTable = ({
           <Chip tone="yellow">{countLabel(counts.duplicate, 'duplicada', 'duplicadas')}</Chip>
           <Chip tone="orange">{countLabel(counts.changed, 'alterada', 'alteradas')}</Chip>
           {counts.replacesFuture > 0 && (
-            <Chip tone="blue">{countLabel(counts.replacesFuture, 'substitui futuras', 'substituem futuras')}</Chip>
+            <Chip tone="blue">{countLabel(counts.replacesFuture, ix('impMaxfinReplacesFutureOne'), ix('impMaxfinReplacesFutureMany'))}</Chip>
           )}
           {counts.matchesRecurring > 0 && (
             <Chip tone="blue">{countLabel(counts.matchesRecurring, 'recorrente', 'recorrentes')}</Chip>
           )}
           {shiftedCount > 0 && <Chip tone="blue">{realignPlural(tx, 'maxfinRealignShiftedCount', shiftedCount)}</Chip>}
           {counts.legacyDuplicate > 0 && (
-            <Chip tone="yellow">{countLabel(counts.legacyDuplicate, 'possível duplicata', 'possíveis duplicatas')}</Chip>
+            <Chip tone="yellow">{countLabel(counts.legacyDuplicate, ix('impMaxfinDupOne'), ix('impMaxfinDupMany'))}</Chip>
           )}
           {counts.unknown > 0 && <Chip tone="gray">{countLabel(counts.unknown, 'status desconhecido', 'status desconhecidos')}</Chip>}
         </div>
         <div className="flex gap-3">
-          <button type="button" onClick={onSelectAllNew} disabled={disabled} className={LINK_CLS}>Selecionar todas as novas</button>
-          <button type="button" onClick={onClear} disabled={disabled} className={LINK_CLS}>Limpar</button>
+          <button type="button" onClick={onSelectAllNew} disabled={disabled} className={LINK_CLS}>{ix('impSelectAllNew')}</button>
+          <button type="button" onClick={onClear} disabled={disabled} className={LINK_CLS}>{ix('impClearSelection')}</button>
         </div>
       </div>
       {preview.rows.length === 0 ? (
-        <p className={`text-sm ${MUTED_CLS}`}>Nenhuma transação encontrada na planilha.</p>
+        <p className={`text-sm ${MUTED_CLS}`}>{ix('impMaxfinNoTxFound')}</p>
       ) : (
         <div className={TABLE_WRAP_CLS}>
           <table className="w-full text-sm">
             <thead>
               <tr className={THEAD_ROW_CLS}>
-                <th className={`${TH_CLS} w-8`} aria-label="Incluir" />
-                <th className={TH_CLS}>Descrição</th>
-                <th className={TH_CLS}>Categoria</th>
-                <th className={`${TH_CLS} text-right`}>Valor</th>
-                <th className={TH_CLS}>Pagamento</th>
-                <th className={TH_CLS}>Nota</th>
-                <th className={TH_CLS}>Compartilhada</th>
-                <th className={TH_CLS}>Status</th>
+                <th className={`${TH_CLS} w-8`} aria-label={ix('impIncludeAria')} />
+                <th className={TH_CLS}>{ix('impDescription')}</th>
+                <th className={TH_CLS}>{ix('impCategoryWord')}</th>
+                <th className={`${TH_CLS} text-right`}>{ix('impAmount')}</th>
+                <th className={TH_CLS}>{ix('impPaymentWord')}</th>
+                <th className={TH_CLS}>{ix('impNoteWord')}</th>
+                <th className={TH_CLS}>{ix('impSharedWord')}</th>
+                <th className={TH_CLS}>{ix('impStatusLabel')}</th>
               </tr>
             </thead>
             <tbody className={TBODY_CLS}>
@@ -601,6 +618,7 @@ const RealignPanel = ({ proposals, selection, disabled, currency, tx, onToggle }
 };
 
 const SkippedList = ({ skipped }: { skipped: MaxFinSkippedRow[] }) => {
+  const ix = useImportTx();
   const [expanded, setExpanded] = useState(false);
   if (skipped.length === 0) return null;
   const Icon = expanded ? ChevronDown : ChevronRight;
@@ -614,7 +632,7 @@ const SkippedList = ({ skipped }: { skipped: MaxFinSkippedRow[] }) => {
       {expanded && (
         <ul className={`mt-2 space-y-1 text-xs list-disc list-inside ${MUTED_CLS}`}>
           {skipped.map((item, index) => (
-            <li key={`${item.sourceLine}-${index}`}>Linha {item.sourceLine}: {item.description || '(sem descrição)'} — {item.reason}</li>
+            <li key={`${item.sourceLine}-${index}`}>{ix('impMaxfinSkippedRow', { line: item.sourceLine, description: item.description || ix('impNoDescription'), reason: item.reason })}</li>
           ))}
         </ul>
       )}
@@ -635,11 +653,16 @@ const RealignFooterNotes = ({ totals, tx }: { totals: MaxFinRealignTotals; tx: M
   </>
 );
 
-const REPLACED_ONE = 'linha substitui dados já registrados';
-const REPLACED_MANY = 'linhas substituem dados já registrados';
+function REPLACED_ONE(): string {
+  return importTx('impMaxfinReplacedOne');
+}
+function REPLACED_MANY(): string {
+  return importTx('impMaxfinReplacedMany');
+}
 
 /** Numbers come from buildConfirmPayload, the same rows the request is built from. */
 const PreviewFooter = ({ built, blocker, armed, busy, isConfirming, confirmError, currency, onBack, onConfirm, onRefresh, tx }: PreviewFooterProps) => {
+  const ix = useImportTx();
   const { totals } = built;
   // After a failed (possibly partial) confirm the preview is stale: nothing about the invoice is promised until it is refreshed.
   const stale = blocker?.code === 'needs-refresh';
@@ -648,14 +671,14 @@ const PreviewFooter = ({ built, blocker, armed, busy, isConfirming, confirmError
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 text-sm min-w-0">
           <p className="text-gray-900 dark:text-white">
-            {countLabel(totals.count, 'linha selecionada', 'linhas selecionadas')}
+            {countLabel(totals.count, ix('impMaxfinRowSelectedOne'), ix('impMaxfinRowSelectedMany'))}
             {totals.incomeCount > 0 && <> · Receitas: <strong>{formatCurrency(totals.incomeTotal, currency)}</strong></>}
             {totals.expenseCount > 0 && <> · Despesas: <strong>{formatCurrency(totals.expenseTotal, currency)}</strong></>}
           </p>
           {totals.replacements > 0 && (
             <p className="text-orange-700 dark:text-orange-300">
-              {countLabel(totals.replacements, REPLACED_ONE, REPLACED_MANY)}
-              {totals.recurring > 0 && <> ({countLabel(totals.recurring, 'assume uma recorrente', 'assumem recorrentes')})</>}
+              {countLabel(totals.replacements, REPLACED_ONE(), REPLACED_MANY())}
+              {totals.recurring > 0 && <> ({countLabel(totals.recurring, ix('impMaxfinAssumeOne'), ix('impMaxfinAssumeMany'))})</>}
             </p>
           )}
           {totals.invoice.willPay && !stale && (
@@ -670,7 +693,7 @@ const PreviewFooter = ({ built, blocker, armed, busy, isConfirming, confirmError
           </button>
           <button type="button" onClick={onConfirm} disabled={busy || blocker !== null} title={blocker?.message}
             aria-describedby={blocker ? 'maxfin-confirm-blocker' : undefined} className={armed ? BTN_WARN : BTN_PRIMARY}>
-            {isConfirming ? 'Importando…' : armed ? `Confirmar e substituir ${totals.replacements}` : 'Confirmar importação'}
+            {isConfirming ? ix('impImporting') : armed ? ix('impMaxfinConfirmReplace', { count: totals.replacements }) : ix('impConfirmImport')}
           </button>
         </div>
       </div>
@@ -687,7 +710,7 @@ const PreviewFooter = ({ built, blocker, armed, busy, isConfirming, confirmError
       {confirmError && (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">{confirmError}</p>
-          <button type="button" onClick={onRefresh} disabled={busy} className={BTN_SECONDARY_SM}>Atualizar pré-visualização</button>
+          <button type="button" onClick={onRefresh} disabled={busy} className={BTN_SECONDARY_SM}>{ix('impRefreshPreview')}</button>
         </div>
       )}
     </div>
@@ -705,12 +728,13 @@ interface ResultStepProps {
 }
 
 const ResultStep = ({ result, summary, onClose, realignLines, tx }: ResultStepProps) => {
+  const ix = useImportTx();
   const warnings = result.warnings ?? [];
   const consumed = result.consumedFutureInstallments ?? 0;
   return (
     <div className="space-y-4 min-w-0">
       <div>
-        <h4 className={H4_CLS}>Importação concluída</h4>
+        <h4 className={H4_CLS}>{ix('impImportDone')}</h4>
         <p className="mt-1 text-sm text-gray-900 dark:text-white">{summary}</p>
       </div>
       {realignLines.length > 0 && (
@@ -731,14 +755,14 @@ const ResultStep = ({ result, summary, onClose, realignLines, tx }: ResultStepPr
       )}
       {(result.skipped > 0 || consumed > 0) && (
         <ul className={`text-sm list-disc list-inside space-y-1 ${MUTED_CLS}`}>
-          {result.skipped > 0 && <li>{countLabel(result.skipped, 'linha foi ignorada', 'linhas foram ignoradas')} pelo servidor.</li>}
+          {result.skipped > 0 && <li>{countLabel(result.skipped, ix('impMaxfinSkippedByServerOne'), ix('impMaxfinSkippedByServerMany'))}.</li>}
           {consumed > 0 && (
-            <li>{countLabel(consumed, 'parcela futura gerada antes foi substituída', 'parcelas futuras geradas antes foram substituídas')}.</li>
+            <li>{countLabel(consumed, ix('impMaxfinConsumedOne'), ix('impMaxfinConsumedMany'))}.</li>
           )}
         </ul>
       )}
       <div className="flex justify-end pt-2">
-        <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>Fechar</button>
+        <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>{ix('impClose')}</button>
       </div>
     </div>
   );
@@ -779,12 +803,14 @@ interface WorkbookOptionsBarProps {
   onChange: (patch: Partial<MaxFinWorkbookOptions>) => void;
 }
 
-const WorkbookOptionsBar = ({ workbook, options, isRefreshing, disabled, onChange }: WorkbookOptionsBarProps) => (
+const WorkbookOptionsBar = ({ workbook, options, isRefreshing, disabled, onChange }: WorkbookOptionsBarProps) => {
+  const ix = useImportTx();
+  return (
   <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-3 text-sm min-w-0">
       <span className="font-medium text-gray-900 dark:text-white truncate max-w-full" title={workbook.filename}>{workbook.filename}</span>
       <span className={MUTED_CLS}>
-        {countLabel(workbook.sheets.length, 'aba', 'abas')} · {countLabel(options.months.length, 'mês marcado', 'meses marcados')}
+        {countLabel(workbook.sheets.length, ix('impMaxfinTabOne'), ix('impMaxfinTabMany'))} · {countLabel(options.months.length, ix('impMaxfinTickedMonthOne'), ix('impMaxfinTickedMonthMany'))}
       </span>
       {isRefreshing && (
         <span className={`inline-flex items-center gap-1 text-xs ${MUTED_CLS}`} role="status">
@@ -795,22 +821,23 @@ const WorkbookOptionsBar = ({ workbook, options, isRefreshing, disabled, onChang
     </div>
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       <div className="inline-flex items-center gap-2 text-sm text-gray-900 dark:text-gray-100">
-        <label htmlFor="maxfin-wb-closed">Meses fechados até</label>
+        <label htmlFor="maxfin-wb-closed">{ix('impMaxfinClosedUntil')}</label>
         <select id="maxfin-wb-closed" value={options.closedThrough ?? CLOSED_NONE} disabled={disabled} className={MONTH_INPUT_CLS}
           onChange={(e) => onChange({ closedThrough: e.target.value === CLOSED_NONE ? null : e.target.value })}>
-          <option value={CLOSED_NONE}>nenhum</option>
+          <option value={CLOSED_NONE}>{ix('impNoneLower')}</option>
           {closedThroughChoices(workbook.sheets, options.closedThrough).map((key) => (
             <option key={key} value={key}>{monthKeyLabel(key)}</option>
           ))}
         </select>
       </div>
-      <OptionCheckbox id="maxfin-wb-invoice" label="Registrar o pagamento das faturas" checked={options.payInvoice} disabled={disabled}
+      <OptionCheckbox id="maxfin-wb-invoice" label={ix('impMaxfinOptBills')} checked={options.payInvoice} disabled={disabled}
         onChange={(checked) => onChange({ payInvoice: checked })} />
-      <OptionCheckbox id="maxfin-wb-future" label="Gerar parcelas futuras a partir do último mês" checked={options.generateFutureInstallments}
+      <OptionCheckbox id="maxfin-wb-future" label={ix('impMaxfinOptFuture')} checked={options.generateFutureInstallments}
         disabled={disabled} onChange={(checked) => onChange({ generateFutureInstallments: checked })} />
     </div>
   </div>
-);
+  );
+};
 
 interface MonthsTableProps {
   workbook: MaxFinWorkbookPreviewResponse; plan: MaxFinWorkbookPlan; checkedMonths: readonly string[]; stale: boolean; disabled: boolean;
@@ -819,22 +846,23 @@ interface MonthsTableProps {
 
 /** Every sheet in workbook order: months can be ticked, the other sheets say why they were skipped. */
 const MonthsTable = ({ workbook, plan, checkedMonths, stale, disabled, currency, onToggleMonth, tx }: MonthsTableProps) => {
+  const ix = useImportTx();
   const planByKey = new Map(plan.months.map((month) => [month.monthKey, month]));
   const columns = stale ? 5 : 6;
   return (
     <div>
-      <h4 className={`${H4_CLS} mb-2`}>Meses da planilha</h4>
+      <h4 className={`${H4_CLS} mb-2`}>{ix('impMaxfinMonthsTitle')}</h4>
       <div className={TABLE_WRAP_CLS}>
         <table className="w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
-              <th className={`${TH_CLS} w-8`} aria-label="Importar" />
-              <th className={TH_CLS}>Aba</th>
-              <th className={TH_CLS}>Mês</th>
-              <th className={TH_CLS}>Linhas</th>
-              <th className={TH_CLS}>Situação</th>
+              <th className={`${TH_CLS} w-8`} aria-label={ix('impImportVerb')} />
+              <th className={TH_CLS}>{ix('impSheetTab')}</th>
+              <th className={TH_CLS}>{ix('impMonth')}</th>
+              <th className={TH_CLS}>{ix('impLinesWord')}</th>
+              <th className={TH_CLS}>{ix('impReviewStatusWord')}</th>
               {/* After a failed run nothing about invoices is promised until the preview is refreshed. */}
-              {!stale && <th className={TH_CLS}>Fatura</th>}
+              {!stale && <th className={TH_CLS}>{ix('impCardOfxBill')}</th>}
             </tr>
           </thead>
           <tbody className={TBODY_CLS}>
@@ -842,7 +870,7 @@ const MonthsTable = ({ workbook, plan, checkedMonths, stale, disabled, currency,
               const name = (
                 <span className="inline-flex flex-wrap items-center gap-1">
                   <span className="truncate max-w-[180px]" title={sheet.name}>{sheet.name}</span>
-                  {sheet.hidden && <Chip tone="gray" title="Aba oculta na planilha (lida normalmente)">oculta</Chip>}
+                  {sheet.hidden && <Chip tone="gray" title={ix('impMaxfinHiddenTab')}>{ix('impMaxfinHiddenWord')}</Chip>}
                 </span>
               );
               if (!isSelectableSheet(sheet)) {
@@ -851,7 +879,7 @@ const MonthsTable = ({ workbook, plan, checkedMonths, stale, disabled, currency,
                     <td className="px-3 py-2" />
                     <td className={`${TD_CLS} ${MUTED_CLS}`}>{name}</td>
                     <td colSpan={columns - 2} className={`${TD_CLS} ${MUTED_CLS}`}>
-                      {sheet.status === 'skipped' ? 'Ignorada' : 'Não pode ser importada'}{sheet.reason ? `: ${sheet.reason}` : ''}
+                      {sheet.status === 'skipped' ? ix('impMaxfinSkippedSheet') : ix('impMaxfinCannotImport')}{sheet.reason ? `: ${sheet.reason}` : ''}
                     </td>
                   </tr>
                 );
@@ -868,7 +896,7 @@ const MonthsTable = ({ workbook, plan, checkedMonths, stale, disabled, currency,
                 <tr key={`${index}-${sheet.name}`}>
                   <td className="px-3 py-2 align-top">
                     <input type="checkbox" checked={checked} disabled={disabled || lastOne} className={CHECKBOX_CLS}
-                      aria-label={`Importar ${label} (aba ${sheet.name})`} title={lastOne ? 'Ao menos um mês fica marcado.' : undefined}
+                      aria-label={ix('impMaxfinImportSheet', { label, sheet: sheet.name })} title={lastOne ? ix('impMaxfinLastMonth') : undefined}
                       onChange={(e) => onToggleMonth(monthKey, e.target.checked)} />
                   </td>
                   <td className={TD_CLS}>{name}</td>
@@ -896,7 +924,7 @@ const MonthsTable = ({ workbook, plan, checkedMonths, stale, disabled, currency,
                   </td>
                   <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>
                     {month ? (month.preview.options.closedMonth ? 'fechado' : 'aberto') : '—'}
-                    {month?.preview.options.generateFutureInstallments && <span className="block text-[11px]">gera parcelas futuras</span>}
+                    {month?.preview.options.generateFutureInstallments && <span className="block text-[11px]">{ix('impGeneratesFuture')}</span>}
                   </td>
                   {!stale && (
                     <td className={`${TD_CLS} whitespace-nowrap`}>
@@ -930,6 +958,7 @@ const MonthDetail = ({
   plan, detailId, selection, stale, disabled, accountName, currency, onDetailChange, onToggleRow, onSelectAllNew, onClear,
   realignSelection, onToggleRealign, tx,
 }: MonthDetailProps) => {
+  const ix = useImportTx();
   const month = plan.months.find((m) => m.id === detailId) ?? plan.months[0];
   if (!month) return null;
   const proposals = realignProposals(month.preview);
@@ -938,17 +967,17 @@ const MonthDetail = ({
   return (
     <div className="space-y-4 min-w-0 rounded-md border border-gray-200 dark:border-gray-800 p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="maxfin-wb-detail" className={H4_CLS}>Detalhe do mês</label>
+        <label htmlFor="maxfin-wb-detail" className={H4_CLS}>{ix('impMaxfinMonthDetail')}</label>
         <select id="maxfin-wb-detail" value={month.id} className={MONTH_INPUT_CLS} onChange={(e) => onDetailChange(e.target.value)}>
           {plan.months.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
         <span className={`text-xs ${MUTED_CLS}`}>
-          {month.preview.options.closedMonth ? 'mês fechado' : 'mês aberto'}
+          {month.preview.options.closedMonth ? ix('impMaxfinClosedMonth') : ix('impMaxfinOpenMonthWord')}
           {source && ` · identificado ${source}`}
         </span>
       </div>
       <CollapsibleWarnings key={`warnings-${month.id}`} warnings={month.preview.warnings}
-        label={countLabel(month.preview.warnings.length, 'aviso deste mês', 'avisos deste mês')} />
+        label={countLabel(month.preview.warnings.length, ix('impMaxfinWarningOne'), ix('impMaxfinWarningMany'))} />
       <SectionSummary preview={month.preview} accountName={accountName} currency={currency} />
       {!stale && <InvoiceNotice preview={month.preview} selection={month.built.totals.invoice} accountName={accountName} currency={currency} />}
       <RealignPanel proposals={proposals} selection={monthRealign} disabled={disabled} currency={currency} tx={tx}
@@ -971,34 +1000,35 @@ interface WorkbookFooterProps {
 const WorkbookFooter = ({
   plan, blocker, armed, busy, running, progress, confirmError, currency, onBack, onConfirm, onRefresh, tx,
 }: WorkbookFooterProps) => {
+  const ix = useImportTx();
   const { totals } = plan;
   // After a failed run the preview is stale: nothing about the invoices is promised until it is refreshed.
   const stale = blocker?.code === 'needs-refresh';
   const confirmText = running
-    ? 'Importando…'
+    ? ix('impImporting')
     : armed
-      ? `Confirmar e substituir ${totals.replacements}`
+      ? ix('impMaxfinConfirmReplace', { count: totals.replacements })
       : totals.months > 0
-        ? `Importar ${countLabel(totals.months, 'mês', 'meses')}`
-        : 'Importar';
+        ? ix('impMaxfinImportMonths', { what: countLabel(totals.months, ix('impMaxfinMonthOne'), ix('impMaxfinMonthMany')) })
+        : ix('impImportVerb');
   return (
     <div className="pt-3 border-t border-gray-200 dark:border-gray-800 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 text-sm min-w-0">
           <p className="text-gray-900 dark:text-white">
-            {countLabel(totals.months, 'mês', 'meses')} · {countLabel(totals.rows, 'linha selecionada', 'linhas selecionadas')}
+            {countLabel(totals.months, ix('impMaxfinMonthOne'), ix('impMaxfinMonthMany'))} · {countLabel(totals.rows, ix('impMaxfinRowSelectedOne'), ix('impMaxfinRowSelectedMany'))}
             {totals.incomeCount > 0 && <> · Receitas: <strong>{formatCurrency(totals.incomeTotal, currency)}</strong></>}
             {totals.expenseCount > 0 && <> · Despesas: <strong>{formatCurrency(totals.expenseTotal, currency)}</strong></>}
           </p>
           {totals.replacements > 0 && (
             <p className="text-orange-700 dark:text-orange-300">
-              {countLabel(totals.replacements, REPLACED_ONE, REPLACED_MANY)}
-              {totals.recurring > 0 && <> ({countLabel(totals.recurring, 'assume uma recorrente', 'assumem recorrentes')})</>}
+              {countLabel(totals.replacements, REPLACED_ONE(), REPLACED_MANY())}
+              {totals.recurring > 0 && <> ({countLabel(totals.recurring, ix('impMaxfinAssumeOne'), ix('impMaxfinAssumeMany'))})</>}
             </p>
           )}
           {totals.invoiceCount > 0 && !stale && (
             <p className={MUTED_CLS}>
-              {countLabel(totals.invoiceCount, 'fatura será registrada', 'faturas serão registradas')}: {formatCurrency(totals.invoiceTotal, currency)}.
+              {countLabel(totals.invoiceCount, ix('impMaxfinInvoiceOne'), ix('impMaxfinInvoiceMany'))}: {formatCurrency(totals.invoiceTotal, currency)}.
             </p>
           )}
           <RealignFooterNotes
@@ -1033,7 +1063,7 @@ const WorkbookFooter = ({
       {confirmError && (
         <div className="flex flex-wrap items-center gap-3">
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">{confirmError}</p>
-          <button type="button" onClick={onRefresh} disabled={busy} className={BTN_SECONDARY_SM}>Atualizar pré-visualização</button>
+          <button type="button" onClick={onRefresh} disabled={busy} className={BTN_SECONDARY_SM}>{ix('impRefreshPreview')}</button>
         </div>
       )}
     </div>
@@ -1041,10 +1071,12 @@ const WorkbookFooter = ({
 };
 
 /** After a run with something to read: one line per month and the warnings, each with its month. */
-const WorkbookResultStep = ({ summary, onClose, tx }: { summary: MaxFinWorkbookRunSummary; onClose: () => void; tx: MaxFinRealignTextFn }) => (
+const WorkbookResultStep = ({ summary, onClose, tx }: { summary: MaxFinWorkbookRunSummary; onClose: () => void; tx: MaxFinRealignTextFn }) => {
+  const ix = useImportTx();
+  return (
   <div className="space-y-4 min-w-0">
     <div>
-      <h4 className={H4_CLS}>Importação concluída</h4>
+      <h4 className={H4_CLS}>{ix('impImportDone')}</h4>
       <ul className="mt-1 text-sm text-gray-900 dark:text-white space-y-1">
         {summary.months.map((month) => month.line && <li key={month.monthKey}>{month.line}</li>)}
       </ul>
@@ -1066,10 +1098,11 @@ const WorkbookResultStep = ({ summary, onClose, tx }: { summary: MaxFinWorkbookR
       </div>
     )}
     <div className="flex justify-end pt-2">
-      <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>Fechar</button>
+      <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>{ix('impClose')}</button>
     </div>
   </div>
-);
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Dialog
@@ -1091,6 +1124,7 @@ interface ImportMaxFinDialogProps {
 }
 
 const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initialFile = null, initialAccountIds = null }: ImportMaxFinDialogProps) => {
+  const ix = useImportTx();
   const { householdId: defaultHouseholdId } = useDefaultHousehold();
   const householdId = householdIdProp ?? defaultHouseholdId;
   const { success, error: showError, showToast } = useToastContext();
@@ -1335,7 +1369,7 @@ const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initi
       return 'ok';
     } catch (err: unknown) {
       if (!isCurrent()) return 'stale';
-      showError(getErrorMessage(err, 'Não foi possível pré-visualizar a planilha.'));
+      showError(getErrorMessage(err, ix('impMaxfinCouldNotPreview')));
       return 'error';
     }
   };
@@ -1363,9 +1397,9 @@ const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initi
 
   const handlePreview = () => {
     setFormError(null);
-    if (!householdId) return setFormError('Nenhuma household selecionada.');
-    if (!file) return setFormError('Selecione o arquivo .csv ou .xlsx da planilha.');
-    if (!allAccountsChosen) return setFormError('Selecione uma conta para cada bloco da planilha.');
+    if (!householdId) return setFormError(ix('impNoHousehold'));
+    if (!file) return setFormError(ix('impMaxfinPickFile'));
+    if (!allAccountsChosen) return setFormError(ix('impMaxfinPickSheetBlock'));
     // The whole workbook goes to its own preview (server defaults for the options); a .csv keeps the monthly flow.
     if (maxfinFileKind(file.name) === 'xlsx') {
       void runWorkbookPreview();
@@ -1452,7 +1486,7 @@ const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initi
         setResult({ data, summary, realignLines: realignOutcomeLines(data.realignments, built.payload.realignments, tx) });
       } else onClose();
     } catch (err: unknown) {
-      const message = confirmFailureMessage(getErrorMessage(err, 'Não foi possível confirmar a importação.'));
+      const message = confirmFailureMessage(getErrorMessage(err, ix('impCouldNotConfirm')));
       showToast(message, 'error', ERROR_TOAST_MS);
       if (mountedRef.current) setConfirmError(message);
     }
@@ -1482,7 +1516,7 @@ const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initi
       return 'ok';
     } catch (err: unknown) {
       if (!isCurrent()) return 'stale';
-      showError(getErrorMessage(err, 'Não foi possível pré-visualizar a planilha.'));
+      showError(getErrorMessage(err, ix('impMaxfinCouldNotPreview')));
       return 'error';
     }
   };
@@ -1568,7 +1602,7 @@ const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initi
         try {
           results.push(await confirmMutation.mutateAsync(steps[index].payload));
         } catch (err: unknown) {
-          const reason = getErrorMessage(err, 'Não foi possível confirmar a importação.');
+          const reason = getErrorMessage(err, ix('impCouldNotConfirm'));
           const message = workbookStopMessage(summarizeWorkbookRun(steps, results, { reason }, formatAmount));
           showToast(message, 'error', ERROR_TOAST_MS);
           // The preview is stale now (stored months come back as duplicates): Confirm waits for a refresh.
@@ -1603,7 +1637,7 @@ const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initi
                 Importar planilha mensal (MaxFin)
               </h3>
             </div>
-            <button type="button" onClick={requestClose} disabled={isConfirming || running} aria-label="Fechar modal"
+            <button type="button" onClick={requestClose} disabled={isConfirming || running} aria-label={ix('impCloseModal')}
               className="text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1 disabled:opacity-40 disabled:cursor-not-allowed">
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -1656,7 +1690,7 @@ const ImportMaxFinDialog = ({ open, onClose, householdId: householdIdProp, initi
                 </ul>
               ) : (
                 <CollapsibleWarnings warnings={workbook.warnings}
-                  label={countLabel(workbook.warnings.length, 'aviso da planilha', 'avisos da planilha')} />
+                  label={countLabel(workbook.warnings.length, ix('impMaxfinSheetWarnOne'), ix('impMaxfinSheetWarnMany'))} />
               ))}
 
               {/* Kept visible (dimmed) while the preview is being recomputed. */}

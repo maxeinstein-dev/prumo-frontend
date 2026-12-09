@@ -47,7 +47,7 @@ import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
 import { coveredLabel, mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
-import { OVER_LIMIT_TEXT } from '../../utils/cardLimit';
+import { useAppTx } from '../../utils/appTexts';
 import { dayMonth } from '../../utils/locale';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
@@ -125,6 +125,7 @@ const CARD_BLOCK = 'rounded-2xl bg-rc-card p-4';
  */
 export default function MobileCreditCards(props: MobileCreditCardsProps) {
   const { t } = useI18n();
+  const ax = useAppTx();
   const cx = makeCardsTx(t);
   const locale = appLocale();
   const {
@@ -306,7 +307,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                   <div className="shrink-0 text-right">
                     <div className="text-[11px]" style={{ color: soft }}>{cx('cardsLimit')}</div>
                     <div className="text-sm font-medium tabular-nums">{figures ? money(figures.limit, baseCurrency) : '—'}</div>
-                    {figures?.overLimit && <div className="text-[11px] font-medium" style={{ color: soft }}>{OVER_LIMIT_TEXT}</div>}
+                    {figures?.overLimit && <div className="text-[11px] font-medium" style={{ color: soft }}>{ax('appOverLimit')}</div>}
                   </div>
                 </div>
                 <div
@@ -767,6 +768,7 @@ function OptionsSheet({
   onReview?: () => void;
 }) {
   const { t } = useI18n();
+  const ax = useAppTx();
   const cx = makeCardsTx(t);
   const titleId = useId();
   const { householdId } = useDefaultHousehold();
@@ -836,7 +838,7 @@ function OptionsSheet({
                   <dt className="text-xs text-rc-ink2">{cx('cardsLimitUsage')}</dt>
                   <dd className="font-medium tabular-nums text-rc-ink">
                     {percentPt(limits.usagePercent, appLocale())}
-                    {limits.overLimit && <span className="ml-1 text-rc-red">{OVER_LIMIT_TEXT}</span>}
+                    {limits.overLimit && <span className="ml-1 text-rc-red">{ax('appOverLimit')}</span>}
                   </dd>
                 </div>
                 <div className="col-span-2">

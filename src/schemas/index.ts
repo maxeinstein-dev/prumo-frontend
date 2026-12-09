@@ -1,3 +1,4 @@
+import { appText } from '../utils/appTexts';
 import { z } from 'zod';
 import { sanitizeString, sanitizeNumber } from '../utils/sanitize';
 import { Translations } from '../context/I18nContext';
@@ -43,7 +44,7 @@ export const createSchemas = (t: Translations) => {
       }
       return true;
     }, {
-      message: t.fromAccountRequired || 'Contas de origem e destino são obrigatórias para transferências',
+      message: t.fromAccountRequired,
       path: ['fromAccountId'],
     })
     .refine((data) => {
@@ -63,7 +64,7 @@ export const createSchemas = (t: Translations) => {
       }
       return true;
     }, {
-      message: 'Por favor, selecione uma conta ou cartão para movimentar. Não é possível criar transações sem uma conta associada.',
+      message: appText(t, 'appSchAccountRequired'),
       path: ['accountId'],
     });
 

@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type Ke
 import { X } from 'lucide-react';
 import DiscardConfirm from '../DiscardConfirm';
 import LaunchSummary from './LaunchSummary';
+import { useAppTx } from '../../utils/appTexts';
+import { appLocale } from '../../utils/locale';
 import { useI18n } from '../../context/I18nContext';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -66,6 +68,8 @@ const pillClass = (selected: boolean) =>
   `min-h-[44px] flex-none rounded-[22px] border px-3.5 text-[14px] font-medium whitespace-nowrap ${
     selected ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink2'
   }`;
+
+const SUMMARY_KIND_KEY = { Despesa: 'appSumExpense', Receita: 'appSumIncome', Estorno: 'appSumRefund' } as const;
 
 const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetProps) => {
   const { t } = useI18n();
@@ -181,7 +185,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const currencySymbol = new Intl.NumberFormat(currency.locale, { style: 'currency', currency: currency.code })
+  const currencySymbol = new Intl.NumberFormat(appLocale(), { style: 'currency', currency: currency.code })
     .formatToParts(0)
     .find((part) => part.type === 'currency')?.value ?? currency.symbol;
 
@@ -320,6 +324,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
   const typeLabel = state.type === 'INCOME' ? st('statementAddReceivedIn') : st('statementAddPaidWith');
   const situation = situationLabels(state.type);
+  const ax = useAppTx();
   const rowState = accountsRowState(accountsLoading, orderedAccounts.length);
   const situationNow = situationPaid(state.date, new Date(), state.paidChoice);
 
@@ -565,14 +570,14 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       </div>
       {reviewing && (
         <LaunchSummary
-          kind={summaryKind(state.type, isRefund)}
-          amountText={new Intl.NumberFormat(currency.locale, { style: 'currency', currency: currency.code }).format(state.amountCents / 100)}
+          kind={ax(SUMMARY_KIND_KEY[summaryKind(state.type, isRefund)])}
+          amountText={new Intl.NumberFormat(appLocale(), { style: 'currency', currency: currency.code }).format(state.amountCents / 100)}
           accountLabel={(() => {
             const account = accounts.find((a) => a.id === state.accountId);
             return account ? accountOptionLabel(account, labels, authUser?.id) : '';
           })()}
-          categoryLabel={state.category ? categoryName(state.category) : 'Sem categoria'}
-          dateLabel={state.date.toLocaleDateString(currency.locale)}
+          categoryLabel={state.category ? categoryName(state.category) : ax('appSumNoCategory')}
+          dateLabel={state.date.toLocaleDateString(appLocale())}
           situationLabel={situationNow ? situation.paid : situation.pending}
           invoiceLine={summaryInvoiceLine(accounts.find((a) => a.id === state.accountId), state.date)}
           saving={saving}

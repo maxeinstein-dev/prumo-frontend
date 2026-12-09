@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, ReactNode } from 'react';
 import { LOCALE_STORAGE_KEY, currentLocale, isAppLocale, setActiveLocale, type AppLocale } from '../utils/locale';
 import { queryClient } from '../lib/queryClient';
+import { I18nContext, useI18n, type I18nContextType } from './i18nCore';
 import { useAuth } from './AuthContext';
 import { useUpdateUserPreferences, useUser } from '../hooks/api/useUsers';
 import { isDemoActive } from '../demo/boot';
@@ -1251,13 +1252,6 @@ const translations: Record<Locale, Translations> = {
   'ar-SA': arSA as unknown as Translations,
 };
 
-interface I18nContextType {
-  locale: Locale;
-  setLocale: (locale: Locale) => void;
-  t: Translations;
-}
-
-const I18nContext = createContext<I18nContextType | undefined>(undefined);
 
 interface I18nProviderProps {
   children: ReactNode;
@@ -1337,10 +1331,4 @@ export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
   );
 };
 
-export const useI18n = (): I18nContextType => {
-  const context = useContext(I18nContext);
-  if (!context) {
-    throw new Error('useI18n must be used within I18nProvider');
-  }
-  return context;
-};
+export { useI18n };

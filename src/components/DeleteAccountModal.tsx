@@ -80,12 +80,12 @@ const DeleteAccountModal = ({
                 <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
               </div>
               <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {t.deleteBankAccount || 'Deletar Conta Bancária'}
+                {t.deleteBankAccount}
               </h3>
             </div>
             <button
               onClick={onClose}
-              aria-label="Fechar modal"
+              aria-label={t.closeModal}
               className="text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -95,15 +95,15 @@ const DeleteAccountModal = ({
           <div className="mb-6 space-y-4">
             <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
               <p className="text-sm font-medium text-red-800 dark:text-red-300 mb-2">
-                {t.destructiveAction || 'Ação Destrutiva'}
+                {t.destructiveAction}
               </p>
               <p className="text-sm text-red-700 dark:text-red-400 mb-2">
-                {t.deleteAccountWarning || 'Esta ação é permanente e não pode ser desfeita.'}
+                {t.deleteAccountWarning}
               </p>
               <p className="text-sm text-red-700 dark:text-red-400">
                 {deleteTransactions
-                  ? (t.deleteAccountAndTransactionsWarning || 'Todas as transações vinculadas a esta conta bancária também serão apagadas permanentemente. Esta ação não pode ser desfeita.')
-                  : (t.deleteAccountTransactionsWarning || 'As transações associadas a esta conta bancária serão mantidas na sua conta do Prumo e serão debitadas no cálculo de saldo da próxima conta bancária que você cadastrar. Você precisará remover esses registros manualmente caso não queira que isso afete o saldo bancário.')}
+                  ? (t.deleteAccountAndTransactionsWarning)
+                  : (t.deleteAccountTransactionsWarning)}
               </p>
             </div>
 
@@ -115,13 +115,13 @@ const DeleteAccountModal = ({
                 className="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-red-600 focus:ring-red-500"
               />
               <span className="text-sm text-gray-700 dark:text-gray-300">
-                {t.deleteLinkedTransactions || 'Também apagar todas as transações vinculadas a esta conta'}
+                {t.deleteLinkedTransactions}
               </span>
             </label>
 
             <div>
               <label htmlFor="account-name-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                {t.typeBankAccountNameToConfirm || 'Digite o nome da conta bancária para confirmar:'}
+                {t.typeBankAccountNameToConfirm}
               </label>
               <input
                 id="account-name-input"
@@ -134,7 +134,7 @@ const DeleteAccountModal = ({
               />
               {typedName && !isNameValid && (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                  {t.nameDoesNotMatch || 'O nome digitado não corresponde ao nome da conta bancária.'}
+                  {t.nameDoesNotMatch}
                 </p>
               )}
             </div>

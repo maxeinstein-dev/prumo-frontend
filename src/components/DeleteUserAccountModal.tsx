@@ -91,12 +91,12 @@ const DeleteUserAccountModal = ({
                 <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
               </div>
               <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {t.deleteUserAccount || 'Deletar Conta do Usuário'}
+                {t.deleteUserAccount}
               </h3>
             </div>
             <button
               onClick={onClose}
-              aria-label="Fechar modal"
+              aria-label={t.closeModal}
               className="text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-400"
               disabled={isDeleting}
             >
@@ -107,16 +107,16 @@ const DeleteUserAccountModal = ({
           <div className="mb-6 space-y-4">
             <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
               <p className="text-sm font-medium text-red-800 dark:text-red-300 mb-2">
-                {t.confirmDelete || 'Confirmação Necessária'}
+                {t.confirmDelete}
               </p>
               <p className="text-sm text-red-700 dark:text-red-400">
-                {t.deleteUserAccountWarning || 'Esta ação é permanente e não pode ser desfeita. Todos os seus dados, incluindo transações, contas bancárias, orçamentos e metas serão permanentemente excluídos.'}
+                {t.deleteUserAccountWarning}
               </p>
             </div>
 
             <div>
               <label htmlFor="email-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                {t.typeEmailToConfirm || 'Digite seu e-mail para confirmar a deleção:'}
+                {t.typeEmailToConfirm}
               </label>
               <input
                 id="email-input"
@@ -124,7 +124,7 @@ const DeleteUserAccountModal = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder={userEmail || t.emailPlaceholder || 'seu@email.com'}
+                placeholder={userEmail || t.emailPlaceholder}
                 disabled={isDeleting}
                 className={`w-full px-3 py-2 border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 disabled:opacity-50 disabled:cursor-not-allowed ${
                   email && !emailMatches ? 'border-red-300 dark:border-red-600' : 'border-gray-300 dark:border-gray-600'
@@ -133,11 +133,11 @@ const DeleteUserAccountModal = ({
               />
               {email && !emailMatches && (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                  {t.emailDoesNotMatch || 'O e-mail digitado não corresponde ao seu e-mail.'}
+                  {t.emailDoesNotMatch}
                 </p>
               )}
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                {t.confirmEmailHint || 'É necessário confirmar seu e-mail para deletar sua conta do Prumo por segurança.'}
+                {t.confirmEmailHint}
               </p>
             </div>
           </div>
@@ -161,7 +161,7 @@ const DeleteUserAccountModal = ({
                   : 'bg-gray-300 dark:bg-gray-600 text-gray-500 dark:text-gray-400 cursor-not-allowed'
               }`}
             >
-              {isDeleting ? (t.loading || 'Deletando...') : (t.delete || 'Deletar Conta')}
+              {isDeleting ? (t.loading) : (t.delete)}
             </button>
           </div>
         </div>

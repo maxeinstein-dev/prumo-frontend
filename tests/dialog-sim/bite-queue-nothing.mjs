@@ -26,9 +26,9 @@ const ENV = { [IQ]: 'IMPORT_QUEUE_MODULE', [CQ]: 'CARD_QUEUE_MODULE', [SQ]: 'STA
 
 const MUTANTS = [
   // ---- pure --------------------------------------------------------------------------------------------------
-  { name: 'q-nothing-cannot-continue', suite: 'pure', rel: CQ, old: "return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE, blockerText: null };", neu: "return { canContinue: false, applyRestEnabled: true, note: CARD_RECONCILED_NOTE, blockerText: null };", expect: 'QN-a' },
-  { name: 'q-nothing-apply-rest-disabled', suite: 'pure', rel: CQ, old: "return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE, blockerText: null };", neu: "return { canContinue: true, applyRestEnabled: false, note: CARD_RECONCILED_NOTE, blockerText: null };", expect: 'QN-a' },
-  { name: 'q-nothing-no-note', suite: 'pure', rel: CQ, old: "return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE, blockerText: null };", neu: "return { canContinue: true, applyRestEnabled: true, note: null, blockerText: null };", expect: 'QN-a' },
+  { name: 'q-nothing-cannot-continue', suite: 'pure', rel: CQ, old: "return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE(), blockerText: null };", neu: "return { canContinue: false, applyRestEnabled: true, note: CARD_RECONCILED_NOTE(), blockerText: null };", expect: 'QN-a' },
+  { name: 'q-nothing-apply-rest-disabled', suite: 'pure', rel: CQ, old: "return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE(), blockerText: null };", neu: "return { canContinue: true, applyRestEnabled: false, note: CARD_RECONCILED_NOTE(), blockerText: null };", expect: 'QN-a' },
+  { name: 'q-nothing-no-note', suite: 'pure', rel: CQ, old: "return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE(), blockerText: null };", neu: "return { canContinue: true, applyRestEnabled: true, note: null, blockerText: null };", expect: 'QN-a' },
   { name: 'q-any-blocker-continues', suite: 'pure', rel: CQ, old: "if (input.blocker.code === 'nothing-to-do') return", neu: "if (input.blocker.code.length > 0) return", expect: 'QN-a' },
   { name: 'q-blocker-text-lost', suite: 'pure', rel: CQ, old: "return { canContinue: false, applyRestEnabled: false, note: null, blockerText: input.blocker.message };", neu: "return { canContinue: false, applyRestEnabled: false, note: null, blockerText: null };", expect: 'QN-a' },
   { name: 'q-other-blocker-leaves-apply-enabled', suite: 'pure', rel: CQ, old: "return { canContinue: false, applyRestEnabled: false, note: null, blockerText: input.blocker.message };", neu: "return { canContinue: false, applyRestEnabled: true, note: null, blockerText: input.blocker.message };", expect: 'QN-a' },
@@ -45,7 +45,7 @@ const MUTANTS = [
   { name: 'm-up-to-date-as-skipped', suite: 'pure', rel: IQ, old: "return { ...withItem(state, state.index, { status: 'uptodate', note }), index: state.index + 1 };", neu: "return { ...withItem(state, state.index, { status: 'skipped', note }), index: state.index + 1 };", expect: 'QN-e' },
   { name: 'm-failed-can-be-up-to-date', suite: 'pure', rel: IQ, old: "export function markUpToDateCurrent(state: QueueState, note: string | null = null): QueueState {\n  const item = currentItem(state);\n  if (!item || item.status !== 'pending') return state;", neu: "export function markUpToDateCurrent(state: QueueState, note: string | null = null): QueueState {\n  const item = currentItem(state);\n  if (!item) return state;", expect: 'QN-e' },
   // ---- card dialog -------------------------------------------------------------------------------------------
-  { name: 'cd-continue-counts-as-skipped', suite: 'dialog', filter: '^QN1$|^QN1 ', rel: CDLG, old: 'moveQueueTo(markUpToDateCurrent(queue, CARD_RECONCILED_QUEUE_NOTE));', neu: 'moveQueueTo(skipCurrent(queue));', expect: 'QN1' },
+  { name: 'cd-continue-counts-as-skipped', suite: 'dialog', filter: '^QN1$|^QN1 ', rel: CDLG, old: 'moveQueueTo(markUpToDateCurrent(queue, CARD_RECONCILED_QUEUE_NOTE()));', neu: 'moveQueueTo(skipCurrent(queue));', expect: 'QN1' },
   { name: 'cd-summary-noun', suite: 'dialog', filter: '^QN1 ', rel: CDLG, old: "uptodate: ['já conciliada', 'já conciliadas']", neu: "uptodate: ['já importada', 'já importadas']", expect: 'QN1' },
   { name: 'cd-continue-button-missing', suite: 'dialog', filter: '^QN1 ', rel: CDLG, old: '{queueControls?.canContinue && (', neu: '{false && (', expect: 'QN1' },
   { name: 'cd-note-hidden', suite: 'dialog', filter: '^QN1 ', rel: CDLG, old: '{queueControls?.note && <p', neu: '{false && <p', expect: 'QN1' },
@@ -69,7 +69,7 @@ const MUTANTS = [
   { name: 'sd-apply-rest-uses-confirm', suite: 'dialog', filter: '^QN21', rel: SDLG, old: 'onClick={() => (queueControls.canContinue ? void handleApplyRestFromNothingNew() : void handleConfirm(true))}', neu: 'onClick={() => void handleConfirm(true)}', expect: 'QN21' },
   { name: 'sd-blocker-text-hidden', suite: 'dialog', filter: '^QN22', rel: SDLG, old: '{queueControls.blockerText && <p', neu: '{false && <p', expect: 'QN22' },
   { name: 'sd-phase-text', suite: 'dialog', filter: '^QN23', rel: SDLG, old: "phaseText={{ ready: 'Pronto para revisar', reconciled: 'Sem novidades' }}", neu: '', expect: 'QN23' },
-  { name: 'sd-nothing-new-note-as-skipped', suite: 'dialog', filter: '^QN20', rel: SDLG, old: 'moveQueueTo(markUpToDateCurrent(queue, STATEMENT_NOTHING_NEW_QUEUE_NOTE));', neu: 'moveQueueTo(skipCurrent(queue));', expect: 'QN20' },
+  { name: 'sd-nothing-new-note-as-skipped', suite: 'dialog', filter: '^QN20', rel: SDLG, old: 'moveQueueTo(markUpToDateCurrent(queue, STATEMENT_NOTHING_NEW_QUEUE_NOTE()));', neu: 'moveQueueTo(skipCurrent(queue));', expect: 'QN20' },
 ];
 
 function makeMutant({ name, rel, old, neu }) {

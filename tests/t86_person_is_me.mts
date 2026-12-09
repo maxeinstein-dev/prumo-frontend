@@ -96,7 +96,7 @@ check('the split surfaces filter "you" and show the PERSON_IS_SELF message', () 
   for (const file of ['components/people/DivideTransactionDialog.tsx', 'components/people/SettlementDialog.tsx', 'components/captures/CaptureConfirmModal.tsx', 'components/mobile/AddTransactionSheet.tsx', 'pages/RecurringTransactions.tsx']) {
     assert.match(read(file), /shareFailureMessage\(/, `${file} tells PERSON_IS_SELF`);
   }
-  assert.match(read('pages/People.tsx'), /Não sou eu/);
-  assert.match(read('components/people/PersonDetail.tsx'), /Este sou eu/);
+  assert.match(read('pages/People.tsx'), /pplPageNotMe/); // "Não sou eu", em utils/peopleTexts.ts
+  assert.match(read('components/people/PersonDetail.tsx'), /pplDetThisIsMe/); // "Este sou eu"
   assert.match(read('pages/Income.tsx'), /employmentGroupLabel\(/);
 });

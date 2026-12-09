@@ -5,9 +5,10 @@
  * Every number comes calculated from GET /investments/portfolio and /investments/portfolio/evolution, in whole cents and
  * one-decimal percentages; this file only turns them into text. The planned share is the user's plan, never advice.
  */
+import { investDecimalSep, investMonthShort, investTx } from './investTexts';
 import type { CentsFormatter } from './homeMobile';
 import { indexerText, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
-import { dayMonthYear, dayMonth, appLocale } from './locale';
+import { dayMonthYear, dayMonth, appLocale, parseMoneyInput, parseTypedNumber } from './locale';
 
 export type AssetClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK' | 'OTHER';
 export type PortfolioGroupId = 'FIXED_INCOME' | 'VARIABLE_INCOME' | 'OTHER';
@@ -147,24 +148,50 @@ export interface EvolutionData {
 }
 
 export const CLASS_LABEL: Record<AssetClass, string> = {
-  TREASURY: 'Tesouro Direto',
-  FIXED_INCOME: 'CDB, LCA e LCI',
-  REAL_ESTATE_FUND: 'FIIs',
-  STOCK: 'Ações',
-  OTHER: 'Outros',
+  get TREASURY() {
+    return investTx('invClassTreasury');
+  },
+  get FIXED_INCOME() {
+    return investTx('invClassFixed');
+  },
+  get REAL_ESTATE_FUND() {
+    return investTx('invClassFii');
+  },
+  get STOCK() {
+    return investTx('invClassStock');
+  },
+  get OTHER() {
+    return investTx('invClassOther');
+  },
 };
 /** Short names for the filter chips. */
 export const CLASS_CHIP: Record<AssetClass, string> = {
-  TREASURY: 'Tesouro',
-  FIXED_INCOME: 'CDB/LCA/LCI',
-  REAL_ESTATE_FUND: 'FIIs',
-  STOCK: 'Ações',
-  OTHER: 'Outros',
+  get TREASURY() {
+    return investTx('invChipTreasury');
+  },
+  get FIXED_INCOME() {
+    return investTx('invChipFixed');
+  },
+  get REAL_ESTATE_FUND() {
+    return investTx('invClassFii');
+  },
+  get STOCK() {
+    return investTx('invClassStock');
+  },
+  get OTHER() {
+    return investTx('invClassOther');
+  },
 };
 export const GROUP_LABEL: Record<PortfolioGroupId, string> = {
-  FIXED_INCOME: 'Renda fixa',
-  VARIABLE_INCOME: 'Renda variável',
-  OTHER: 'Outros',
+  get FIXED_INCOME() {
+    return investTx('invGroupFixed');
+  },
+  get VARIABLE_INCOME() {
+    return investTx('invGroupVariable');
+  },
+  get OTHER() {
+    return investTx('invClassOther');
+  },
 };
 const CLASS_ORDER: readonly AssetClass[] = ['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND', 'STOCK', 'OTHER'];
 
@@ -174,13 +201,13 @@ export const toneOf = (n: number | null | undefined): Tone => (n === null || n =
 /** '12,3%', '+12,3%' with a sign, '–' for nothing. */
 export function pctText(n: number | null | undefined, opts: { sign?: boolean } = {}): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return '–';
-  const body = `${Math.abs(n).toFixed(1).replace('.', ',')}%`;
+  const body = `${Math.abs(n).toFixed(1).replace('.', investDecimalSep())}%`;
   if (n < 0) return `-${body}`;
   return opts.sign && n > 0 ? `+${body}` : body;
 }
 
 /** A whole percentage of the plan ('20%'), or with its decimals when it has them ('33,33%'). */
-const planText = (n: number): string => `${Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, '').replace('.', ',')}%`;
+const planText = (n: number): string => `${Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0$/, '').replace('.', investDecimalSep())}%`;
 
 const signedMoney = (cents: number, money: CentsFormatter): string => `${cents > 0 ? '+' : ''}${money(cents)}`;
 
@@ -188,9 +215,9 @@ const signedMoney = (cents: number, money: CentsFormatter): string => `${cents >
 const dayText = (day: string): string => `${dayMonthYear(day)}`;
 
 export function statusText(status: PlanStatus | null): string | null {
-  if (status === 'BELOW') return 'abaixo do planejado';
-  if (status === 'ABOVE') return 'acima do planejado';
-  if (status === 'ON') return 'no planejado';
+  if (status === 'BELOW') return investTx('invBelowPlan');
+  if (status === 'ABOVE') return investTx('invAbovePlan');
+  if (status === 'ON') return investTx('invOnPlan');
   return null;
 }
 
@@ -201,7 +228,7 @@ export const classOf = (p: PortfolioData, c: AssetClass): PortfolioClass | null 
 export function filterOptions(p: PortfolioData): Array<{ value: Filter; label: string }> {
   const present = new Set(allClasses(p).map((c) => c.assetClass));
   return [
-    { value: 'all', label: 'Todos' },
+    { value: 'all', label: investTx('invAll') },
     ...CLASS_ORDER.filter((c) => c !== 'OTHER' || present.has('OTHER')).map((c) => ({ value: c as Filter, label: CLASS_CHIP[c] })),
   ];
 }
@@ -209,7 +236,7 @@ export function filterOptions(p: PortfolioData): Array<{ value: Filter; label: s
 /** The person selector: only when more than one person owns investment accounts. */
 export function ownerOptions(p: PortfolioData): Array<{ value: string; label: string }> | null {
   if (p.owners.length <= 1) return null;
-  return [...p.owners.map((o) => ({ value: o.userId, label: o.name })), { value: 'all', label: 'Todos' }];
+  return [...p.owners.map((o) => ({ value: o.userId, label: o.name })), { value: 'all', label: investTx('invAll') }];
 }
 
 /* ---------- quanto tenho ---------- */
@@ -225,14 +252,14 @@ export interface HeaderRow {
 }
 
 function returnRow(evo: EvolutionData | null, bench?: BenchmarksData | null): HeaderRow {
-  if (!evo) return { id: 'return', title: 'Rentabilidade em 12 meses', detail: '', amount: '…', tone: 'flat' };
+  if (!evo) return { id: 'return', title: investTx('invReturn12m'), detail: '', amount: '…', tone: 'flat' };
   const r = evo.returns;
   const parts: string[] = [];
   const ofCdi = bench?.total.last12m?.pctOfCdi;
-  if (r.last12mPct !== null && ofCdi !== null && ofCdi !== undefined) parts.push(`${ofCdi}% do CDI`);
-  if (r.last12mPct === null && r.last12mAvailableFrom) parts.push(`disponível a partir de ${dayText(r.last12mAvailableFrom)}`);
-  parts.push(r.totalPct === null ? 'desde o início: depois do primeiro mês' : `${pctText(r.totalPct, { sign: true })} desde o início`);
-  return { id: 'return', title: 'Rentabilidade em 12 meses', detail: parts.join(' · '), amount: pctText(r.last12mPct, { sign: true }), tone: toneOf(r.last12mPct), opens: 'return' };
+  if (r.last12mPct !== null && ofCdi !== null && ofCdi !== undefined) parts.push(investTx('invCdiPct', { pct: ofCdi }));
+  if (r.last12mPct === null && r.last12mAvailableFrom) parts.push(investTx('invAvailableFrom', { date: dayText(r.last12mAvailableFrom) }));
+  parts.push(r.totalPct === null ? investTx('invSinceStartLater') : investTx('invPctSinceStart', { pct: pctText(r.totalPct, { sign: true }) }));
+  return { id: 'return', title: investTx('invReturn12m'), detail: parts.join(' · '), amount: pctText(r.last12mPct, { sign: true }), tone: toneOf(r.last12mPct), opens: 'return' };
 }
 
 export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData | null, money: CentsFormatter, bench?: BenchmarksData | null) {
@@ -242,14 +269,14 @@ export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData
   const label = filter === 'all' ? null : CLASS_LABEL[filter];
   let share: string | null = null;
   if (klass) {
-    share = `${pctText(klass.sharePct)} da carteira`;
-    if (p.hasPlan && klass.plannedPct !== null) share += ` · planejado ${planText(klass.plannedPct)}`;
+    share = investTx('invShareOfPortfolio', { pct: pctText(klass.sharePct) });
+    if (p.hasPlan && klass.plannedPct !== null) share += investTx('invPlannedPct', { pct: planText(klass.plannedPct) });
   }
   const nothing = filter !== 'all' && count === 0 && f.profitCents === 0;
   let empty: string | null = null;
   if (nothing) {
-    empty = `Nenhum ativo de ${(label ?? '').toLowerCase()}.`;
-    if (p.hasPlan && klass?.plannedPct) empty += ` Planejado: ${planText(klass.plannedPct)} da carteira (${money(Math.round((p.summary.valueCents * klass.plannedPct) / 100))}).`;
+    empty = investTx('invNoAssetOf', { label: (label ?? '').toLowerCase() });
+    if (p.hasPlan && klass?.plannedPct) empty += investTx('invPlannedShare', { pct: planText(klass.plannedPct), amount: money(Math.round((p.summary.valueCents * klass.plannedPct) / 100)) });
   }
   const taxed = p.hasTaxTable === true && (f.estimatedTaxCents ?? 0) > 0;
   const rows: HeaderRow[] = nothing
@@ -257,26 +284,30 @@ export function headerBlock(p: PortfolioData, filter: Filter, evo: EvolutionData
     : [
         {
           id: 'profit',
-          title: 'Lucro total',
-          detail: `Ganho de capital ${signedMoney(f.capitalGainCents, money)} · Proventos ${money(f.incomeCents)}${taxed ? ` · líquido ${money(f.netProfitCents ?? f.profitCents)}` : ''}`,
+          title: investTx('invProfitTotal'),
+          detail: investTx('invProfitDetail', {
+            gain: signedMoney(f.capitalGainCents, money),
+            income: money(f.incomeCents),
+            net: taxed ? investTx('invNetSuffix', { net: money(f.netProfitCents ?? f.profitCents) }) : '',
+          }),
           amount: signedMoney(f.profitCents, money),
           tone: toneOf(f.profitCents),
         },
-        { id: 'income', title: 'Proventos em 12 meses', detail: `${money(f.incomeCents)} desde o início`, amount: money(f.income12mCents), tone: 'flat', opens: 'income' },
+        { id: 'income', title: investTx('invIncome12m'), detail: investTx('invAmountSinceStart', { amount: money(f.incomeCents) }), amount: money(f.income12mCents), tone: 'flat', opens: 'income' },
         returnRow(evo, filter === 'all' ? bench : null),
       ];
   const notes: string[] = [];
   if (filter === 'all') {
-    notes.push(`Mais ${money(p.summary.cashCents)} em dinheiro na corretora, fora da carteira.`);
-    const gross = taxed ? 'Renda fixa em valores brutos; o líquido desconta o IR estimado se resgatasse hoje.' : 'Renda fixa em valores brutos.';
-    notes.push(p.summary.hasEstimates ? `${gross.slice(0, -1)}; inclui valores estimados.` : gross);
-    if (p.summary.hasNoQuote) notes.push('Há ativo sem cotação: ele vale o que você pagou.');
+    notes.push(investTx('invCashOutside', { amount: money(p.summary.cashCents) }));
+    const gross = taxed ? investTx('invGrossFixedTaxed') : investTx('invGrossFixed');
+    notes.push(p.summary.hasEstimates ? investTx('invEstimatedIncluded', { gross: gross.slice(0, -1) }) : gross);
+    if (p.summary.hasNoQuote) notes.push(investTx('invNoQuoteNote'));
   }
   return {
-    title: label ? `Quanto tenho em ${label}` : 'Quanto tenho',
+    title: label ? investTx('invHowMuchIn', { label: label }) : investTx('invHowMuch'),
     value: money(f.valueCents),
     /** L15: the net of the estimated IR, under the gross; null when there is no tax to take off. */
-    net: taxed ? `Líquido de IR estimado: ${money(f.netValueCents ?? f.valueCents)}` : null,
+    net: taxed ? investTx('invNetOfTax', { amount: money(f.netValueCents ?? f.valueCents) }) : null,
     invested: money(f.costCents),
     variation: { text: pctText(f.variationPct, { sign: true }), tone: toneOf(f.variationPct) },
     count,
@@ -299,7 +330,7 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
       value: money(g.valueCents),
       classes: g.classes.map((c) => {
         const planned = plan ? c.plannedPct : null;
-        const missing = planned !== null && c.status === 'BELOW' && c.missingCents > 0 ? ` · faltam ${money(c.missingCents)}` : '';
+        const missing = planned !== null && c.status === 'BELOW' && c.missingCents > 0 ? investTx('invMissingAmountSuffix', { amount: money(c.missingCents) }) : '';
         return {
           assetClass: c.assetClass,
           label: CLASS_LABEL[c.assetClass],
@@ -314,7 +345,7 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
     }));
     const parts = allClasses(p).map((c) => ({ key: c.assetClass, label: CLASS_LABEL[c.assetClass], cents: c.valueCents }));
     const held = allClasses(p).filter((c) => c.positionsCount > 0).length;
-    return { mode: 'groups' as const, groups, positions: [], parts, center: `${held} ${held === 1 ? 'tipo' : 'tipos'}`, sub: 'na carteira' };
+    return { mode: 'groups' as const, groups, positions: [], parts, center: `${held} ${held === 1 ? investTx('invTypeOne') : investTx('invTypeMany')}`, sub: investTx('invInPortfolio') };
   }
   const klass = classOf(p, filter);
   const positions = (klass?.positions ?? []).map((x) => ({
@@ -322,12 +353,12 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
     label: x.ticker ?? x.name,
     share: pctText(x.shareInClassPct),
     barPct: Math.min(100, Math.max(0, x.shareInClassPct)),
-    detail: `${money(x.valueCents)} · ${pctText(x.sharePct)} da carteira`,
+    detail: investTx('invValueShare', { amount: money(x.valueCents), pct: pctText(x.sharePct) }),
     to: investmentsPath(x.accountId, x.id),
   }));
   const parts = (klass?.positions ?? []).map((x) => ({ key: x.id, label: x.ticker ?? x.name, cents: x.valueCents }));
   const n = positions.length;
-  return { mode: 'positions' as const, groups: [], positions, parts, center: `${n} ${n === 1 ? 'ativo' : 'ativos'}`, sub: CLASS_CHIP[filter] };
+  return { mode: 'positions' as const, groups: [], positions, parts, center: `${n} ${n === 1 ? investTx('invAssetOne') : investTx('invAssetMany')}`, sub: CLASS_CHIP[filter] };
 }
 
 /** L17: "Onde está por setor". Null when the server does not send the sectors yet (the screen keeps "por tipo"). */
@@ -335,19 +366,19 @@ export function sectorWhere(p: PortfolioData, money: CentsFormatter) {
   if (!p.bySector) return null;
   const rows = p.bySector.map((s, i) => ({
     key: s.fixedIncome ? '#fixed' : s.sector === null ? '#none' : `s${i}`,
-    label: s.sector ?? 'Sem setor',
+    label: s.sector ?? investTx('invNoSector'),
     fixedIncome: s.fixedIncome,
     none: s.sector === null,
     share: pctText(s.sharePct),
     barPct: Math.min(100, Math.max(0, s.sharePct)),
-    detail: `${money(s.valueCents)} · ${s.positionsCount} ${s.positionsCount === 1 ? 'ativo' : 'ativos'}`,
+    detail: `${money(s.valueCents)} · ${s.positionsCount} ${s.positionsCount === 1 ? investTx('invAssetOne') : investTx('invAssetMany')}`,
   }));
   const parts = rows.map((r, i) => ({ key: r.key, label: r.label, cents: p.bySector![i]!.valueCents }));
   const named = p.bySector.filter((s) => s.sector !== null).length;
-  const notes = ['Renda fixa e Tesouro entram como um setor só. O setor de cada ativo é seu: escolha no detalhe do ativo.'];
+  const notes = [investTx('invSectorNote')];
   const none = p.bySector.find((s) => s.sector === null);
-  if (none) notes.push(`${none.positionsCount} ${none.positionsCount === 1 ? 'ativo sem setor' : 'ativos sem setor'}: toque no ativo e escolha o setor.`);
-  return { rows, parts, notes, center: `${named} ${named === 1 ? 'setor' : 'setores'}`, sub: 'na carteira' };
+  if (none) notes.push(investTx('invTapAssetSector', { count: none.positionsCount, label: none.positionsCount === 1 ? investTx('invAssetNoSectorOne') : investTx('invAssetNoSectorMany') }));
+  return { rows, parts, notes, center: `${named} ${named === 1 ? investTx('invSectorOne') : investTx('invSectorMany')}`, sub: investTx('invInPortfolio') };
 }
 
 /* ---------- ativos ---------- */
@@ -362,8 +393,8 @@ const quantityText = (q: number): string => q.toLocaleString(appLocale(), { maxi
 /** L15: "IR estimado R$ Y" on a taxed title, "isento de IR" on an exempt one (so the user can check it), null otherwise. */
 function taxLine(x: PortfolioPosition, money: CentsFormatter): string | null {
   if (!x.tax) return null;
-  if (x.tax.exempt) return 'isento de IR';
-  return x.tax.estimatedCents > 0 ? `IR estimado ${money(x.tax.estimatedCents)}` : null;
+  if (x.tax.exempt) return investTx('invExemptIr');
+  return x.tax.estimatedCents > 0 ? investTx('invIrEstimatedAmount', { amount: money(x.tax.estimatedCents) }) : null;
 }
 
 /** L18: "115" or "108,4": a % of the CDI with at most one decimal. */
@@ -376,8 +407,8 @@ export const cdiPctText = (pct: number): string => pct.toLocaleString(appLocale(
 export function rateEquivalence(x: PortfolioPosition): string | null {
   const r = x.rates;
   if (!r || r.equivalentCdiPct === null) return null;
-  if (r.exempt) return `= CDB ${cdiPctText(r.equivalentCdiPct)}% do CDI`;
-  if (r.estimated) return `≈ ${cdiPctText(r.equivalentCdiPct)}% do CDI`;
+  if (r.exempt) return investTx('invCdbCdi', { pct: cdiPctText(r.equivalentCdiPct) });
+  if (r.estimated) return investTx('invCdiApprox', { pct: cdiPctText(r.equivalentCdiPct) });
   return null;
 }
 
@@ -385,16 +416,16 @@ function positionSub(x: PortfolioPosition, money: CentsFormatter): string {
   if (x.kind === 'STOCK_EXCHANGE') {
     const price = x.lastQuote?.price ?? x.avgPrice;
     const qty = x.quantity ?? 0;
-    const unit = qty === 1 ? 'cota' : 'cotas';
+    const unit = qty === 1 ? investTx('invQuotaOne') : investTx('invQuotaMany');
     return price !== null && price !== undefined ? `${quantityText(qty)} ${unit} · ${money(Math.round(price * 100))}` : `${quantityText(qty)} ${unit}`;
   }
   const parts = [indexerText(x.indexer, x.rate)];
-  if (x.maturityDate) parts.push(`vence em ${dayText(x.maturityDate)}`);
+  if (x.maturityDate) parts.push(investTx('invDueOn', { date: dayText(x.maturityDate) }));
   return parts.join(' · ');
 }
 
 const figuresLine = (variation: number | null, ret: number | null, long: boolean): string =>
-  `${long ? 'Variação' : 'Var.'} ${pctText(variation, { sign: true })} · Rentab. ${pctText(ret, { sign: true })}`;
+  investTx('invVariationLine', { long: long ? investTx('invVariation') : investTx('invVarShort'), variation: pctText(variation, { sign: true }), ret: pctText(ret, { sign: true }) });
 
 export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormatter) {
   const classes = filter === 'all' ? allClasses(p) : [classOf(p, filter)].filter((c): c is PortfolioClass => c !== null);
@@ -417,7 +448,7 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
         value: money(x.valueCents),
         tax: taxLine(x, money),
         equivalence: rateEquivalence(x),
-        share: `${pctText(x.sharePct)} da carteira`,
+        share: investTx('invShareOfPortfolio', { pct: pctText(x.sharePct) }),
         estimated: x.estimated,
         noQuote: x.noQuote,
         staleQuote: staleOf(x, p.asOf),
@@ -428,8 +459,8 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
 
 /* ---------- L9: a tabela de ativos do computador ---------- */
 
-const ASSET_COLUMNS = ['Ativo', 'Quant.', 'Preço médio', 'Preço atual', 'Variação', 'Rentab.', 'Saldo', '% carteira'] as const;
-const PLAN_COLUMNS = ['% planejado', 'Situação'] as const;
+const assetColumns = () => [investTx('invColAsset'), investTx('invColQty'), investTx('invColAvgPrice'), investTx('invColPrice'), investTx('invVariation'), investTx('invReturnShort'), investTx('invColBalance'), investTx('invColShare')];
+const planColumns = () => [investTx('invColPlanned'), investTx('invColStatus')];
 const DASH = '–';
 
 const toned = (n: number | null) => ({ text: pctText(n, { sign: true }), tone: toneOf(n) });
@@ -474,7 +505,7 @@ export function assetsTable(p: PortfolioData, filter: Filter, money: CentsFormat
   const classes = filter === 'all' ? allClasses(p) : [classOf(p, filter)].filter((c): c is PortfolioClass => c !== null);
   return {
     hasPlan: plan,
-    columns: plan ? [...ASSET_COLUMNS, ...PLAN_COLUMNS] : [...ASSET_COLUMNS],
+    columns: plan ? [...assetColumns(), ...planColumns()] : assetColumns(),
     groups: classes
       .filter((c) => c.positions.length > 0 || (plan && (c.plannedPct ?? 0) > 0))
       .map((c) => {
@@ -492,7 +523,7 @@ export function assetsTable(p: PortfolioData, filter: Filter, money: CentsFormat
           planned: planned !== null ? planText(planned) : null,
           status,
           // Its own line under the situation, so the column stays narrow.
-          missing: below && c.missingCents > 0 ? `faltam ${money(c.missingCents)}` : null,
+          missing: below && c.missingCents > 0 ? investTx('invMissingAmount', { amount: money(c.missingCents) }) : null,
           below,
           rows: c.positions.map((x) => tableRow(x, money, p.asOf)),
         };
@@ -506,21 +537,20 @@ export const DEFAULT_PERIOD = '12m';
 
 export function periodOptions(): Array<{ value: string; label: string }> {
   return [
-    { value: 'start', label: 'Início' },
-    { value: '30d', label: '30 dias' },
-    { value: '12m', label: '12 meses' },
-    { value: '24m', label: '2 anos' },
-    { value: '60m', label: '5 anos' },
-    { value: '120m', label: '10 anos' },
+    { value: 'start', label: investTx('invStart') },
+    { value: '30d', label: investTx('invPeriod30d') },
+    { value: '12m', label: investTx('invPeriod12m') },
+    { value: '24m', label: investTx('invPeriod2y') },
+    { value: '60m', label: investTx('invPeriod5y') },
+    { value: '120m', label: investTx('invPeriod10y') },
   ];
 }
 
-const MONTHS_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /** A bar label: 'dez/26' for a month, '07/12' for a day. */
 export function pointLabel(date: string, granularity: 'month' | 'day'): string {
   if (granularity === 'day') return `${dayMonth(date)}`;
-  return `${MONTHS_PT[Number(date.slice(5, 7)) - 1]}/${date.slice(2, 4)}`;
+  return `${investMonthShort(Number(date.slice(5, 7)))}/${date.slice(2, 4)}`;
 }
 
 function niceStep(raw: number): number {
@@ -557,8 +587,8 @@ export function readout(p: EvolutionPoint, granularity: 'month' | 'day', money: 
 export function evolutionNote(evo: EvolutionData): string | null {
   const since = evo.returns.since;
   if (evo.points.length === 0 || !since) return null;
-  if (evo.short) return `A carteira começa em ${dayText(since)}: é o que há para mostrar.`;
-  return `desde ${dayText(since)}`;
+  if (evo.short) return investTx('invPortfolioStartsOn', { date: dayText(since) });
+  return investTx('invSinceDate', { date: dayText(since) });
 }
 
 /* ---------- L6: proventos que faltam ---------- */
@@ -576,9 +606,9 @@ export interface IncomeWarning {
 export function incomeNotice(p: PortfolioData & { incomeWarnings?: IncomeWarning[] }): string | null {
   const list = p.incomeWarnings ?? [];
   if (list.length === 0) return null;
-  if (list.length === 1) return `${list[0]!.ticker ?? list[0]!.name} sem provento lançado desde ${dayText(list[0]!.since)}. Confira na corretora.`;
+  if (list.length === 1) return investTx('invIncomeMissingOne', { name: list[0]!.ticker ?? list[0]!.name, date: dayText(list[0]!.since) });
   const oldest = list.map((w) => w.since).sort()[0]!;
-  return `${list.length} fundos sem provento lançado desde ${dayText(oldest)}. Confira na corretora.`;
+  return investTx('invIncomeMissingMany', { count: list.length, date: dayText(oldest) });
 }
 
 /* ---------- L6: alocação planejada ---------- */
@@ -594,7 +624,7 @@ export function planGroups(): Array<{ label: string; classes: PlanClass[] }> {
   ];
 }
 
-const percentText = (n: number): string => (Number.isInteger(n) ? String(n) : String(n).replace('.', ','));
+const percentText = (n: number): string => (Number.isInteger(n) ? String(n) : String(n).replace('.', investDecimalSep()));
 
 export function planForm(targets: ReadonlyArray<{ assetClass: string; percent: number }>): PlanForm {
   const form = { TREASURY: '', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '' } as PlanForm;
@@ -604,11 +634,9 @@ export function planForm(targets: ReadonlyArray<{ assetClass: string; percent: n
 
 /** A typed share: '' is zero; null when it is not a number from 0 to 100 with at most two decimals. */
 function parseShare(text: string): number | null {
-  const t = text.trim().replace(',', '.');
-  if (t === '') return 0;
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const n = Number(t);
-  return n >= 0 && n <= 100 ? n : null;
+  if (text.trim() === '') return 0;
+  const n = parseTypedNumber(text, { maxDecimals: 2 });
+  return n !== null && n >= 0 && n <= 100 ? n : null;
 }
 
 /** The running sum of what is typed, ignoring what is not a number. */
@@ -623,11 +651,11 @@ export function planBody(form: PlanForm): { ok: true; body: { targets: Array<{ a
   const targets: Array<{ assetClass: PlanClass; percent: number }> = [];
   for (const c of PLAN_CLASSES) {
     const n = parseShare(form[c]);
-    if (n === null) return { ok: false, error: `${CLASS_LABEL[c]}: use um número de 0 a 100.` };
+    if (n === null) return { ok: false, error: investTx('invPlanShareError', { label: CLASS_LABEL[c] }) };
     targets.push({ assetClass: c, percent: n });
   }
   const hundredths = targets.reduce((s, t) => s + Math.round(t.percent * 100), 0);
-  if (hundredths !== 10000) return { ok: false, error: `A soma é ${percentText(hundredths / 100)}%; precisa dar 100%.` };
+  if (hundredths !== 10000) return { ok: false, error: investTx('invPlanSumError', { sum: percentText(hundredths / 100) }) };
   return { ok: true, body: { targets } };
 }
 
@@ -651,7 +679,7 @@ export interface IncomeData {
   map: { months: string[]; rows: Array<{ positionId: string; label: string; assetClass: AssetClass; totalCents: number; cells: Array<number | null> }> };
 }
 
-const monthShort = (month: string): string => MONTHS_PT[Number(month.slice(5, 7)) - 1]!;
+const monthShort = (month: string): string => investMonthShort(Number(month.slice(5, 7)));
 const monthLong = (month: string): string => pointLabel(`${month}-01`, 'month');
 
 /** The periods of the Evolution that have months: 30 days has none. */
@@ -683,20 +711,20 @@ export function incomeReadout(d: IncomeData, index: number, money: CentsFormatte
     title: monthLong(m.month),
     total: money(m.totalCents),
     payers: m.payers.map((p) => ({ label: p.label, amount: money(p.amountCents) })),
-    empty: m.payers.length === 0 ? `Nenhum provento em ${monthLong(m.month)}.` : null,
+    empty: m.payers.length === 0 ? investTx('invNoIncomeIn', { month: monthLong(m.month) }) : null,
   };
 }
 
 export function incomeFooter(d: IncomeData, money: CentsFormatter): string {
   const best = d.last12m.best;
-  if (d.last12m.totalCents === 0 || !best) return 'Nenhum provento nos últimos 12 meses.';
-  return `Média dos últimos 12 meses: ${money(d.last12m.averageCents)} · maior mês: ${monthLong(best.month)}`;
+  if (d.last12m.totalCents === 0 || !best) return investTx('invNoIncome12m');
+  return investTx('invIncomeAverage', { avg: money(d.last12m.averageCents), month: monthLong(best.month) });
 }
 
 /** A period longer than the history says from when the bars go. */
 export function incomeNote(d: IncomeData): string | null {
   if (!d.short || d.months.length === 0) return null;
-  return `Os proventos começam em ${monthLong(d.months[0]!.month)}: é o que há para mostrar.`;
+  return investTx('invIncomeStartsIn', { month: monthLong(d.months[0]!.month) });
 }
 
 const cellText = (cents: number): string => (cents / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -713,10 +741,10 @@ export function incomeMap(d: IncomeData, money: CentsFormatter) {
       cells: r.cells.map((c, i) => ({
         text: c === null ? '' : cellText(c),
         pct: c === null || top === 0 ? 0 : Math.round((c / top) * 100),
-        title: c === null ? `${r.label} não pagou em ${monthLong(d.map.months[i]!)}` : `${r.label} pagou ${money(c)} em ${monthLong(d.map.months[i]!)}`,
+        title: c === null ? investTx('invDidNotPay', { label: r.label, month: monthLong(d.map.months[i]!) }) : investTx('invPaid', { label: r.label, amount: money(c), month: monthLong(d.map.months[i]!) }),
       })),
     })),
-    empty: d.map.rows.length === 0 ? 'Nenhum ativo pagou provento nos últimos 12 meses.' : null,
+    empty: d.map.rows.length === 0 ? investTx('invNoPayers12m') : null,
   };
 }
 
@@ -755,7 +783,7 @@ export interface CompareRow {
   bars: { mine: number; index: number };
 }
 
-const pointsText = (n: number): string => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(1).replace('.', ',')} pontos`;
+const pointsText = (n: number): string => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(1).replace('.', investDecimalSep())} ${investTx('invPointsWord')}`;
 
 /** The scale of the bars: 20% fills the track, more widens it; a zero still shows a sliver. */
 function barScale(windows: readonly BenchmarkWindow[]) {
@@ -764,15 +792,15 @@ function barScale(windows: readonly BenchmarkWindow[]) {
 }
 
 function compareRow(id: string, title: string, w: BenchmarkWindow, bar: (n: number | null) => number): CompareRow {
-  const index = `${w.benchmark} no período: ${w.benchmarkPct === null ? 'sem histórico' : pctText(w.benchmarkPct, { sign: true })}`;
+  const index = investTx('invBenchIndex', { benchmark: w.benchmark, value: w.benchmarkPct === null ? investTx('invNoHistory') : pctText(w.benchmarkPct, { sign: true }) });
   let relation = '–';
-  if (w.benchmark === 'CDI' && w.pctOfCdi !== null) relation = `${w.pctOfCdi}% do CDI`;
+  if (w.benchmark === 'CDI' && w.pctOfCdi !== null) relation = investTx('invPctOfCdi', { pct: w.pctOfCdi });
   else if (w.benchmark === 'IBOV' && w.diffPoints !== null) relation = pointsText(w.diffPoints);
   return { id, title, amount: pctText(w.pct, { sign: true }), tone: toneOf(w.pct), index, relation, bars: { mine: bar(w.pct), index: bar(w.benchmarkPct) } };
 }
 
 /** 'jul/2024' */
-const monthYear = (day: string): string => `${MONTHS_PT[Number(day.slice(5, 7)) - 1]}/${day.slice(0, 4)}`;
+const monthYear = (day: string): string => `${investMonthShort(Number(day.slice(5, 7)))}/${day.slice(0, 4)}`;
 
 /**
  * The "Rentabilidade" sheet (L14): the portfolio against the CDI for 12 months and since the start; by type for 12
@@ -784,20 +812,20 @@ export function returnsSheet(b: BenchmarksData) {
   const all = [b.total.last12m, b.total.sinceStart, ...byClassWindows.map((x) => x.w)].filter((w): w is BenchmarkWindow => w !== null);
   const bar = barScale(all);
   const total: CompareRow[] = [];
-  if (b.total.last12m) total.push(compareRow('12m', 'Carteira · 12 meses', b.total.last12m, bar));
-  if (b.total.sinceStart) total.push(compareRow('start', 'Carteira · desde o início', b.total.sinceStart, bar));
+  if (b.total.last12m) total.push(compareRow('12m', investTx('invPortfolio12m'), b.total.last12m, bar));
+  if (b.total.sinceStart) total.push(compareRow('start', investTx('invPortfolioSinceStart'), b.total.sinceStart, bar));
   const byClass = byClassWindows
     .filter((x) => x.w !== null)
-    .map((x) => compareRow(x.c.assetClass, x.young ? `${CLASS_LABEL[x.c.assetClass]} · desde o início` : CLASS_LABEL[x.c.assetClass], x.w!, bar));
-  const notes: string[] = ['Mesma conta da rentabilidade (ponderada pelo tempo). Barra azul: a carteira; cinza: o índice.'];
+    .map((x) => compareRow(x.c.assetClass, x.young ? investTx('invSinceLabel', { label: CLASS_LABEL[x.c.assetClass] }) : CLASS_LABEL[x.c.assetClass], x.w!, bar));
+  const notes: string[] = [investTx('invCompareNote')];
   if (!b.ifixAvailable && b.byClass.some((c) => c.assetClass === 'REAL_ESTATE_FUND')) {
-    notes.push('FIIs comparados com o CDI: não há fonte gratuita e confiável do IFIX.');
+    notes.push(investTx('invFiiVsCdiNote'));
   }
   const annual = {
-    title: b.since ? `Desde o início (${monthYear(b.since)})` : 'Desde o início',
-    amount: b.total.annualizedPct === null ? '–' : `${pctText(b.total.annualizedPct, { sign: true })} a.a.`,
+    title: b.since ? investTx('invSinceStartDate', { date: monthYear(b.since) }) : investTx('invSinceStart'),
+    amount: b.total.annualizedPct === null ? '–' : investTx('invPctAnnual', { pct: pctText(b.total.annualizedPct, { sign: true }) }),
     tone: toneOf(b.total.annualizedPct),
-    detail: b.total.annualizedPct === null ? 'aparece só com mais de um ano de história' : `${b.days} dias de história`,
+    detail: b.total.annualizedPct === null ? investTx('invAnnualNeedsYear') : investTx('invDaysOfHistory', { days: b.days }),
   };
   return { total, byClass, annual, notes };
 }
@@ -813,14 +841,14 @@ const rateText = (pct: number): string => `${pct.toLocaleString(appLocale(), { m
 export function positionTaxRows(x: PortfolioPosition, money: CentsFormatter): Array<{ label: string; value: string; tone: Tone }> | null {
   const t = x.tax;
   if (!t) return null;
-  if (t.exempt) return [{ label: 'IR', value: 'isento', tone: 'flat' }];
-  const detail = t.ratePct !== null && t.days !== null ? ` (${rateText(t.ratePct)}, ${t.days} ${t.days === 1 ? 'dia' : 'dias'})` : '';
+  if (t.exempt) return [{ label: 'IR', value: investTx('invExempt'), tone: 'flat' }];
+  const detail = t.ratePct !== null && t.days !== null ? ` (${rateText(t.ratePct)}, ${t.days} ${t.days === 1 ? investTx('invDayOne') : investTx('invDayMany')})` : '';
   const rows: Array<{ label: string; value: string; tone: Tone }> = [
-    { label: 'Rendimento bruto', value: money(Math.max(0, x.valueCents - x.costCents)), tone: 'flat' },
-    { label: `IR estimado${detail}`, value: money(-t.estimatedCents), tone: t.estimatedCents > 0 ? 'down' : 'flat' },
-    { label: 'Líquido estimado', value: money(x.netValueCents ?? x.valueCents - t.estimatedCents), tone: 'flat' },
+    { label: investTx('invGrossYield'), value: money(Math.max(0, x.valueCents - x.costCents)), tone: 'flat' },
+    { label: investTx('invIrEstimated', { detail: detail }), value: money(-t.estimatedCents), tone: t.estimatedCents > 0 ? 'down' : 'flat' },
+    { label: investTx('invNetEstimated'), value: money(x.netValueCents ?? x.valueCents - t.estimatedCents), tone: 'flat' },
   ];
-  if (t.nextRate) rows.push({ label: `Alíquota a partir de ${dayText(t.nextRate.date)}`, value: rateText(t.nextRate.ratePct), tone: 'flat' });
+  if (t.nextRate) rows.push({ label: investTx('invRateFrom', { date: dayText(t.nextRate.date) }), value: rateText(t.nextRate.ratePct), tone: 'flat' });
   return rows;
 }
 
@@ -832,30 +860,30 @@ export function positionRateRows(x: PortfolioPosition, money: CentsFormatter): {
   const r = x.rates;
   if (!r) return null;
   const rows: Array<{ label: string; value: string }> = [];
-  if (r.equivalentCdiPct !== null && r.exempt) rows.push({ label: 'Equivale a CDB de', value: `${cdiPctText(r.equivalentCdiPct)}% do CDI` });
-  else if (r.equivalentCdiPct !== null && r.estimated) rows.push({ label: 'Equivale a', value: `≈ ${cdiPctText(r.equivalentCdiPct)}% do CDI (estimativa)` });
+  if (r.equivalentCdiPct !== null && r.exempt) rows.push({ label: investTx('invEqualsCdbOf'), value: investTx('invCdiPct', { pct: cdiPctText(r.equivalentCdiPct) }) });
+  else if (r.equivalentCdiPct !== null && r.estimated) rows.push({ label: investTx('invEquivalentTo'), value: investTx('invCdiApproxEstimate', { pct: cdiPctText(r.equivalentCdiPct) }) });
   if (r.irRatePct !== null && r.remainingDays !== null) {
-    const days = `${r.remainingDays} ${r.remainingDays === 1 ? 'dia' : 'dias'}`;
-    rows.push({ label: r.exempt ? `IR de um CDB no prazo que falta (${days})` : `IR no prazo que falta (${days})`, value: rateText(r.irRatePct) });
+    const days = `${r.remainingDays} ${r.remainingDays === 1 ? investTx('invDayOne') : investTx('invDayMany')}`;
+    rows.push({ label: r.exempt ? investTx('invIrExemptLeft', { days: days }) : investTx('invIrLeft', { days: days }), value: rateText(r.irRatePct) });
   }
   const m = r.maturity;
   if (m) {
-    rows.push({ label: `No vencimento (${dayText(m.date)}), bruto`, value: money(m.grossCents) });
-    if (r.exempt) rows.push({ label: 'Líquido no vencimento (isenta)', value: money(m.netCents) });
+    rows.push({ label: investTx('invAtMaturityGross', { date: dayText(m.date) }), value: money(m.grossCents) });
+    if (r.exempt) rows.push({ label: investTx('invNetAtMaturityExempt'), value: money(m.netCents) });
     else {
-      rows.push({ label: 'IR estimado no vencimento', value: money(-m.taxCents) });
-      rows.push({ label: 'Líquido no vencimento', value: money(m.netCents) });
+      rows.push({ label: investTx('invIrAtMaturity'), value: money(-m.taxCents) });
+      rows.push({ label: investTx('invNetAtMaturity'), value: money(m.netCents) });
     }
   }
   if (rows.length === 0) return null;
   const note = r.exempt || r.estimated
-    ? 'Se o CDI e o IPCA ficarem como hoje. "Equivale a" é a taxa que um CDB tributado precisaria ter para render o mesmo líquido no mesmo prazo.'
-    : 'Se o CDI e o IPCA ficarem como hoje.';
+    ? investTx('invRateNoteFull')
+    : investTx('invRateNoteShort');
   return { rows, note };
 }
 
-const darfMonth = (month: string): string => `${MONTHS_PT[Number(month.slice(5, 7)) - 1]}/${month.slice(2, 4)}`;
-const listText = (items: readonly string[]): string => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} e ${items.at(-1)}`);
+const darfMonth = (month: string): string => `${investMonthShort(Number(month.slice(5, 7)))}/${month.slice(2, 4)}`;
+const listText = (items: readonly string[]): string => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${investTx('invAnd')} ${items.at(-1)}`);
 
 /** What "Gerar pagamento" opens: a planned (unpaid) expense in the new-lançamento form, which the user confirms. */
 export interface DarfPayment {
@@ -876,11 +904,11 @@ export function darfNotices(p: PortfolioData, money: CentsFormatter): Array<{ ke
     .filter((d) => d.amountCents > 0)
     .map((d) => ({
       key: d.month,
-      text: `DARF estimado de ${money(d.amountCents)} até ${dayText(d.dueDate)} · ${d.tickers.length > 1 ? 'vendas' : 'venda'} de ${listText(d.tickers)} com ganho`,
+      text: investTx('invDarfNotice', { amount: money(d.amountCents), date: dayText(d.dueDate), kind: d.tickers.length > 1 ? investTx('invSalesPlural') : investTx('invSaleSingular'), tickers: listText(d.tickers) }),
       payment: {
         type: 'EXPENSE',
         amount: d.amountCents / 100,
-        description: `DARF estimado (vendas de ${darfMonth(d.month)}: ${d.tickers.join(', ')})`,
+        description: `DARF estimado (vendas de ${darfMonth(d.month)}: ${d.tickers.join(', ')})`, // pt-data: descrição gravada no lançamento (dado do banco, não tela)
         date: d.dueDate,
         paid: false,
       },
@@ -891,7 +919,7 @@ const plain = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').t
 
 /** The category of the DARF: the user's own expense category of taxes, when there is one; else "Outras despesas". */
 export function darfCategory(categories: ReadonlyArray<{ id: string; name: string; type: string; isSystem?: boolean }> | undefined): string {
-  const own = (categories ?? []).find((c) => !c.isSystem && c.type === 'EXPENSE' && /\b(impostos?|tributos?|darf)\b/.test(plain(c.name)));
+  const own = (categories ?? []).find((c) => !c.isSystem && c.type === 'EXPENSE' && /\b(impostos?|tributos?|darf)\b/.test(plain(c.name))); // pt-data: regex sobre nomes de categoria em português
   return own ? `CUSTOM:${own.id}` : 'OTHER_EXPENSES';
 }
 
@@ -932,20 +960,20 @@ export interface ContributionData {
   classes: ContributionClass[];
 }
 
-const quotasText = (n: number): string => `${n} ${n === 1 ? 'cota' : 'cotas'}`;
+const quotasText = (n: number): string => `${n} ${n === 1 ? investTx('invQuotaOne') : investTx('invQuotaMany')}`;
 
-const missingText = (n: number): string => (n === 1 ? 'falta 1 resposta' : `faltam ${n} respostas`);
+const missingText = (n: number): string => (n === 1 ? investTx('invMissingOneResponse') : investTx('invMissingResponses', { n: n }));
 
 function assetDetail(a: ContributionAsset): string {
-  return a.study ? `em estudo · ${ratingDetail(a)}` : ratingDetail(a);
+  return a.study ? investTx('invInStudy', { detail: ratingDetail(a) }) : ratingDetail(a);
 }
 
 function ratingDetail(a: ContributionAsset): string {
   const pending = (a.pendingAnswers ?? 0) > 0 ? ` · ${missingText(a.pendingAnswers!)}` : '';
-  if (a.rating === null) return `sem nota${pending}`;
-  if (a.rating === 0) return `nota 0 · não comprar mais${pending}`;
-  if (a.quotas === null) return `nota ${a.rating} · sem cotação, em reais${pending}`;
-  return `nota ${a.rating} · ${quotasText(a.quotas)}${pending}`;
+  if (a.rating === null) return investTx('invNoRatingPending', { pending: pending });
+  if (a.rating === 0) return investTx('invRatingZeroBuy', { pending: pending });
+  if (a.quotas === null) return investTx('invRatingNoQuote', { rating: a.rating, pending: pending });
+  return investTx('invRatingQuotas', { rating: a.rating, quotas: quotasText(a.quotas), pending: pending });
 }
 
 /**
@@ -957,31 +985,30 @@ export function contributionView(d: ContributionData, money: CentsFormatter) {
   const rows = d.classes.map((c) => ({
     key: c.assetClass,
     label: CLASS_LABEL[c.assetClass],
-    line: `${pctText(c.beforePct)} hoje → ${pctText(c.afterPct)} depois · planejado ${planText(c.plannedPct)}`,
+    line: investTx('invBeforeAfterPlanned', { before: pctText(c.beforePct), after: pctText(c.afterPct), planned: planText(c.plannedPct) }),
     amount: c.buyCents > 0 ? money(c.buyCents) : '–',
-    detail: c.toChoose ? 'ativo a escolher' : null,
+    detail: c.toChoose ? investTx('invToChoose') : null,
     assets: c.assets.map((a) => ({ key: a.positionId, title: a.ticker ?? a.name, detail: assetDetail(a), amount: money(a.buyCents) })),
-    leftover: c.roundingLeftoverCents > 0 ? `Sobra do arredondamento: ${money(c.roundingLeftoverCents)} → vai para ${CLASS_LABEL.FIXED_INCOME}.` : null,
+    leftover: c.roundingLeftoverCents > 0 ? investTx('invRoundingLeftover', { amount: money(c.roundingLeftoverCents), label: CLASS_LABEL.FIXED_INCOME }) : null,
   }));
   const incomplete = d.classes.flatMap((c) => c.assets.filter((a) => (a.pendingAnswers ?? 0) > 0).map((a) => a.ticker ?? a.name));
   return {
     rows,
-    pending: incomplete.length > 0 ? `Nota ainda incompleta: ${incomplete.join(', ')}. Responda as perguntas que faltam no detalhe do ativo.` : null,
-    empty: d.hasPlan ? null : 'Salve a alocação planejada para ver quanto comprar.',
-    budget: d.budgetCents === null ? 'Sem orçamento de Investimentos neste mês.' : `Começa pelo orçamento de Investimentos do mês: ${money(d.budgetCents)}`,
-    note: 'Segue o seu plano e as suas notas: completa os tipos abaixo do planejado, na proporção do que falta. Nunca vende.',
+    pending: incomplete.length > 0 ? investTx('invRatingIncomplete', { list: incomplete.join(', ') }) : null,
+    empty: d.hasPlan ? null : investTx('invSavePlanFirst'),
+    budget: d.budgetCents === null ? investTx('invNoBudget') : investTx('invBudgetStart', { amount: money(d.budgetCents) }),
+    note: investTx('invContributionNote'),
   };
 }
 
-/** What the user types as the contribution, in reais ('1.000,50'), to whole cents; '' is zero; null when it is not money. */
+/** What the user types as the contribution, in reais ('1.000,50' in Portuguese, '1,000.50' in English), to whole cents; '' is zero; null when it is not money. */
 export function amountCents(text: string): number | null {
   const t = text.trim();
   if (t === '') return 0;
-  if (!/^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(t)) return null;
-  const [whole, cents = ''] = t.replace(/\./g, '').split(',');
+  const value = parseMoneyInput(t, { strict: true });
   // Up to R$ 999.999.999,99: the server takes at most 11 digits of cents.
-  if (whole!.replace(/^0+/, '').length > 9) return null;
-  return Number(whole) * 100 + Number(cents.padEnd(2, '0'));
+  if (value === null || String(Math.floor(value)).length > 9) return null;
+  return Math.round(value * 100);
 }
 
 /** A contribution in cents as the user would type it ('1000', '1000,50'); '' for none. */
@@ -1055,43 +1082,43 @@ export interface AutoAnswer {
  * Rates, a stable income and the vacancy of a fund of properties are not here: they stay manual.
  */
 export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: string; short: string }> = [
-  { value: 'NET_WORTH', label: 'Patrimônio líquido (R$), último informe', short: 'Patrimônio líquido (R$)' },
-  { value: 'AVG_DAILY_LIQUIDITY', label: 'Liquidez média diária no último mês (R$), da B3', short: 'Liquidez média diária (R$)' },
-  { value: 'MONTHS_WITH_INCOME_12M', label: 'Meses com rendimento nos últimos 12 informes', short: 'Meses com rendimento em 12' },
-  { value: 'PRICE_TO_BOOK', label: 'P/VP (cotação ÷ valor patrimonial da cota)', short: 'P/VP' },
-  { value: 'FUND_AGE_YEARS', label: 'Anos de funcionamento do fundo', short: 'Anos de funcionamento' },
-  { value: 'HOLDERS', label: 'Número de cotistas, último informe', short: 'Cotistas' },
-  { value: 'EQUITY_RETURN_12M', label: 'Rentabilidade patrimonial em 12 meses (%)', short: 'Rentabilidade patrimonial em 12 meses (%)' },
-  { value: 'TOP_PROPERTY_REVENUE', label: 'Maior imóvel, em % da receita (informe trimestral)', short: 'Maior imóvel (% da receita)' },
-  { value: 'ADMIN_FEE_12M', label: 'Despesa com taxa de administração em 12 meses (% do patrimônio, soma dos meses)', short: 'Despesa de administração em 12 meses (%)' },
-  { value: 'DY_MIN_OVER_AVG_12M', label: 'Menor dividend yield dos 12 meses, em % da média deles', short: 'Menor yield em % da média' },
+  { value: 'NET_WORTH', get label() { return investTx('invRiNETWORTHL'); }, get short() { return investTx('invRiNETWORTHS'); } },
+  { value: 'AVG_DAILY_LIQUIDITY', get label() { return investTx('invRiLIQL'); }, get short() { return investTx('invRiLIQS'); } },
+  { value: 'MONTHS_WITH_INCOME_12M', get label() { return investTx('invRiMWIL'); }, get short() { return investTx('invRiMWIS'); } },
+  { value: 'PRICE_TO_BOOK', get label() { return investTx('invRiPTBL'); }, get short() { return investTx('invRiPTBS'); } },
+  { value: 'FUND_AGE_YEARS', get label() { return investTx('invRiAGEL'); }, get short() { return investTx('invRiAGES'); } },
+  { value: 'HOLDERS', get label() { return investTx('invRiHOLDL'); }, get short() { return investTx('invRiHOLDS'); } },
+  { value: 'EQUITY_RETURN_12M', get label() { return investTx('invRiEQRL'); }, get short() { return investTx('invRiEQRL'); } },
+  { value: 'TOP_PROPERTY_REVENUE', get label() { return investTx('invRiTPRL'); }, get short() { return investTx('invRiTPRS'); } },
+  { value: 'ADMIN_FEE_12M', get label() { return investTx('invRiADML'); }, get short() { return investTx('invRiADMS'); } },
+  { value: 'DY_MIN_OVER_AVG_12M', get label() { return investTx('invRiDYML'); }, get short() { return investTx('invRiDYMS'); } },
   {
     value: 'CONCENTRATION_BY_TYPE',
-    label: 'Concentração conforme o tipo (%): com imóveis, maior imóvel na receita; sem imóveis, maior ativo nos ativos',
-    short: 'Concentração conforme o tipo (%)',
+    get label() { return investTx('invRiCONL'); },
+    get short() { return investTx('invRiCONS'); },
   },
   // L20: o DY da CVM é sobre o valor patrimonial; este é sobre o preço (rendimento por cota dos informes ÷ cotação).
-  { value: 'DY_12M_ON_PRICE', label: 'DY em 12 meses sobre a cotação (%): rendimento por cota dos informes ÷ cotação do app', short: 'DY 12 meses sobre a cotação (%)' },
+  { value: 'DY_12M_ON_PRICE', get label() { return investTx('invRiDYPL'); }, get short() { return investTx('invRiDYPS'); } },
 ];
 /** L21: what a question of stocks can be linked to (DFP and FCA of the CVM, COTAHIST of the B3). */
 export const STOCK_RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: string; short: string }> = [
-  { value: 'PROFIT_YEARS_5Y', label: 'Anos com lucro líquido entre os 5 últimos exercícios', short: 'Anos com lucro em 5' },
-  { value: 'ROE_12M', label: 'ROE de 12 meses (lucro dos últimos 12 meses ÷ patrimônio líquido no fim do período, %)', short: 'ROE de 12 meses (%)' },
+  { value: 'PROFIT_YEARS_5Y', get label() { return investTx('invRiPY5L'); }, get short() { return investTx('invRiPY5S'); } },
+  { value: 'ROE_12M', get label() { return investTx('invRiROEL'); }, get short() { return investTx('invRiROES'); } },
   {
     value: 'NET_DEBT_TO_EBIT_12M',
-    label: 'Dívida líquida no fim do período ÷ EBIT dos últimos 12 meses (empréstimos menos caixa e aplicações)',
-    short: 'Dívida líquida ÷ EBIT de 12 meses',
+    get label() { return investTx('invRiNDEL'); },
+    get short() { return investTx('invRiNDES'); },
   },
-  { value: 'DIVIDEND_YEARS_5Y', label: 'Anos com dividendos ou JCP entre os 5 últimos exercícios', short: 'Anos com dividendos em 5' },
-  { value: 'REVENUE_GROWTH_5Y', label: 'Receita do último exercício sobre a de 5 anos antes (% de variação)', short: 'Variação da receita em 5 anos (%)' },
-  { value: 'NET_MARGIN_12M', label: 'Margem líquida de 12 meses (lucro ÷ receita dos últimos 12 meses, %)', short: 'Margem líquida de 12 meses (%)' },
-  { value: 'NOVO_MERCADO', label: 'No Novo Mercado (1 = sim, 0 = não)', short: 'Novo Mercado' },
-  { value: 'STOCK_LIQUIDITY', label: 'Liquidez média diária no último mês (R$), da B3', short: 'Liquidez média diária (R$)' },
-  { value: 'LISTED_YEARS', label: 'Anos de listagem na bolsa', short: 'Anos de listagem' },
+  { value: 'DIVIDEND_YEARS_5Y', get label() { return investTx('invRiDY5L'); }, get short() { return investTx('invRiDY5S'); } },
+  { value: 'REVENUE_GROWTH_5Y', get label() { return investTx('invRiRG5L'); }, get short() { return investTx('invRiRG5S'); } },
+  { value: 'NET_MARGIN_12M', get label() { return investTx('invRiNMGL'); }, get short() { return investTx('invRiNMGS'); } },
+  { value: 'NOVO_MERCADO', get label() { return investTx('invRiNOVL'); }, get short() { return investTx('invRiNOVS'); } },
+  { value: 'STOCK_LIQUIDITY', get label() { return investTx('invRiLIQL'); }, get short() { return investTx('invRiLIQS'); } },
+  { value: 'LISTED_YEARS', get label() { return investTx('invRiLSTL'); }, get short() { return investTx('invRiLSTS'); } },
   {
     value: 'PE_12M_WITH_PROFIT',
-    label: 'P/L de 12 meses com lucro (cotação ÷ lucro por ação dos últimos 12 meses; com prejuízo responde não)',
-    short: 'P/L de 12 meses com lucro',
+    get label() { return investTx('invRiPEL'); },
+    get short() { return investTx('invRiPES'); },
   },
 ];
 
@@ -1112,17 +1139,16 @@ export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
   { value: '<=', label: '≤' },
 ];
 
-const MONTH_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const monthLabel = (ref: string): string => `${MONTH_ABBR[Number(ref.slice(5, 7)) - 1] ?? '?'}/${ref.slice(0, 4)}`;
+const monthLabel = (ref: string): string => `${investMonthShort(Number(ref.slice(5, 7)))}/${ref.slice(0, 4)}`;
 const br = (n: number, digits: number, min = 0): string =>
   new Intl.NumberFormat(appLocale(), { maximumFractionDigits: digits, minimumFractionDigits: min }).format(n);
 
 /** R$ in billions, millions or thousands: "R$ 1,3 bi", "R$ 850 mi". */
 function reaisShort(v: number): string {
   const abs = Math.abs(v);
-  if (abs >= 1e9) return `R$ ${br(v / 1e9, 2)} bi`;
-  if (abs >= 1e6) return `R$ ${br(v / 1e6, 2)} mi`;
-  if (abs >= 1e3) return `R$ ${br(v / 1e3, 2)} mil`;
+  if (abs >= 1e9) return `R$ ${investTx('invReaisShortBn', { n: br(v / 1e9, 2) })}`;
+  if (abs >= 1e6) return `R$ ${investTx('invReaisShortMn', { n: br(v / 1e6, 2) })}`;
+  if (abs >= 1e3) return `R$ ${investTx('invReaisShortK', { n: br(v / 1e3, 2) })}`;
   return `R$ ${br(v, 2)}`;
 }
 
@@ -1134,58 +1160,58 @@ export function ruleText(rule: QuestionRule): string {
 
 function sourceOf(indicator: RuleIndicator, ref: string | null): string | null {
   if (!ref) return null;
-  if (indicator === 'AVG_DAILY_LIQUIDITY' || indicator === 'STOCK_LIQUIDITY') return `B3, ${monthLabel(ref)}`;
-  if (STOCK_DFP.includes(indicator)) return `DFP de ${ref.slice(0, 4)}`;
-  if (STOCK_12M.includes(indicator)) return `12 meses até ${monthLabel(ref)}`;
-  if (indicator === 'NOVO_MERCADO' || indicator === 'LISTED_YEARS') return `FCA de ${ref.slice(0, 4)}`;
-  if (indicator === 'TOP_PROPERTY_REVENUE' || indicator === 'CONCENTRATION_BY_TYPE') return `informe trimestral de ${monthLabel(ref)}`;
-  return `informe de ${monthLabel(ref)}`;
+  if (indicator === 'AVG_DAILY_LIQUIDITY' || indicator === 'STOCK_LIQUIDITY') return investTx('invB3Month', { month: monthLabel(ref) });
+  if (STOCK_DFP.includes(indicator)) return investTx('invDfpOf', { year: ref.slice(0, 4) });
+  if (STOCK_12M.includes(indicator)) return investTx('invUntilMonth', { month: monthLabel(ref) });
+  if (indicator === 'NOVO_MERCADO' || indicator === 'LISTED_YEARS') return investTx('invFcaOf', { year: ref.slice(0, 4) });
+  if (indicator === 'TOP_PROPERTY_REVENUE' || indicator === 'CONCENTRATION_BY_TYPE') return investTx('invQuarterlyReportOf', { month: monthLabel(ref) });
+  return investTx('invReportOf', { month: monthLabel(ref) });
 }
 
 function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis']): string {
   switch (indicator) {
     case 'NET_WORTH':
-      return `PL ${reaisShort(v)}`;
+      return investTx('invNetWorthShort', { amount: reaisShort(v) });
     case 'AVG_DAILY_LIQUIDITY':
-      return `${reaisShort(v)} por dia`;
+      return investTx('invPerDay', { amount: reaisShort(v) });
     case 'MONTHS_WITH_INCOME_12M':
-      return `rendimento em ${v} de 12 meses`;
+      return investTx('invIncomeMonths', { count: v });
     case 'PRICE_TO_BOOK':
       return `P/VP ${br(v, 2, 2)}`;
     case 'FUND_AGE_YEARS':
-      return `${br(v, 1)} anos de funcionamento`;
+      return investTx('invFundYearsOp', { count: br(v, 1) });
     case 'HOLDERS':
-      return `${br(v, 0)} cotistas`;
+      return investTx('invUnitholders', { count: br(v, 0) });
     case 'EQUITY_RETURN_12M':
-      return `rentabilidade patrimonial de ${br(v, 2, 2)}% em 12 meses`;
+      return investTx('invEquityReturnOf', { pct: br(v, 2, 2) });
     case 'TOP_PROPERTY_REVENUE':
-      return `maior imóvel com ${br(v, 1, 1)}% da receita`;
+      return investTx('invLargestPropertyWith', { pct: br(v, 1, 1) });
     case 'ADMIN_FEE_12M':
-      return `despesa de administração de ${br(v, 2, 2)}% do patrimônio em 12 meses`;
+      return investTx('invAdminFeeOf', { pct: br(v, 2, 2) });
     case 'DY_MIN_OVER_AVG_12M':
-      return `menor yield do período em ${br(v, 1, 1)}% da média`;
+      return investTx('invLowestYieldOf', { pct: br(v, 1, 1) });
     case 'DY_12M_ON_PRICE':
-      return `DY de ${br(v, 2, 2)}% em 12 meses sobre a cotação`;
+      return investTx('invDyOf', { pct: br(v, 2, 2) });
     case 'CONCENTRATION_BY_TYPE':
-      return basis === 'property_revenue' ? `fundo com imóveis, maior imóvel com ${br(v, 1, 1)}% da receita` : `fundo sem imóveis, maior ativo com ${br(v, 1, 1)}% dos ativos`;
+      return basis === 'property_revenue' ? investTx('invFundWithProperties', { pct: br(v, 1, 1) }) : investTx('invFundNoProperties', { pct: br(v, 1, 1) });
     case 'PROFIT_YEARS_5Y':
-      return `lucro em ${v} de 5 anos`;
+      return investTx('invProfitIn5', { count: v });
     case 'ROE_12M':
-      return `ROE de ${br(v, 1, 1)}%`;
+      return investTx('invRoeOf', { pct: br(v, 1, 1) });
     case 'NET_DEBT_TO_EBIT_12M':
-      return `dívida líquida de ${br(v, 2, 2)} ${Math.abs(v) < 2 ? 'vez' : 'vezes'} o EBIT`;
+      return investTx('invNetDebtEbit', { mult: br(v, 2, 2), times: Math.abs(v) < 2 ? investTx('invTimeOne') : investTx('invTimeMany') });
     case 'DIVIDEND_YEARS_5Y':
-      return `dividendos ou JCP em ${v} de 5 anos`;
+      return investTx('invDividendsIn5', { count: v });
     case 'REVENUE_GROWTH_5Y':
-      return `receita ${br(Math.abs(v), 1, 1)}% ${v >= 0 ? 'maior' : 'menor'} que a de 5 anos antes`;
+      return investTx('invRevenueVsFive', { pct: br(Math.abs(v), 1, 1), dir: v >= 0 ? investTx('invHigher') : investTx('invLower') });
     case 'NET_MARGIN_12M':
-      return `margem líquida de ${br(v, 1, 1)}%`;
+      return investTx('invNetMarginOf', { pct: br(v, 1, 1) });
     case 'NOVO_MERCADO':
-      return v >= 1 ? 'no Novo Mercado' : 'fora do Novo Mercado';
+      return v >= 1 ? investTx('invInNovo') : investTx('invOutNovo');
     case 'STOCK_LIQUIDITY':
-      return `${reaisShort(v)} por dia`;
+      return investTx('invPerDay', { amount: reaisShort(v) });
     case 'LISTED_YEARS':
-      return `listada há ${br(v, 1)} anos`;
+      return investTx('invListedFor', { count: br(v, 1) });
     case 'PE_12M_WITH_PROFIT':
       return `P/L ${br(v, 1, 1)}`;
   }
@@ -1193,26 +1219,26 @@ function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis'
 
 function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string {
   const where = sourceOf(indicator, a.ref);
-  const who = isStockIndicator(indicator) ? 'a empresa' : 'o fundo';
+  const who = isStockIndicator(indicator) ? investTx('invTheCompany') : investTx('invTheFund');
   switch (a.missing) {
     case 'not_filled':
-      return where ? `${who} não preencheu esse dado (${where})` : `${who} não preencheu esse dado`;
+      return where ? investTx('invNotFilledWhere', { who: who, where: where }) : investTx('invNotFilled', { who: who });
     case 'missing_months':
-      return 'faltam informes dos últimos 12 meses';
+      return investTx('invMissingReports');
     case 'missing_years':
-      return 'faltam demonstrações dos últimos anos';
+      return investTx('invMissingStatements');
     case 'not_applicable':
-      return 'a demonstração desta empresa não tem essa conta (modelo diferente, como o de bancos)';
+      return investTx('invNotApplicable');
     case 'no_quote':
-      return 'sem cotação do ativo';
+      return investTx('invNoAssetQuote');
     case 'split':
-      return 'cotas desdobradas ou agrupadas no período: a conta não fecha exata';
+      return investTx('invSplitQuotas');
     default:
-      return isStockIndicator(indicator) ? 'sem dados públicos desta empresa' : 'sem dados públicos deste fundo';
+      return isStockIndicator(indicator) ? investTx('invNoPublicCompany') : investTx('invNoPublicFund');
   }
 }
 
-const yesNo = (yes: boolean): string => (yes ? 'sim' : 'não');
+const yesNo = (yes: boolean): string => (yes ? investTx('invYes') : investTx('invNo'));
 
 /**
  * Where the answer of a question came from (L19): "sim · informe de out/2026: PL R$ 1,3 bi"; why a rule is pending;
@@ -1223,21 +1249,17 @@ export function answerNote(q: PositionRatingData['questions'][number]): string |
   if (!q.rule || !a) return null;
   const where = sourceOf(q.rule.indicator, a.ref);
   const detail =
-    a.basis === 'loss' && where ? `${where}: prejuízo nos últimos 12 meses` : a.value !== null && where ? `${where}: ${valueOf(q.rule.indicator, a.value, a.basis)}` : (where ?? '');
-  if (a.yes === null) return `${q.origin === 'MANUAL' ? 'você respondeu' : 'sem resposta'} · ${autoMissingText(q.rule.indicator, a)}`;
-  if (q.origin === 'MANUAL' && q.yes !== null) return `você respondeu ${yesNo(q.yes)} · os dados dizem ${yesNo(a.yes)} (${detail}); vale até o próximo informe`;
-  return `${yesNo(a.yes)} · ${detail}`;
+    a.basis === 'loss' && where ? investTx('invLossLast12', { where: where }) : a.value !== null && where ? investTx('invWhereValue', { where: where, value: valueOf(q.rule.indicator, a.value, a.basis) }) : (where ?? '');
+  if (a.yes === null) return `${q.origin === 'MANUAL' ? investTx('invYouAnswered') : investTx('invNoAnswer')} · ${autoMissingText(q.rule.indicator, a)}`;
+  if (q.origin === 'MANUAL' && q.yes !== null) return investTx('invUserAnsweredOverride', { user: yesNo(q.yes), data: yesNo(a.yes), detail: detail });
+  return investTx('invYesDetail', { yes: yesNo(a.yes), detail: detail });
 }
 
-/** A limit typed in Brazilian numbers ("1.000.000.000", "1,05", "-2"); null when it is not a number. */
+/** A limit typed in the language in effect ("1.000.000.000", "1,05", "-2" in Portuguese); null when it is not a number. */
 export function parseLimit(text: string | number): number | null {
   if (typeof text === 'number') return Number.isFinite(text) ? text : null;
-  let t = text.trim().replace(/\s/g, '');
-  if (t === '') return null;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
+  if (text.trim() === '') return null;
+  return parseTypedNumber(text, { negative: true });
 }
 
 const RATING_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -1247,10 +1269,10 @@ export function ratingView(r: PositionRatingData) {
   const byAnswers = r.questions.some((q) => q.yes !== null);
   let source: string;
   const autoCount = r.questions.filter((q) => q.origin === 'AUTO').length;
-  if (byAnswers) source = `${r.yesCount} de ${r.questionsCount} "sim" nas suas perguntas${autoCount > 0 ? ` (${autoCount} pelos dados públicos)` : ''}`;
-  else if (r.rating === null) source = 'sem nota: este ativo não entra na divisão';
-  else if (r.rating === 0) source = 'nota 0: não comprar mais';
-  else source = 'nota digitada';
+  if (byAnswers) source = investTx('invYesOfQuestions', { yes: r.yesCount, total: r.questionsCount, extra: autoCount > 0 ? investTx('invAutoCount', { count: autoCount }) : '' });
+  else if (r.rating === null) source = investTx('invNoRatingNoSplit');
+  else if (r.rating === 0) source = investTx('invRatingZeroNoBuy');
+  else source = investTx('invRatingTyped');
   const pending = r.pending ?? 0;
   return {
     value: r.rating,
@@ -1260,15 +1282,15 @@ export function ratingView(r: PositionRatingData) {
       pending === 0
         ? null
         : pending === 1
-          ? 'Falta 1 resposta para fechar a nota: enquanto isso, conta como "não".'
-          : `Faltam ${pending} respostas para fechar a nota: enquanto isso, contam como "não".`,
+          ? investTx('invMissingOneForNote')
+          : investTx('invMissingManyForNote', { pending: pending }),
     options: RATING_OPTIONS,
     questions: r.questions.map((q) => ({
       id: q.id,
       text: q.text,
       yes: q.yes,
       missing: q.yes === null,
-      answer: q.yes === null ? 'sem resposta' : q.yes ? 'sim' : 'não',
+      answer: q.yes === null ? investTx('invNoAnswer') : q.yes ? investTx('invYes') : investTx('invNo'),
       /** Answered by the public data (L19). */
       auto: q.origin === 'AUTO',
       note: answerNote(q),
@@ -1286,20 +1308,20 @@ export function questionsBody(
   for (const l of lines) {
     const text = l.text.trim();
     if (text === '') continue;
-    if (text.length > 200) return { ok: false, error: 'Cada pergunta tem até 200 letras.' };
+    if (text.length > 200) return { ok: false, error: investTx('invQuestionMax') };
     const key = text.toLocaleLowerCase('pt-BR');
-    if (seen.has(key)) return { ok: false, error: `A pergunta "${text}" está repetida.` };
+    if (seen.has(key)) return { ok: false, error: investTx('invQuestionRepeated', { text: text }) };
     seen.add(key);
     const q: { id?: string; text: string; rule?: QuestionRule } = l.id ? { id: l.id, text } : { text };
     // L19: the rule is sent only when there is one (an older server refuses the field; left out = manual).
     if (l.rule) {
       const limit = parseLimit(l.rule.limit);
-      if (limit === null) return { ok: false, error: `Escreva o limite da pergunta ${questions.length + 1} em número.` };
+      if (limit === null) return { ok: false, error: investTx('invLimitNotNumber', { number: questions.length + 1 }) };
       q.rule = { indicator: l.rule.indicator, op: l.rule.op, limit };
     }
     questions.push(q);
   }
-  if (questions.length > 20) return { ok: false, error: 'São até 20 perguntas por tipo.' };
+  if (questions.length > 20) return { ok: false, error: investTx('invMaxQuestions') };
   return { ok: true, body: { assetClass, questions } };
 }
 
@@ -1362,7 +1384,7 @@ export function registerDraft(
       amount: reaisInput(c.buyCents),
       positionId: options[0]?.value ?? null,
       options,
-      note: c.toChoose ? 'ativo a escolher: escolha ao lançar na corretora' : null,
+      note: c.toChoose ? investTx('invChooseAssetAtBroker') : null,
       byQuotas: c.assetClass === 'REAL_ESTATE_FUND' || c.assetClass === 'STOCK',
     });
   }
@@ -1376,20 +1398,20 @@ export function registerBody(
 ):
   | { ok: true; body: { date: string; amountCents: number; split: Array<{ assetClass: PlanClass; amountCents: number }>; purchases: Array<{ positionId: string; quantity: number | null; amountCents: number }> } }
   | { ok: false; error: string } {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return { ok: false, error: 'Escolha a data das compras.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return { ok: false, error: investTx('invChooseDate') };
   const purchases: Array<{ positionId: string; quantity: number | null; amountCents: number }> = [];
   for (const r of draft.rows) {
     if (r.positionId === null) continue;
     const cents = amountCents(r.amount);
-    if (cents === null || cents <= 0) return { ok: false, error: `${r.title}: use um valor em reais acima de zero.` };
+    if (cents === null || cents <= 0) return { ok: false, error: investTx('invUseAmountAboveZero', { title: r.title }) };
     let quantity: number | null = null;
     if (r.byQuotas) {
-      if (!/^\d+$/.test(r.quantity.trim()) || Number(r.quantity) <= 0) return { ok: false, error: `${r.title}: use um número inteiro de cotas.` };
+      if (!/^\d+$/.test(r.quantity.trim()) || Number(r.quantity) <= 0) return { ok: false, error: investTx('invUseWholeQuotas', { title: r.title }) };
       quantity = Number(r.quantity);
     }
     purchases.push({ positionId: r.positionId, quantity, amountCents: cents });
   }
-  if (purchases.length === 0) return { ok: false, error: 'Nenhuma compra para registrar.' };
+  if (purchases.length === 0) return { ok: false, error: investTx('invNoPurchase') };
   return {
     ok: true,
     body: {
@@ -1441,13 +1463,18 @@ export interface StudyListData {
 }
 
 export const MAX_STUDY_ASSETS = 20;
-const STUDY_KIND: Record<'REAL_ESTATE_FUND' | 'STOCK', string> = { REAL_ESTATE_FUND: 'FII', STOCK: 'Ação' };
+const STUDY_KIND: Record<'REAL_ESTATE_FUND' | 'STOCK', string> = {
+  REAL_ESTATE_FUND: 'FII',
+  get STOCK() {
+    return investTx('invStudyKindStock');
+  },
+};
 
 function studyRating(rating: number | null, pending: number): string {
   const missing = pending > 0 ? ` · ${missingText(pending)}` : '';
-  if (rating === null) return `sem nota: não entra no Quanto comprar${missing}`;
-  if (rating === 0) return `nota 0: não comprar${missing}`;
-  return `nota ${rating}${missing}`;
+  if (rating === null) return investTx('invStudyNoRating', { missing: missing });
+  if (rating === 0) return investTx('invStudyZero', { missing: missing });
+  return investTx('invStudyRating', { rating: rating, missing: missing });
 }
 
 /** The sheet of the study list: one row per asset (kind, name when typed, rating, missing answers) and its last quote. */
@@ -1461,32 +1488,32 @@ export function studyListView(d: StudyListData, money: CentsFormatter) {
         positionId: a.positionId,
         title,
         detail: `${STUDY_KIND[a.assetClass]}${name} · ${studyRating(a.rating, a.pending)}`,
-        price: a.priceCents === null ? 'sem cotação ainda' : money(a.priceCents),
-        yieldText: a.dy12mOnPricePct == null ? null : `DY 12m sobre a cotação: ${br(a.dy12mOnPricePct, 2, 2)}%`,
+        price: a.priceCents === null ? investTx('invNoQuoteYet') : money(a.priceCents),
+        yieldText: a.dy12mOnPricePct == null ? null : investTx('invDyOnQuote', { pct: br(a.dy12mOnPricePct, 2, 2) }),
       };
     }),
-    empty: d.assets.length === 0 ? 'Nenhum ativo em estudo. Adicione os tickers que você quer avaliar.' : null,
+    empty: d.assets.length === 0 ? investTx('invStudyEmpty') : null,
     full: d.assets.length >= MAX_STUDY_ASSETS,
     chooseAccount: d.accounts.length > 1,
-    note: 'Os ativos são os que você escolheu. O Prumo não sugere nem compara fundos. Com nota, entram no "Quanto comprar" marcados "em estudo"; a primeira compra tira da lista e mantém as respostas. Não contam no patrimônio.',
+    note: investTx('invStudyNote'),
   };
 }
 
 /** The ticker the user typed: four letters and one or two digits of the B3 (TEST11, TEST4). */
 export function studyTicker(text: string): { ok: true; ticker: string } | { ok: false; error: string } {
   const ticker = text.trim().toUpperCase();
-  return /^[A-Z]{4}\d{1,2}$/.test(ticker) ? { ok: true, ticker } : { ok: false, error: 'Digite o código da B3, como TEST11.' };
+  return /^[A-Z]{4}\d{1,2}$/.test(ticker) ? { ok: true, ticker } : { ok: false, error: investTx('invTickerCodeHint') };
 }
 
-export const studyLinkText = (n: number): string => (n > 0 ? `Lista de estudo (${n})` : 'Lista de estudo');
+export const studyLinkText = (n: number): string => (n > 0 ? investTx('invStudyListCount', { count: n }) : investTx('invStudyList'));
 
 /** What the server refused when adding to the study list, in Portuguese (the server answers in English). */
 export function studyAddError(message: string | undefined): string {
   const m = message ?? '';
-  if (/already held/i.test(m)) return 'Você já tem esse ativo na carteira.';
-  if (/already in the study list/i.test(m)) return 'Esse ticker já está na lista.';
-  if (/At most \d+/i.test(m)) return `A lista tem no máximo ${MAX_STUDY_ASSETS} ativos.`;
-  if (/Choose the investment account/i.test(m)) return 'Escolha a conta de investimento.';
-  if (/needs an investment account/i.test(m)) return 'Cadastre uma conta de investimento antes.';
-  return 'Não deu para adicionar. Tente de novo.';
+  if (/already held/i.test(m)) return investTx('invAlreadyHeld');
+  if (/already in the study list/i.test(m)) return investTx('invAlreadyInList');
+  if (/At most \d+/i.test(m)) return investTx('invListMax', { max: MAX_STUDY_ASSETS });
+  if (/Choose the investment account/i.test(m)) return investTx('invChooseAccount');
+  if (/needs an investment account/i.test(m)) return investTx('invRegisterAccountFirst');
+  return investTx('invAddFailed');
 }

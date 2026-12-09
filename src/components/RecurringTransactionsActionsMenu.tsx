@@ -4,6 +4,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { useI18n } from '../context/I18nContext';
 import { RecurringTransaction } from '../types';
 import { analyticsHelpers } from '../utils/analytics';
+import { useAppTx } from '../utils/appTexts';
 
 interface RecurringTransactionsActionsMenuProps {
   recurring: RecurringTransaction;
@@ -26,6 +27,7 @@ export const RecurringTransactionsActionsMenu = ({
   onSkip,
 }: RecurringTransactionsActionsMenuProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
   const [open, setOpen] = useState(false);
 
   const handleEdit = () => {
@@ -70,7 +72,7 @@ export const RecurringTransactionsActionsMenu = ({
       <Popover.Trigger asChild>
         <button
           className="text-gray-400 dark:text-gray-500 hover:opacity-70 focus:outline-none rounded p-1 transition-opacity"
-          aria-label={t.moreOptions || 'Mais opções'}
+          aria-label={t.moreOptions}
         >
           <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -89,7 +91,7 @@ export const RecurringTransactionsActionsMenu = ({
                 className="w-full flex items-center px-4 py-2 text-sm font-light text-gray-900 dark:text-white hover:bg-gray-50/50 dark:hover:bg-gray-900/50 rounded-sm focus:outline-none transition-colors"
               >
                 <CheckCircle2 className="h-4 w-4 mr-3" aria-hidden="true" />
-                <span>Já paguei</span>
+                <span>{tx('appOccPaidTitle')}</span>
               </button>
             )}
             {onSkip && (
@@ -98,7 +100,7 @@ export const RecurringTransactionsActionsMenu = ({
                 className="w-full flex items-center px-4 py-2 text-sm font-light text-gray-900 dark:text-white hover:bg-gray-50/50 dark:hover:bg-gray-900/50 rounded-sm focus:outline-none transition-colors"
               >
                 <SkipForward className="h-4 w-4 mr-3" aria-hidden="true" />
-                <span>Pular este mês</span>
+                <span>{tx('appOccSkipTitle')}</span>
               </button>
             )}
             <button
