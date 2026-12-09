@@ -451,7 +451,7 @@ export function balanceStatus(balance: number): BalanceStatus {
   return { kind: 'settled', label: 'quite', cents: 0 };
 }
 
-/** "Maria te deve R$ 10,00" / "Você deve R$ 10,00 a Maria" / "Quite com Maria". */
+/** "Zelinda te deve R$ 10,00" / "Você deve R$ 10,00 a Zelinda" / "Quite com Zelinda". */
 export function balanceSentence(name: string, balance: number): string {
   const status = balanceStatus(balance);
   if (status.kind === 'owes-me') return `${name} te deve ${moneyText(status.cents)}`;

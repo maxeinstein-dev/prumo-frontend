@@ -208,9 +208,9 @@ check('merge keeps the structure flat: a root that moves takes the names merged 
 
 check('rename: the final name is the typed one and the detected name stays as an alias (proposals still resolve)', () => {
   const preview = makePreview();
-  const c = O.setRename(O.defaultChoices(preview), 'fofao', 'Maria');
+  const c = O.setRename(O.defaultChoices(preview), 'fofao', 'Zelinda');
   const out = build(preview, c);
-  assert.deepEqual(out.payload.people, [{ name: 'Maria', aliases: ['Fofão'] }, { name: 'Fofinho', aliases: [] }]);
+  assert.deepEqual(out.payload.people, [{ name: 'Zelinda', aliases: ['Fofão'] }, { name: 'Fofinho', aliases: [] }]);
 });
 
 check('aliases typed by the user: added once (normalized), removable, never the name itself', () => {
@@ -405,7 +405,7 @@ check('reconcileChoices: what the user decided survives a new preview; what is n
   c = O.setProposalAmount(c, 'pr1', '30');
   c = O.setReview(c, 't5', { personRef: 'p:p-bia', mode: 'amount', amountText: '10' });
   c = O.setAssignment(c, registryOf(prev, c), 'fofinho', 'new:fofao');
-  c = O.setRename(c, 'fofao', 'Maria');
+  c = O.setRename(c, 'fofao', 'Zelinda');
   c = O.addExtraAlias(c, 'new:fofao', 'Fofona');
   c = O.addExtraAlias(c, 'existing:p-bia', 'Bibi');
   const next = makePreview({
@@ -421,7 +421,7 @@ check('reconcileChoices: what the user decided survives a new preview; what is n
   assert.equal(r.review.t6, undefined);
   assert.deepEqual(r.settlements, {});
   assert.equal(r.assignments.fofinho, 'new:fofao');
-  assert.equal(r.renames.fofao, 'Maria');
+  assert.equal(r.renames.fofao, 'Zelinda');
   assert.deepEqual(r.extraAliases['new:fofao'], ['Fofona']);
   assert.deepEqual(r.extraAliases['existing:p-bia'], ['Bibi']);
   assert.deepEqual(O.reconcileChoices(null, c, next, EXISTING), O.defaultChoices(next), 'no previous preview: plain defaults');

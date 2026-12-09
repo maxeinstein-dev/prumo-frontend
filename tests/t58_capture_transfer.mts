@@ -14,9 +14,9 @@ const MP_ACC = 'acc-mp';
 const NU_ACC = 'acc-nu';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const item = (o: any = {}): any => ({
-  id: 'out-1', package: 'com.mercadopago.wallet', title: 'Seu Pix foi enviado', text: 'O Pix de R$ 10.00 foi feito para MARIA.',
+  id: 'out-1', package: 'com.mercadopago.wallet', title: 'Seu Pix foi enviado', text: 'O Pix de R$ 10.00 foi feito para ZELINDA.',
   postedAt: '2026-11-15T13:01:00.000Z', status: 'PENDING', parsed: { kind: 'PIX_OUT', amountCents: 1000 }, transactionId: null,
-  suggestion: { type: 'EXPENSE', accountId: MP_ACC, categoryName: null, amount: 10, description: 'MARIA', date: '2026-11-15T13:01:00.000Z' },
+  suggestion: { type: 'EXPENSE', accountId: MP_ACC, categoryName: null, amount: 10, description: 'ZELINDA', date: '2026-11-15T13:01:00.000Z' },
   transferPair: { captureId: 'in-1', side: 'out', partnerAccountId: NU_ACC },
   ...o,
 });
