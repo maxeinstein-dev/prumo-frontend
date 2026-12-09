@@ -1,3 +1,4 @@
+import { signOutAndLeave } from '../utils/signOutFlow';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
@@ -62,12 +63,7 @@ export const VerificationModal = () => {
   };
 
   const handleLogout = async () => {
-    try {
-      await logout();
-      window.location.href = '/login';
-    } catch (err) {
-      // Error logging out
-    }
+    await signOutAndLeave(logout, () => { window.location.href = '/login'; });
   };
 
   if (!currentUser || currentUser.emailVerified) return null;

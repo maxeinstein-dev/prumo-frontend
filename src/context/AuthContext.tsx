@@ -17,12 +17,10 @@ import { useSyncAuth } from '../hooks/api/useAuth';
 import { isNetworkError } from '../utils/api';
 import { queryClient, staleTracker } from '../lib/queryClient';
 import { clearSnapshot } from '../utils/offlineCache';
-import { clearUserFromLocalStorage } from '../hooks/api/useUsers';
-import { clearHouseholdFromLocalStorage } from '../utils/householdStorage';
 import { fetchAuthConfig, getCachedAuthMode, getRegistrationEnabled, type AuthMode } from '../config/authMode';
-import { getLocalToken, setLocalToken, clearLocalToken } from '../utils/localToken';
-import { LOCAL_USER_KEY, LocalAuthError, localAuthErrorCode } from '../utils/localSession';
-import { clearStorageKeepingLiveUpdate } from '../utils/liveUpdate';
+import { getLocalToken, setLocalToken } from '../utils/localToken';
+import { LOCAL_USER_KEY, LocalAuthError, localAuthErrorCode, clearSessionIfOtherUser } from '../utils/localSession';
+import { endSession } from '../utils/sessionEnd';
 
 /**
  * Verificar se está em período de manutenção
@@ -78,6 +76,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       data: { token: string; id: string; email: string };
     };
     const { token, id, email: loggedEmail } = json.data;
+    // Another account's household and saved data must not outlive its session (P35 L1).
+    clearSessionIfOtherUser(localStorage, id);
     setLocalToken(token);
     try {
       localStorage.setItem(LOCAL_USER_KEY, JSON.stringify({ id, email: loggedEmail }));
@@ -183,75 +183,29 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const logout = useCallback(async () => {
     analyticsHelpers.logLogout();
-    
-    // Limpar cache do React Query PRIMEIRO (antes de limpar storage)
-    try {
-      queryClient.clear();
-      queryClient.removeQueries();
-      queryClient.resetQueries();
-      // The saved copy of the cache goes too (the next account never sees it), and writes are no longer held.
-      clearSnapshot(localStorage);
-      staleTracker.reset();
-    } catch (error) {
-      // Error clearing React Query cache
-    }
-    
-    // Limpar dados específicos do usuário do localStorage
-    try {
-      clearUserFromLocalStorage();
-      clearHouseholdFromLocalStorage();
-    } catch (error) {
-      // Error clearing user data from localStorage
-    }
-    
-    // Remover token/sessão local explicitamente (localStorage.clear() abaixo já
-    // cobre, mas a remoção explícita protege contra mudanças futuras na ordem)
-    clearLocalToken();
-    try {
-      localStorage.removeItem(LOCAL_USER_KEY);
-    } catch (error) {
-      // Error clearing local user
-    }
-
-    // Limpar todo o localStorage (após limpar dados específicos)
-    try {
-      clearStorageKeepingLiveUpdate(localStorage);
-    } catch (error) {
-      // Error clearing localStorage
-    }
-    
-    // Limpar sessionStorage
-    try {
-      sessionStorage.clear();
-    } catch (error) {
-      // Error clearing sessionStorage
-    }
-    
-    // Limpar cache do Service Worker (segurança)
-    if ('caches' in window) {
-      try {
-        const cacheNames = await caches.keys();
-        await Promise.all(
-          cacheNames.map(cacheName => caches.delete(cacheName))
-        );
-      } catch (error) {
-        // Error clearing cache
-      }
-    }
-    
-    // Fazer logout do Firebase apenas no modo firebase (modo local não tem sessão Firebase)
-    if (authModeRef.current !== 'local') {
-      await signOut(getFirebaseAuth());
-    }
-    
-    // Forçar limpeza adicional do React Query após logout
-    // Isso garante que nenhum dado fique em cache
-    try {
-      queryClient.clear();
-      queryClient.cancelQueries();
-    } catch (error) {
-      // Error clearing React Query cache after logout
-    }
+    // Each step runs on its own (utils/sessionEnd.ts): a failure never stops the others, and the user is always
+    // forgotten, so the login page does not bounce back into the app. Only the account's keys leave the storage
+    // (utils/sessionKeys.ts); "already seen" marks and preferences stay.
+    await endSession({
+      storage: localStorage,
+      clearQueryCache: () => {
+        queryClient.clear();
+        queryClient.removeQueries();
+        queryClient.cancelQueries();
+        // The saved copy of the cache goes too (the next account never sees it), and writes are no longer held.
+        clearSnapshot(localStorage);
+        staleTracker.reset();
+      },
+      clearHttpCaches: async () => {
+        if ('caches' in window) {
+          const cacheNames = await caches.keys();
+          await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
+        }
+      },
+      // No Firebase session in local mode.
+      firebaseSignOut: authModeRef.current !== 'local' ? () => signOut(getFirebaseAuth()) : null,
+      forgetUser: () => setCurrentUser(null),
+    });
   }, []);
 
   // C3: resolver o modo via backend (fonte canônica, módulo do lane C1).

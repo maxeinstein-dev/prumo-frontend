@@ -79,11 +79,14 @@ check('capacitor.config.ts: appReadyTimeout explícito de 30 s, updateUrl vazio 
   assert.doesNotMatch(cfg, /stays at its 30 s default/);
 });
 check('logout e "apagar dados" não apagam o estado da atualização pelo ar', () => {
-  for (const rel of ['src/context/AuthContext.tsx', 'src/pages/Settings.tsx']) {
-    const src = read(rel);
-    assert.doesNotMatch(src, /localStorage\.clear\(\)\s*;/, `${rel} ainda chama localStorage.clear()`);
-    assert.match(src, /clearStorageKeepingLiveUpdate\(localStorage\)/, rel);
+  // "Apagar dados" limpa tudo menos o estado da atualização; o logout (P35 L1) remove só as chaves da conta (utils/sessionKeys.ts).
+  const settings = read('src/pages/Settings.tsx');
+  assert.doesNotMatch(settings, /localStorage\.clear\(\)\s*;/);
+  assert.match(settings, /clearStorageKeepingLiveUpdate\(localStorage\)/);
+  for (const rel of ['src/context/AuthContext.tsx', 'src/utils/sessionEnd.ts', 'src/utils/sessionKeys.ts']) {
+    assert.doesNotMatch(read(rel), /localStorage\.clear\(\)\s*;/, `${rel} ainda chama localStorage.clear()`);
   }
+  assert.doesNotMatch(read('src/utils/sessionKeys.ts').replace(/\/\*[\s\S]*?\*\//g, ''), /liveUpdate/);
 });
 check('o build do APK informa o commit e a hora do build (a tela embutida não é trocada por uma mais velha)', () => {
   const sync = read('scripts/android-sync.mjs');

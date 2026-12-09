@@ -1,3 +1,4 @@
+import { signOutAndLeave } from "../utils/signOutFlow";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
@@ -42,8 +43,7 @@ const Layout = () => {
   const [displayName, setDisplayName] = useState<string>("");
 
   const handleLogout = useCallback(async (): Promise<void> => {
-    await logout();
-    navigate("/login");
+    await signOutAndLeave(logout, () => navigate("/login"));
   }, [logout, navigate]);
 
   const { data: user } = useUser();
