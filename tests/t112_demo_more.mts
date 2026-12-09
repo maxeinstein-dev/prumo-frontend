@@ -19,6 +19,17 @@ const body = (url: string, params: Record<string, unknown> = H) => {
 };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+// A taxa de CDI e Selic é um percentual do índice ("110% do CDI", "100% da Selic"). O Tesouro Selic do demo tinha 0,1 e
+// a Carteira mostrava "0,1% da Selic" ("0.1% of Selic" em inglês).
+check('renda fixa do demo: a taxa de CDI e Selic é um percentual do índice que faz sentido (de 80% a 150%)', () => {
+  const p = body('/investments/portfolio').data;
+  const positions = p.groups.flatMap((g: { classes: Array<{ positions: Array<{ indexer: string | null; rate: number | null; name: string }> }> }) =>
+    g.classes.flatMap((c) => c.positions));
+  const indexed = positions.filter((x: { indexer: string | null }) => x.indexer === 'CDI' || x.indexer === 'SELIC');
+  assert.ok(indexed.length >= 2, 'o demo tem CDB no CDI e Tesouro Selic');
+  for (const x of indexed) assert.ok(x.rate !== null && x.rate >= 80 && x.rate <= 150, `${x.name}: ${x.rate}% do ${x.indexer}`);
+});
+
 check('há uma conta de investimento ativa, e ela não entra no saldo do fluxo de caixa', () => {
   const accounts = body('/accounts').data.accounts;
   const broker = accounts.filter((a: { type: string; isActive: boolean }) => a.type === 'INVESTMENT' && a.isActive);

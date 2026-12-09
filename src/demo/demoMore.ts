@@ -60,7 +60,7 @@ interface Holding {
 
 /** Three invented holdings worth R$ 6.400,00 in all (the figure Economias shows). */
 const HOLDINGS: Holding[] = [
-  { id: 'demo-pos-tesouro', kind: 'FIXED_INCOME', assetClass: 'TREASURY', ticker: null, name: 'Tesouro Selic', indexer: 'SELIC', rate: 0.1, maturityYears: 3, quantity: null, avgPrice: null, cost: 2500, value: 2780, income12m: 0, openedMonthsAgo: 14, sector: 'Renda fixa' },
+  { id: 'demo-pos-tesouro', kind: 'FIXED_INCOME', assetClass: 'TREASURY', ticker: null, name: 'Tesouro Selic', indexer: 'SELIC', rate: 100, maturityYears: 3, quantity: null, avgPrice: null, cost: 2500, value: 2780, income12m: 0, openedMonthsAgo: 14, sector: 'Renda fixa' },
   { id: 'demo-pos-cdb', kind: 'FIXED_INCOME', assetClass: 'FIXED_INCOME', ticker: null, name: 'CDB 110% do CDI (exemplo)', indexer: 'CDI', rate: 110, maturityYears: 2, quantity: null, avgPrice: null, cost: 1800, value: 1975, income12m: 0, openedMonthsAgo: 11, sector: 'Renda fixa' },
   { id: 'demo-pos-fii', kind: 'STOCK_EXCHANGE', assetClass: 'REAL_ESTATE_FUND', ticker: 'DEMO11', name: 'Fundo imobiliário de exemplo', indexer: null, rate: null, maturityYears: null, quantity: 17, avgPrice: 92.5, cost: 1572.5, value: 1645, income12m: 140.24, openedMonthsAgo: 9, sector: 'Logística' },
 ];
