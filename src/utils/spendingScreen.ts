@@ -15,6 +15,7 @@ import { watchView, type CentsFormatter, type HomeSummaryData } from './homeMobi
 import { KIND_ORDER, type ReviewSuggestion } from './review';
 import { monthLabel } from './mobileShell';
 import { peopleTx } from './peopleTexts';
+import { homeTextPt, type HomeTx } from './homeTexts';
 
 export const SPENDING_PATH = '/app/spending';
 export const BUDGETS_PATH = '/app/budgets';
@@ -150,6 +151,8 @@ export function categoryRows(
   categoryLabel: (name: string) => string,
   money: CentsFormatter,
   baseReais: number | null,
+  /** Text function of the Início's situations ("Vai passar ... com as previsões"): the screen passes the language in effect. */
+  homeTexts: HomeTx = homeTextPt,
 ): CeilingRow[] {
   const flagged = new Map((home?.watch.categories ?? []).map((c) => [c.categoryName, c]));
   const built = (rows ?? [])
@@ -176,7 +179,7 @@ export function categoryRows(
       let tone: CeilingTone = over ? 'over' : pct >= 80 ? 'warn' : 'ok';
       let situation = over ? peopleTx('pplSpOver', { amount: money(toCents(measured - limit)) }) : peopleTx('pplSpLeft', { amount: money(toCents(limit - measured)) });
       if (hit && home) {
-        const view = watchView({ elapsedPercent: home.elapsedPercent, watch: { items: [], categories: [hit] } }, categoryLabel, money).categories[0];
+        const view = watchView({ elapsedPercent: home.elapsedPercent, watch: { items: [], categories: [hit] } }, categoryLabel, money, homeTexts).categories[0];
         tone = view.tone;
         situation = view.text;
       }

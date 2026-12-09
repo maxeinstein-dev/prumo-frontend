@@ -57,6 +57,7 @@ import {
 } from '../utils/spendingScreen';
 import { monthLabel } from '../utils/mobileShell';
 import { usePeopleTx } from '../utils/peopleTexts';
+import { homeTx } from '../utils/homeTexts';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const MUTED = 'text-sm text-rc-ink2';
@@ -97,7 +98,7 @@ const DECISION_TONE = {
  * "sem teto calculável", never zero.
  */
 export default function Spending() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const tx: Tx = (key, vars) => reviewText(t, key, vars);
   const px = usePeopleTx();
   const { householdId } = useDefaultHousehold();
@@ -140,15 +141,16 @@ export default function Spending() {
   const summaryRows = useMemo(() => (summary.data?.budgets ?? []) as SummaryRow[], [summary.data]);
   const ceilings = useMemo(() => ceilingCategories(summaryRows), [summaryRows]);
   const rows = useMemo(
-    () => categoryRows(summaryRows, home.data, categoryLabel, money, baseReais),
+    () => categoryRows(summaryRows, home.data, categoryLabel, money, baseReais, homeTx(t)),
+    // The rows carry finished texts and money: the language is a dependency, or a switch keeps the old language on screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [summaryRows, home.data, baseReais, categories.data, baseCurrency],
+    [summaryRows, home.data, baseReais, categories.data, baseCurrency, locale],
   );
   const sections = useMemo(() => spendingSections(review.data?.suggestions, ceilings), [review.data, ceilings]);
   const noCeiling = useMemo(
     () => noCeilingRows(sections.noCeiling, categoryLabel, reviewMoney),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sections.noCeiling, categories.data, baseCurrency],
+    [sections.noCeiling, categories.data, baseCurrency, locale],
   );
   const decisions = review.data?.decisions ?? [];
   const blocks = spendingBlocks({
