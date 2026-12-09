@@ -1,5 +1,6 @@
 package dev.maxsueleinstein.prumo.capture
 
+import dev.maxsueleinstein.prumo.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,13 +27,19 @@ class CaptureActionsTest {
             listOf(CaptureButton.CONFIRM, CaptureButton.DISMISS, CaptureButton.EDIT),
             CaptureActions.buttons(notice(true)),
         )
-        assertEquals(listOf("Confirmar", "Descartar", "Editar"), CaptureActions.buttons(notice(true)).map { it.label })
+        assertEquals(
+            listOf(R.string.capture_button_confirm, R.string.capture_button_dismiss, R.string.capture_button_edit),
+            CaptureActions.buttons(notice(true)).map { it.labelRes },
+        )
     }
 
     @Test
     fun anIncompleteNoticeHasNoConfirmOnlyCompleteAndDismiss() {
         assertEquals(listOf(CaptureButton.COMPLETE, CaptureButton.DISMISS), CaptureActions.buttons(notice(false)))
-        assertEquals(listOf("Completar", "Descartar"), CaptureActions.buttons(notice(false)).map { it.label })
+        assertEquals(
+            listOf(R.string.capture_button_complete, R.string.capture_button_dismiss),
+            CaptureActions.buttons(notice(false)).map { it.labelRes },
+        )
     }
 
     @Test
@@ -53,8 +60,9 @@ class CaptureActionsTest {
     @Test
     fun theSendWaitsTenSecondsSoUndoCanCancelIt() {
         assertEquals(10L, CaptureActions.UNDO_SECONDS)
-        assertEquals("Confirmado", CaptureActions.pendingTitle(CaptureButton.CONFIRM))
-        assertEquals("Descartado", CaptureActions.pendingTitle(CaptureButton.DISMISS))
+        assertEquals(R.string.capture_pending_confirmed, CaptureActions.pendingTitleRes(CaptureButton.CONFIRM))
+        assertEquals(R.string.capture_pending_dismissed, CaptureActions.pendingTitleRes(CaptureButton.DISMISS))
+        assertNull(CaptureActions.pendingTitleRes(CaptureButton.EDIT))
     }
 
     @Test

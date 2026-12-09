@@ -74,8 +74,8 @@ object CaptureNotifier {
         if (!canNotify(context)) return false
         ensureChannel(context)
         val builder = base(context)
-            .setContentTitle(CaptureNoticeText.title(notice))
-            .setContentText(CaptureNoticeText.body(notice))
+            .setContentTitle(context.getString(CaptureNoticeText.titleRes(notice), amount(context, notice)))
+            .setContentText(body(context, notice))
             .setAutoCancel(true)
             .setContentIntent(openCapturesIntent(context, CaptureActions.requestCode(notice.key, "OPEN")))
         for (button in CaptureActions.buttons(notice)) builder.addAction(action(context, notice, button))
@@ -93,14 +93,22 @@ object CaptureNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = base(context)
-            .setContentTitle("${CaptureActions.pendingTitle(button)}: ${CaptureNoticeText.brl(notice.amountCents)}")
-            .setContentText(CaptureNoticeText.body(notice))
+            .setContentTitle(CaptureActions.pendingTitleRes(button)?.let { context.getString(it, amount(context, notice)) } ?: amount(context, notice))
+            .setContentText(body(context, notice))
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setTimeoutAfter((CaptureActions.UNDO_SECONDS + 50) * 1000)
-            .addAction(NotificationCompat.Action.Builder(0, "Desfazer", undoIntent).setAuthenticationRequired(true).build())
+            .addAction(NotificationCompat.Action.Builder(0, context.getString(R.string.capture_button_undo), undoIntent).setAuthenticationRequired(true).build())
         post(context, notice.key, builder)
     }
+
+    /** The words come from res/values or res/values-en, by the phone's language; the amount follows it too. */
+    private fun english(context: Context): Boolean = context.resources.configuration.locales[0].language == "en"
+
+    private fun amount(context: Context, notice: CaptureNotice): String = CaptureNoticeText.brl(notice.amountCents, english(context))
+
+    private fun body(context: Context, notice: CaptureNotice): String =
+        CaptureNoticeText.merchant(notice) ?: context.getString(R.string.capture_body_open)
 
     fun cancel(context: Context, key: String) {
         NotificationManagerCompat.from(context).cancel(CaptureNoticeText.notificationId(key))
@@ -109,8 +117,8 @@ object CaptureNotifier {
     private fun base(context: Context): NotificationCompat.Builder {
         val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_capture)
-            .setContentTitle("Compra capturada")
-            .setContentText("Desbloqueie para ver.")
+            .setContentTitle(context.getString(R.string.capture_locked_title))
+            .setContentText(context.getString(R.string.capture_locked_text))
             .build()
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_capture)
@@ -130,8 +138,8 @@ object CaptureNotifier {
 
     private fun showSummary(context: Context) {
         val summary = base(context)
-            .setContentTitle("Capturas a confirmar")
-            .setContentText("Compras lidas das notificações do banco.")
+            .setContentTitle(context.getString(R.string.capture_summary_title))
+            .setContentText(context.getString(R.string.capture_summary_text))
             .setGroupSummary(true)
             .setAutoCancel(true)
             .setContentIntent(openCapturesIntent(context, SUMMARY_ID))
@@ -153,7 +161,7 @@ object CaptureNotifier {
         } else {
             openCapturesIntent(context, code)
         }
-        return NotificationCompat.Action.Builder(0, button.label, intent).setAuthenticationRequired(button.needsUnlock).build()
+        return NotificationCompat.Action.Builder(0, context.getString(button.labelRes), intent).setAuthenticationRequired(button.needsUnlock).build()
     }
 
     private fun openCapturesIntent(context: Context, requestCode: Int): PendingIntent? {
@@ -167,8 +175,8 @@ object CaptureNotifier {
     private fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(CHANNEL_ID, "Compras capturadas", NotificationManager.IMPORTANCE_DEFAULT)
-        channel.description = "Avisa quando uma compra lida da notificação do banco espera confirmação."
+        val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.capture_channel_name), NotificationManager.IMPORTANCE_DEFAULT)
+        channel.description = context.getString(R.string.capture_channel_description)
         manager.createNotificationChannel(channel)
     }
 }

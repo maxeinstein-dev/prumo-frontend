@@ -1,5 +1,7 @@
 package dev.maxsueleinstein.prumo.capture
 
+import dev.maxsueleinstein.prumo.R
+
 /**
  * P27 L3: the buttons of the capture notice (specs/redesign-enxuto.md, section 12). Pure, so the JVM unit tests cover
  * it; the receiver, the worker and the notifier only act on what this says.
@@ -11,11 +13,11 @@ package dev.maxsueleinstein.prumo.capture
  *   leaves the phone: the server has no "unconfirm".
  * - Every button needs the phone unlocked (the content of the notice stays hidden on the lock screen too).
  */
-enum class CaptureButton(val label: String, val sendsToServer: Boolean, val needsUnlock: Boolean) {
-    CONFIRM("Confirmar", sendsToServer = true, needsUnlock = true),
-    DISMISS("Descartar", sendsToServer = true, needsUnlock = true),
-    EDIT("Editar", sendsToServer = false, needsUnlock = true),
-    COMPLETE("Completar", sendsToServer = false, needsUnlock = true),
+enum class CaptureButton(val labelRes: Int, val sendsToServer: Boolean, val needsUnlock: Boolean) {
+    CONFIRM(R.string.capture_button_confirm, sendsToServer = true, needsUnlock = true),
+    DISMISS(R.string.capture_button_dismiss, sendsToServer = true, needsUnlock = true),
+    EDIT(R.string.capture_button_edit, sendsToServer = false, needsUnlock = true),
+    COMPLETE(R.string.capture_button_complete, sendsToServer = false, needsUnlock = true),
 }
 
 /** What a send from a button ended in, from the HTTP status (null: no answer at all). */
@@ -49,11 +51,11 @@ object CaptureActions {
     /** The PendingIntent request code of a button of one capture: distinct per capture and button, stable across calls. */
     fun requestCode(key: String, action: String): Int = "$key|$action".hashCode()
 
-    /** The line the notice shows while the send waits for the undo window. */
-    fun pendingTitle(button: CaptureButton): String = when (button) {
-        CaptureButton.CONFIRM -> "Confirmado"
-        CaptureButton.DISMISS -> "Descartado"
-        else -> ""
+    /** The line the notice shows while the send waits for the undo window (the amount as %1$s); null for no send. */
+    fun pendingTitleRes(button: CaptureButton): Int? = when (button) {
+        CaptureButton.CONFIRM -> R.string.capture_pending_confirmed
+        CaptureButton.DISMISS -> R.string.capture_pending_dismissed
+        else -> null
     }
 
     fun url(apiUrl: String, button: CaptureButton): String? {
