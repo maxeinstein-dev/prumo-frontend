@@ -1,4 +1,5 @@
 import { clearLocalToken } from './localToken';
+import { clearSessionStorage, type KeyedStorage } from './sessionKeys';
 
 /**
  * Local-mode (AUTH_MODE=local) session rules that do not depend on the browser build or on axios, so they can be
@@ -77,11 +78,14 @@ export function shouldEndLocalSession(status: number | undefined, mode: AuthMode
   return status === 401 && mode === 'local' && !!storedToken;
 }
 
-/** Forget the local JWT and user, and go to the login page (unless the user is already there). */
+/**
+ * Forget the session (token, user, household, saved copy of the data) and go to the login page (unless the user is
+ * already there). The next account to sign in never inherits this one's household.
+ */
 export function endExpiredLocalSession(): void {
   clearLocalToken();
   try {
-    localStorage.removeItem(LOCAL_USER_KEY);
+    clearSessionStorage(localStorage);
   } catch {
     // Storage unavailable: nothing was kept.
   }
@@ -97,4 +101,19 @@ export function parseAuthConfig(body: unknown): { authMode: AuthMode; registrati
   if (mode !== 'local' && mode !== 'firebase') return null;
   // A backend that predates the setting does not send it: sign-up is open there.
   return { authMode: mode, registrationEnabled: data?.registrationEnabled !== false };
+}
+
+/**
+ * Called when a user signs in: what the previous session left in the storage (household, saved data) is dropped unless
+ * it was left by the same user. A leftover household of another account would answer 403 to every request.
+ */
+export function clearSessionIfOtherUser(storage: KeyedStorage & { getItem(key: string): string | null }, userId: string): void {
+  try {
+    const raw = storage.getItem(LOCAL_USER_KEY);
+    const previous = raw ? (JSON.parse(raw) as { id?: unknown } | null)?.id : undefined;
+    if (previous === userId) return;
+  } catch {
+    // A broken record is not the same user.
+  }
+  clearSessionStorage(storage);
 }
