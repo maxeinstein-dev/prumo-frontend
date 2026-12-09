@@ -32,6 +32,7 @@ import {
   useUpdateRecurringTransaction,
   useDeleteRecurringTransaction,
   useExecuteRecurringTransaction,
+  useUnlinkOccurrence,
   type RecurringTransaction as BackendRecurringTransaction,
 } from '../hooks/api/useRecurringTransactions';
 import {
@@ -64,6 +65,7 @@ import { parseDateFromAPI, formatDateForAPI } from '../utils/format';
 import { CONFLICT_MESSAGE, isConflict } from '../utils/transactionConflict';
 import { limitFromApi } from '../utils/spendingScreen';
 import { normalizeStrategy } from '../utils/forecastStrategy';
+import { linkedRecurringOf, type LinkedRecurring } from '../utils/recurrenceOccurrence';
 
 const TransactionsContext = createContext<TransactionsContextType>({} as TransactionsContextType);
 
@@ -326,6 +328,7 @@ const convertRecurringTransactionFromBackend = (r: BackendRecurringTransaction, 
     aliases: r.aliases ?? [],
     defaultShares: r.defaultShares ?? [],
     forecast: r.forecast ?? null,
+    skippedDates: r.skippedDates ?? [],
     lastOccurrenceDate: r.lastOccurrenceDate === undefined ? undefined : (r.lastOccurrenceDate ?? null),
   };
 };
@@ -530,8 +533,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
   }, [failedTransactions, failedAccounts, failedBudgets, failedRecurring, failedSavingsGoals, refetchTransactions, refetchAccounts, refetchBudgets, refetchRecurring, refetchSavingsGoals]);
 
   // Transaction functions
-  const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>): Promise<string | undefined> => {
-    if (!currentUser) return undefined;
+  const addTransactionLinked = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>): Promise<{ id?: string; linked: LinkedRecurring | null }> => {
+    if (!currentUser) return { linked: null };
 
     const categoryName = toCategoryName(transaction.category, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined) ?? transaction.category;
     if (!categoryName) {
@@ -572,8 +575,22 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       transaction.paid !== false
     );
     // P19: the add sheet splits the new expense right after (PUT shares needs its id)
-    return (created as { id?: string } | undefined)?.id;
+    // P34 L3: the server may have taken the entry as the occurrence of a recurrence: the screen says so, with Desfazer
+    return { id: (created as { id?: string } | undefined)?.id, linked: linkedRecurringOf(created) };
   }, [householdId, currentUser, accounts, createTransaction, t, custom]);
+
+  const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>): Promise<string | undefined> => (await addTransactionLinked(transaction)).id, [addTransactionLinked]);
+
+  /** Undo of the link made on creation: the entry stays, the server refuses the pair from now on and reverts what the link changed. */
+  const unlinkOccurrence = useUnlinkOccurrence();
+  const unlinkRecurrence = useCallback(async (recurringId: string, transactionId: string): Promise<void> => {
+    await unlinkOccurrence.mutateAsync({ recurringId, transactionId });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] }),
+      queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+    ]);
+  }, [unlinkOccurrence, queryClient]);
 
   const updateTransactionFn = useCallback(async (id: string, transaction: Partial<Transaction>): Promise<{ recurringUpdated?: { id: string; amount: number } }> => {
     const updateData: Record<string, unknown> = {};
@@ -1108,6 +1125,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     loadFailed,
     retryLoad,
     addTransaction,
+    addTransactionLinked,
+    unlinkRecurrence,
     updateTransaction: updateTransactionFn,
     deleteTransaction: deleteTransactionFn,
     addCategory,
@@ -1141,6 +1160,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     loadFailed,
     retryLoad,
     addTransaction,
+    addTransactionLinked,
+    unlinkRecurrence,
     updateTransactionFn,
     deleteTransactionFn,
     addCategory,

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import BillOccurrenceActions from '../recurring/BillOccurrenceActions';
 import { useNavigate } from 'react-router-dom';
 import { Circle, Clock, Loader2 } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -173,6 +174,7 @@ export default function BillsChecklist({ householdId, accountId }: BillsChecklis
                         )}
                       </div>
                       <EarlyDiscountNotice quote={bill.earlyDiscount} today={today} currency={currency} />
+                      <BillOccurrenceActions bill={bill} recurrences={recurrenceById} />
                       {action.type === 'none' && (
                         <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{action.reason === 'later' ? tx('billsRecurrenceLater') : tx('billsNoAction')}</p>
                       )}

@@ -66,7 +66,8 @@ export const apiClient = {
     // P33: POST /transactions (the add-transaction hook); the scenario reads the body the context sent.
     if (url === '/transactions') {
       g.__fake.calls.push({ kind: 'create-transaction', url, payload });
-      return { data: { id: 't-new' } };
+      // P34 L3: a scenario may make the server answer that the entry was linked to a recurrence
+      return { data: g.__fake.createAnswer ?? { id: 't-new' } };
     }
     if (isPeopleUrl(url)) return (await people('POST', url, payload)).body;
     if (url.startsWith('/recurring-transactions/detect')) {

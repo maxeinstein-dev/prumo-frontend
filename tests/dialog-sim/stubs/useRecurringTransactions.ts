@@ -8,3 +8,30 @@ export const useCreateRecurringTransaction = useIdleMutation;
 export const useUpdateRecurringTransaction = useIdleMutation;
 export const useDeleteRecurringTransaction = useIdleMutation;
 export const useExecuteRecurringTransaction = useIdleMutation;
+
+// P34 L3: the actions on one occurrence. The scenario reads the calls and sets `__fake.candidates` / `__fake.failNext`.
+const g34 = globalThis as any;
+export function useOccurrenceCandidates(recurringId: string | null) {
+  return useQuery({
+    queryKey: ['stub-occurrence-candidates', recurringId],
+    enabled: !!recurringId,
+    staleTime: 0,
+    queryFn: async () => {
+      g34.__fake.calls.push({ kind: 'occurrence-candidates', recurringId });
+      return JSON.parse(JSON.stringify(g34.__fake.candidates ?? { dueDate: '2026-12-08', candidates: [] }));
+    },
+  });
+}
+const recordMutation = (kind: string, answer: (vars: any) => unknown) =>
+  () => useMutation({
+    mutationFn: async (vars: any) => {
+      g34.__fake.calls.push({ kind, payload: vars });
+      if (g34.__fake.failNext) { const message = g34.__fake.failNext; g34.__fake.failNext = undefined; throw new Error(message); }
+      return answer(vars);
+    },
+  });
+export const useLinkOccurrenceTransaction = recordMutation('link-occurrence', () => ({ transaction: { id: 't1' }, nextRunAt: '2027-01-08' }));
+export const useSkipOccurrence = recordMutation('skip-occurrence', () => ({ skippedDate: '2026-12-08', nextRunAt: '2027-01-08' }));
+export const useUnlinkOccurrence = recordMutation('unlink-occurrence', (vars: any) => ({ transactionId: vars.transactionId, reverted: true }));
+export const useUndoSkip = recordMutation('undo-skip', (vars: any) => ({ restoredDate: vars.dueDate, nextRunAt: vars.dueDate }));
+export const usePayNextOccurrence = recordMutation('pay-next', () => ({ transaction: { id: 't2' }, nextRunAt: '2027-01-08' }));

@@ -8,7 +8,7 @@ import { useCommandMenu } from '../context/CommandMenuContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useAsyncOperation } from '../hooks/useAsyncOperation';
 import { useCurrencyMask } from '../hooks/useCurrencyMask';
-import { formatCurrency, formatDate } from '../utils/format';
+import { formatCurrency, formatDate, formatDateForAPI } from '../utils/format';
 import { parseCurrencyValue } from '../utils/currency';
 import { Plus, Info, X, Repeat } from 'lucide-react';
 import DetectRecurringDialog from '../components/DetectRecurringDialog';
@@ -28,6 +28,7 @@ import { PageHeader } from '../components/PageHeader';
 import { PageButton } from '../components/PageButton';
 import { RecurringTransactionsSkeleton } from '../components/PageSkeletons';
 import { CategoryType, getCategoriesByType, getCategoryNameFromDisplay, AccountType, TransactionType, CategoryName, RecurrenceFrequency } from '../lib/enums';
+import { useUndoSkip } from '../hooks/api/useRecurringTransactions';
 import { DatePicker } from '../components/DatePicker';
 import { ReferenceOffsetField, RecurringAliasesField, DueToConfirmPanel } from '../components/transactions';
 import { DefaultSplitField } from '../components/transactions/DefaultSplitField';
@@ -39,6 +40,8 @@ import { earlyDiscountText } from '../utils/earlyDiscountTexts';
 import { ForecastStrategyField } from '../components/transactions/ForecastStrategyField';
 import { useConfirmReceipt } from '../hooks/useConfirmReceipt';
 import { benefitOffsetWarning, offsetToSend, recurrenceChip } from '../utils/referenceMonth';
+import { FREQUENCY_OPTION_VALUES, frequencyFormValue, latestUndoableSkip, occurrenceActions, skippedHistoryText } from '../utils/recurrenceOccurrence';
+import OccurrenceActionDialog, { type OccurrenceTarget } from '../components/recurring/OccurrenceActionDialog';
 import { FOLLOW_LAST_BADGE, FOLLOW_LAST_HELP, FOLLOW_LAST_LABEL } from '../utils/recurringFollow';
 import {
   STRATEGY_LABEL, amountLabelFor, draftFromRecurrence, emptyForecastDraft, forecastDetailOf, forecastPayload, nextForecastText, nextReferenceMonth,
@@ -64,6 +67,7 @@ const RecurringTransactions = () => {
   const { t } = useI18n();
   const { success, error: showError } = useToastContext();
   const { recurringTransactionSchema } = createSchemas(t);
+  const frequencyLabels = { DAILY: t.daily, WEEKLY: t.weekly, BIWEEKLY: t.biweekly, MONTHLY: t.monthly, YEARLY: t.yearly };
   const { registerHandler, unregisterHandler } = useCommandMenu();
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingRecurring, setEditingRecurring] = useState<RecurringTransaction | null>(null);
@@ -73,6 +77,24 @@ const RecurringTransactions = () => {
   });
   const [togglingRecurringId, setTogglingRecurringId] = useState<string | null>(null);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState<boolean>(false);
+  // P34 L3: "Já paguei" / "Pular este mês" on the next occurrence of a recurrence
+  const [occurrence, setOccurrence] = useState<OccurrenceTarget | null>(null);
+  const undoSkip = useUndoSkip();
+  const dayOf = (date: Date) => formatDateForAPI(date);
+  const openOccurrence = (kind: 'paid' | 'skip', recurring: RecurringTransaction) => {
+    if (!recurring.id) return;
+    setOccurrence({
+      kind,
+      recurringId: recurring.id,
+      description: recurring.description,
+      dueDate: dayOf(recurring.nextDueDate),
+      frequency: recurring.frequency,
+      anchorDay: recurring.startDate ? Number(dayOf(recurring.startDate).slice(8, 10)) : undefined,
+      plannedAmount: forecastOf(recurring)?.amount ?? recurring.amount,
+    });
+  };
+  const canActOnNext = (recurring: RecurringTransaction) =>
+    !!recurring.id && occurrenceActions({ isActive: recurring.isActive, nextRunAt: dayOf(recurring.nextDueDate), endDate: recurring.endDate ? dayOf(recurring.endDate) : null }, dayOf(recurring.nextDueDate)).canSkip;
   const [confirmingClose, setConfirmingClose] = useState(false);
   const requestCloseModalRef = useRef<() => void | false>(() => {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -179,7 +201,7 @@ const RecurringTransactions = () => {
         amount: editingRecurring.amount || 0,
         type: editingRecurring.type,
         category: editingRecurring.categoryName ?? editingRecurring.category,
-        frequency: editingRecurring.frequency.toUpperCase() as RecurrenceFrequency,
+        frequency: frequencyFormValue(editingRecurring.frequency) as RecurrenceFrequency,
         startDate: editingRecurring.startDate instanceof Date ? editingRecurring.startDate : new Date(editingRecurring.startDate),
         endDate: editingRecurring.endDate ? (editingRecurring.endDate instanceof Date ? editingRecurring.endDate : new Date(editingRecurring.endDate)) : undefined,
         nextDueDate: editingRecurring.nextDueDate instanceof Date ? editingRecurring.nextDueDate : new Date(editingRecurring.nextDueDate),
@@ -504,6 +526,29 @@ const RecurringTransactions = () => {
                       <span className="hidden sm:inline">•</span>
                       <span>{t.next} {formatDate(recurring.nextDueDate)}</span>
                     </div>
+                    {skippedHistoryText(recurring.skippedDates) && (
+                      <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="skipped-history">
+                        {skippedHistoryText(recurring.skippedDates)}
+                        {(() => {
+                          const undoable = recurring.id ? latestUndoableSkip(recurring.skippedDates, dayOf(recurring.nextDueDate), recurring.frequency, recurring.startDate ? Number(dayOf(recurring.startDate).slice(8, 10)) : undefined) : null;
+                          return undoable && recurring.id ? (
+                            <button
+                              type="button"
+                              className="ml-2 min-h-[44px] px-1 text-xs font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400"
+                              disabled={undoSkip.isPending}
+                              onClick={() =>
+                                undoSkip.mutate(
+                                  { recurringId: recurring.id as string, dueDate: undoable },
+                                  { onSuccess: () => success('Pulo desfeito'), onError: (err) => showError(err instanceof Error && err.message ? err.message : 'Não foi possível desfazer o pulo') },
+                                )
+                              }
+                            >
+                              Desfazer pulo
+                            </button>
+                          ) : null;
+                        })()}
+                      </p>
+                    )}
                     {forecastLine(recurring) && (
                       <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="forecast-line">{forecastLine(recurring)}</p>
                     )}
@@ -517,6 +562,8 @@ const RecurringTransactions = () => {
                     onDelete={handleDelete}
                     onToggleActive={handleToggleActive}
                     isToggling={togglingRecurringId === recurring.id || toggleActiveOperation.loading}
+                    onMarkPaid={canWrite && canActOnNext(recurring) ? (r) => openOccurrence('paid', r) : undefined}
+                    onSkip={canWrite && canActOnNext(recurring) ? (r) => openOccurrence('skip', r) : undefined}
                   />
                 </div>
               </li>
@@ -524,6 +571,8 @@ const RecurringTransactions = () => {
           </ul>
         )}
       </div>
+
+      <OccurrenceActionDialog target={occurrence} onClose={() => setOccurrence(null)} />
 
       {/* Modal de Ajuda */}
       {isHelpModalOpen && createPortal(
@@ -693,13 +742,9 @@ const RecurringTransactions = () => {
                     <SelectCombobox
                       value={field.value || ''}
                       onValueChange={field.onChange}
-                      options={[
-                        { value: 'daily', label: t.daily },
-                        { value: 'weekly', label: t.weekly },
-                        { value: 'biweekly', label: t.biweekly },
-                        { value: 'monthly', label: t.monthly },
-                        { value: 'yearly', label: t.yearly },
-                      ]}
+                      // The values are the ones the form holds (the API's enum): a lowercase value never matched the
+                      // uppercase one of the edit form, which opened without the frequency (P34 L3)
+                      options={FREQUENCY_OPTION_VALUES.map((value) => ({ value, label: frequencyLabels[value] }))}
                       placeholder={t.selectFrequency}
                     />
                   )}

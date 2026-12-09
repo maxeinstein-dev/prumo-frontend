@@ -92,6 +92,8 @@ export interface RecurringTransaction {
   lastOccurrenceDate?: string | null;
   /** Months between an occurrence's date and the month it refers to (1 = the following month); null/absent = same month. */
   competenceOffsetMonths?: number | null;
+  /** P34 L3: due dates the user skipped ("Pular este mês"), newest first. */
+  skippedDates?: string[];
   /** The employment benefit feeding this recurrence (absent on an older server). */
   linkedBenefit?: { name: string; referenceMonthOffset: number } | null;
   /** Early-payment discount: limit day of the month (1-31), kind and value (reais or %); the three together or none. */
@@ -210,6 +212,10 @@ export interface TransactionsContextType {
   retryLoad: () => void;
   /** Resolves with the id of the created transaction (undefined when the server did not answer one). */
   addTransaction: (transaction: Omit<Transaction, 'id' | 'userId'>) => Promise<string | undefined | void>;
+  /** Like addTransaction, also saying whether the server linked the entry to a recurrence (P34 L3). */
+  addTransactionLinked: (transaction: Omit<Transaction, 'id' | 'userId'>) => Promise<{ id?: string; linked: { id: string; description: string; differentAccount: boolean } | null }>;
+  /** Undo of that link (PATCH with recurringTransactionId null). */
+  unlinkRecurrence: (recurringId: string, transactionId: string) => Promise<void>;
   /** Resolves with the notice of the recurrence the server updated (phase 5), when it did. */
   updateTransaction: (id: string, transaction: Partial<Transaction>) => Promise<{ recurringUpdated?: { id: string; amount: number } } | void>;
   deleteTransaction: (id: string) => Promise<void>;

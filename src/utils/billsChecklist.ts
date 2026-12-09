@@ -198,6 +198,8 @@ export interface RecurrenceInfo {
   nextRunAt: string;
   /** Months between an occurrence's date and its reference month; null = same month. */
   competenceOffsetMonths?: number | null;
+  /** 'YYYY-MM-DD' (or ISO) the recurrence started on: its day of month is the anchor of the monthly dates. */
+  startDate?: string;
 }
 
 export type BillAction =
@@ -310,10 +312,10 @@ export function recurrenceMap(raw: unknown): Map<string, RecurrenceInfo> {
   const list = Array.isArray(raw) ? raw : Array.isArray((raw as { data?: unknown } | null | undefined)?.data) ? (raw as { data: unknown[] }).data : [];
   const map = new Map<string, RecurrenceInfo>();
   for (const item of list) {
-    const r = item as { id?: unknown; frequency?: unknown; nextRunAt?: unknown; isActive?: unknown; competenceOffsetMonths?: unknown } | null;
+    const r = item as { id?: unknown; frequency?: unknown; nextRunAt?: unknown; isActive?: unknown; competenceOffsetMonths?: unknown; startDate?: unknown } | null;
     if (!r || typeof r.id !== 'string' || typeof r.frequency !== 'string' || typeof r.nextRunAt !== 'string') continue;
     if (r.isActive === false) continue;
-    map.set(r.id, { frequency: r.frequency, nextRunAt: r.nextRunAt, competenceOffsetMonths: typeof r.competenceOffsetMonths === 'number' ? r.competenceOffsetMonths : null });
+    map.set(r.id, { frequency: r.frequency, nextRunAt: r.nextRunAt, competenceOffsetMonths: typeof r.competenceOffsetMonths === 'number' ? r.competenceOffsetMonths : null, ...(typeof r.startDate === 'string' && { startDate: r.startDate }) });
   }
   return map;
 }

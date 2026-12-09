@@ -1,10 +1,11 @@
 import { createContext, useContext, ReactNode, useMemo } from 'react';
-import { useToast, ToastType } from '../hooks/useToast';
+import { useToast, ToastType, ToastAction } from '../hooks/useToast';
 import { ToastContainer } from '../components/ToastContainer';
 
 interface ToastContextType {
-  showToast: (message: string, type?: ToastType, duration?: number) => void;
+  showToast: (message: string, type?: ToastType, duration?: number, action?: ToastAction) => void;
   success: (message: string) => void;
+  successWithAction: (message: string, action: ToastAction) => void;
   error: (message: string) => void;
   info: (message: string) => void;
   warning: (message: string) => void;
@@ -19,11 +20,11 @@ interface ToastProviderProps {
 }
 
 export const ToastProvider = ({ children }: ToastProviderProps) => {
-  const { toasts, showToast, removeToast, success, error, info, warning } = useToast();
+  const { toasts, showToast, removeToast, success, successWithAction, error, info, warning } = useToast();
 
   const value = useMemo(() => ({ 
-    showToast, success, error, info, warning 
-  }), [showToast, success, error, info, warning]);
+    showToast, success, successWithAction, error, info, warning 
+  }), [showToast, success, successWithAction, error, info, warning]);
 
   return (
     <ToastContext.Provider value={value}>

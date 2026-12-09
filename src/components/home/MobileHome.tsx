@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import BillOccurrenceActions from '../recurring/BillOccurrenceActions';
 import { isLoadFailure } from '../../utils/loadFailure';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronRight, Circle, Clock, Inbox, Loader2, X } from 'lucide-react';
@@ -604,6 +605,7 @@ function BillsCard({ loading, failed, onRetry, bills, today, currency, money, re
                       <span>{billDetail(bill, hx)}</span>
                     </p>
                     <EarlyDiscountNotice quote={bill.earlyDiscount} today={today} currency={currency} variant="rc" />
+                    <BillOccurrenceActions bill={bill} recurrences={recurrenceById} variant="rc" />
                     {action.type === 'payNext' && (
                       <button
                         type="button"

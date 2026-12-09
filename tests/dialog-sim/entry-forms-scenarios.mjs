@@ -656,4 +656,120 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.equal(updated()[0].payload.isRefund, true);
     assert.equal(updated()[0].payload.categoryName, 'GROCERIES');
   });
+  // ---- P34 L3: an entry the server linked to a recurrence says so, with Desfazer ----
+  const toasts = () => globalThis.__toasts.map((t) => t.join(' | '));
+  const pressUndo = async () => {
+    const action = (globalThis.__toastActions ?? []).at(-1);
+    await B.act(async () => { action.onClick(); });
+    await flush(30);
+  };
+  const withAnswer = async (answer, fn) => {
+    fake.createAnswer = answer;
+    globalThis.__toastActions = [];
+    try { await fn(); } finally { fake.createAnswer = undefined; }
+  };
+
+  as('P34-L3-1 the sheet: an entry linked to a recurrence says "ligado a Aluguel (recorrente)" with Desfazer, and Desfazer calls the unlink route of that recurrence (never a bare PATCH)', async () => {
+    await withAnswer({ id: 't-new', linkedRecurring: { id: 'r-aluguel', description: 'Aluguel', differentAccount: false } }, async () => {
+      await mountSheet({ unmountOnClose: true });
+      await fillExpense();
+      await launch();
+      await B.act(async () => { btn(/^Confirmar$/).click(); });
+      await flush(40);
+      assert.deepEqual(toasts(), ['success | Lançamento criado, ligado a Aluguel (recorrente) | Desfazer']);
+      assert.equal(updated().length, 0, 'nothing is undone by itself');
+      await pressUndo();
+      assert.equal(updated().length, 0, 'no PATCH: that would leave the occurrence covered');
+      assert.deepEqual(callsOf('unlink-occurrence').map((c) => c.payload), [{ recurringId: 'r-aluguel', transactionId: 't-new' }]);
+    });
+  });
+
+  as('P34-L3-2 the sheet: a charge on another account adds "cobrado em outra conta"', async () => {
+    await withAnswer({ id: 't-new', linkedRecurring: { id: 'r-servico', description: 'Servico Mensal', differentAccount: true } }, async () => {
+      await mountSheet({ unmountOnClose: true });
+      await fillExpense();
+      await launch();
+      await B.act(async () => { btn(/^Confirmar$/).click(); });
+      await flush(40);
+      assert.deepEqual(toasts(), ['success | Lançamento criado, ligado a Servico Mensal (recorrente), cobrado em outra conta | Desfazer']);
+    });
+  });
+
+  as('P34-L3-3 the sheet: an entry not linked keeps the ordinary notice, with no button', async () => {
+    await withAnswer({ id: 't-new', linkedRecurring: null }, async () => {
+      await mountSheet({ unmountOnClose: true });
+      await fillExpense();
+      await launch();
+      await B.act(async () => { btn(/^Confirmar$/).click(); });
+      await flush(40);
+      assert.deepEqual(toasts(), ['success | Transação criada com sucesso!']);
+    });
+  });
+
+  as('P34-L3-4 the full form: the same notice and the same undo', async () => {
+    await withAnswer({ id: 't-new', linkedRecurring: { id: 'r-aluguel', description: 'Aluguel', differentAccount: false } }, async () => {
+      await mountModal({ prefill: { type: 'EXPENSE', amount: 50, description: 'Aluguel', category: 'GROCERIES', accountId: 'acc-main' } });
+      await submitCreate();
+      assert.deepEqual(toasts(), ['success | Lançamento criado, ligado a Aluguel (recorrente) | Desfazer']);
+      await pressUndo();
+      assert.equal(updated().length, 0);
+      assert.deepEqual(callsOf('unlink-occurrence').map((c) => c.payload), [{ recurringId: 'r-aluguel', transactionId: 't-new' }]);
+    });
+  });
+  // ---- P34 L3: "Já paguei" and "Pular este mês" on one occurrence ----
+  const TARGET = { recurringId: 'r-aluguel', description: 'Aluguel', dueDate: '2026-12-08', frequency: 'MONTHLY', plannedAmount: 1500 };
+  const mountOccurrence = (kind) => mountTree(() => B.createElement(B.OccurrenceActionDialog, { target: { ...TARGET, kind }, onClose: () => { counts.closed += 1; } }));
+  const callsOf = (kind) => fake.calls.filter((c) => c.kind === kind);
+
+  as('P34-L3-5 "Pular este mês" says which bill and which day, then skips that exact occurrence and closes', async () => {
+    counts.closed = 0;
+    await mountOccurrence('skip');
+    const text = (document.body.textContent ?? '').replace(/\s+/g, ' ');
+    assert.match(text, /Pular Aluguel de 08\/12\/2026\? Nenhum lançamento é criado e a próxima data passa para 08\/01\/2027\./);
+    assert.equal(callsOf('skip-occurrence').length, 0, 'nothing is sent before the tap');
+    await click(btn(/^Pular$/));
+    await flush(30);
+    assert.deepEqual(callsOf('skip-occurrence').map((c) => c.payload), [{ recurringId: 'r-aluguel', dueDate: '2026-12-08' }]);
+    assert.equal(counts.closed, 1);
+    assert.ok(toasts().some((t) => /Aluguel: pulado\. Próxima data 08\/01\/2027/.test(t)), 'the notice says where the recurrence moved to');
+  });
+
+  as('P34-L3-6 "Já paguei" lists the candidates; choosing one links it and closes', async () => {
+    counts.closed = 0;
+    fake.candidates = { dueDate: '2026-12-08', candidates: [
+      { transactionId: 't-typed', description: 'Aluguel', amount: 1500, date: '2026-12-08', paid: false, accountName: 'Conta Principal', differentAccount: false },
+      { transactionId: 't-card', description: 'Aluguel dez', amount: 1480, date: '2026-12-09', paid: true, accountName: 'Cartao Teste', differentAccount: true },
+    ] };
+    try {
+      await mountOccurrence('paid');
+      const list = document.querySelector('[data-testid="candidates"]');
+      assert.ok(list, 'the short list is on screen');
+      const rows = [...list.querySelectorAll('button')].map((b) => (b.textContent ?? '').replace(/\s+/g, ' ').trim());
+      assert.deepEqual(rows, ['Aluguel08/12 · R$ 1500.00 · Conta Principal · pendente', 'Aluguel dez09/12 · R$ 1480.00 · Cartao Teste (outra conta) · pago']);
+      await click(list.querySelectorAll('button')[0]);
+      await flush(30);
+      assert.deepEqual(callsOf('link-occurrence').map((c) => c.payload), [{ recurringId: 'r-aluguel', transactionId: 't-typed' }]);
+      assert.equal(counts.closed, 1);
+    } finally { fake.candidates = undefined; }
+  });
+
+  as('P34-L3-7 "Já paguei" with no candidate offers only "Lançar agora" with the planned amount, which pays the next occurrence', async () => {
+    counts.closed = 0;
+    await mountOccurrence('paid');
+    assert.ok(document.querySelector('[data-testid="no-candidates"]'), 'says there is nothing similar');
+    await click(btn(/^Lançar agora, R\$ 1500\.00 \(valor previsto\)$/));
+    await flush(30);
+    assert.deepEqual(callsOf('pay-next').map((c) => c.payload), [{ recurringId: 'r-aluguel' }]);
+    assert.equal(counts.closed, 1);
+  });
+
+  as('P34-L3-8 a refusal from the server (409) keeps the dialog open and shows the message', async () => {
+    counts.closed = 0;
+    fake.failNext = 'This occurrence was already generated, paid or skipped';
+    await mountOccurrence('skip');
+    await click(btn(/^Pular$/));
+    await flush(30);
+    assert.equal(counts.closed, 0, 'still open');
+    assert.match(document.body.textContent ?? '', /already generated, paid or skipped/);
+  });
 }
