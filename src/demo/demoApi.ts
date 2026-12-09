@@ -33,6 +33,9 @@ import type { CashFlowResponse } from '../utils/cashFlow';
 import type { HomeSummaryData } from '../utils/homeMobile';
 import type { SavingsScreenData } from '../utils/savingsScreen';
 import type { CardCommitmentResponse } from '../utils/cardCommitment';
+import type { BudgetSummary } from '../hooks/api/useBudgets';
+import type { IncomeBaseView } from '../utils/spendingScreen';
+import type { ReviewResponse, ReviewSuggestion } from '../utils/review';
 import type { CashFlowEvent } from '../utils/cashFlow';
 import { CategoryName, RecurrenceFrequency } from '../lib/enums';
 import {
@@ -147,7 +150,16 @@ function summaryOf(lines: DemoTransaction[]): { totalIncome: number; totalExpens
   return { totalIncome, totalExpense, balance: round2(totalIncome - totalExpense) };
 }
 
-function overview(world: DemoWorld, key: string): DashboardOverviewData {
+/**
+ * The month of the comparison as the server writes it: abbreviated, in the language of the account ("dez", "Dec").
+ * The screen shows it as it comes; a 'YYYY-MM' key would show raw ("2026-12: 81% a menos que 2026-11").
+ */
+export function shortMonth(key: string, locale: AppLocale): string {
+  const [y, m] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1))).replace('.', '');
+}
+
+function overview(world: DemoWorld, key: string, locale: AppLocale): DashboardOverviewData {
   const month = world.transactions.filter((t) => inMonth(t, key) && t.paid);
   const previous = world.transactions.filter((t) => inMonth(t, addMonths(key, -1)) && t.paid);
   const summary = summaryOf(month);
@@ -182,7 +194,7 @@ function overview(world: DemoWorld, key: string): DashboardOverviewData {
     categoryBreakdown: [...byCategory.entries()].map(([name, v]) => ({ name, income: v.income, expense: v.expense, total: round2(v.income + v.expense) })),
     monthlyComparison: months.map((k) => {
       const s = summaryOf(world.transactions.filter((t) => inMonth(t, k)));
-      return { month: k, income: s.totalIncome, expense: s.totalExpense };
+      return { month: shortMonth(k, locale), income: s.totalIncome, expense: s.totalExpense };
     }),
     balanceEvolution: months.map((k) => {
       running = round2(running + summaryOf(world.transactions.filter((t) => inMonth(t, k))).balance);
@@ -254,6 +266,112 @@ function savingsScreen(world: DemoWorld, key: string): SavingsScreenData {
     },
     income: { receivedCents: Math.round(income * 100), expectedCents: 900000 },
     confirmed: null,
+  };
+}
+
+/** The income base of the ceilings: automatic, the habitual net salary of the demo (the freelance comes and goes). */
+const DEMO_SALARY = DEMO_TEMPLATES.find((t) => t.key === 'salario')?.amount ?? 0;
+
+function incomeBase(world: DemoWorld, key: string): IncomeBaseView {
+  return {
+    month: key,
+    effective: DEMO_SALARY,
+    source: 'automatic',
+    automatic: { amount: DEMO_SALARY, salary: DEMO_SALARY, benefits: [] },
+    manual: null,
+    current: { amount: DEMO_SALARY, since: `${addMonths(world.month, -6)}-01` },
+    suggestion: { amount: DEMO_SALARY },
+    differs: false,
+    history: [],
+  };
+}
+
+/** Ceilings of the month: the watched categories of the Início with the same limits, and the fuel as 6% of the base. */
+const SHARE_CEILINGS: Partial<Record<CategoryName, number>> = { [CategoryName.FUEL]: 6 };
+
+function budgetSummary(world: DemoWorld, key: string): BudgetSummary {
+  const month = world.transactions.filter((t) => inMonth(t, key) && t.type === 'EXPENSE');
+  const fixed = Object.entries(WATCH_LIMITS).map(([name, limit]) => ({ name, limit: limit as number, share: null as number | null }));
+  const shares = Object.entries(SHARE_CEILINGS).map(([name, pct]) => ({ name, limit: round2((DEMO_SALARY * (pct as number)) / 100), share: pct as number | null }));
+  const budgets: BudgetSummary['budgets'] = [...fixed, ...shares].map(({ name, limit, share }) => {
+    const spending = sum(month.filter((t) => t.categoryName === name));
+    return {
+      budgetId: `demo-budget-${name.toLowerCase()}`,
+      categoryName: name as CategoryName,
+      monthlyLimit: limit,
+      limitForm: share === null ? 'fixed' : 'share',
+      incomeSharePercent: share,
+      spending,
+      ownSpent: spending,
+      measure: 'WHOLE',
+      measured: spending,
+      referenceAmount: null,
+      month: addMonths(world.month, -2),
+      endMonth: null,
+      remaining: round2(limit - spending),
+      percentage: limit ? round2((spending / limit) * 100) : 0,
+      isOverBudget: spending > limit,
+    };
+  });
+  const totalLimit = round2(budgets.reduce((s, b) => s + (b.monthlyLimit ?? 0), 0));
+  const totalSpending = round2(budgets.reduce((s, b) => s + b.spending, 0));
+  return { budgets, totalLimit, totalSpending, totalOwnSpending: totalSpending };
+}
+
+/**
+ * The spending review of the month (P26): the streaming subscriptions as fixed charges to consider cutting, and the
+ * categories with no ceiling that spent more than their average of the three months before.
+ */
+function review(world: DemoWorld, key: string): ReviewResponse {
+  const subscriptions: ReviewSuggestion[] = DEMO_TEMPLATES.filter((t) => t.key === 'video' || t.key === 'musica').map((t) => {
+    const monthlyCents = Math.round(t.amount * 100);
+    return {
+      kind: 'FIXED',
+      key: `recurrence:demo-rec-${t.key}`,
+      label: t.description,
+      categoryName: t.categoryName,
+      monthlyCents,
+      yearlyCents: monthlyCents * 12,
+      oneOffCents: null,
+      transactionIds: world.transactions.filter((x) => x.description === t.description && inMonth(x, key)).map((x) => x.id),
+      detail: { source: 'recurrence', recurrenceId: `demo-rec-${t.key}`, accountName: 'Cartão de crédito' },
+    };
+  });
+  const withCeiling = new Set<string>([...Object.keys(WATCH_LIMITS), ...Object.keys(SHARE_CEILINGS)]);
+  // Only months the demo has lines in: a month before its history would pull the average down to look like an increase.
+  const before = [addMonths(key, -3), addMonths(key, -2), addMonths(key, -1)].filter((k) => world.transactions.some((t) => inMonth(t, k)));
+  const spent = (name: string, k: string) =>
+    Math.round(sum(world.transactions.filter((t) => t.type === 'EXPENSE' && t.categoryName === name && inMonth(t, k))) * 100);
+  const names = [...new Set(world.transactions.filter((t) => t.type === 'EXPENSE').map((t) => t.categoryName as string))];
+  const increases: ReviewSuggestion[] = names.filter((name) => !withCeiling.has(name)).flatMap((name) => {
+    const currentCents = spent(name, key);
+    const baselineCents = before.length ? Math.round(before.reduce((s, k) => s + spent(name, k), 0) / before.length) : 0;
+    if (baselineCents <= 0 || currentCents <= baselineCents * 1.1) return [];
+    const item: ReviewSuggestion = {
+      kind: 'INCREASE',
+      key: `category:${name}`,
+      label: name,
+      categoryName: name,
+      monthlyCents: null,
+      yearlyCents: null,
+      oneOffCents: currentCents - baselineCents,
+      transactionIds: [],
+      detail: { currentCents, baselineCents, baselineMonths: before },
+    };
+    return [item];
+  });
+  const suggestions = [...increases, ...subscriptions];
+  return {
+    month: key,
+    partial: key === world.month,
+    suggestions,
+    hiddenCount: 0,
+    decisions: [],
+    totals: {
+      yearlyCents: suggestions.reduce((s, x) => s + (x.yearlyCents ?? 0), 0),
+      oneOffCents: suggestions.reduce((s, x) => s + (x.oneOffCents ?? 0), 0),
+      realizedCents: 0,
+    },
   };
 }
 
@@ -429,7 +547,7 @@ export interface DemoRoute {
   pattern: string;
   /** A request the demo answers with 200 (tests/t109_demo_guard.mts). */
   sample: string;
-  answer: (world: DemoWorld, query: Record<string, string>, params: string[]) => DemoResponse;
+  answer: (world: DemoWorld, query: Record<string, string>, params: string[], locale: AppLocale) => DemoResponse;
 }
 
 const stampOf = (w: DemoWorld) => `${w.today}T12:00:00.000Z`;
@@ -462,6 +580,9 @@ export const DEMO_ROUTES: DemoRoute[] = [
     answer: (w, q) => ok(commitment(w, Math.min(12, Math.max(1, Number(q.months) || 6)))),
   },
   { pattern: '/budgets', sample: '/budgets', answer: () => ok([]) },
+  { pattern: '/budgets/summary', sample: '/budgets/summary', answer: (w, q) => ok(budgetSummary(w, q.month || w.month)) },
+  { pattern: '/budgets/income-base', sample: '/budgets/income-base', answer: (w, q) => ok(incomeBase(w, q.month || w.month)) },
+  { pattern: '/review', sample: '/review', answer: (w, q) => ok(review(w, q.month || w.month)) },
   { pattern: '/recurring-transactions', sample: '/recurring-transactions', answer: (w, q) => ok(recurring(w, q)) },
   { pattern: '/savings-goals', sample: '/savings-goals', answer: (w) => ok(demoGoals(w)) },
   { pattern: '/savings-goals/summary', sample: '/savings-goals/summary', answer: (w) => ok(demoGoalsSummary(w)) },
@@ -486,7 +607,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { pattern: '/open-finance/balances', sample: '/open-finance/balances', answer: () => ok({ balances: [] }) },
   { pattern: '/open-finance/cards', sample: '/open-finance/cards', answer: () => ok({ cards: [] }) },
   { pattern: '/open-finance/investments', sample: '/open-finance/investments', answer: () => ok({ accounts: [] }) },
-  { pattern: '/dashboard/overview', sample: '/dashboard/overview', answer: (w, q) => ok(overview(w, q.month || w.month)) },
+  { pattern: '/dashboard/overview', sample: '/dashboard/overview', answer: (w, q, _p, locale) => ok(overview(w, q.month || w.month, locale)) },
   { pattern: '/dashboard/home', sample: '/dashboard/home', answer: (w, q) => ok(home(w, q.month || w.month)) },
   { pattern: '/dashboard/savings', sample: '/dashboard/savings', answer: (w, q) => ok(savingsScreen(w, q.month || w.month)) },
   {
@@ -525,8 +646,6 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/accounts/:p/valuations': 'histórico de valor de uma conta de investimento: fora da demonstração',
   '/accounts/summary': OUTSIDE_TABS,
   '/budgets/:p': EDIT,
-  '/budgets/income-base': 'tetos por parte da renda: tela de tetos fora da demonstração',
-  '/budgets/summary': OUTSIDE_TABS,
   '/captures/:p/payment-options': NO_DEVICE,
   '/captures/account-rules': NO_DEVICE,
   '/captures/card-rules': NO_DEVICE,
@@ -560,7 +679,6 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/people/:p/settlements': PEOPLE,
   '/recurring-transactions/:p': EDIT,
   '/recurring-transactions/due': 'recorrências a lançar: a demonstração não lança nada',
-  '/review': 'revisão de gastos: tela fora das cinco abas',
   '/review/reductions': 'revisão de gastos: tela fora das cinco abas',
   '/savings-goals/:p': EDIT,
   '/savings-goals/:p/contributions': 'aportes de uma meta: tela de metas fora da demonstração',
@@ -586,11 +704,11 @@ const COMPILED = DEMO_ROUTES.map((route) => ({ route, regex: compileRoute(route.
 
 /** Answers one request of the demo at `now`. */
 export function handleDemoRequest(req: DemoRequest, now: Date, locale: AppLocale = currentLocale()): DemoResponse {
-  const { status, body } = answerDemoRequest(req, now);
+  const { status, body } = answerDemoRequest(req, now, locale);
   return { status, body: localizeDemo(body, locale) };
 }
 
-function answerDemoRequest(req: DemoRequest, now: Date): DemoResponse {
+function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): DemoResponse {
   const { method, path, query } = parseRequest(req);
   if (method !== 'get' && method !== 'head') {
     if (HARMLESS_WRITES.some((rule) => rule.test(`${method} ${path}`))) {
@@ -602,7 +720,7 @@ function answerDemoRequest(req: DemoRequest, now: Date): DemoResponse {
   const world = buildWorld(now);
   for (const { route, regex } of COMPILED) {
     const match = path.match(regex);
-    if (match) return route.answer(world, query, match.slice(1));
+    if (match) return route.answer(world, query, match.slice(1), locale);
   }
   return fail(404, 'DEMO_NOT_AVAILABLE', 'Esta parte não está na demonstração.');
 }
