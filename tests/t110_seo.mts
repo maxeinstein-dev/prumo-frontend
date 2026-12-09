@@ -26,6 +26,24 @@ check('título curto, que cabe no card do LinkedIn, e descrição curta', () => 
   assert.ok(description.length >= 50 && description.length <= 160, `descrição com ${description.length} caracteres`);
 });
 
+// A prévia é uma só para os dois idiomas (um endereço, sem /en): em inglês, para a divulgação (decisão de 08/12). O
+// LinkedIn guarda a imagem pelo endereço: o ?v=2 obriga a buscar a imagem nova em vez da de antes.
+const PREVIEW = 'Accounts, cards, investments and household cash flow in one place. Public demo with fictitious data.';
+
+check('prévia do link em inglês: título, descrição e JSON-LD, com a frase da imagem', () => {
+  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
+  assert.equal(title, 'Prumo — your finances in one place');
+  assert.equal(meta('property', 'og:title'), title);
+  assert.equal(meta('name', 'twitter:title'), title);
+  for (const value of [meta('name', 'description'), meta('property', 'og:description'), meta('name', 'twitter:description')]) {
+    assert.equal(value, PREVIEW);
+  }
+  assert.doesNotMatch(meta('property', 'og:image:alt') ?? '', /[áàâãéêíóôõúç]|extratos|cartões/i);
+  const data = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '{}');
+  assert.equal(data.description, PREVIEW);
+  assert.deepEqual(data.inLanguage, ['en-US', 'pt-BR']);
+});
+
 check('canonical e og:url apontam para a raiz do site', () => {
   assert.match(html, new RegExp(`<link rel="canonical" href="${SITE}/"`));
   assert.equal(meta('property', 'og:url'), `${SITE}/`);
@@ -34,10 +52,11 @@ check('canonical e og:url apontam para a raiz do site', () => {
 check('Open Graph completo, com a imagem de 1200x630 e texto alternativo', () => {
   assert.equal(meta('property', 'og:type'), 'website');
   assert.equal(meta('property', 'og:site_name'), 'Prumo');
-  assert.equal(meta('property', 'og:locale'), 'pt_BR');
+  assert.equal(meta('property', 'og:locale'), 'en_US');
+  assert.equal(meta('property', 'og:locale:alternate'), 'pt_BR');
   assert.ok((meta('property', 'og:title') ?? '').length > 0 && (meta('property', 'og:title') ?? '').length <= 60);
   assert.ok((meta('property', 'og:description') ?? '').length > 0);
-  assert.equal(meta('property', 'og:image'), `${SITE}/og.png`);
+  assert.equal(meta('property', 'og:image'), `${SITE}/og.png?v=2`);
   assert.equal(meta('property', 'og:image:width'), '1200');
   assert.equal(meta('property', 'og:image:height'), '630');
   assert.ok((meta('property', 'og:image:alt') ?? '').length >= 10);
@@ -47,7 +66,7 @@ check('Twitter Card de imagem grande, com título, descrição e imagem', () => 
   assert.equal(meta('name', 'twitter:card'), 'summary_large_image');
   assert.ok(meta('name', 'twitter:title'));
   assert.ok(meta('name', 'twitter:description'));
-  assert.equal(meta('name', 'twitter:image'), `${SITE}/og.png`);
+  assert.equal(meta('name', 'twitter:image'), `${SITE}/og.png?v=2`);
 });
 
 check('JSON-LD SoftwareApplication válido (aplicativo de finanças, web e Android, gratuito, com autor)', () => {
