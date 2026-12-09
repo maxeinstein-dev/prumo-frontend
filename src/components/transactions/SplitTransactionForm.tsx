@@ -22,7 +22,7 @@ interface SplitTransactionFormProps {
   isSplit: boolean;
   onSplitChange: (isSplit: boolean) => void;
   splits: Split[];
-  onSplitsChange: (splits: Split[]) => void;
+  onSplitsChange: (splits: Split[] | ((prevSplits: Split[]) => Split[])) => void; // aceita também o formato funcional do setState
   transactionAmount: number;
   householdMembers?: HouseholdMember[];
   accounts: AccountWithPersonal[];

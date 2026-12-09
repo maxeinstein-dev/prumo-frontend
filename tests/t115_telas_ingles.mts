@@ -68,3 +68,16 @@ check('Fluxo: o botão do simulador vem das traduções (sem acento, a guarda he
   assert.ok(!/>\s*Simular compra\s*</.test(src), 'botão "Simular compra" escrito no código');
   assert.match(src, /statementSimTitle/);
 });
+
+// O tsc achou (09/12/2026): depois de renomear o parâmetro do map para raw, o Extrato ainda lia competenceMonth, isSplit
+// e splits de t, que é o dicionário de traduções: o mês de referência e a divisão nunca apareciam. Em Contas, o
+// parâmetro do map se chama t e o nome da categoria era procurado na própria transação.
+check('Extrato: mês de referência e divisão vêm da transação, não do dicionário de traduções', () => {
+  const src = readFileSync(frontSrc('pages/Transactions.tsx'), 'utf8');
+  assert.doesNotMatch(src, /\(t as [^)]*\)\.(competenceMonth|isSplit|splits)/);
+});
+
+check('Contas: o nome da categoria é traduzido pelas traduções, não pela transação do map', () => {
+  const src = readFileSync(frontSrc('pages/Accounts.tsx'), 'utf8');
+  assert.doesNotMatch(src, /getCategoryDisplayName\([^)]*\bt as Record<string, string>/);
+});

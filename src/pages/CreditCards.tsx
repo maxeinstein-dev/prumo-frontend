@@ -201,7 +201,7 @@ const CreditCards = () => {
   }, [locale]);
 
   const creditCards = useMemo(() => {
-    return accounts.filter((account) => account.type === AccountType.CREDIT || account.type === "CREDIT");
+    return accounts.filter((account) => account.type === AccountType.CREDIT);
   }, [accounts]);
 
   // Selecionar o cartão pedido na URL (?card=&month=, vindo de "Contas a pagar") ou, sem ele, o primeiro cartão

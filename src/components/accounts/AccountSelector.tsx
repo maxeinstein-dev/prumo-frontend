@@ -12,7 +12,7 @@ interface AccountSelectorProps {
   onAddAccount: () => void;
   baseCurrency: string;
   selectedMonth: Date;
-  householdMembers?: Array<{ userId: string; user?: { displayName?: string; email?: string } }>;
+  householdMembers?: Array<{ userId: string; user?: { displayName?: string | null; email?: string } }>;
   currentUserId?: string;
   t: Record<string, string>;
 }
@@ -67,7 +67,7 @@ export const AccountSelector = ({
           >
             {isSharedAccount && (
               <div className="absolute top-2 right-2 flex items-center">
-                <Share2 className="h-3 w-3 text-blue-500 dark:text-blue-400" title={tx('appSharedAccount')} />
+                <Share2 className="h-3 w-3 text-blue-500 dark:text-blue-400"><title>{tx('appSharedAccount')}</title></Share2>
               </div>
             )}
             <div

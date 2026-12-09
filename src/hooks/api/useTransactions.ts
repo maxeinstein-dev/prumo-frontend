@@ -152,7 +152,8 @@ export function useTransactions(params: ListTransactionsParams) {
         } as PaginatedTransactionsResponse;
       }
       // Fallback: if response is already in the correct format
-      return response as PaginatedTransactionsResponse;
+      // The backend sends { success, data, pagination } at the top level: the body already has the paginated shape
+      return response as unknown as PaginatedTransactionsResponse;
     },
   });
 }
@@ -194,7 +195,8 @@ export function useLoadMoreTransactions() {
         } as PaginatedTransactionsResponse;
       }
       // Fallback: if response is already in the correct format
-      return response as PaginatedTransactionsResponse;
+      // The backend sends { success, data, pagination } at the top level: the body already has the paginated shape
+      return response as unknown as PaginatedTransactionsResponse;
     },
     onSuccess: (newData, variables) => {
       // Append new data to existing cache
