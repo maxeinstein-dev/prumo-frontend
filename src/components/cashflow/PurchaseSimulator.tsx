@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import CategoryCombobox from '../CategoryCombobox';
+import MoneyInput from '../MoneyInput';
+import { moneyPlaceholder } from '../../utils/moneyField';
 import { useAccounts } from '../../hooks/api/useAccounts';
 import { usePurchaseSimulation } from '../../hooks/api/usePurchaseSimulation';
 import { useBackLayer } from '../../hooks/useBackLayer';
@@ -109,7 +111,7 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
 
           <div>
             <label htmlFor="sim-amount" className={LABEL}>{tx('statementSimAmountLabel')}</label>
-            <input id="sim-amount" inputMode="decimal" autoComplete="off" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${FIELD} tabular-nums`} />
+            <MoneyInput id="sim-amount" autoComplete="off" placeholder={moneyPlaceholder()} value={amount} onValueChange={setAmount} className={`${FIELD} tabular-nums`} />
           </div>
 
           <div>

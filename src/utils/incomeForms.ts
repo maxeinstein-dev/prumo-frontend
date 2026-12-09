@@ -6,6 +6,7 @@
  * No React: tools/fe-tests/t31_income.mts runs it under tsx (INCOME_FORMS_MODULE points it at a mutated copy).
  */
 import { parseMoneyInput } from './locale';
+import { formatCentsInput, reaisToCents } from './people';
 import { isDayKey, isMonthKey, type CalcMode, type FgtsMode, type FgtsWithdrawalKind, type ItemKind } from './income';
 import type { IncomeTextKey } from './incomeTexts';
 
@@ -30,8 +31,8 @@ export function parseMoneyText(text: string): number | null {
   return parseMoneyInput(text);
 }
 
-/** Reais to the input text with a comma: 5 -> "5,00". Empty for null. */
-export const formatMoneyText = (value: number | null | undefined): string => (value === null || value === undefined ? '' : value.toFixed(2).replace('.', ','));
+/** Reais to the text of a money field, as its mask writes it in the language in effect: 5 -> "5,00" / "5.00". Empty for null. */
+export const formatMoneyText = (value: number | null | undefined): string => (value === null || value === undefined ? '' : formatCentsInput(reaisToCents(value)));
 
 /** An integer from text ("-1" included); null for anything else. */
 export function parseIntText(text: string): number | null {

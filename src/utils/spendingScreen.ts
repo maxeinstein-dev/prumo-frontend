@@ -10,6 +10,7 @@
  * Money: the budget endpoints speak reais, the review and the home speak cents; every text goes through `money(cents)`.
  */
 import { decimalText, parseMoneyInput, parseTypedNumber } from './locale';
+import { moneyFieldText } from './moneyField';
 import { watchView, type CentsFormatter, type HomeSummaryData } from './homeMobile';
 import { KIND_ORDER, type ReviewSuggestion } from './review';
 import { monthLabel } from './mobileShell';
@@ -270,7 +271,7 @@ export function ceilingReais(input: CeilingForm, baseReais: number | null): numb
 /** The text to start the other form with when the user switches: the same ceiling written the other way. */
 export function equivalentText(to: LimitForm, reais: number | null, baseReais: number | null): string {
   if (reais === null || !Number.isFinite(reais) || reais <= 0) return '';
-  if (to === 'fixed') return reais.toFixed(2).replace('.', ',');
+  if (to === 'fixed') return moneyFieldText(Math.round(reais * 100));
   if (baseReais === null || baseReais <= 0) return '';
   return percentText(Math.round((reais / baseReais) * 10000) / 100);
 }

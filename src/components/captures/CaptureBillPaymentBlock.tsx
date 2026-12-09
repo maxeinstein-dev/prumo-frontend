@@ -2,6 +2,7 @@ import { useAppTx } from '../../utils/appTexts';
 import { useEffect, useId } from 'react';
 import { Receipt } from 'lucide-react';
 import { useCurrencyMask } from '../../hooks/useCurrencyMask';
+import MoneyInput from '../MoneyInput';
 import { INPUT_CLS, MUTED_CLS } from '../people/ui';
 import {
   candidateDetail,
@@ -62,10 +63,8 @@ const BillRow = ({ candidate, checked, amount, disabled, onToggle, onAmount }: {
       </label>
       {editable ? (
         <div className="w-28 shrink-0">
-        <input
+        <MoneyInput
           id={ids.amount}
-          type="text"
-          inputMode="decimal"
           autoComplete="off"
           aria-label={tx('appCbkPaidAria', { name: candidate.description || tx('appCbkBillLower') })}
           disabled={disabled || !checked}

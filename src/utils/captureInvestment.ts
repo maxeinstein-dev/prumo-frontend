@@ -5,6 +5,8 @@
  */
 import { investTx } from './investTexts';
 import { appLocale, parseTypedNumber, parseMoneyInput } from './locale';
+import { moneyFieldText } from './moneyField';
+import { reaisToCents } from './people';
 
 export type InvestmentMovementType = 'INCOME' | 'BUY';
 
@@ -57,9 +59,9 @@ export function investmentTitle(investment: CaptureInvestment): string {
   return investment.movementType === 'INCOME' ? investTx('invIncomeOf', { ticker: investment.ticker }) : investTx('invReinvestIn', { ticker: investment.ticker });
 }
 
-/** 7.77 -> "7,77" (the field is typed the Brazilian way). */
+/** 7.77 -> the money mask text of the language ("7,77" / "7.77"). */
 function amountToText(amount: number): string {
-  return amount.toFixed(2).replace('.', ',');
+  return moneyFieldText(reaisToCents(amount));
 }
 
 /** The amount typed ("1.234,50" in Portuguese, "1,234.50" in English) -> reais; null when it is not a positive amount. */

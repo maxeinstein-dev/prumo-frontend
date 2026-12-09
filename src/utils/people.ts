@@ -8,6 +8,7 @@
  * (`centsToReais`, `reaisToCents`).
  */
 import { moneyPlain, parseMoneyInput, parseTypedNumber } from './locale';
+import { maskMoneyText, moneyPlaceholder } from './moneyField';
 import { normalizeLabel } from './maxfinPayload';
 import { peopleTx } from './peopleTexts';
 import type {
@@ -40,11 +41,11 @@ export function parseMoneyToCents(text: string): number | null {
   return Math.round(value * 100);
 }
 
-/** Cents as a money field value ("12,50"), without the thousands separator so it stays easy to edit. */
+/** Cents as the text of a money field, written as its mask does in the language in effect ("1.250,50" / "1,250.50"; 0 is "0,00" / "0.00"). */
 export function formatCentsInput(cents: number): string {
   const sign = cents < 0 ? '-' : '';
   const abs = Math.abs(Math.trunc(cents));
-  return `${sign}${Math.floor(abs / 100)},${String(abs % 100).padStart(2, '0')}`;
+  return sign + (abs === 0 ? moneyPlaceholder() : maskMoneyText(String(abs)));
 }
 
 /** Percent typed by the user, as hundredths of a percent (0.01 to 100.00 -> 1 to 10000); null when invalid. */

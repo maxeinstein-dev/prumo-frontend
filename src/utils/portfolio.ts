@@ -9,6 +9,7 @@ import { investDecimalSep, investMonthShort, investTx } from './investTexts';
 import type { CentsFormatter } from './homeMobile';
 import { indexerText, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
 import { dayMonthYear, dayMonth, appLocale, parseMoneyInput, parseTypedNumber } from './locale';
+import { moneyFieldText, moneyPlaceholder } from './moneyField';
 
 export type AssetClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK' | 'OTHER';
 export type PortfolioGroupId = 'FIXED_INCOME' | 'VARIABLE_INCOME' | 'OTHER';
@@ -1011,12 +1012,9 @@ export function amountCents(text: string): number | null {
   return Math.round(value * 100);
 }
 
-/** A contribution in cents as the user would type it ('1000', '1000,50'); '' for none. */
+/** A contribution in cents as the money field shows it (the mask text of the language: '1.000,50' / '1,000.50'); '' for none. */
 export function amountInput(cents: number | null): string {
-  if (cents === null) return '';
-  const reais = Math.floor(cents / 100);
-  const rest = cents % 100;
-  return rest === 0 ? String(reais) : `${reais},${String(rest).padStart(2, '0')}`;
+  return cents === null ? '' : moneyFieldText(cents);
 }
 
 /* ---------- L16b: nota, perguntas e registrar compras ---------- */
@@ -1345,7 +1343,8 @@ export interface RegisterDraft {
   rows: RegisterRow[];
 }
 
-const reaisInput = (cents: number): string => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
+/** Cents as the text of a money field (its mask, in the language in effect); 0 is "0,00" / "0.00". */
+const reaisInput = (cents: number): string => (cents > 0 ? moneyFieldText(cents) : moneyPlaceholder());
 
 /**
  * The purchases "Registrar compras" suggests, editable before confirming: each rated asset with its quotas, and for a

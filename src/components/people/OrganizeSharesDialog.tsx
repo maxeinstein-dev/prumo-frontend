@@ -20,6 +20,8 @@ import {
   LINK_CLS, MUTED_CLS, NOTICE_BOX_CLS, TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS, THEAD_ROW_CLS, WARN_BOX_CLS, fmtDate, getErrorMessage,
 } from './ui';
 import { decimalText } from '../../utils/locale';
+import { moneyPlaceholder } from '../../utils/moneyField';
+import MoneyInput from '../MoneyInput';
 
 const BLOCKER_ID = 'organize-apply-blocker';
 
@@ -233,8 +235,8 @@ const ReviewRow = ({ item, existing, registry, disabled, money, onChange }: Revi
             <option value="percent">%</option>
           </select>
           {resolution.mode === 'amount' ? (
-            <input type="text" inputMode="decimal" value={resolution.amountText} disabled={disabled} placeholder="0,00" aria-label={tx('pplOrgRowAmount', { desc: line.description })}
-              className={INPUT_SM_CLS} onChange={(e) => onChange(key, { amountText: e.target.value })} />
+            <MoneyInput value={resolution.amountText} disabled={disabled} placeholder={moneyPlaceholder()} aria-label={tx('pplOrgRowAmount', { desc: line.description })}
+              className={INPUT_SM_CLS} onValueChange={(text) => onChange(key, { amountText: text })} />
           ) : (
             <input type="text" inputMode="decimal" value={resolution.percentText} disabled={disabled} placeholder="50" aria-label={tx('pplOrgRowPercent', { desc: line.description })}
               className={INPUT_SM_CLS} onChange={(e) => onChange(key, { percentText: e.target.value })} />
@@ -562,9 +564,9 @@ const OrganizeSharesDialog = ({ open, onClose, householdId }: OrganizeSharesDial
                               {item.overrideCents === null && p.percent !== null && <span className={`block text-xs ${MUTED_CLS}`}>{decimalText(p.percent)}%</span>}
                             </td>
                             <td className={`${TD_CLS} w-28`}>
-                              <input type="text" inputMode="decimal" value={choices.proposalAmounts[p.id] ?? ''} disabled={busy} placeholder={formatCentsInput(reaisToCents(p.amount))}
+                              <MoneyInput value={choices.proposalAmounts[p.id] ?? ''} disabled={busy} placeholder={formatCentsInput(reaisToCents(p.amount))}
                                 aria-label={tx('pplOrgAdjustAmount', { desc: p.description, name: p.person.name })} className={INPUT_SM_CLS}
-                                onChange={(e) => onChoices((c) => setProposalAmount(c, p.id, e.target.value))} />
+                                onValueChange={(text) => onChoices((c) => setProposalAmount(c, p.id, text))} />
                               {item.error && <p role="alert" className={ERROR_CLS}>{item.error}</p>}
                             </td>
                           </tr>

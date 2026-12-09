@@ -5,6 +5,7 @@ import { useToastContext } from '../../context/ToastContext';
 import { todayIsoDate } from '../../utils/adjustBalance';
 import { registerBody, registerDraft, type ContributionData, type RegisterDraft, type PortfolioPosition } from '../../utils/portfolio';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS } from '../people/ui';
+import MoneyInput from '../MoneyInput';
 
 /**
  * "Registrar compras" (P29 L16b, spec section 7): after buying at the broker, the suggested purchases are created at once,
@@ -91,7 +92,7 @@ export default function RegisterContributionDialog({
                   )}
                   <label className="block flex-1 text-xs text-rc-ink2">
                     Valor (R$)
-                    <input inputMode="decimal" autoComplete="off" className={`${INPUT_CLS} mt-1 text-right tabular-nums`} value={r.amount} onChange={(e) => setRow(r.key, { amount: e.target.value })} />
+                    <MoneyInput autoComplete="off" className={`${INPUT_CLS} mt-1 text-right tabular-nums`} value={r.amount} onValueChange={(text) => setRow(r.key, { amount: text })} />
                   </label>
                 </div>
               )}

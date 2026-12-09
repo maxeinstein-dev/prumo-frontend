@@ -1,5 +1,6 @@
 import { useState, useCallback, ChangeEvent, useMemo } from 'react';
 import { useCurrency } from '../context/CurrencyContext';
+import { appLocale } from '../utils/locale';
 
 export interface UseCurrencyMaskReturn {
   value: string;
@@ -17,7 +18,7 @@ export function useCurrencyMask(initialValue: string | number = ''): UseCurrency
     
     // Se for um número (não string), já está no formato correto (ex: 10000.00)
     if (typeof value === 'number') {
-      return new Intl.NumberFormat(currencyInfo.locale, {
+      return new Intl.NumberFormat(appLocale(), {
         style: 'currency',
         currency: currencyInfo.code,
         minimumFractionDigits: currencyInfo.decimalPlaces,
@@ -36,13 +37,13 @@ export function useCurrencyMask(initialValue: string | number = ''): UseCurrency
     const numericValue = parseInt(numericString, 10) / divisor;
     
     // Formata como moeda
-    return new Intl.NumberFormat(currencyInfo.locale, {
+    return new Intl.NumberFormat(appLocale(), {
       style: 'currency',
       currency: currencyInfo.code,
       minimumFractionDigits: currencyInfo.decimalPlaces,
       maximumFractionDigits: currencyInfo.decimalPlaces,
     }).format(numericValue);
-  }, [currencyInfo.locale, currencyInfo.code, currencyInfo.decimalPlaces]);
+  }, [currencyInfo.code, currencyInfo.decimalPlaces]);
 
   const parseCurrency = useCallback((formattedValue: string): number => {
     if (!formattedValue) return 0;

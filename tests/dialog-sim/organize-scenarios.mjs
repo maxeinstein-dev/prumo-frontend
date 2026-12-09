@@ -236,14 +236,15 @@ export function registerOrganizeScenarios(H) {
   ps('P-O11 a bad adjustment blocks while ticked; the sum of the shares of a transaction cannot pass the transaction', async () => {
     const server = newServer();
     await toPreview(server, { preview: makePreview({ review: [reviewLine('t1', 'Mercado', 100, 'também com a Bia')] }) });
-    await typeInto(input('Ajustar o valor: Mercado (Fofão)'), 'abc');
+    // The adjusted amount is the money mask; several characters at once read as a pasted amount: 200,00 is above the transaction's 100,00.
+    await typeInto(input('Ajustar o valor: Mercado (Fofão)'), '200,00');
     assert.match(blockerText(), /1 valor ajustado é inválido/);
     await typeInto(input('Ajustar o valor: Mercado (Fofão)'), '');
     await changeSelect(select('Pessoa da linha: Mercado'), 'p:p-bia');
-    await typeInto(input('Valor da linha: Mercado'), '60');
+    await typeInto(input('Valor da linha: Mercado'), '60,00');
     assert.match(blockerText(), /"Mercado" somam R\$ 110,00, mais que o valor da transação \(R\$ 100,00\)/);
     assert.ok(applyBtn().disabled);
-    await typeInto(input('Valor da linha: Mercado'), '50');
+    await typeInto(input('Valor da linha: Mercado'), '50,00');
     assert.equal(blockerText(), null);
   });
 

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Wallet } from 'lucide-react';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
 import { useRevertIncomeBase, useSetIncomeBase } from '../../hooks/api/useBudgets';
+import MoneyInput from '../MoneyInput';
+import { moneyFieldText } from '../../utils/moneyField';
 import { monthLabel } from '../../utils/mobileShell';
 import { usePeopleTx } from '../../utils/peopleTexts';
 import {
@@ -17,7 +19,7 @@ import {
   type IncomeBaseView,
 } from '../../utils/spendingScreen';
 
-const asText = (amount: number): string => amount.toFixed(2).replace('.', ',');
+const asText = (amount: number): string => moneyFieldText(Math.round(amount * 100));
 
 /**
  * The income base of ONE month the percentage ceilings apply to: shows the automatic account (salary + cash benefits),
@@ -113,8 +115,8 @@ function BaseForm({ view, month, householdId, money, onClose, onSaved }: {
       )}
       <div>
         <label htmlFor="spending-base-field" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{px('pplIbSetOther', { scope: incomeBaseScope(view, month) })}</label>
-        <input id="spending-base-field" type="text" inputMode="decimal" autoComplete="off" value={text} disabled={pending}
-          onChange={(e) => { setText(e.target.value); setError(null); }}
+        <MoneyInput id="spending-base-field" autoComplete="off" value={text} disabled={pending}
+          onValueChange={(next) => { setText(next); setError(null); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
           placeholder={px('pplIbPlaceholder')} className={INPUT_CLS} data-testid="base-field" />
       </div>

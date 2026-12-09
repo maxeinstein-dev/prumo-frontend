@@ -3,6 +3,8 @@ import { Target } from 'lucide-react';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
 import { useCreateBudget, useUpdateBudget } from '../../hooks/api/useBudgets';
 import { CategoryType } from '../../lib/enums';
+import MoneyInput from '../MoneyInput';
+import { moneyFieldText } from '../../utils/moneyField';
 import { monthLabel } from '../../utils/mobileShell';
 import { usePeopleTx } from '../../utils/peopleTexts';
 import {
@@ -34,7 +36,7 @@ const FORMS: ReadonlyArray<{ id: LimitForm; labelKey: 'pplCeShare' | 'pplCeFixed
 function initialForm(target: CeilingTarget, baseReais: number | null): { form: LimitForm; text: string } {
   const row = target.row;
   if (row?.limitForm === 'share' && typeof row.incomeSharePercent === 'number') return { form: 'share', text: percentText(row.incomeSharePercent) };
-  if (row && typeof row.monthlyLimit === 'number') return { form: 'fixed', text: row.monthlyLimit.toFixed(2).replace('.', ',') };
+  if (row && typeof row.monthlyLimit === 'number') return { form: 'fixed', text: moneyFieldText(Math.round(row.monthlyLimit * 100)) };
   return { form: baseReais === null ? 'fixed' : 'share', text: '' };
 }
 
@@ -148,11 +150,18 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose
         <label htmlFor={fieldId} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
           {form === 'share' ? px('pplCeLabelShare') : px('pplCeLabelFixed')}
         </label>
-        <input id={fieldId} type="text" inputMode="decimal" autoComplete="off" value={text} disabled={busy}
-          onChange={(e) => { setText(e.target.value); setError(null); }}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
-          aria-invalid={percentTooHigh || undefined}
-          placeholder={form === 'share' ? px('pplCePlaceholderShare') : px('pplCePlaceholderFixed')} className={INPUT_CLS} data-testid="ceiling-field" />
+        {form === 'fixed' ? (
+          <MoneyInput id={fieldId} autoComplete="off" value={text} disabled={busy}
+            onValueChange={(next) => { setText(next); setError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
+            placeholder={px('pplCePlaceholderFixed')} className={INPUT_CLS} data-testid="ceiling-field" />
+        ) : (
+          <input id={fieldId} type="text" inputMode="decimal" autoComplete="off" value={text} disabled={busy}
+            onChange={(e) => { setText(e.target.value); setError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
+            aria-invalid={percentTooHigh || undefined}
+            placeholder={px('pplCePlaceholderShare')} className={INPUT_CLS} data-testid="ceiling-field" />
+        )}
       </div>
       <p aria-live="polite" className="min-h-[1.25rem] text-sm font-medium text-gray-900 dark:text-white" data-testid="ceiling-preview">{preview}</p>
       <p className={`text-xs ${MUTED_CLS}`}>{px('pplCeValidFrom', { month: monthLabel(viewMonth) })}</p>

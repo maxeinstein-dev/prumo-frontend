@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import MoneyInput from '../MoneyInput';
+import { moneyPlaceholder } from '../../utils/moneyField';
 import { useSimulateGross, useSimulateNet } from '../../hooks/api/usePayroll';
 import { SIM_MAX_LINES, compareNet, compositionOf, isExactNet, newSimLine, simBody, simulationErrorKey, validateSim, withGross, type SimComposition, type SimForm, type SimGrossResult, type SimLine, type SimMode, type SimNetResult, type SimValidation, type SimBody } from '../../utils/incomeSimulator';
 import { toCents, type ItemKind } from '../../utils/income';
@@ -96,7 +97,7 @@ export default function SimulatorPanel({ initial, baselineGross }: SimulatorPane
               value={form.amount}
               onValueChange={(text) => update({ amount: text })}
               aria-invalid={!!shown.errors.amount}
-              placeholder="0,00"
+              placeholder={moneyPlaceholder()}
               className={FIELD_CLS}
             />
           </Field>

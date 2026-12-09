@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useContribution, useContributions, usePortfolio, useRatingQuestions, useStudyList } from '../../hooks/api/usePortfolio';
 import { amountCents, amountInput, CLASS_LABEL, contributionHistory, contributionView, studyLinkText, type PlanClass } from '../../utils/portfolio';
 import { BTN_PRIMARY, ERROR_CLS, INPUT_CLS, LINK_CLS } from '../people/ui';
+import MoneyInput from '../MoneyInput';
 import RatingQuestionsDialog from './RatingQuestionsDialog';
 import RegisterContributionDialog from './RegisterContributionDialog';
 import StudyListDialog from './StudyListDialog';
@@ -58,15 +59,14 @@ export default function ContributionSection({ householdId, owner, money }: { hou
           <label htmlFor="pf-contribution-amount" className="block text-sm font-medium text-rc-ink">{tx('invContribLabel')}</label>
           <span className="flex items-center gap-2">
             <span className="text-sm text-rc-ink2">R$</span>
-            <input
+            <MoneyInput
               id="pf-contribution-amount"
-              inputMode="decimal"
               autoComplete="off"
               className={`${INPUT_CLS} min-w-0 text-right tabular-nums`}
               value={text ?? ''}
               aria-invalid={typed === null}
               aria-describedby="pf-contribution-budget"
-              onChange={(e) => setText(e.target.value)}
+              onValueChange={setText}
             />
           </span>
           {typed === null ? (
