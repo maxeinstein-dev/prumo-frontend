@@ -8,6 +8,7 @@
     "build": "vite build && tsx scripts/build-app-update.mjs",
     "preview": "vite preview",
     "lint": "eslint . --ext ts,tsx,js --report-unused-disable-directives",
+    "lint:tests": "eslint tests scripts --ext mts,mjs,ts,js",
     "test": "tsx tests/run.mts",
     "test:sim": "node tests/dialog-sim/build.mjs real src && node tests/dialog-sim/scenarios.mjs real",
     "prepare": "husky",

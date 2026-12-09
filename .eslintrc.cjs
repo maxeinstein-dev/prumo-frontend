@@ -6,7 +6,7 @@ module.exports = {
     'plugin:@typescript-eslint/recommended',
     'plugin:react-hooks/recommended',
   ],
-  ignorePatterns: ['dist', '.eslintrc.cjs'],
+  ignorePatterns: ['dist', '.eslintrc.cjs', 'tests/dialog-sim/out', 'android'],
   parser: '@typescript-eslint/parser',
   plugins: ['react-refresh', '@typescript-eslint'],
   rules: {
@@ -19,4 +19,11 @@ module.exports = {
       varsIgnorePattern: '^_',
     }],
   },
+  overrides: [
+    {
+      // The tests and the build scripts run in Node, not in the browser.
+      files: ['tests/**', 'scripts/**'],
+      env: { node: true, browser: true },
+    },
+  ],
 }

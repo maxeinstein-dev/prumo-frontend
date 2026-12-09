@@ -726,7 +726,6 @@ function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): Demo
 }
 
 /** The axios adapter of the demo: the same answers, shaped as an axios response; errors carry it as `response`. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function demoAdapter(config: any, now: Date = new Date()): Promise<any> {
   const { status, body } = handleDemoRequest({ method: config.method, url: config.url, params: config.params, data: config.data }, now);
   const response = { data: body, status, statusText: status === 200 ? 'OK' : 'Demo', headers: {}, config, request: {} };

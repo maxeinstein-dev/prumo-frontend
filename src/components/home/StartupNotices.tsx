@@ -43,7 +43,6 @@ export default function StartupNotices() {
   }, [registerHandler, unregisterHandler, handleOpenRecap]);
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const w = window as any;
     w.openMonthlyRecap = handleOpenRecap;
     w.resetMonthlyRecap = () => {

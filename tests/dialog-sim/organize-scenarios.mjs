@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 export function registerOrganizeScenarios(H) {
-  const { B, w, fake, scenario: ps, flush, all, btn, bodyText, click, typeInto, changeSelect, toggle, pressEscape, byId, labelled, calls, toasts, backdrop, mountWith, newServer, ANA, BIA } = H;
+  const { B, w, scenario: ps, flush, all, btn, bodyText, click, typeInto, changeSelect, toggle, pressEscape, byId, labelled, calls, toasts, backdrop, mountWith, newServer, ANA, BIA } = H;
 
   // ---- fixtures: the same preview the pure tests use (t10_organize.mts), in reais -------------------------------------
   const proposal = (id, tx, description, txAmount, name, personId, amount, o = {}) => ({

@@ -98,9 +98,9 @@ check('guarda: nenhuma data montada à mão em dia/mês (use dayMonth/dayMonthYe
   const handBuilt = /slice\(8,\s?10\)\}\/\$\{[A-Za-z_.]*slice\(5,\s?7\)|format\([^)]*'dd\/MM'\)/;
   const hits: string[] = [];
   for (const file of walk(frontSrc(''))) {
-    if (!/\.(ts|tsx)$/.test(file) || /[\/]utils[\/]locale\.ts$/.test(file)) continue;
+    if (!/\.(ts|tsx)$/.test(file) || /[\\/]utils[\\/]locale\.ts$/.test(file)) continue;
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-      if (handBuilt.test(line)) hits.push(`${file.split(/[\/]src[\/]/).pop()}:${i + 1}`);
+      if (handBuilt.test(line)) hits.push(`${file.split(/[\\/]src[\\/]/).pop()}:${i + 1}`);
     });
   }
   assert.deepEqual(hits, [], 'data em dia/mês montada à mão');

@@ -75,7 +75,7 @@ check('no translation key of the landing page, the login back link or the Google
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     const landing = text.split('\n').map((l) => l.trim().split(':')[0].replace(/^"|"$/g, '')).filter((k) => /^landing[A-Z0-9]/.test(k) && k !== 'landingNavAriaLabel'); // the sidebar's aria-label still uses it
-    for (const k of [...keys, ...landing]) if (declares(text, k)) left.push(`${file.split(/[\/]/).pop()}:${k}`);
+    for (const k of [...keys, ...landing]) if (declares(text, k)) left.push(`${file.split(/[\\/]/).pop()}:${k}`);
   }
   assert.deepEqual([...new Set(left)].slice(0, 5), []);
 });

@@ -2,7 +2,7 @@
 // review-fake.mjs wired through stubs/api.ts (`fake.review`), and of the closing / merge / reason chips of the REAL
 // ImportCardOfxDialog. Registered by scenarios.mjs (names RQ* and CL*). Every name and amount is invented.
 import assert from 'node:assert/strict';
-import { createReviewServer, HttpError } from './review-fake.mjs';
+import { createReviewServer } from './review-fake.mjs';
 
 export function registerReviewScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
   const clone = (v) => JSON.parse(JSON.stringify(v));

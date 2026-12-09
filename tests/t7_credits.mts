@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { CLOSED, CONFIRM_CTX, INV_CTX, M, OPEN, frontSrc, check, defaultSelection, mkPreview, mkRow, show } from './harness.mts';
 
 const wbPath =

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRecurringServer, EMPTY_SKIPPED } from './recurring-fake.mjs';
 
 export function registerDetectScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
-  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const _clone = (v) => JSON.parse(JSON.stringify(v));
 
   // ---- fixtures ----------------------------------------------------------------------------------------------------
   const cand = (id, description, o = {}) => ({

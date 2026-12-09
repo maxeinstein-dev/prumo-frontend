@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { lendDom } from './dom-lend.mjs';
 
-export function registerFutureDateScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
+export function registerFutureDateScenarios({ B, w, fake, scenario, flush, all, btn, click }) {
   const ptBR = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
   const ACCOUNTS = [
     { id: 'acc-main', householdId: 'h1', name: 'Conta Principal', type: 'CHECKING', isActive: true, availableBalance: 1000, totalBalance: 1000 },
@@ -74,7 +74,7 @@ export function registerFutureDateScenarios({ B, w, fake, scenario, flush, all, 
     await B.act(async () => { btn(/^Criar$/).click(); });
     await flush(60);
   }
-  const checkPaid = async (checked) => { if (paidBox().checked !== checked) await click(paidBox()); };
+  const _checkPaid = async (checked) => { if (paidBox().checked !== checked) await click(paidBox()); };
 
   as('P33-F1 a new lançamento dated today opens with "Pago/Recebido" marked', async () => {
     await mount();

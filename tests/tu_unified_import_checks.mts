@@ -56,7 +56,7 @@ check('.ofx: CCSTMTRS or CREDITCARDMSGSRSV1 is a card invoice; a bank statement 
 check('.csv: monthly sheet when column B of an early row is "Descrição" AND Total rows follow; else a statement', () => {
   assert.equal(H.detectImportKind('OUT.csv', SHEET_CSV), 'sheet');
   assert.equal(H.detectImportKind('OUT.csv', SHEET_CSV.replace(/,/g, ';').replace(/"R\$ (\d+);(\d+)"/g, '"R$ $1,$2"')), 'sheet', 'semicolon delimiter');
-  assert.equal(H.detectImportKind('OUT.csv', `﻿${SHEET_CSV}`), 'sheet', 'BOM');
+  assert.equal(H.detectImportKind('OUT.csv', `\uFEFF${SHEET_CSV}`), 'sheet', 'BOM');
   assert.equal(H.detectImportKind('extrato.csv', STATEMENT_CSV), 'statement', 'a Descrição column alone (bank csv) is not the sheet');
   assert.equal(H.detectImportKind('x.csv', null), null, 'unreadable: the user has to choose');
   assert.equal(H.detectImportKind('x.csv', ',Mercado,Casa\n,Total,10\n,Total,10\n,Total,10\n'), 'statement', 'Total rows without the Descrição header');

@@ -41,6 +41,13 @@ jobs:
       - name: Checar tipos sem subir o número de erros
         run: node scripts/tsc-ceiling.mjs
 
+      # O lint não rodava no CI e os erros se acumularam sem ninguém ver (09/12/2026).
+      - name: Lint do app
+        run: npm run lint
+
+      - name: Lint dos testes e scripts
+        run: npm run lint:tests
+
       # Dentro do job build, que a proteção da main já exige: um teste quebrado barra o merge.
       - name: Testes de lógica
         run: npm test
