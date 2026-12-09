@@ -104,3 +104,11 @@ check('trocar o idioma recarrega os dados já buscados (o demo e a API respondem
   const src = read('context/I18nContext.tsx');
   assert.match(src, /invalidateQueries\(/, 'a troca de idioma não recarrega os dados');
 });
+
+// Checagem geral (09/12/2026): na tela Gastos as linhas de teto ficavam em português depois de trocar para inglês,
+// porque um useMemo não dependia do idioma. Há ~200 useMemo nas telas; em vez de caçar um a um, o provedor remonta o
+// app quando o idioma muda, e todo texto guardado é refeito. O cache dos dados fica (está acima do provedor).
+check('trocar o idioma remonta as telas: nenhum texto fica guardado no idioma anterior', () => {
+  const src = read('context/I18nContext.tsx');
+  assert.match(src, /<Fragment key=\{locale\}>\s*\{children\}\s*<\/Fragment>/, 'o provedor não remonta os filhos ao trocar o idioma');
+});
