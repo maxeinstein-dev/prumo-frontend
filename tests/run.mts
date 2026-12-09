@@ -141,6 +141,7 @@ await import('./t121_money_field.mts');
 await import('./t122_entry_forms.mts');
 await import('./t130_idioma_conta.mts');
 await import('./t131_android_textos.mts');
+await import('./t132_demo_gastos.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
