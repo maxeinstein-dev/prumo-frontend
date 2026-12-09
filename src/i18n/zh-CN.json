@@ -500,8 +500,6 @@
   "inviteFriendDescription": "与朋友分享Prumo，帮助他们整理财务",
   "inviteFriendAction": "复制链接",
   "noGoalsRegistered": "未注册目标",
-  "mobileBannerTitle": "网页版",
-  "mobileBannerMessage": "您正在使用浏览器。我们的移动应用尚未准备就绪，此版本可能包含在桌面设备上运行效果更好的小组件。",
   "nameRequired": "名称是必填项",
   "typeRequired": "类型是必填项",
   "invalidColor": "无效的颜色",

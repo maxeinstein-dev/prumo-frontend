@@ -138,6 +138,7 @@ await import('./t114_formatacao.mts');
 await import('./t115_telas_ingles.mts');
 await import('./t116_resto_ingles.mts');
 await import('./t117_valor_digitado.mts');
+await import('./t119_sem_aviso_web.mts');
 await import('./t120_future_date_paid.mts');
 await import('./t121_money_field.mts');
 await import('./t123_recurrence_occurrence.mts');

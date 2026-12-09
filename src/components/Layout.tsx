@@ -3,7 +3,6 @@ import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
 import { Wallet, LogOut, Menu, X, User, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, useEffect, useCallback, useRef } from "react";
-import MobileBanner from "./MobileBanner";
 import { StaleDataNotice } from "./OfflineCache";
 import { DemoNotice } from "../demo/DemoNotice";
 import { OnboardingModal } from "./OnboardingModal";
@@ -13,7 +12,6 @@ import { useCommandMenu } from "../context/CommandMenuContext";
 import { HouseholdSelector } from "./HouseholdSelector";
 import { useDefaultHousehold } from "../hooks/useDefaultHousehold";
 import { useCapturesCount } from "../hooks/api/useCaptures";
-import { isNativeApp } from "../native/captureReader";
 import { useNativeOpenRequests } from "../native/nativeOpen";
 import MobileShell from "./mobile/MobileShell";
 import MonthSelector from "./mobile/MonthSelector";
@@ -312,7 +310,6 @@ const Layout = () => {
         </main>
         
         {/* Mobile Banner: on the web only; inside the Android app it says the site is not the app, which is not true there */}
-        {!isNativeApp() && <MobileBanner />}
       </div>
       
       {modals}
