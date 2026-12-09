@@ -194,7 +194,7 @@ const Transactions = () => {
   const transactions = useMemo(() => {
     if (!transactionsData?.data) return [];
     return transactionsData.data
-      .map((raw: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }) => {
+      .map((raw: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }): Transaction | null => {
         // Check if it's a transfer or allocation - these should not appear in income/expense calculations
         if (raw.type === 'TRANSFER' || raw.type === 'ALLOCATION') {
           // Parse and validate date
@@ -235,10 +235,10 @@ const Transactions = () => {
             installmentId: raw.installmentId,
             installmentNumber: raw.installmentNumber,
             totalInstallments: raw.totalInstallments,
-            competenceMonth: (t as { competenceMonth?: string | null }).competenceMonth ?? null,
+            competenceMonth: (raw as { competenceMonth?: string | null }).competenceMonth ?? null,
             notes: raw.notes,
-            isSplit: (t as any).isSplit || false,
-            splits: (t as any).splits ? (t as any).splits.map((split: any) => ({
+            isSplit: (raw as any).isSplit || false,
+            splits: (raw as any).splits ? (raw as any).splits.map((split: any) => ({
               userId: split.userId,
               amount: typeof split.amount === 'number' ? split.amount : Number(split.amount),
               accountId: split.accountId || undefined,
@@ -284,10 +284,10 @@ const Transactions = () => {
           installmentId: raw.installmentId,
           installmentNumber: raw.installmentNumber,
           totalInstallments: raw.totalInstallments,
-          competenceMonth: (t as { competenceMonth?: string | null }).competenceMonth ?? null,
+          competenceMonth: (raw as { competenceMonth?: string | null }).competenceMonth ?? null,
           notes: raw.notes,
-          isSplit: (t as any).isSplit || false,
-          splits: (t as any).splits ? (t as any).splits.map((split: any) => ({
+          isSplit: (raw as any).isSplit || false,
+          splits: (raw as any).splits ? (raw as any).splits.map((split: any) => ({
             userId: split.userId,
             amount: typeof split.amount === 'number' ? split.amount : Number(split.amount),
             accountId: split.accountId || undefined,
@@ -1081,7 +1081,7 @@ const Transactions = () => {
           totalCount={transactionsData?.pagination?.total}
           currentCount={transactions.length}
           onLoadMore={handleLoadMore}
-          t={t}
+          t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
         />
       )}
 

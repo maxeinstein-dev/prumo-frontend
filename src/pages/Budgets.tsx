@@ -192,7 +192,7 @@ const Budgets = () => {
           setIsModalOpen(true);
         }}
         onDelete={handleDelete}
-        t={t}
+        t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
       />
       )}
 

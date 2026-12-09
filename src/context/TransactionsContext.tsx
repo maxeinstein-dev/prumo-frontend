@@ -396,9 +396,10 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
   const { data: recurringData, isLoading: recurringLoading, isError: recurringError, refetch: refetchRecurring } = useRecurringTransactionsBackend(recurringParams);
   const { data: savingsGoalsData, isLoading: savingsGoalsLoading, isError: savingsGoalsError, refetch: refetchSavingsGoals } = useSavingsGoalsBackend(savingsGoalsParams);
   const { data: categoriesData = [] } = useCategories({ householdId: householdId ?? undefined, type: undefined });
+  // The API sends category.type as the CategoryType value (EXPENSE or INCOME), just typed as string
   const custom = useMemo(() =>
     categoriesData.filter((c: { isSystem: boolean }) => !c.isSystem).map((c: { id: string; name: string; type: string; color?: string | null; icon?: string | null }) =>
-      ({ id: c.id, name: c.name, type: c.type, color: c.color, icon: c.icon })
+      ({ id: c.id, name: c.name, type: c.type as CategoryType, color: c.color, icon: c.icon })
     ), [categoriesData]);
 
   // Limpar todos os dados quando usuário faz logout

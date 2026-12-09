@@ -1,4 +1,4 @@
-import { TransactionType } from '../lib/enums';
+import { TransactionType, CategoryType } from '../lib/enums';
 import type { ForecastDetail, ForecastStrategy } from '../utils/forecastStrategy';
 
 export interface TransactionSplit {
@@ -191,7 +191,7 @@ export interface AuthContextType {
 export interface CustomCategoryInfo {
   id: string;
   name: string;
-  type?: string;
+  type?: CategoryType;
   color?: string | null;
   icon?: string | null;
 }

@@ -138,6 +138,7 @@ export function useCreateAccount() {
       creditLimit?: number;
       dueDay?: number;
       closingDay?: number;
+      linkedAccountId?: string;
     }) => {
       const response = await apiClient.post<Account>('/accounts', data);
       return response.data!;

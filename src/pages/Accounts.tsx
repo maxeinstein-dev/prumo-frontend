@@ -63,6 +63,8 @@ const Accounts = () => {
   const { accounts: allAccounts, deleteAccount, deleteTransaction, updateTransaction, loading, loadFailed, retryLoad, customCategories } = useTransactions();
   const { baseCurrency } = useCurrency();
   const { t, locale } = useI18n();
+  // The transactions map below calls its item t; the category names need the translations under their own name.
+  const translations = t as unknown as Record<string, string>;
   const { registerHandler, unregisterHandler } = useCommandMenu();
   const { householdId, household } = useDefaultHousehold();
   const confirmReceipt = useConfirmReceipt();
@@ -159,7 +161,7 @@ const Accounts = () => {
   const transactions = useMemo(() => {
     if (!transactionsData?.data) return [];
     return transactionsData.data
-      .map((t: any) => {
+      .map((t: any): Transaction | null => {
         // Check if it's a transfer or allocation
         if (t.type === 'TRANSFER' || t.type === 'ALLOCATION') {
           let parsedDate: Date;
@@ -184,7 +186,7 @@ const Accounts = () => {
             description: t.description,
             amount: typeof t.amount === 'string' ? parseFloat(t.amount) : Number(t.amount),
             type: t.type === 'TRANSFER' ? TransactionType.TRANSFER : TransactionType.ALLOCATION,
-            category: getCategoryDisplayName(categoryName, t as Record<string, string>, customCategories),
+            category: getCategoryDisplayName(categoryName, translations, customCategories),
             date: parsedDate,
             paid: t.paid,
             accountId: t.accountId,
@@ -227,7 +229,7 @@ const Accounts = () => {
           description: t.description,
           amount: typeof t.amount === 'string' ? parseFloat(t.amount) : Number(t.amount),
           type: transactionType,
-          category: t.categoryName ? getCategoryDisplayName(t.categoryName as CategoryName, t as Record<string, string>, customCategories) : '',
+          category: t.categoryName ? getCategoryDisplayName(t.categoryName as CategoryName, translations, customCategories) : '',
           date: parsedDate,
           paid: t.paid,
           accountId: t.accountId,
@@ -244,7 +246,7 @@ const Accounts = () => {
         };
       })
       .filter((t): t is Transaction => t !== null);
-  }, [transactionsData, customCategories]);
+  }, [transactionsData, customCategories, translations]);
 
   // Helper function to get icon component for category
   const getCategoryIcon = useCallback((categoryName: string | undefined, customCategories?: Array<{ id: string; name: string; icon?: string | null }>) => {
@@ -647,7 +649,7 @@ const Accounts = () => {
         selectedMonth={selectedMonth}
         householdMembers={householdMembers}
         currentUserId={currentUser?.id}
-        t={t}
+        t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
       />
 
       {/* Resumo Consolidado */}
@@ -680,7 +682,7 @@ const Accounts = () => {
               }}
               onDelete={handleDelete}
               onAdjustBalance={(account) => setAdjustAccountId(account.id ?? null)}
-              t={t}
+              t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
             />
           </div>
 
@@ -755,7 +757,7 @@ const Accounts = () => {
                     totalCount={transactionsData?.pagination?.total}
                     currentCount={transactions.length}
                     onLoadMore={handleLoadMore}
-                    t={t}
+                    t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
                   />
                 )}
               </div>
