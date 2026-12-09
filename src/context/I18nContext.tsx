@@ -924,8 +924,6 @@ export interface Translations {
   noGoalsRegistered: string;
   
   // Mobile Banner
-  mobileBannerTitle: string;
-  mobileBannerMessage: string;
   
   // Referrals
   

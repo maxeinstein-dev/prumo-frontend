@@ -500,8 +500,6 @@
   "inviteFriendDescription": "Prumoを友達と共有し、財務管理を手伝いましょう",
   "inviteFriendAction": "リンクをコピー",
   "noGoalsRegistered": "登録された目標がありません",
-  "mobileBannerTitle": "Webバージョン",
-  "mobileBannerMessage": "あなたはブラウザを使用しています。モバイルアプリはまだ準備ができておらず、このバージョンにはデスクトップでより良く動作するウィジェットが含まれる場合があります。",
   "nameRequired": "名前は必須です",
   "typeRequired": "種類は必須です",
   "invalidColor": "無効な色",

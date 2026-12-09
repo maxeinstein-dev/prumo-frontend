@@ -293,7 +293,6 @@ export const APP_TEXTS_PT = {
   appSumInvoiceOf: 'Fatura de {month}',
   appSumNoCategory: 'Sem categoria',
   appSharedAccount: 'Conta compartilhada',
-  appCloseBanner: 'Fechar banner',
   appGoToSlide: 'Ir para slide {n}',
   appUseToday: 'Usar hoje',
   appCancelInvite: 'Cancelar convite',

@@ -536,8 +536,6 @@
   "inviteFriendDescription": "Comparte Prumo con tus amigos y ayúdalos a organizar sus finanzas",
   "inviteFriendAction": "Copiar Enlace",
   "noGoalsRegistered": "No hay metas registradas",
-  "mobileBannerTitle": "Versión Web",
-  "mobileBannerMessage": "Estás en un navegador. Nuestra aplicación móvil aún no está lista y esta versión puede contener widgets que funcionan mejor en escritorio.",
   "nameRequired": "El nombre es obligatorio",
   "typeRequired": "El tipo es obligatorio",
   "invalidColor": "Color inválido",
