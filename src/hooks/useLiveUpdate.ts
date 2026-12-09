@@ -4,7 +4,7 @@ import { getLiveUpdate } from '../native/liveUpdate';
 import { useToastContext } from '../context/ToastContext';
 import { onApiAnswer } from '../utils/apiAnswer';
 import { announceWhenVisible, createReadyGate } from '../utils/liveUpdate';
-import { SCREEN_UPDATED_NOTICE, SCREEN_UPDATED_NOTICE_MS } from '../utils/liveUpdateTexts';
+import { screenUpdatedNotice, SCREEN_UPDATED_NOTICE_MS } from '../utils/liveUpdateTexts';
 
 /**
  * Over-the-air update, inside the Android app only (P42): applies a package left pending, checks the site on opening and
@@ -37,7 +37,7 @@ export function useLiveUpdate(): void {
           return () => document.removeEventListener('visibilitychange', fn);
         },
         take: () => liveUpdate.takeAnnouncement(),
-        show: () => showToast(SCREEN_UPDATED_NOTICE, 'info', SCREEN_UPDATED_NOTICE_MS),
+        show: () => showToast(screenUpdatedNotice(), 'info', SCREEN_UPDATED_NOTICE_MS),
       });
     });
     const onVisible = () => {

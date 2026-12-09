@@ -1,3 +1,4 @@
+import { appTx } from '../utils/appTexts';
 import { measureForSave } from '../utils/budgetOwnShare';
 import { createContext, useContext, useMemo, useCallback, useEffect, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
@@ -538,7 +539,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
 
     const categoryName = toCategoryName(transaction.category, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined) ?? transaction.category;
     if (!categoryName) {
-      throw new Error(`Categoria "${transaction.category}" não encontrada`);
+      throw new Error(appTx('appTcxCategoryMissing', { category: String(transaction.category) }));
     }
 
     // Resolve accountId: use transaction.accountId if provided, otherwise first account, or undefined if none
@@ -676,7 +677,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
           categoryName = toCategoryName(foundCategory.name, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined) ?? getCategoryNameFromDisplay(foundCategory.name, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined);
         }
         if (!categoryName) {
-          throw new Error(`Categoria "${budget.category}" não encontrada. Categorias disponíveis: ${categories.map(c => c.name).join(', ') || 'nenhuma'}`);
+          throw new Error(appTx('appTcxCategoryMissingList', { category: budget.category, list: categories.map(c => c.name).join(', ') || appTx('appTcxNone') }));
         }
       }
     }
@@ -732,22 +733,22 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
   // Recurring Transaction functions
   const addRecurringTransaction = useCallback(async (recurring: Omit<RecurringTransaction, 'id' | 'userId'>): Promise<string> => {
     if (!currentUser) {
-      throw new Error('Usuário não autenticado');
+      throw new Error(appTx('appTcxNotAuthenticated'));
     }
 
     const categoryName = toCategoryName(recurring.category, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined);
     if (!categoryName) {
-      throw new Error(`Categoria "${recurring.category}" não encontrada`);
+      throw new Error(appTx('appTcxCategoryMissing', { category: recurring.category }));
     }
 
     const frequencyEnum = recurring.frequency.toUpperCase() as RecurrenceFrequency;
     
     const resolvedAccountId = recurring.accountId || accounts[0]?.id;
     if (!resolvedAccountId) {
-      throw new Error('Crie ou selecione uma conta antes de adicionar uma recorrência');
+      throw new Error(appTx('appTcxRecurringNeedsAccount'));
     }
     if (!recurring.nextDueDate || Number.isNaN(recurring.nextDueDate.getTime())) {
-      throw new Error('Data de próxima execução inválida');
+      throw new Error(appTx('appTcxNextRunInvalid'));
     }
 
     const result = await createRecurringTransaction.mutateAsync({
@@ -1024,7 +1025,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     const categoryName = (toCategoryName(transaction.category, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined) || CategoryName.OTHER_EXPENSES) as CategoryName;
     const accountId = transaction.accountId || accounts[0]?.id;
     if (!accountId) {
-      throw new Error('Conta é obrigatória para criar parcelas');
+      throw new Error(appTx('appTcxInstallmentsNeedAccount'));
     }
 
     // householdId é opcional - backend criará household pessoal automaticamente se não fornecido
@@ -1079,7 +1080,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
 
     // Se não processou nada novo, informar ao usuário
     if (processedCount === 0) {
-      throw new Error('Todas as recorrências ativas já foram processadas neste mês');
+      throw new Error(appTx('appTcxAllProcessed'));
     }
   }, [householdId, currentUser, recurringTransactions, transactions, executeRecurringTransaction]);
 

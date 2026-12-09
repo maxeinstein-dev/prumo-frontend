@@ -23,6 +23,7 @@ const STUBS = {
   'context/ToastContext': 'ToastContext.ts',
   'context/CurrencyContext': 'CurrencyContext.ts',
   'context/I18nContext': 'I18nContext.ts',
+  'context/i18nCore': 'I18nContext.ts',
   'utils/format': 'format.ts',
   'utils/api': 'api.ts',
 };

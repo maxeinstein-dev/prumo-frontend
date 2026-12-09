@@ -1,3 +1,4 @@
+import { investTx, useInvestTx } from '../../utils/investTexts';
 import { useState } from 'react';
 import { PiggyBank, Plus, Trash2 } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
@@ -8,29 +9,61 @@ import { BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, ERROR_CLS, INPUT_CLS, MUT
 const TOUCH = 'min-h-[44px]';
 
 const TX = {
-  title: 'Cofrinhos',
-  intro:
-    'O banco não diz de qual cofrinho vem cada rendimento. Cadastre cada cofrinho com um saldo aproximado e a data dele: o saldo anda sozinho com o que você guarda e retira, e o rendimento do mês é dividido pelos saldos. Cofrinho que não é do Prumo é ignorado (pagamentos feitos com ele não viram rascunho).',
-  name: 'Nome',
-  aliases: 'Outros nomes que ele já teve (separados por vírgula)',
-  inPrumo: 'É dinheiro do Prumo',
-  balance: 'Saldo aproximado (R$)',
-  asOf: 'Data do saldo',
-  add: 'Adicionar cofrinho',
-  remove: 'Remover',
-  save: 'Salvar cofrinhos',
-  saving: 'Salvando…',
-  undo: 'Desfazer',
-  saved: 'Cofrinhos salvos.',
-  saveFailed: 'Não foi possível salvar os cofrinhos.',
-  loadError: 'Não foi possível ler os cofrinhos.',
-  empty: 'Nenhum cofrinho cadastrado.',
+  get title() {
+    return investTx('invSavTitle');
+  },
+  get intro() {
+    return investTx('invSavIntro');
+  },
+  get name() {
+    return investTx('invSavName');
+  },
+  get aliases() {
+    return investTx('invSavAliases');
+  },
+  get inPrumo() {
+    return investTx('invSavInPrumo');
+  },
+  get balance() {
+    return investTx('invSavBalance');
+  },
+  get asOf() {
+    return investTx('invSavAsOf');
+  },
+  get add() {
+    return investTx('invSavAdd');
+  },
+  get remove() {
+    return investTx('invOfRemove');
+  },
+  get save() {
+    return investTx('invSavSave');
+  },
+  get saving() {
+    return investTx('invOfSaving');
+  },
+  get undo() {
+    return investTx('invOfUndo');
+  },
+  get saved() {
+    return investTx('invSavSaved');
+  },
+  get saveFailed() {
+    return investTx('invSavSaveFailed');
+  },
+  get loadError() {
+    return investTx('invSavLoadError');
+  },
+  get empty() {
+    return investTx('invSavEmpty');
+  },
 };
 
 const EMPTY: SavingsRow = { name: '', aliases: '', inPrumo: true, balance: '', asOf: '' };
 
 /** Settings > Open Finance, savings part (P25 L2c): edits a draft of the register; saving sends it whole. */
 const OpenFinanceSavingsSection = ({ householdId, canEdit }: { householdId?: string; canEdit: boolean }) => {
+  useInvestTx();
   const { success, error: showError } = useToastContext();
   const savings = useOpenFinanceSavings(householdId);
   const save = useSaveOpenFinanceSavings(householdId);

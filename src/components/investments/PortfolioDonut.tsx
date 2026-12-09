@@ -1,4 +1,6 @@
+import { useInvestTx } from '../../utils/investTexts';
 import type { AssetClass } from '../../utils/portfolio';
+import { decimalText } from '../../utils/locale';
 
 /**
  * Colors of the asset classes (P29). One hue per class, fixed whatever the filter; checked for color blindness against
@@ -33,14 +35,15 @@ export interface DonutPart {
 
 /** A ring of the parts, with a 2 px gap between them; an empty portfolio is a plain grey ring. */
 export default function PortfolioDonut({ parts, center, sub }: { parts: DonutPart[]; center: string; sub: string }) {
+  const tx = useInvestTx();
   const R = 46;
   const C = 2 * Math.PI * R;
   const shown = parts.filter((p) => p.cents > 0);
   const total = shown.reduce((s, p) => s + p.cents, 0);
   let offset = 0;
-  const label = shown.map((p) => `${p.label} ${((p.cents / total) * 100).toFixed(1).replace('.', ',')}%`).join(', ');
+  const label = shown.map((p) => `${p.label} ${decimalText(Number(((p.cents / total) * 100).toFixed(1)))}%`).join(', ');
   return (
-    <svg viewBox="0 0 116 116" className="h-28 w-28 flex-none" role="img" aria-label={total > 0 ? `Divisão: ${label}` : 'Nada na carteira'}>
+    <svg viewBox="0 0 116 116" className="h-28 w-28 flex-none" role="img" aria-label={total > 0 ? tx('invDonutAria', { label: label }) : tx('invNothingInPortfolio')}>
       {total === 0 && <circle cx="58" cy="58" r={R} fill="none" strokeWidth="16" className="stroke-rc-card2" />}
       {shown.map((p) => {
         const len = (p.cents / total) * C;

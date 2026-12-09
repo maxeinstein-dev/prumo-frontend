@@ -3,6 +3,7 @@
  * are told apart by their type: "Banco X (conta)" and "Banco X (cartão)". Same name and same type: the creation
  * order is added ("Banco X (cartão 2)"). A name that is unique among the active accounts stays as it is.
  */
+import { appTx } from './appTexts';
 export interface LabelAccount {
   id?: string;
   name: string;
@@ -11,18 +12,18 @@ export interface LabelAccount {
   createdAt?: string | Date | null;
 }
 
-const TYPE_WORDS: Record<string, string> = {
-  CHECKING: 'conta',
-  CREDIT: 'cartão',
-  SAVINGS: 'poupança',
-  CASH: 'dinheiro',
-  INVESTMENT: 'investimento',
-};
+const typeWords = (): Record<string, string> => ({
+  CHECKING: appTx('appAclChecking'),
+  CREDIT: appTx('appAclCredit'),
+  SAVINGS: appTx('appAclSavings'),
+  CASH: appTx('appAclCash'),
+  INVESTMENT: appTx('appAclInvestment'),
+});
 
 const nameKey = (name: string): string =>
   name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
-const typeWord = (type: string): string => TYPE_WORDS[type] ?? type.toLowerCase();
+const typeWord = (type: string): string => typeWords()[type] ?? type.toLowerCase();
 
 const createdTime = (account: LabelAccount): number => {
   const time = account.createdAt ? new Date(account.createdAt).getTime() : NaN;

@@ -513,7 +513,7 @@ check('Spending.tsx draws its blocks through spendingBlocks and keeps the P26 pi
   assert.match(src, /ReduceCategoryDialog/);
   assert.match(src, /reviewDismiss/);
   assert.match(src, /reviewCancelled/);
-  assert.match(src, /Definir teto/);
+  assert.match(src, /pplSpgDefineCap/); // o texto "Definir teto" vem de utils/peopleTexts.ts
 });
 
 check('App.tsx has the spending route, and the old review, budgets and reports routes are still there', () => {

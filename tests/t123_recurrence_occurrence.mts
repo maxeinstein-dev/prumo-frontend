@@ -128,7 +128,7 @@ check('the Recurrences page has "Desfazer pulo" on the history, through the unsk
   const page = read('pages/RecurringTransactions.tsx');
   assert.ok(page.includes('latestUndoableSkip('), 'the button only shows for the skip that can still be undone');
   assert.ok(page.includes('useUndoSkip'), 'it calls the undo hook');
-  assert.ok(page.includes('Desfazer pulo'), 'the button says what it undoes');
+  assert.ok(page.includes("tx('appOccUndoSkip')"), 'the button says what it undoes (the text comes from the appOccUndoSkip key)');
 });
 
 check('the screens that create an entry show the linked notice with Desfazer', () => {

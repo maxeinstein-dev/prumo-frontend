@@ -1,10 +1,11 @@
 import { dayMonth, dayMonthYear } from './locale';
+import { appTx } from './appTexts';
 
 /**
  * P34 L3, pure: the notice of an entry that the server linked to a recurrence, the actions on ONE occurrence of a
  * recurrence ("Já paguei", "Pular este mês"), the history of the skips, and the frequency the edit form opens with.
- * No React, so tests/t123_recurrence_occurrence.mts runs it under tsx. The texts are Portuguese constants
- * (like recurringFollow.ts): the translation of the screens is another lote.
+ * No React, so tests/t123_recurrence_occurrence.mts runs it under tsx. The texts go through appTx (src/utils/appTexts.ts),
+ * so they follow the language in effect (Portuguese when there is no English text).
  */
 
 /** What POST /transactions answers when the new entry was taken as the occurrence of a recurrence (P34 L1). */
@@ -14,8 +15,6 @@ export interface LinkedRecurring {
   /** The entry sits on another account than the recurrence's. */
   differentAccount: boolean;
 }
-
-export const LINKED_UNDO_LABEL = 'Desfazer';
 
 /**
  * The undo of the link: the unlink route of the recurrence. A bare PATCH of recurringTransactionId would leave the occurrence
@@ -38,7 +37,7 @@ export function linkedRecurringOf(created: unknown): LinkedRecurring | null {
   if (!raw || typeof raw.id !== 'string' || !raw.id) return null;
   return {
     id: raw.id,
-    description: typeof raw.description === 'string' && raw.description.trim() ? raw.description : 'recorrência',
+    description: typeof raw.description === 'string' && raw.description.trim() ? raw.description : appTx('appOccRecurrenceWord'),
     differentAccount: raw.differentAccount === true,
   };
 }
@@ -52,8 +51,10 @@ export interface CreatedNotice {
 /** The notice after an entry is created: the ordinary text, or "ligado a X (recorrente)" with Desfazer. */
 export function createdNotice(baseText: string, linked: LinkedRecurring | null): CreatedNotice {
   if (!linked) return { message: baseText, undo: null };
-  const other = linked.differentAccount ? ', cobrado em outra conta' : '';
-  return { message: `Lançamento criado, ligado a ${linked.description} (recorrente)${other}`, undo: { label: LINKED_UNDO_LABEL } };
+  const message = linked.differentAccount
+    ? appTx('appOccLinkedNoticeOther', { description: linked.description })
+    : appTx('appOccLinkedNotice', { description: linked.description });
+  return { message, undo: { label: appTx('appOccUndo') } };
 }
 
 const day10 = (value: string): string => value.slice(0, 10);
@@ -93,19 +94,24 @@ export interface OccurrenceCandidate {
 
 /** One line of the short list of entries that may be the occurrence. */
 export function candidateLine(candidate: OccurrenceCandidate, money: (value: number) => string): { title: string; detail: string } {
-  const account = candidate.accountName ? `${candidate.accountName}${candidate.differentAccount ? ' (outra conta)' : ''}` : candidate.differentAccount ? 'outra conta' : '';
-  const parts = [shortDay(day10(candidate.date)), money(candidate.amount), account, candidate.paid ? 'pago' : 'pendente'].filter(Boolean);
-  return { title: candidate.description?.trim() || 'Sem descrição', detail: parts.join(' · ') };
+  const otherAccount = appTx('appOccOtherAccount');
+  const account = candidate.accountName
+    ? `${candidate.accountName}${candidate.differentAccount ? ` (${otherAccount})` : ''}`
+    : candidate.differentAccount
+      ? otherAccount
+      : '';
+  const parts = [shortDay(day10(candidate.date)), money(candidate.amount), account, candidate.paid ? appTx('appOccPaid') : appTx('appOccPending')].filter(Boolean);
+  return { title: candidate.description?.trim() || appTx('appOccBlankTitle'), detail: parts.join(' · ') };
 }
 
 /** The history of "Pular este mês" on a recurrence (dates newest first); null when it was never skipped. */
 export function skippedHistoryText(dates: readonly string[] | undefined | null): string | null {
   if (!dates || dates.length === 0) return null;
-  return `Pulado em ${dates.map((d) => shortDay(day10(d), true)).join(', ')}`;
+  return appTx('appOccSkippedOn', { dates: dates.map((d) => shortDay(day10(d), true)).join(', ') });
 }
 
 export function skipConfirmText(description: string, dueDate: string, nextRunAt: string): string {
-  return `Pular ${description} de ${shortDay(dueDate, true)}? Nenhum lançamento é criado e a próxima data passa para ${shortDay(day10(nextRunAt), true)}.`;
+  return appTx('appOccSkipConfirm', { description, date: shortDay(dueDate, true), next: shortDay(day10(nextRunAt), true) });
 }
 
 /** The values of the frequency box of the recurrence form: the ones its field holds (the API's enum). */

@@ -5,6 +5,7 @@
  * notification of the same Pix. No React and no imports, so tools/fe-tests/t58_capture_transfer.mts runs it under tsx
  * (CAPTURE_TRANSFER_MODULE points it at a mutated copy).
  */
+import { appTx } from './appTexts';
 
 export interface TransferPair {
   /** The other capture of the pair. */
@@ -104,6 +105,6 @@ export function hiddenPairSides(items: readonly TransferCaptureLike[]): Set<stri
 export function duplicateNote(item: Pick<TransferCaptureLike, 'parsed'>): string | null {
   const parsed = item.parsed as { duplicateOf?: unknown } | null | undefined;
   return parsed && typeof parsed === 'object' && typeof parsed.duplicateOf === 'string' && parsed.duplicateOf
-    ? 'Repetida: o mesmo Pix já chegou por outra notificação. Restaure só se for outro Pix.'
+    ? appTx('appCtDuplicate')
     : null;
 }

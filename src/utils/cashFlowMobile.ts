@@ -4,6 +4,7 @@
  * heading of each day in the list. No React; tools/fe-tests/t42_cash_flow_mobile.mts runs it under tsx
  * (CASH_FLOW_MOBILE_MODULE points it at a mutated copy). The warning never suggests what to do: that is not a fact.
  */
+import { appTx, type AppTextKey } from './appTexts';
 import { fromCents, isDayKey, shortDate, toCents, type CashFlowPoint } from './cashFlow';
 import type { CashFlowTextKey } from './cashFlowTexts';
 
@@ -67,7 +68,6 @@ export function cashFlowWarningLines(
   return lines;
 }
 
-const WEEKDAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const;
 
 /**
  * The heading of a day in the list: "Hoje, 10/11" for the day of the visit, and the weekday for the others ("Seg, 15/11").
@@ -76,6 +76,6 @@ const WEEKDAYS_PT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const;
 export function dayHeadingLabel(day: string, today: string, todayWord: string): string {
   if (!isDayKey(day)) return '';
   if (day === today) return `${todayWord}, ${shortDate(day)}`;
-  const weekday = WEEKDAYS_PT[new Date(`${day}T12:00:00Z`).getUTCDay()];
+  const weekday = appTx(`appWeekdayShort${new Date(`${day}T12:00:00Z`).getUTCDay()}` as AppTextKey);
   return `${weekday}, ${shortDate(day)}`;
 }

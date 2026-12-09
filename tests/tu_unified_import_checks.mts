@@ -477,7 +477,7 @@ check('planCardDefaultApply: the payment to create needs the queue source accoun
   const missing = CQ.planCardDefaultApply(cardPreview(), CTX, { sourceAccountId: '' });
   assert.equal(missing.ok, false);
   assert.equal(missing.code, 'payment-source');
-  assert.equal(missing.reason, CQ.QUEUE_PAYMENT_SOURCE_MISSING);
+  assert.equal(missing.reason, CQ.QUEUE_PAYMENT_SOURCE_MISSING());
   const ok = CQ.planCardDefaultApply(cardPreview(), CTX, { sourceAccountId: 'main' });
   assert.deepEqual(ok.built.payload.payment, { apply: true, sourceAccountId: 'main' });
 });
@@ -544,8 +544,8 @@ check('lacksClosingDay: absent, null or out of range is a card without closing d
   assert.equal(CQ.lacksClosingDay({ closingDay: 7 }), false);
   assert.equal(CQ.lacksClosingDay({ closingDay: 31 }), false);
   assert.equal(CQ.lacksClosingDay(undefined), false, 'accounts not loaded yet: no notice');
-  assert.match(CQ.NO_CLOSING_DAY_NOTICE, /mês do calendário/);
-  assert.match(CQ.NO_CLOSING_DAY_NOTICE, /edite a conta do cartão/);
+  assert.match(CQ.NO_CLOSING_DAY_NOTICE(), /mês do calendário/);
+  assert.match(CQ.NO_CLOSING_DAY_NOTICE(), /edite a conta do cartão/);
 });
 
 check('visibleCardWarnings: the server warning about the closing day is hidden only while the notice is shown', () => {
@@ -599,8 +599,8 @@ check('planStatementDefaultApply: the whole file goes when something is new; an 
       { date: '2026-09-02', description: 'Linha 2', amount: 20, type: 'EXPENSE' },
     ],
   });
-  assert.deepEqual(SQ.planStatementDefaultApply({ rows: [] }), { ok: false, code: 'empty', reason: SQ.STATEMENT_EMPTY_FILE }, 'no row at all is an error, not "up to date"');
-  assert.deepEqual(SQ.planStatementDefaultApply({ rows: [row(1, true)] }), { ok: false, code: 'nothing-new', reason: SQ.STATEMENT_NOTHING_NEW });
+  assert.deepEqual(SQ.planStatementDefaultApply({ rows: [] }), { ok: false, code: 'empty', reason: SQ.STATEMENT_EMPTY_FILE() }, 'no row at all is an error, not "up to date"');
+  assert.deepEqual(SQ.planStatementDefaultApply({ rows: [row(1, true)] }), { ok: false, code: 'nothing-new', reason: SQ.STATEMENT_NOTHING_NEW() });
   assert.equal(SQ.statementImportNote(1), '1 transação importada');
   assert.equal(SQ.statementImportNote(3), '3 transações importadas');
 });

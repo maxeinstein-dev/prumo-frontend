@@ -5,6 +5,7 @@ import { effectiveMonthOf, monthKeyOf } from './referenceMonth';
 import { projectedOccurrenceAmount } from './forecastStrategy';
 import { isRefundTx } from './refund';
 import { appLocale } from './locale';
+import { appTx } from './appTexts';
 
 export const getTotalIncome = (transactions: Transaction[] | undefined): number => {
   if (!transactions || !Array.isArray(transactions)) {
@@ -79,7 +80,7 @@ export const getTransactionsByCategory = (transactions: Transaction[] | undefine
       return;
     }
     
-    const category = t.category || 'Sem categoria';
+    const category = t.category || appTx('appSumNoCategory');
     if (!categoryMap[category]) {
       categoryMap[category] = { receita: 0, despesa: 0 };
     }

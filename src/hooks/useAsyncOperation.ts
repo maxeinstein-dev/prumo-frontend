@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { appTx } from '../utils/appTexts';
 
 interface UseAsyncOperationOptions {
   onSuccess?: () => void;
@@ -30,7 +31,7 @@ export function useAsyncOperation<T extends (...args: any[]) => Promise<any>>(
         await operation(...args);
         options.onSuccess?.();
       } catch (err: any) {
-        const errorMsg = err.message || options.errorMessage || 'Ocorreu um erro. Tente novamente.';
+        const errorMsg = err.message || options.errorMessage || appTx('appErrGeneric');
         setError(errorMsg);
         options.onError?.(err);
       } finally {

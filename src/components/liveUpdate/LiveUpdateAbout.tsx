@@ -1,8 +1,9 @@
+import { useAppTx } from '../../utils/appTexts';
 import { useCallback, useEffect, useState } from 'react';
 import ConfirmModal from '../ConfirmModal';
 import { BTN_SECONDARY, WARN_BOX_CLS } from '../people/ui';
 import type { CheckResult, LiveUpdateState } from '../../native/liveUpdateFlow';
-import { NEEDS_APK_TEXT, RESET_MESSAGE, RESET_TITLE, checkResultText } from '../../utils/liveUpdateTexts';
+import { needsApkText, resetMessage, resetTitle, checkResultText } from '../../utils/liveUpdateTexts';
 
 /** The part of the live-update flow this screen uses (native/liveUpdateFlow.ts createLiveUpdate). */
 export interface LiveUpdateController {
@@ -20,6 +21,7 @@ const VALUE = 'text-sm font-light text-gray-900 dark:text-white text-right';
  * use, "Procurar atualização", the notice of an update that needs a new APK, and "Voltar para a tela original".
  */
 const LiveUpdateAbout = ({ controller }: { controller: LiveUpdateController }) => {
+  const tx = useAppTx();
   const [state, setState] = useState<LiveUpdateState | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -61,21 +63,21 @@ const LiveUpdateAbout = ({ controller }: { controller: LiveUpdateController }) =
   return (
     <div className="mt-4 space-y-2 border-t border-gray-100 dark:border-gray-800 pt-4" data-testid="live-update-about">
       <div className={ROW}>
-        <span className={LABEL}>Versão do app (APK):</span>
+        <span className={LABEL}>{tx('appLuApkVersion')}</span>
         <span className={VALUE}>{state.apkVersion}</span>
       </div>
       <div className={ROW}>
-        <span className={LABEL}>Versão da tela:</span>
-        <span className={VALUE}>{state.builtin ? 'Tela original do APK' : state.screenVersion}</span>
+        <span className={LABEL}>{tx('appLuScreenVersion')}</span>
+        <span className={VALUE}>{state.builtin ? tx('appLuBuiltin') : state.screenVersion}</span>
       </div>
       {state.screenDate && (
         <div className={ROW}>
-          <span className={LABEL}>Atualizada em:</span>
+          <span className={LABEL}>{tx('appLuUpdatedOn')}</span>
           <span className={VALUE}>{state.screenDate}</span>
         </div>
       )}
 
-      {needsApk && <p className={WARN_BOX_CLS}>{NEEDS_APK_TEXT}</p>}
+      {needsApk && <p className={WARN_BOX_CLS}>{needsApkText()}</p>}
       {message && (
         <p role="status" className="text-sm font-light text-gray-600 dark:text-gray-400">
           {message}
@@ -84,11 +86,11 @@ const LiveUpdateAbout = ({ controller }: { controller: LiveUpdateController }) =
 
       <div className="flex flex-wrap gap-2 pt-2">
         <button type="button" onClick={search} disabled={busy} className={`${BTN_SECONDARY} min-h-[44px]`}>
-          {busy ? 'Procurando...' : 'Procurar atualização'}
+          {busy ? tx('appLuSearching') : tx('appLuSearch')}
         </button>
         {!state.builtin && (
           <button type="button" onClick={() => setConfirmReset(true)} className={`${BTN_SECONDARY} min-h-[44px]`}>
-            Voltar para a tela original
+            {tx('appLuBack')}
           </button>
         )}
       </div>
@@ -97,10 +99,10 @@ const LiveUpdateAbout = ({ controller }: { controller: LiveUpdateController }) =
         isOpen={confirmReset}
         onClose={() => setConfirmReset(false)}
         onConfirm={() => controller.resetToBuiltin()}
-        title={RESET_TITLE}
-        message={RESET_MESSAGE}
-        confirmText="Voltar"
-        cancelText="Cancelar"
+        title={resetTitle()}
+        message={resetMessage()}
+        confirmText={tx('appLuConfirm')}
+        cancelText={tx('appLuCancel')}
         variant="warning"
       />
     </div>

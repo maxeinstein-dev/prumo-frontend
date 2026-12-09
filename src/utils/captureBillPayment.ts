@@ -5,6 +5,8 @@
  * bill and links the capture to all of them. Never an expense of its own. No React and no imports, so
  * tests/t87_capture_bill_payment.mts runs it under tsx (CAPTURE_BILL_PAYMENT_MODULE points it at a mutated copy).
  */
+import { investMonthShort } from './investTexts';
+import { appTx } from './appTexts';
 import { dayMonth, appLocale } from './locale';
 
 export type PaymentKind = 'invoice' | 'occurrence' | 'recurrence' | 'existing';
@@ -49,13 +51,12 @@ export type PaymentMissing = 'bills' | 'amount' | 'difference' | 'account' | 'da
 /** Typed amount per candidate key (reais). A row already paid keeps what was paid. */
 export type PaymentAmounts = Record<string, number>;
 
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /** `2026-12` -> `dez/2026`; anything else as it came. */
 export function monthLabel(month: string): string {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
   const index = match ? Number(match[2]) - 1 : -1;
-  return match && index >= 0 && index < 12 ? `${MONTHS[index]}/${match[1]}` : month;
+  return match && index >= 0 && index < 12 ? `${investMonthShort(index + 1)}/${match[1]}` : month;
 }
 
 // A function, not a formatter built once at load: it follows the language chosen later (English phase 2).
@@ -64,9 +65,14 @@ const shortDay = (day: string | null) => (day && /^\d{4}-\d{2}-\d{2}$/.test(day)
 
 /** The second line of a bill: which invoice, when it is due, or that the app already paid it. */
 export function candidateDetail(c: PaymentCandidate): string {
-  if (c.kind === 'existing') return `já pago no app${shortDay(c.date) ? ` em ${shortDay(c.date)}` : ''}: só liga a captura`;
-  if (c.kind === 'invoice') return `fatura de ${monthLabel(c.month ?? '')}${shortDay(c.date) ? ` · vence ${shortDay(c.date)}` : ''}`;
-  return shortDay(c.date) ? `vence ${shortDay(c.date)}` : 'conta do mês';
+  const day = shortDay(c.date);
+  if (c.kind === 'existing') return day ? appTx('appCbpExistingOn', { day }) : appTx('appCbpExisting');
+  if (c.kind === 'invoice') {
+    return day
+      ? appTx('appCbpInvoiceDue', { month: monthLabel(c.month ?? ''), day })
+      : appTx('appCbpInvoice', { month: monthLabel(c.month ?? '') });
+  }
+  return day ? appTx('appCbpDue', { day }) : appTx('appCbpMonthBill');
 }
 
 /** Where the choice starts: off, with the suggested bills picked and every bill at its own value. */
@@ -93,7 +99,7 @@ export function differenceCents(options: CapturePaymentOptions, selected: readon
 export function differenceText(diffCents: number): string | null {
   if (diffCents === 0) return null;
   const value = money.format(Math.abs(diffCents) / 100);
-  return diffCents < 0 ? `As contas marcadas somam menos que a captura: faltam ${value}.` : `As contas marcadas somam mais que a captura: sobram ${value}.`;
+  return diffCents < 0 ? appTx('appCbpShort', { value }) : appTx('appCbpOver', { value });
 }
 
 /** The line that explains the suggestion, or null when there is none. */
@@ -104,7 +110,7 @@ export function suggestionText(options: CapturePaymentOptions | undefined): stri
     .filter((c): c is PaymentCandidate => !!c)
     .map((c) => (c.kind === 'invoice' ? `${c.description} (${monthLabel(c.month ?? '')})` : c.description));
   if (names.length === 0) return null;
-  return `Parece o pagamento de ${names.join(' + ')}: ${names.length > 1 ? 'somam' : 'é'} o valor da captura. Se for, marque acima.`;
+  return appTx(names.length > 1 ? 'appCbpSuggestMany' : 'appCbpSuggestOne', { names: names.join(' + ') });
 }
 
 /**

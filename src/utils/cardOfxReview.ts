@@ -4,6 +4,7 @@
  * request, the blocker, the honest reading of a partial answer (done / skipped / blocked / failed, row by row), the
  * months with their totals and the "kept" view. Like cardOfx.ts: no React, no axios, integer cents.
  */
+import { importTx } from './importTexts';
 import { AccountType, CATEGORY_NAME_DISPLAY } from '../lib/enums';
 import type { CategoryName } from '../lib/enums';
 import { countLabel, toSignedCents } from './maxfinPayload';
@@ -37,10 +38,10 @@ export type ReviewDraft = Readonly<Record<string, ReviewChoice>>;
 export const EMPTY_REVIEW_DRAFT: ReviewDraft = {};
 
 export const REVIEW_ACTION_LABEL: Record<ReviewChoiceAction, string> = {
-  none: 'Sem ação',
-  keep: 'Manter sem comprovante',
-  move: 'Mover para outra conta',
-  delete: 'Excluir',
+  get none() { return importTx('impReviewActionNone'); },
+  get keep() { return importTx('impReviewActionKeep'); },
+  get move() { return importTx('impReviewActionMove'); },
+  get delete() { return importTx('impReviewActionDelete'); },
 };
 
 export const NO_CHOICE: ReviewChoice = { action: 'none', targetAccountId: '' };
@@ -136,10 +137,10 @@ export function moveTargetAccounts<T extends ReviewAccountRef>(accounts: readonl
 }
 
 export const MOVE_TARGET_PROBLEM = {
-  missing: 'Escolha a conta de destino.',
-  notFound: 'A conta de destino não foi encontrada: escolha outra.',
-  isCard: 'A conta de destino não pode ser um cartão de crédito.',
-  inactive: 'A conta de destino está inativa: escolha outra.',
+  get missing() { return importTx('impReviewPickTarget'); },
+  get notFound() { return importTx('impReviewTargetNotFound'); },
+  get isCard() { return importTx('impReviewTargetIsCard'); },
+  get inactive() { return importTx('impReviewTargetInactive'); },
 } as const;
 
 export function moveTargetProblem(targetAccountId: string, accounts: readonly ReviewAccountRef[]): string | null {
@@ -214,7 +215,9 @@ export interface ReviewBlocker {
   message: string;
 }
 
-export const REVIEW_REFRESH_NOTICE = 'Atualize a lista antes de aplicar de novo: o que já tiver sido tratado sai dela.';
+export function REVIEW_REFRESH_NOTICE(): string {
+  return importTx('impReviewRefreshNotice');
+}
 
 /**
  * Why "Aplicar" must stay disabled; null when it can go. `needsRefresh` (a request failed, or the list could not be
@@ -224,14 +227,14 @@ export function reviewBlocker(
   built: BuiltReview | null,
   state: { needsRefresh: boolean; busy: boolean },
 ): ReviewBlocker | null {
-  if (state.busy) return { code: 'busy', message: 'Aguarde a operação em andamento.' };
-  if (state.needsRefresh) return { code: 'needs-refresh', message: REVIEW_REFRESH_NOTICE };
+  if (state.busy) return { code: 'busy', message: importTx('impReviewWaitBusy') };
+  if (state.needsRefresh) return { code: 'needs-refresh', message: REVIEW_REFRESH_NOTICE() };
   if (!built || (built.counts.total === 0 && built.problems.length === 0)) {
-    return { code: 'nothing', message: 'Escolha uma ação para ao menos um lançamento.' };
+    return { code: 'nothing', message: importTx('impReviewPickAction') };
   }
   if (built.problems.length > 0) return { code: 'problem', message: built.problems[0].message };
   if (built.payload.actions.length > REVIEW_MAX_ACTIONS) {
-    return { code: 'too-many', message: `Só ${REVIEW_MAX_ACTIONS} decisões por vez: desfaça algumas e aplique o restante depois.` };
+    return { code: 'too-many', message: importTx('impReviewTooMany', { max: REVIEW_MAX_ACTIONS }) };
   }
   return null;
 }
@@ -239,7 +242,7 @@ export function reviewBlocker(
 // ---- Confirmation -----------------------------------------------------------------------------------------
 
 export const DELETE_WARNING =
-  'Excluir apaga o lançamento do cartão e o saldo é recalculado. Importar a planilha de novo pode trazer a linha de volta: o servidor avisa, depois de aplicar, se conseguiu registrar um marcador que impede isso.';
+  importTx('impReviewDeleteWarning');
 
 /** The lines of the confirmation, one per kind of decision that has rows. */
 export function confirmLines(
@@ -248,13 +251,13 @@ export function confirmLines(
   formatCents: (cents: number) => string,
 ): string[] {
   const lines: string[] = [];
-  if (counts.keep > 0) lines.push(`Manter sem comprovante: ${countLabel(counts.keep, 'lançamento', 'lançamentos')}.`);
+  if (counts.keep > 0) lines.push(importTx('impReviewKeepLine', { count: countLabel(counts.keep, importTx('impTxOne'), importTx('impTxMany')) }));
   if (counts.move > 0) {
     const where = Object.entries(counts.moveByTarget).map(([id, n]) => `${accountName(id)}: ${n}`).join('; ');
-    lines.push(`Mover para outra conta: ${countLabel(counts.move, 'lançamento', 'lançamentos')} (${where}).`);
+    lines.push(importTx('impReviewMoveLine', { count: countLabel(counts.move, importTx('impTxOne'), importTx('impTxMany')), where }));
   }
   if (counts.delete > 0) {
-    lines.push(`Excluir: ${countLabel(counts.delete, 'lançamento', 'lançamentos')} (${formatCents(counts.deleteCents)} no total).`);
+    lines.push(importTx('impReviewDeleteLine', { count: countLabel(counts.delete, importTx('impTxOne'), importTx('impTxMany')), total: formatCents(counts.deleteCents) }));
   }
   return lines;
 }
@@ -262,26 +265,24 @@ export function confirmLines(
 // ---- The answer, row by row -------------------------------------------------------------------------------
 
 export const REVIEW_STATUS_LABEL: Record<CardOfxReviewStatus, string> = {
-  done: 'feito',
-  skipped: 'já tratado',
-  blocked: 'bloqueado',
-  failed: 'falhou',
+  get done() { return importTx('impReviewDone'); },
+  get skipped() { return importTx('impReviewSkipped'); },
+  get blocked() { return importTx('impReviewBlocked'); },
+  get failed() { return importTx('impReviewFailed'); },
 };
 
-const BLOCKED_TEXT = 'Tem divisão com pessoas, acerto, recorrência ou anexo';
-
 const REASON_TEXT: Record<string, string> = {
-  'changed-meanwhile': 'Mudou enquanto era aplicado',
-  'not-in-queue': 'Não está mais na lista',
-  blocked: BLOCKED_TEXT,
-  'has-shares-split-settlement-recurrence-or-attachment': BLOCKED_TEXT,
-  'has-shares-or-settlement': 'Tem divisão com pessoas ou acerto',
+  get 'changed-meanwhile'() { return importTx('impReviewChangedMeanwhile'); },
+  get 'not-in-queue'() { return importTx('impReviewNotInQueue'); },
+  get blocked() { return importTx('impReviewBlockedText'); },
+  get 'has-shares-split-settlement-recurrence-or-attachment'() { return importTx('impReviewBlockedText'); },
+  get 'has-shares-or-settlement'() { return importTx('impReviewHasSharesOrSettlement'); },
 };
 
 /** A reason code of the server in words. A code this client does not know is never shown: it reads as an unexpected error. */
 export function reviewReasonText(reason: string | undefined): string {
   if (!reason) return '';
-  return REASON_TEXT[reason] ?? 'Erro inesperado ao aplicar';
+  return REASON_TEXT[reason] ?? importTx('impReviewUnexpectedError');
 }
 
 /**
@@ -291,10 +292,10 @@ export function reviewReasonText(reason: string | undefined): string {
 export function categoryChipLabel(raw: string | null | undefined, customNames: Readonly<Record<string, string>>): string | null {
   const value = (raw ?? '').trim();
   if (!value) return null;
-  if (value.startsWith('CUSTOM:')) return customNames[value.slice('CUSTOM:'.length)] || 'Categoria';
+  if (value.startsWith('CUSTOM:')) return customNames[value.slice('CUSTOM:'.length)] || importTx('impCategoryWord');
   const known = (CATEGORY_NAME_DISPLAY as Record<string, string>)[value as CategoryName];
   if (known) return known;
-  return /^[A-Z0-9_]+$/.test(value) ? 'Categoria' : value;
+  return /^[A-Z0-9_]+$/.test(value) ? importTx('impCategoryWord') : value;
 }
 
 export interface ReviewOutcome {
@@ -351,11 +352,11 @@ export function summarizeReviewResponse(
 /** One line for the toast and the panel; zero-valued parts are left out. */
 export function reviewSummaryLine(summary: Pick<ReviewApplySummary, 'done' | 'skipped' | 'blocked' | 'failed' | 'missing'>): string {
   const parts: string[] = [];
-  if (summary.done > 0) parts.push(countLabel(summary.done, 'feito', 'feitos'));
-  if (summary.skipped > 0) parts.push(countLabel(summary.skipped, 'já tratado (nada a fazer)', 'já tratados (nada a fazer)'));
-  if (summary.blocked > 0) parts.push(countLabel(summary.blocked, 'bloqueado', 'bloqueados'));
-  if (summary.failed > 0) parts.push(countLabel(summary.failed, 'com falha', 'com falha'));
-  if (summary.missing.length > 0) parts.push(countLabel(summary.missing.length, 'sem resposta do servidor', 'sem resposta do servidor'));
+  if (summary.done > 0) parts.push(countLabel(summary.done, importTx('impReviewDone'), 'feitos'));
+  if (summary.skipped > 0) parts.push(countLabel(summary.skipped, importTx('impReviewSkippedOne'), importTx('impReviewSkippedMany')));
+  if (summary.blocked > 0) parts.push(countLabel(summary.blocked, importTx('impReviewBlocked'), 'bloqueados'));
+  if (summary.failed > 0) parts.push(countLabel(summary.failed, importTx('impReviewFailedOne'), importTx('impReviewFailedMany')));
+  if (summary.missing.length > 0) parts.push(countLabel(summary.missing.length, importTx('impReviewNoAnswerOne'), importTx('impReviewNoAnswerMany')));
   return parts.length > 0 ? parts.join(', ') : 'nada foi alterado';
 }
 
@@ -384,10 +385,10 @@ export function reviewOutcomeReason(outcome: Pick<ReviewOutcome, 'status' | 'rea
 export const isRefusedBeforeWriting = (status: number | undefined): boolean => status !== undefined && status >= 400 && status < 500;
 
 export function reviewFailureMessage(reason: string, status?: number): string {
-  const head = reason.trim() || 'Não foi possível aplicar as decisões.';
+  const head = reason.trim() || importTx('impReviewCouldNotApply');
   const sentence = /[.!?]$/.test(head) ? head : `${head}.`;
-  if (isRefusedBeforeWriting(status)) return `${sentence} Nenhuma decisão foi aplicada.`;
-  return `${sentence} Algumas podem ter sido aplicadas. ${REVIEW_REFRESH_NOTICE}`;
+  if (isRefusedBeforeWriting(status)) return importTx('impReviewNoneApplied', { sentence });
+  return importTx('impReviewSomeMaybeApplied', { sentence, notice: REVIEW_REFRESH_NOTICE() });
 }
 
 // ---- The list ---------------------------------------------------------------------------------------------
@@ -443,10 +444,10 @@ export function reviewHeadline(
   const net = formatCents(toSignedCents(queue.totals?.net ?? 0));
   const kept = queue.view === 'kept';
   const text = count === 0
-    ? kept ? 'Nenhum lançamento mantido sem comprovante.' : 'Nenhum lançamento sem comprovante.'
+    ? kept ? importTx('impReviewNoneKept') : importTx('impReviewNoneNoReceipt')
     : kept
-      ? `${countLabel(count, 'lançamento mantido sem comprovante', 'lançamentos mantidos sem comprovante')} (${net} no total).`
-      : `${countLabel(count, 'lançamento sem comprovante', 'lançamentos sem comprovante')} (${net} no total).`;
+      ? importTx('impReviewKeptCount', { count: countLabel(count, importTx('impReviewKeptOne'), importTx('impReviewKeptMany')), net })
+      : importTx('impReviewNoReceiptCount', { count: countLabel(count, importTx('impReviewNoReceiptOne'), importTx('impReviewNoReceiptMany')), net });
   const truncatedNote = queue.truncated
     ? `A lista mostra os primeiros ${queue.items.length}; o resto aparece depois que estes forem tratados.`
     : null;
@@ -454,13 +455,13 @@ export function reviewHeadline(
 }
 
 export const REVIEW_EXPLANATION =
-  'Lançamentos da planilha deste cartão, de meses cuja fatura já foi importada, que não têm linha correspondente no OFX do banco. Decida o que fazer com cada um: manter (sem comprovante), mover para outra conta ou excluir.';
+  importTx('impReviewHint');
 
 export const KEPT_EXPLANATION =
-  'Lançamentos que você marcou como “sem comprovante”. Desfazer devolve o lançamento à lista de revisão.';
+  importTx('impReviewKeptHint');
 
 export function reviewViewLabel(view: CardOfxReviewView): string {
-  return view === 'kept' ? 'Ver mantidos' : 'Ver pendentes';
+  return view === 'kept' ? importTx('impReviewShowKept') : importTx('impReviewShowPending');
 }
 
 /** The action of "Desfazer": a single unkeep, sent at once (it changes nothing but the mark). */

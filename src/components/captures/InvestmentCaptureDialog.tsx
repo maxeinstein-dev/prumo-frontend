@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useEffect, useMemo, useState } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { DialogShell, BTN_PRIMARY, BTN_SECONDARY, ERROR_CLS, INPUT_CLS, LABEL_CLS, MUTED_CLS, NOTICE_BOX_CLS } from '../people/ui';
@@ -30,6 +31,7 @@ const TOUCH = 'min-h-[44px]';
  * its ticker, or on a new one in an investment account. Never creates a transaction.
  */
 const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
+  const tx = useInvestTx();
   const investment = item ? investmentOf(item) : null;
   const { data: available } = useAvailableAccounts(householdId ?? '', false);
   const accounts = useMemo(
@@ -70,7 +72,7 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
     if (!body) return;
     try {
       await confirm.mutateAsync({ id: item.id, householdId, body });
-      success(isBuy ? 'Compra registrada no investimento.' : 'Provento registrado no investimento.');
+      success(isBuy ? tx('invCapBoughtDone') : tx('invCapIncomeDone'));
       onClose();
     } catch (error) {
       const status = (error as { status?: number } | null)?.status;
@@ -91,19 +93,18 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
       <div className="space-y-4">
         <p className={`text-sm font-light ${MUTED_CLS}`}>
           {isBuy
-            ? 'Vira uma compra na posição escolhida. Não cria lançamento nem muda o saldo do mês.'
-            : 'Vira um provento na posição escolhida. Não cria lançamento nem entra na renda do mês.'}
+            ? tx('invCapPurchaseNote')
+            : tx('invCapIncomeNote')}
         </p>
 
         {investment.pairedNotice && (
           <p className={NOTICE_BOX_CLS}>
-            Aviso de reinvestimento de {formatCurrency(investment.pairedNotice.amount)} para este dia (é o total de proventos
-            do mês, não o valor desta compra).
+            {tx('invCapReinvestNotice', { amount: formatCurrency(investment.pairedNotice.amount) })}
           </p>
         )}
 
         <div>
-          <label htmlFor="investment-target" className={LABEL_CLS}>Posição</label>
+          <label htmlFor="investment-target" className={LABEL_CLS}>{tx('invCapPosition')}</label>
           <select
             id="investment-target"
             value={draft.target}
@@ -113,20 +114,20 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
             aria-invalid={shown.target ? true : undefined}
             aria-describedby={shown.target ? 'investment-target-error' : undefined}
           >
-            <option value="">Escolha</option>
+            <option value="">{tx('invChooseShort')}</option>
             {options.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
           {options.length === 0 && (
-            <p className={`mt-1 text-xs font-light ${MUTED_CLS}`}>Nenhuma conta de investimento: crie uma em Contas para receber a posição.</p>
+            <p className={`mt-1 text-xs font-light ${MUTED_CLS}`}>{tx('invCapNoAccount')}</p>
           )}
           {shown.target && <p id="investment-target-error" className={ERROR_CLS}>{shown.target}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="investment-amount" className={LABEL_CLS}>Valor (R$)</label>
+            <label htmlFor="investment-amount" className={LABEL_CLS}>{tx('invAmountRs')}</label>
             <input
               id="investment-amount"
               inputMode="decimal"
@@ -140,7 +141,7 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
             {shown.amount && <p id="investment-amount-error" className={ERROR_CLS}>{shown.amount}</p>}
           </div>
           <div>
-            <label htmlFor="investment-date" className={LABEL_CLS}>Data</label>
+            <label htmlFor="investment-date" className={LABEL_CLS}>{tx('invDateWord')}</label>
             <input
               id="investment-date"
               type="date"
@@ -158,7 +159,7 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
 
         {isBuy && (
           <div>
-            <label htmlFor="investment-quantity" className={LABEL_CLS}>Quantidade comprada</label>
+            <label htmlFor="investment-quantity" className={LABEL_CLS}>{tx('invQuantityBought')}</label>
             <input
               id="investment-quantity"
               inputMode="decimal"
@@ -171,8 +172,8 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
             />
             <p id="investment-quantity-hint" className={`mt-1 text-xs font-light ${MUTED_CLS}`}>
               {investment.quote
-                ? `Sugestão: valor ÷ cotação de ${formatCurrency(investment.quote.price)}. Confira no app da XP.`
-                : 'Sem cotação guardada: informe a quantidade que a XP mostra.'}
+                ? tx('invCapSuggestion', { price: formatCurrency(investment.quote.price) })
+                : tx('invCapNoQuote')}
             </p>
             {shown.quantity && <p className={ERROR_CLS}>{shown.quantity}</p>}
           </div>
@@ -181,9 +182,9 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
         {serverError && <p role="alert" className={ERROR_CLS}>{serverError}</p>}
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className={`${BTN_SECONDARY} ${TOUCH}`}>Cancelar</button>
+          <button type="button" onClick={onClose} disabled={busy} className={`${BTN_SECONDARY} ${TOUCH}`}>{tx('invCancelLink')}</button>
           <button type="button" onClick={() => void submit()} disabled={busy} className={`${BTN_PRIMARY} ${TOUCH}`}>
-            {busy ? 'Registrando...' : isBuy ? 'Registrar compra' : 'Registrar provento'}
+            {busy ? tx('invCapRegistering') : isBuy ? tx('invCapRegisterBuy') : tx('invCapRegisterIncome')}
           </button>
         </div>
       </div>

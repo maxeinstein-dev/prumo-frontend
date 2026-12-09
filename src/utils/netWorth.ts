@@ -2,6 +2,8 @@
 // nothing here recomputes a balance, a debt or an FGTS estimate. Money in the API is reais; sums are done in whole cents
 // so 0.1 + 0.2 never shows as 0.30000000000000004.
 import { isValidIsoDate, reaisToCents } from './adjustBalance';
+import { investTx, type InvestTextKey } from './investTexts';
+import { appLocale } from './locale';
 
 export type NetWorthKind = 'cash' | 'investment' | 'reserve' | 'fgts' | 'card';
 
@@ -39,14 +41,15 @@ export interface NetWorthResponse {
 export const NET_WORTH_PERIODS = [6, 12, 24] as const;
 export const DEFAULT_NET_WORTH_MONTHS = 12;
 
-const SHORT_MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const LONG_MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const SHORT_MONTH_KEYS: InvestTextKey[] = ['invMonthShort1', 'invMonthShort2', 'invMonthShort3', 'invMonthShort4', 'invMonthShort5', 'invMonthShort6', 'invMonthShort7', 'invMonthShort8', 'invMonthShort9', 'invMonthShort10', 'invMonthShort11', 'invMonthShort12'];
+const LONG_MONTH_KEYS: InvestTextKey[] = ['invMonthLong1', 'invMonthLong2', 'invMonthLong3', 'invMonthLong4', 'invMonthLong5', 'invMonthLong6', 'invMonthLong7', 'invMonthLong8', 'invMonthLong9', 'invMonthLong10', 'invMonthLong11', 'invMonthLong12'];
 
-/** 'out/26', or 'outubro de 2026' when [long]. */
+/** 'out/26', or 'outubro de 2026' when [long] (English: 'Oct/26', 'October 2026'). */
 export function monthLabel(month: string, long = false): string {
   const [year, m] = month.split('-');
-  const name = (long ? LONG_MONTHS : SHORT_MONTHS)[Number(m) - 1] ?? month;
-  return long ? `${name} de ${year}` : `${name}/${(year ?? '').slice(2)}`;
+  const key = (long ? LONG_MONTH_KEYS : SHORT_MONTH_KEYS)[Number(m) - 1];
+  const name = key ? investTx(key) : month;
+  return long ? investTx('invMonthYearLong', { month: name, year: year ?? '' }) : investTx('invMonthYearShort', { month: name, yy: (year ?? '').slice(2) });
 }
 
 export function latest(data: NetWorthResponse): NetWorthMonth | null {
@@ -102,7 +105,7 @@ export function estimatedKinds(data: NetWorthResponse): NetWorthKind[] {
 export function rateText(rate: number | null): string {
   if (rate === null || !Number.isFinite(rate)) return '—';
   const pct = Math.round(rate * 1000) / 10;
-  return `${String(pct).replace('.', ',')}%`;
+  return `${String(pct).replace('.', appLocale() === 'en-US' ? '.' : ',')}%`;
 }
 
 /** The month the savings card talks about: the last one that had realized income. */

@@ -1,9 +1,10 @@
+import { useAppTx } from '../../utils/appTexts';
 import { useState, type ReactNode } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { formatCurrency } from '../../utils/format';
 import { AlertTriangle } from 'lucide-react';
 import { appLabel, formatCaptureDateTime, type CaptureItem } from '../../utils/captureInbox';
-import { METHOD_TEXT, canConfirmInOneTap, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
+import { methodText, canConfirmInOneTap, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
 import { BTN_PRIMARY, BTN_SECONDARY, MUTED_CLS } from '../people/ui';
 import { duplicateNote } from '../../utils/captureTransfer';
@@ -41,6 +42,7 @@ interface CaptureCardProps {
 const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfirm, onEdit, onDismiss, onRestore, transfer, onInvest }: CaptureCardProps) => {
   const { t } = useI18n();
   const tx = (key: CaptureTextKey) => captureText(t, key);
+  const ax = useAppTx();
   const [expanded, setExpanded] = useState(false);
   const { suggestion } = item;
   const reading = readingOf(item);
@@ -56,7 +58,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   // The category a one-tap confirm will use: the suggested one, else "Outras despesas/receitas".
   const categoryValue = suggestion.categoryName ?? (complete && reading.type ? fallbackCategory(reading.type) : null);
   const category = categoryValue ? categoryLabel(categoryValue) : null;
-  const method = reading.method ? METHOD_TEXT[reading.method] ?? null : null;
+  const method = reading.method ? methodText(reading.method) : null;
   const warning = warningText(reading.warning);
   const repeat = dismissed ? duplicateNote(item) : null;
   const investment = investmentOf(item);
@@ -93,23 +95,23 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
         <p className="mb-2 text-xs font-medium text-gray-700 dark:text-gray-200">{tx('captureSuggestionTitle')}</p>
         {investment ? (
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm font-light">
-            <dt className={MUTED_CLS}>Investimento</dt>
+            <dt className={MUTED_CLS}>{ax('appCcdInvestment')}</dt>
             <dd className="text-gray-900 dark:text-white break-words">{investmentTitle(investment)}</dd>
             <dt className={MUTED_CLS}>{tx('captureFormAmount')}</dt>
             <dd className="text-base font-medium tabular-nums text-gray-900 dark:text-white">{formatCurrency(investment.amount)}</dd>
             {investment.movementType === 'BUY' && investment.quantity !== null && (
               <>
-                <dt className={MUTED_CLS}>Quantidade</dt>
-                <dd className="text-gray-900 dark:text-white">{investment.quantity} (sugerida)</dd>
+                <dt className={MUTED_CLS}>{ax('appCcdQuantity')}</dt>
+                <dd className="text-gray-900 dark:text-white">{ax('appCcdSuggested', { qty: investment.quantity })}</dd>
               </>
             )}
-            <dt className={MUTED_CLS}>Posição</dt>
+            <dt className={MUTED_CLS}>{ax('appCcdPosition')}</dt>
             <dd className="text-gray-900 dark:text-white break-words">
               {investment.positions.length === 1
                 ? investment.positions[0]!.name
                 : investment.positions.length === 0
-                  ? <span className={MUTED_CLS}>nenhuma aberta: crie ao confirmar</span>
-                  : <span className={MUTED_CLS}>{investment.positions.length} posições: escolha ao confirmar</span>}
+                  ? <span className={MUTED_CLS}>{ax('appCcdNoPosition')}</span>
+                  : <span className={MUTED_CLS}>{ax('appCcdManyPositions', { count: investment.positions.length })}</span>}
             </dd>
           </dl>
         ) : hasAnySuggestion ? (
@@ -125,13 +127,13 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
                 <dt className={MUTED_CLS}>{tx('captureFormType')}</dt>
                 <dd className="text-gray-900 dark:text-white break-words">
                   {reading.type === 'INCOME' ? tx('captureFormIncome') : tx('captureFormExpense')}
-                  {method && <span className={MUTED_CLS}> · {method}{reading.installments ? ` em ${reading.installments}x` : ''}</span>}
+                  {method && <span className={MUTED_CLS}> · {method}{reading.installments ? ` ${ax('appCcdInInstallments', { n: reading.installments })}` : ''}</span>}
                 </dd>
               </>
             )}
             {reading.title && (
               <>
-                <dt className={MUTED_CLS}>{reading.merchant ? 'Estabelecimento' : tx('captureFormDescription')}</dt>
+                <dt className={MUTED_CLS}>{reading.merchant ? ax('appCcdMerchant') : tx('captureFormDescription')}</dt>
                 <dd className="text-gray-900 dark:text-white break-words">{reading.title}</dd>
               </>
             )}
@@ -139,8 +141,8 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
               <>
                 <dt className={MUTED_CLS}>{tx('captureFormAccount')}</dt>
                 <dd className="text-gray-900 dark:text-white break-words">
-                  {account ?? <span className={MUTED_CLS}>sem conta</span>}
-                  {reading.cardLast4 && <span className={MUTED_CLS}> · cartão final {reading.cardLast4}</span>}
+                  {account ?? <span className={MUTED_CLS}>{ax('appCcdNoAccount')}</span>}
+                  {reading.cardLast4 && <span className={MUTED_CLS}> · {ax('appCcdCardEnding', { last4: reading.cardLast4 })}</span>}
                 </dd>
               </>
             )}
@@ -156,20 +158,20 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
             {!reading.notice
               ? tx('captureNoSuggestion')
               : dismissed
-                ? 'Aviso ou promoção, sem lançamento: foi descartado sozinho. Restaure se for uma transação.'
-                : 'Aviso ou promoção, sem valor de transação. Preencha o lançamento se for uma.'}
+                ? ax('appCcdNoticeDismissed')
+                : ax('appCcdNoticePending')}
           </p>
         )}
         {warning && (
           <p className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{warning}. Confira antes de confirmar.</span>
+            <span>{ax('appCcdWarnCheck', { warning })}</span>
           </p>
         )}
         {invoiceCheck && !dismissed && (
           <p role="note" className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Pode ser o pagamento de contas do mês (fatura, boletos): confira antes de confirmar.</span>
+            <span>{ax('appCcdBillWarn')}</span>
           </p>
         )}
         {repeat && <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{repeat}</p>}
@@ -183,7 +185,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
       {canEdit && !dismissed && investment && (
         <div className="space-y-2">
           <button type="button" onClick={onInvest} disabled={busy !== null || !onInvest} className={`${BTN_PRIMARY} ${TOUCH} w-full`}>
-            Lançar no investimento
+            {ax('appCcdInvestBtn')}
           </button>
           <button type="button" onClick={onDismiss} disabled={busy !== null} className={`${BTN_SECONDARY} ${TOUCH} w-full`}>
             {busy === 'dismiss' ? tx('captureDismissing') : tx('captureDismiss')}

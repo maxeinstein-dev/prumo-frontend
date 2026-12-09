@@ -1,3 +1,4 @@
+import { useAppTx } from '../../utils/appTexts';
 import { Bell, X } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 
@@ -17,17 +18,18 @@ export const NotificationDropdownHeader = ({
   isMarkingAllAsRead,
 }: NotificationDropdownHeaderProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
 
   return (
     <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between z-10">
       <div className="flex items-center space-x-2">
         <Bell className="h-4 w-4 text-primary-600 dark:text-primary-400" />
         <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-          {t.notifications || 'Notificações'}
+          {t.notifications}
         </h3>
         {totalCount > 0 && (
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            ({unreadCount > 0 ? `${unreadCount} não lidas` : totalCount})
+            ({unreadCount > 0 ? tx('appNdhUnread', { count: unreadCount }) : totalCount})
           </span>
         )}
       </div>
@@ -37,7 +39,7 @@ export const NotificationDropdownHeader = ({
             onClick={onMarkAllAsRead}
             disabled={isMarkingAllAsRead}
             className="text-xs text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            title={t.markAllAsRead || 'Marcar todas como lidas'}
+            title={t.markAllAsRead}
           >
             Marcar todas como lidas
           </button>

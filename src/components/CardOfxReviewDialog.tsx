@@ -1,3 +1,5 @@
+import { useI18n } from '../context/I18nContext';
+import { importTextFor, type ImportTextFn } from '../utils/importTexts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCheck, RefreshCw } from 'lucide-react';
 import { useAccounts } from '../hooks/api/useAccounts';
@@ -23,6 +25,11 @@ import {
   getErrorMessage,
 } from './people/ui';
 
+function useImportTx(): ImportTextFn {
+  const { t } = useI18n();
+  return importTextFor(t);
+}
+
 const BLOCKER_ID = 'card-review-blocker';
 const ACTION_ORDER: ReviewChoiceAction[] = ['none', 'keep', 'move', 'delete'];
 
@@ -37,8 +44,9 @@ interface CardOfxReviewDialogProps {
   zClass?: string;
 }
 
-/** "Revisar lançamentos sem comprovante": sheet rows of the card that found no line in the bank's OFX. */
+/** {tx('impCardOfxReviewButton')}: sheet rows of the card that found no line in the bank's OFX. */
 const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdIdProp, zClass }: CardOfxReviewDialogProps) => {
+  const tx = useImportTx();
   const { householdId: defaultHouseholdId } = useDefaultHousehold();
   const householdId = householdIdProp ?? defaultHouseholdId;
   const { success, showToast } = useToastContext();
@@ -129,7 +137,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
       return true;
     } catch (err: unknown) {
       if (!isCurrent()) return false;
-      const message = getErrorMessage(err, 'Não foi possível carregar a lista.');
+      const message = getErrorMessage(err, tx('impReviewCouldNotLoad'));
       setLoadError(message);
       // A list that could not be read after an apply no longer shows what is there.
       setNeedsRefresh(true);
@@ -212,7 +220,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
       response = await actionsMutation.mutateAsync(request);
     } catch (err: unknown) {
       const status = (err as { status?: number } | null)?.status;
-      const message = reviewFailureMessage(getErrorMessage(err, 'Não foi possível aplicar as decisões.'), status);
+      const message = reviewFailureMessage(getErrorMessage(err, tx('impReviewCouldNotApply')), status);
       showToast(message, 'error', ERROR_TOAST_MS);
       if (mountedRef.current) {
         setApplyError(message);
@@ -227,8 +235,8 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
     if (!response || !mountedRef.current) return;
     const result = summarizeReviewResponse(request.actions, response);
     const line = reviewSummaryLine(result);
-    if (result.failed > 0 || result.blocked > 0 || result.missing.length > 0) showToast(`Revisão: ${line}.`, 'error', ERROR_TOAST_MS);
-    else success(`Revisão: ${line}.`);
+    if (result.failed > 0 || result.blocked > 0 || result.missing.length > 0) showToast(tx('impReviewResultToast', { line }), 'error', ERROR_TOAST_MS);
+    else success(tx('impReviewResultToast', { line }));
     setSummary(result);
     setConfirming(false);
     setDraft(draftAfterResults(keepDraft, result));
@@ -260,7 +268,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
     setDraft(result.draft);
     setBulkNote(
       result.blockedSkipped > 0
-        ? `${countLabel(result.blockedSkipped, 'lançamento bloqueado ficou de fora', 'lançamentos bloqueados ficaram de fora')}: só aceitam “Manter sem comprovante”.`
+        ? `${countLabel(result.blockedSkipped, tx('impReviewBlockedOne'), tx('impReviewBlockedMany'))}: ${tx('impReviewOnlyKeep')}`
         : null,
     );
   };
@@ -279,7 +287,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
   };
 
   return (
-    <DialogShell open={open} onClose={onClose} canClose={!applying} titleId="card-review-title" title="Revisar lançamentos sem comprovante"
+    <DialogShell open={open} onClose={onClose} canClose={!applying} titleId="card-review-title" title={tx('impCardOfxReviewButton')}
       icon={<ClipboardCheck className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}
       widthClass="max-w-5xl" zClass={zClass}>
       <div className="space-y-4 min-w-0">
@@ -293,9 +301,9 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
           </button>
           {monthOptions.length > 1 && (
             <label className="inline-flex items-center gap-2 text-sm">
-              <span className={MUTED_CLS}>Mês</span>
+              <span className={MUTED_CLS}>{tx('impMonth')}</span>
               <select value={monthFilter} disabled={busy} onChange={(e) => changeMonth(e.target.value)} className={`${INPUT_SM_CLS} w-auto`}>
-                <option value="">Todos</option>
+                <option value="">{tx('impAll')}</option>
                 {monthOptions.map((o) => <option key={o.monthKey} value={o.monthKey}>{o.label}</option>)}
               </select>
             </label>
@@ -309,21 +317,21 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
         {loadError && (
           <div className="flex flex-wrap items-center gap-3">
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">{loadError}</p>
-            <button type="button" onClick={handleRefresh} disabled={busy || loading} className={BTN_SECONDARY_SM}>Tentar de novo</button>
+            <button type="button" onClick={handleRefresh} disabled={busy || loading} className={BTN_SECONDARY_SM}>{tx('impTryAgain')}</button>
           </div>
         )}
 
-        {loading && !queue && <p role="status" className={`text-sm ${MUTED_CLS}`}>Carregando…</p>}
+        {loading && !queue && <p role="status" className={`text-sm ${MUTED_CLS}`}>{tx('impLoading')}</p>}
 
         {summary && (
           <section aria-labelledby="card-review-summary-title" className="rounded-md border border-gray-200 dark:border-gray-800 p-4 space-y-2">
             <h4 id="card-review-summary-title" className={H4_CLS}>Resultado: {reviewSummaryLine(summary)}</h4>
             {summary.inconsistent && (
-              <p className={`text-xs ${MUTED_CLS}`}>Os totais do servidor não batem com o resultado de cada lançamento; vale o resultado de cada um.</p>
+              <p className={`text-xs ${MUTED_CLS}`}>{tx('impReviewTotalsMismatch')}</p>
             )}
             {summary.missing.length > 0 && (
               <p className="text-xs text-red-600 dark:text-red-400">
-                {summary.missing.length === 1 ? '1 decisão não teve resposta do servidor: não se sabe se foi aplicada.' : `${summary.missing.length} decisões não tiveram resposta do servidor: não se sabe se foram aplicadas.`} A lista abaixo mostra o que existe agora.
+                {summary.missing.length === 1 ? tx('impReviewMissingOne') : tx('impReviewMissingMany', { count: summary.missing.length })} {tx('impReviewListNow')}
               </p>
             )}
             {summary.results.filter((r) => r.status === 'failed' || r.status === 'blocked').length > 0 && (
@@ -354,11 +362,11 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
         )}
 
         {queue && !kept && items.length > 0 && (
-          <div className="rounded-md border border-gray-200 dark:border-gray-800 p-3 space-y-2" aria-label="Decidir para todos os listados" role="group">
-            <p className="text-xs font-medium text-gray-700 dark:text-gray-200">Decidir para todos os listados</p>
+          <div className="rounded-md border border-gray-200 dark:border-gray-800 p-3 space-y-2" aria-label={tx('impReviewBulkAria')} role="group">
+            <p className="text-xs font-medium text-gray-700 dark:text-gray-200">{tx('impReviewBulkTitle')}</p>
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label htmlFor="card-review-bulk-action" className="block text-xs text-gray-600 dark:text-gray-400 mb-1">Ação</label>
+                <label htmlFor="card-review-bulk-action" className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{tx('impReviewAction')}</label>
                 <select id="card-review-bulk-action" value={bulkAction} disabled={busy} className={`${INPUT_SM_CLS} w-auto`}
                   onChange={(e) => setBulkAction(e.target.value as ReviewChoiceAction)}>
                   {ACTION_ORDER.map((a) => <option key={a} value={a}>{REVIEW_ACTION_LABEL[a]}</option>)}
@@ -366,10 +374,10 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
               </div>
               {bulkAction === 'move' && (
                 <div>
-                  <label htmlFor="card-review-bulk-target" className="block text-xs text-gray-600 dark:text-gray-400 mb-1">Conta de destino</label>
+                  <label htmlFor="card-review-bulk-target" className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{tx('impDestAccount')}</label>
                   <select id="card-review-bulk-target" value={bulkTarget} disabled={busy} className={`${INPUT_SM_CLS} w-auto min-w-[180px]`}
                     onChange={(e) => setBulkTarget(e.target.value)}>
-                    <option value="">Selecione a conta</option>
+                    <option value="">{tx('impSelectAccountOpt')}</option>
                     {targets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </select>
                 </div>
@@ -384,7 +392,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
             </div>
             {bulkAction === 'move' && bulkProblem && bulkTarget === '' && <p className={`text-xs ${MUTED_CLS}`}>{bulkProblem}</p>}
             {bulkNote && <p role="note" className="text-xs text-yellow-800 dark:text-yellow-300">{bulkNote}</p>}
-            <p className={`text-xs ${MUTED_CLS}`}>Isto só preenche as decisões abaixo; nada é aplicado antes de “Aplicar decisões” e da confirmação.</p>
+            <p className={`text-xs ${MUTED_CLS}`}>{tx('impReviewFillNote')}</p>
           </div>
         )}
 
@@ -409,10 +417,10 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
                 </colgroup>
                 <thead>
                   <tr className={THEAD_ROW_CLS}>
-                    <th className={TH_CLS}>Data</th>
-                    <th className={TH_CLS}>Descrição</th>
-                    <th className={`${TH_CLS} text-right`}>Valor</th>
-                    <th className={TH_CLS}>{kept ? 'Situação' : 'O que fazer'}</th>
+                    <th className={TH_CLS}>{tx('impDate')}</th>
+                    <th className={TH_CLS}>{tx('impDescription')}</th>
+                    <th className={`${TH_CLS} text-right`}>{tx('impAmount')}</th>
+                    <th className={TH_CLS}>{kept ? tx('impReviewStatusWord') : tx('impReviewWhatToDo')}</th>
                   </tr>
                 </thead>
                 <tbody className={TBODY_CLS}>
@@ -427,8 +435,8 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
                           <div className="flex flex-wrap items-center gap-1 mt-0.5 empty:hidden">
                             {categoryChipLabel(item.categoryName, customNames) && <Chip tone="gray">{categoryChipLabel(item.categoryName, customNames)}</Chip>}
                             {item.blocked && (
-                              <Chip tone="yellow" title="Tem partilha, divisão, acerto, recorrência ou anexo: só pode ser mantido sem comprovante.">
-                                bloqueado: só manter
+                              <Chip tone="yellow" title={tx('impReviewBlockedHint')}>
+                                {tx('impReviewBlockedOnlyKeep')}
                               </Chip>
                             )}
                             {outcomeChip(item.transactionId)}
@@ -436,7 +444,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
                         </td>
                         <td className={`${TD_CLS} whitespace-nowrap text-right`}>
                           {item.type === 'INCOME' ? '+' : ''}{formatCurrency(item.amount, baseCurrency)}
-                          <span className="sr-only"> ({signedCents(item.amount, item.type) < 0 ? 'crédito' : 'compra'})</span>
+                          <span className="sr-only"> ({signedCents(item.amount, item.type) < 0 ? tx('impCreditWord') : tx('impPurchaseWord')})</span>
                         </td>
                         <td className={`${TD_CLS} min-w-[220px]`}>
                           {kept ? (
@@ -446,16 +454,16 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
                             </button>
                           ) : (
                             <div className="space-y-1">
-                              <select value={choice.action} disabled={busy} className={INPUT_SM_CLS} aria-label={`Ação para ${item.description}`}
+                              <select value={choice.action} disabled={busy} className={INPUT_SM_CLS} aria-label={tx('impReviewActionFor', { description: item.description })}
                                 onChange={(e) => handleChoice(item, e.target.value as ReviewChoiceAction)}>
                                 {allowedActions(item).map((a) => <option key={a} value={a}>{REVIEW_ACTION_LABEL[a]}</option>)}
                               </select>
                               {choice.action === 'move' && (
                                 <>
                                   <select value={choice.targetAccountId} disabled={busy} className={INPUT_SM_CLS}
-                                    aria-label={`Conta de destino para ${item.description}`}
+                                    aria-label={tx('impReviewTargetFor', { description: item.description })}
                                     onChange={(e) => { setConfirming(false); setDraft((prev) => setRowTarget(prev, item.transactionId, e.target.value)); }}>
-                                    <option value="">Selecione a conta</option>
+                                    <option value="">{tx('impSelectAccountOpt')}</option>
                                     {targets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                                   </select>
                                   {problem && <p className={ERROR_CLS}>{problem}</p>}
@@ -475,7 +483,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
 
         {queue && items.length === 0 && !loading && (
           <p className={`text-sm ${MUTED_CLS}`}>
-            {kept ? 'Nada marcado como “sem comprovante”.' : 'Tudo certo: nenhum lançamento da planilha ficou sem linha no OFX.'}
+            {kept ? tx('impReviewNothingMarked') : tx('impReviewAllGood')}
           </p>
         )}
 
@@ -483,7 +491,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
           <div className="pt-3 border-t border-gray-200 dark:border-gray-800 space-y-3">
             {confirming ? (
               <div ref={confirmRef} role="alertdialog" aria-labelledby="card-review-confirm-title" className={NOTICE_BOX_CLS}>
-                <p id="card-review-confirm-title" className="font-medium">Confirmar {countLabel(built.counts.total, 'decisão', 'decisões')}?</p>
+                <p id="card-review-confirm-title" className="font-medium">{tx('impReviewConfirmCount', { count: countLabel(built.counts.total, tx('impReviewDecisionOne'), tx('impReviewDecisionMany')) })}</p>
                 <ul className="list-disc list-inside">
                   {confirmLines(built.counts, accountName, money).map((line, index) => <li key={index}>{line}</li>)}
                 </ul>
@@ -491,14 +499,14 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
                 <div className="flex flex-wrap gap-3 pt-1">
                   <button type="button" onClick={handleConfirm} disabled={busy || blocker !== null}
                     className={built.counts.delete > 0 ? BTN_DANGER : BTN_PRIMARY}>
-                    {applying ? 'Aplicando…' : 'Confirmar'}
+                    {applying ? tx('impApplying') : tx('impConfirm')}
                   </button>
-                  <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={BTN_SECONDARY}>Voltar</button>
+                  <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={BTN_SECONDARY}>{tx('impBack')}</button>
                 </div>
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-gray-900 dark:text-white">{countLabel(decided, 'decisão', 'decisões')}</p>
+                <p className="text-sm text-gray-900 dark:text-white">{countLabel(decided, tx('impReviewDecisionOne'), tx('impReviewDecisionMany'))}</p>
                 <button type="button" onClick={() => setConfirming(true)} disabled={busy || blocker !== null} title={blocker?.message}
                   aria-describedby={blocker ? BLOCKER_ID : undefined} className={BTN_PRIMARY}>
                   Aplicar decisões
@@ -513,14 +521,14 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
             {applyError && (
               <div className="flex flex-wrap items-center gap-3">
                 <p role="alert" className="text-sm text-red-600 dark:text-red-400">{applyError}</p>
-                <button type="button" onClick={handleRefresh} disabled={busy || loading} className={BTN_SECONDARY_SM}>Atualizar lista</button>
+                <button type="button" onClick={handleRefresh} disabled={busy || loading} className={BTN_SECONDARY_SM}>{tx('impRefreshList')}</button>
               </div>
             )}
           </div>
         )}
 
         <div className="flex justify-end pt-1">
-          <button type="button" onClick={onClose} disabled={applying} className={BTN_SECONDARY}>Fechar</button>
+          <button type="button" onClick={onClose} disabled={applying} className={BTN_SECONDARY}>{tx('impClose')}</button>
         </div>
       </div>
     </DialogShell>

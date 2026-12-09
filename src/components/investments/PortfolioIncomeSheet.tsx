@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useState } from 'react';
 import { usePortfolioIncome, type PortfolioScope } from '../../hooks/api/usePortfolio';
 import {
@@ -39,19 +40,20 @@ export default function PortfolioIncomeSheet({
   money: (cents: number) => string;
   onClose: () => void;
 }) {
+  const tx = useInvestTx();
   const [period, setPeriod] = useState(DEFAULT_PERIOD);
   const [sel, setSel] = useState<number | null>(null);
   const query = usePortfolioIncome({ ...scope, assetClass, period });
   const d = query.data;
 
   return (
-    <DialogShell open onClose={onClose} canClose titleId="pf-income-title" title="Proventos" widthClass="max-w-2xl">
+    <DialogShell open onClose={onClose} canClose titleId="pf-income-title" title={tx('invIncomeWord')} widthClass="max-w-2xl">
       <div className="space-y-5" data-testid="portfolio-income">
         <section className="space-y-3" aria-labelledby="pf-income-months">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 id="pf-income-months" className={BLOCK_TITLE}>Mês a mês</h3>
+            <h3 id="pf-income-months" className={BLOCK_TITLE}>{tx('invIncMonthsTitle')}</h3>
           </div>
-          <div role="group" aria-label="Período" className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div role="group" aria-label={tx('invEvoPeriod')} className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {incomePeriodOptions().map((o) => (
               <button
                 key={o.value}
@@ -67,9 +69,9 @@ export default function PortfolioIncomeSheet({
           {query.isLoading ? (
             <p role="status" className="text-sm text-rc-ink2">Carregando…</p>
           ) : query.isError || !d ? (
-            <p className="text-sm text-rc-ink2">Não deu para carregar os proventos.</p>
+            <p className="text-sm text-rc-ink2">{tx('invIncLoadFail')}</p>
           ) : d.months.length === 0 ? (
-            <p className="text-sm text-rc-ink2">Sem posição neste tipo: nada para mostrar ainda.</p>
+            <p className="text-sm text-rc-ink2">{tx('invEvoNoPosition')}</p>
           ) : (
             <MonthBars data={d} sel={sel} onSelect={setSel} money={money} />
           )}
@@ -77,7 +79,7 @@ export default function PortfolioIncomeSheet({
 
         {d && (
           <section className="space-y-2 border-t border-rc-line pt-4" aria-labelledby="pf-income-map">
-            <h3 id="pf-income-map" className={BLOCK_TITLE}>Mapa de proventos</h3>
+            <h3 id="pf-income-map" className={BLOCK_TITLE}>{tx('invIncomeMapTitle')}</h3>
             <IncomeMap data={d} money={money} />
           </section>
         )}
@@ -87,6 +89,7 @@ export default function PortfolioIncomeSheet({
 }
 
 function MonthBars({ data, sel, onSelect, money }: { data: NonNullable<ReturnType<typeof usePortfolioIncome>['data']>; sel: number | null; onSelect: (i: number) => void; money: (cents: number) => string }) {
+  const tx = useInvestTx();
   const { bars, chosen } = incomeBars(data, sel);
   const r = incomeReadout(data, chosen, money);
   const note = incomeNote(data);
@@ -115,7 +118,7 @@ function MonthBars({ data, sel, onSelect, money }: { data: NonNullable<ReturnTyp
       {r && (
         <div className="border-t border-rc-line pt-2" aria-live="polite" data-testid="portfolio-income-readout">
           <div className="flex min-h-[36px] items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-rc-ink">{r.title} <span className="text-xs font-normal text-rc-ink3">quem pagou</span></span>
+            <span className="text-sm font-semibold text-rc-ink">{r.title} <span className="text-xs font-normal text-rc-ink3">{tx('invWhoPaid')}</span></span>
             <span className="text-sm font-semibold tabular-nums text-rc-ink">{r.total}</span>
           </div>
           {r.empty ? (
@@ -139,6 +142,7 @@ function MonthBars({ data, sel, onSelect, money }: { data: NonNullable<ReturnTyp
 }
 
 function IncomeMap({ data, money }: { data: NonNullable<ReturnType<typeof usePortfolioIncome>['data']>; money: (cents: number) => string }) {
+  const tx = useInvestTx();
   const m = incomeMap(data, money);
   if (m.empty) return <p className="text-sm text-rc-ink2">{m.empty}</p>;
   return (
@@ -147,7 +151,7 @@ function IncomeMap({ data, money }: { data: NonNullable<ReturnType<typeof usePor
         <table className="border-separate border-spacing-[3px] text-[11px] tabular-nums">
           <thead>
             <tr>
-              <th scope="col" className="sticky left-0 z-10 bg-rc-card py-1.5 pr-2 text-left font-semibold text-rc-ink3">Ativo</th>
+              <th scope="col" className="sticky left-0 z-10 bg-rc-card py-1.5 pr-2 text-left font-semibold text-rc-ink3">{tx('invColAsset')}</th>
               {m.columns.map((c, i) => <th key={`${c}-${i}`} scope="col" className="px-1 py-1.5 text-center font-semibold text-rc-ink3">{c}</th>)}
             </tr>
           </thead>
@@ -170,7 +174,7 @@ function IncomeMap({ data, money }: { data: NonNullable<ReturnType<typeof usePor
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-rc-ink3">Valores em R$. Célula vazia: não pagou. Arraste para o lado.</p>
+      <p className="text-xs text-rc-ink3">{tx('invIncValuesNote')}</p>
     </>
   );
 }

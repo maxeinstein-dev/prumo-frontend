@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinancePortfolio } from '../../hooks/api/useOpenFinance';
@@ -12,6 +13,7 @@ const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
  * Hidden when the account has no Open Finance link.
  */
 export default function PortfolioCheckCard({ accountId }: { accountId: string }) {
+  const tx = useInvestTx();
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const query = useOpenFinancePortfolio(householdId ?? undefined);
@@ -23,9 +25,9 @@ export default function PortfolioCheckCard({ accountId }: { accountId: string })
   return (
     <section className={`${CARD} space-y-3`} aria-labelledby="inv-bank-check">
       <div>
-        <h2 id="inv-bank-check" className="text-sm font-semibold text-rc-ink">Conferência com o banco</h2>
+        <h2 id="inv-bank-check" className="text-sm font-semibold text-rc-ink">{tx('invPcTitle')}</h2>
         <p className="text-xs text-rc-ink3">
-          O que a corretora mostra pelo Open Finance ao lado do que o Prumo calcula. Valores podem diferir pelo dia da cotação do banco; quantidade diferente indica compra ou venda faltando.
+          {tx('invPcIntro')}
         </p>
       </div>
       {check.blocked ? (
@@ -34,24 +36,24 @@ export default function PortfolioCheckCard({ accountId }: { accountId: string })
         <>
           {mismatches.length > 0 && (
             <p role="alert" className="text-sm text-rc-red">
-              {mismatches.length === 1 ? '1 ativo com quantidade diferente do banco.' : `${mismatches.length} ativos com quantidade diferente do banco.`}
+              {mismatches.length === 1 ? tx('invMismatchOne') : tx('invMismatchMany', { count: mismatches.length })}
             </p>
           )}
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-rc-ink3">
-                <th className="py-1 font-normal">Ativo</th>
-                <th className="py-1 text-right font-normal">Banco</th>
+                <th className="py-1 font-normal">{tx('invColAsset')}</th>
+                <th className="py-1 text-right font-normal">{tx('invBankWord')}</th>
                 <th className="py-1 text-right font-normal">Prumo</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-rc-line">
               {portfolioRows(check).map((row) => (
-                <tr key={row.label} className={row.label === 'Total' ? 'font-semibold' : ''}>
+                <tr key={row.label} className={row.label === tx('invTotal') ? 'font-semibold' : ''}>
                   <td className="py-2 pr-2 align-top text-rc-ink">
                     <span className="block break-words">{row.label}</span>
                     {row.note && (
-                      <span className={`block text-xs ${row.note.startsWith('Quantidade') || row.note.startsWith('Só') ? 'text-rc-red' : 'text-rc-ink3'}`}>
+                      <span className={`block text-xs ${row.mismatch ? 'text-rc-red' : 'text-rc-ink3'}`}>
                         {row.note}
                       </span>
                     )}

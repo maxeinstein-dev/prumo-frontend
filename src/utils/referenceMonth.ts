@@ -5,6 +5,7 @@
  * planning (the month summaries, budgets, reports) follows the effective month. No React, no axios and no
  * `import.meta`, so it also runs under `tsx`.
  */
+import { appTx } from './appTexts';
 
 export interface MonthRef {
   /** A local Date, or 'YYYY-MM-DD' (an ISO timestamp is fine: the date part is used). */
@@ -73,10 +74,10 @@ export function defaultReferenceMonth(date: Date | string): string {
 
 /** Why a reference month cannot be used with this date, or null when it can. */
 export function referenceMonthError(competenceMonth: string, date: Date | string): string | null {
-  if (!isMonthKey(competenceMonth)) return 'Informe o mês de referência.';
+  if (!isMonthKey(competenceMonth)) return appTx('appRefMonthEmpty');
   const own = monthKeyOf(date);
   if (own && Math.abs(monthsBetween(own, competenceMonth)) > MAX_COMPETENCE_DISTANCE) {
-    return `O mês de referência deve ficar a no máximo ${MAX_COMPETENCE_DISTANCE} meses da data.`;
+    return appTx('appRefMonthFar', { max: MAX_COMPETENCE_DISTANCE });
   }
   return null;
 }
@@ -99,19 +100,20 @@ export interface OffsetOption {
 
 /** "Referente a: mesmo mês / mês seguinte / em 2 meses". */
 export const OFFSET_OPTIONS: readonly OffsetOption[] = [
-  { value: 0, label: 'Mesmo mês' },
-  { value: 1, label: 'Mês seguinte' },
-  { value: 2, label: 'Em 2 meses' },
+  { value: 0, get label() { return offsetLabel(0); } },
+  { value: 1, get label() { return offsetLabel(1); } },
+  { value: 2, get label() { return offsetLabel(2); } },
 ];
 
-export const OFFSET_LABEL = 'Referente a';
-export const OFFSET_HELP = 'Quando o dinheiro cai num mês mas é referente a outro (vale-alimentação pago no fim do mês anterior).';
+/** The label and the help of the "Referente a" field, in the language in effect. */
+export const offsetFieldLabel = (): string => appTx('appRefOffsetLabel');
+export const offsetFieldHelp = (): string => appTx('appRefOffsetHelp');
 
 /** Text of an offset: 0 same month, 1 following month, n "em n meses". */
 export function offsetLabel(offset: number | null | undefined): string {
-  if (offset === null || offset === undefined || offset === 0) return 'Mesmo mês';
-  if (offset === 1) return 'Mês seguinte';
-  return `Em ${offset} meses`;
+  if (offset === null || offset === undefined || offset === 0) return appTx('appRefSame');
+  if (offset === 1) return appTx('appRefNext');
+  return appTx('appRefInMonths', { n: offset });
 }
 
 /** The offset a form field holds as a select value ('' = none). */
@@ -161,5 +163,5 @@ export function benefitOffsetWarning(offset: number | null | undefined, benefit:
   if (!benefit) return null;
   const want = benefit.referenceMonthOffset || 0;
   if ((offset || 0) === want) return null;
-  return `Esta recorrência recebe o valor de "${benefit.name}", do emprego, que é referente ao ${offsetLabel(want).toLowerCase()}. Escolha "${offsetLabel(want)}" para cada pagamento contar no mês certo.`;
+  return appTx('appRefBenefitWarn', { name: benefit.name, offset: offsetLabel(want).toLowerCase(), choice: offsetLabel(want) });
 }

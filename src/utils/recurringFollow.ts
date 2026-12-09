@@ -4,12 +4,21 @@
  * the client only warns before saving and confirms after. No React, no axios and no `import.meta`, so it also runs
  * under `tsx`.
  */
+import { importTx } from './importTexts';
 import { moneyText } from './people';
 
-export const FOLLOW_LAST_LABEL = 'Acompanhar o último valor';
-export const FOLLOW_LAST_HELP = 'O valor da ocorrência mais recente que você ajustar passa a ser o valor dos próximos meses.';
-export const FOLLOW_LAST_BADGE = 'acompanha o último valor';
-export const FOLLOW_LAST_HINT = 'Este valor será usado nos próximos meses';
+export function FOLLOW_LAST_LABEL(): string {
+  return importTx('impRecurringFollowLabel');
+}
+export function FOLLOW_LAST_HELP(): string {
+  return importTx('impRecurringFollowHelp');
+}
+export function FOLLOW_LAST_BADGE(): string {
+  return importTx('impRecurringFollowBadge');
+}
+export function FOLLOW_LAST_HINT(): string {
+  return importTx('impRecurringFollowHint');
+}
 
 /** A transaction counts as "the most recent occurrence" only up to this many days after today. */
 export const LATEST_WINDOW_DAYS = 31;
@@ -88,9 +97,9 @@ export function followLastHint(
     // The server knows the newest occurrence: no guessing from the page of transactions the client happens to hold.
     const own = dayKey(tx.date);
     const last = dayKey(recurrence.lastOccurrenceDate);
-    return own && last && own <= addDaysKey(today, LATEST_WINDOW_DAYS) && own >= last ? FOLLOW_LAST_HINT : null;
+    return own && last && own <= addDaysKey(today, LATEST_WINDOW_DAYS) && own >= last ? FOLLOW_LAST_HINT() : null;
   }
-  return isLatestOccurrence(tx, known, today) ? FOLLOW_LAST_HINT : null;
+  return isLatestOccurrence(tx, known, today) ? FOLLOW_LAST_HINT() : null;
 }
 
 /**
@@ -111,5 +120,5 @@ export function recurrenceUpdatedMessage(
   const amount = Number(notice.amount);
   if (!Number.isFinite(amount)) return null;
   const text = formatAmount ? formatAmount(amount) : moneyText(Math.round(amount * 100 + (amount < 0 ? -1e-6 : 1e-6)));
-  return `Recorrência atualizada para ${text}`;
+  return importTx('impRecurringUpdated', { text });
 }

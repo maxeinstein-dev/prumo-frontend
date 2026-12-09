@@ -3,7 +3,8 @@
  * through POST /captures/:id/confirm-investment, never a transaction. Pure logic; the contract is in
  * specs/planos/P21-contrato-api.md (section L6). Covered by tests/t70_capture_investment.mts.
  */
-import { appLocale } from './locale';
+import { investTx } from './investTexts';
+import { appLocale, parseTypedNumber, parseMoneyInput } from './locale';
 
 export type InvestmentMovementType = 'INCOME' | 'BUY';
 
@@ -53,7 +54,7 @@ export function isInvestmentDraft(item: WithSuggestion): boolean {
 }
 
 export function investmentTitle(investment: CaptureInvestment): string {
-  return investment.movementType === 'INCOME' ? `Provento de ${investment.ticker}` : `Reinvestimento em ${investment.ticker}`;
+  return investment.movementType === 'INCOME' ? investTx('invIncomeOf', { ticker: investment.ticker }) : investTx('invReinvestIn', { ticker: investment.ticker });
 }
 
 /** 7.77 -> "7,77" (the field is typed the Brazilian way). */
@@ -61,22 +62,16 @@ function amountToText(amount: number): string {
   return amount.toFixed(2).replace('.', ',');
 }
 
-/**
- * "1.234,50", "1234,5", "7.77" -> a number with at most `maxDecimals` places; null when it is not a positive number in
- * that shape. A dot followed by exactly three digits is a thousands separator, otherwise it is the decimal mark.
- */
+/** The amount typed ("1.234,50" in Portuguese, "1,234.50" in English) -> reais; null when it is not a positive amount. */
+export function parseMoneyAmount(text: string): number | null {
+  const value = parseMoneyInput(text);
+  return value !== null && value > 0 ? value : null;
+}
+
+/** A quantity or rate in the language in effect, at most `maxDecimals` places; null when it is not positive. */
 export function parseDecimal(text: string, maxDecimals: number): number | null {
-  const raw = text.trim().replace(/\s/g, '');
-  if (raw === '') return null;
-  let normalized: string;
-  if (raw.includes(',')) normalized = raw.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(raw)) normalized = raw.replace(/\./g, '');
-  else normalized = raw;
-  if (!/^\d+(\.\d+)?$/.test(normalized)) return null;
-  const decimals = normalized.split('.')[1]?.length ?? 0;
-  if (decimals > maxDecimals) return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) && value > 0 ? value : null;
+  const value = parseTypedNumber(text, { maxDecimals });
+  return value !== null && value > 0 ? value : null;
 }
 
 export interface InvestmentAccountOption {
@@ -99,8 +94,8 @@ export function targetOptions(
   accounts: InvestmentAccountOption[],
 ): Array<{ value: string; label: string }> {
   return [
-    ...investment.positions.map((position) => ({ value: `position:${position.id}`, label: `${position.name} (posição existente)` })),
-    ...accounts.map((account) => ({ value: `new:${account.id}`, label: `Nova posição ${investment.ticker} em ${account.name}` })),
+    ...investment.positions.map((position) => ({ value: `position:${position.id}`, label: investTx('invExistingPosition', { name: position.name }) })),
+    ...accounts.map((account) => ({ value: `new:${account.id}`, label: investTx('invNewPositionIn', { ticker: investment.ticker, name: account.name }) })),
   ];
 }
 
@@ -110,12 +105,12 @@ export function validateInvestmentDraft(
   today: string,
 ): { ok: boolean; errors: Partial<Record<InvestmentField, string>> } {
   const errors: Partial<Record<InvestmentField, string>> = {};
-  if (!/^(position|new):.+/.test(draft.target)) errors.target = 'Escolha a posição ou onde criar uma.';
-  if (parseDecimal(draft.amountText, 2) === null) errors.amount = 'Informe um valor maior que zero, com até 2 casas.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) errors.date = 'Informe a data.';
-  else if (draft.date > today) errors.date = 'A data não pode ser futura.';
+  if (!/^(position|new):.+/.test(draft.target)) errors.target = investTx('invChoosePosition');
+  if (parseMoneyAmount(draft.amountText) === null) errors.amount = investTx('invEnterAmountTwo');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) errors.date = investTx('invEnterDate');
+  else if (draft.date > today) errors.date = investTx('invDateFuture');
   if (investment.movementType === 'BUY' && parseDecimal(draft.quantityText, 6) === null) {
-    errors.quantity = 'Informe a quantidade comprada (maior que zero, até 6 casas).';
+    errors.quantity = investTx('invEnterQuantity');
   }
   return { ok: Object.keys(errors).length === 0, errors };
 }
@@ -130,8 +125,8 @@ export function buildConfirmInvestmentBody(
   const [kind, id] = [draft.target.slice(0, draft.target.indexOf(':')), draft.target.slice(draft.target.indexOf(':') + 1)];
   const body: ConfirmInvestmentBody =
     kind === 'position'
-      ? { positionId: id, date: draft.date, amount: parseDecimal(draft.amountText, 2)! }
-      : { newPosition: { accountId: id }, date: draft.date, amount: parseDecimal(draft.amountText, 2)! };
+      ? { positionId: id, date: draft.date, amount: parseMoneyAmount(draft.amountText)! }
+      : { newPosition: { accountId: id }, date: draft.date, amount: parseMoneyAmount(draft.amountText)! };
   if (investment.movementType === 'BUY') body.quantity = parseDecimal(draft.quantityText, 6)!;
   return body;
 }
@@ -139,11 +134,11 @@ export function buildConfirmInvestmentBody(
 /** A failed confirm, in Portuguese. `target` says whether the draft asked to create a position. */
 export function confirmInvestmentError(status: number | undefined, target: 'position' | 'other'): string {
   if (status === 409 && target === 'position') {
-    return 'Já existe uma posição aberta desse ativo nessa conta. Escolha a posição existente.';
+    return investTx('invOpenPositionExists');
   }
-  if (status === 409) return 'Esta captura já foi confirmada ou descartada. Atualize a lista.';
-  if (status === 400 || status === 404) return 'A confirmação não foi aceita. Confira a posição, o valor e a data.';
-  return 'Não foi possível confirmar agora. Tente de novo.';
+  if (status === 409) return investTx('invCaptureDone');
+  if (status === 400 || status === 404) return investTx('invConfirmRefused');
+  return investTx('invConfirmFailed');
 }
 
 /** "Apagada em 25/01/2027", in Brasília time; '' for a date that cannot be read. */
@@ -151,5 +146,5 @@ export function studyExpiresText(expiresAt: string): string {
   const date = new Date(expiresAt);
   if (Number.isNaN(date.getTime())) return '';
   const day = date.toLocaleDateString(appLocale(), { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
-  return `Apagada em ${day}`;
+  return investTx('invDeletedOn', { day: day });
 }

@@ -19,11 +19,11 @@ export { AccountType };
  */
 export const getAccountTypeLabel = (type: AccountType, t: Record<string, string>): string => {
   const labels: Record<AccountType, string> = {
-    [ACCOUNT_TYPES.CHECKING]: t.checkingAccount || 'Conta Corrente',
-    [ACCOUNT_TYPES.SAVINGS]: t.savingsAccount || 'Conta Poupança',
-    [ACCOUNT_TYPES.CREDIT]: t.creditCard || 'Cartão de Crédito',
-    [ACCOUNT_TYPES.CASH]: t.cashAccount || 'Dinheiro',
-    [ACCOUNT_TYPES.INVESTMENT]: t.investmentAccount || 'Investimento',
+    [ACCOUNT_TYPES.CHECKING]: t.checkingAccount,
+    [ACCOUNT_TYPES.SAVINGS]: t.savingsAccount,
+    [ACCOUNT_TYPES.CREDIT]: t.creditCard,
+    [ACCOUNT_TYPES.CASH]: t.cashAccount,
+    [ACCOUNT_TYPES.INVESTMENT]: t.investmentAccount,
   };
   return labels[type] || type;
 };

@@ -1,3 +1,4 @@
+import { useAppTx } from '../../utils/appTexts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scale } from 'lucide-react';
 import { useAdjustAccountBalance } from '../../hooks/api/useAccounts';
@@ -27,6 +28,7 @@ interface AdjustBalanceDialogProps {
  * an opening balance goes at the end of the previous year so it stays out of this year's reports.
  */
 const AdjustBalanceDialog = ({ open, onClose, accountId, accountName, currentBalance }: AdjustBalanceDialogProps) => {
+  const tx = useAppTx();
   const { success, error: showError } = useToastContext();
   const { baseCurrency } = useCurrency();
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
@@ -87,7 +89,7 @@ const AdjustBalanceDialog = ({ open, onClose, accountId, accountName, currentBal
     if (!accountId || savingRef.current || !confirmed) return;
     const body = buildAdjustBody(input);
     if (!body) {
-      setFormError('Revise os dados do ajuste.');
+      setFormError(tx('appAbdReview'));
       return;
     }
     savingRef.current = true;
@@ -98,15 +100,15 @@ const AdjustBalanceDialog = ({ open, onClose, accountId, accountName, currentBal
     try {
       const result = await mutation.mutateAsync({ accountId, ...body });
       success(result.adjustment && sentDiff !== null
-        ? `Saldo ajustado: ${describeAdjustment(sentDiff, money)} em ${formatIsoDate(body.date)}.`
-        : 'A conta já estava com esse saldo; nada foi lançado.');
+        ? tx('appAbdDone', { what: describeAdjustment(sentDiff, money), date: formatIsoDate(body.date) })
+        : tx('appAbdNothing'));
       if (opening === openingRef.current && mountedRef.current) {
         // Applied: another submit needs a new confirmation, even if the parent keeps the dialog open.
         setConfirmed(false);
         onClose();
       }
     } catch (err: unknown) {
-      const message = getErrorMessage(err, 'Não foi possível ajustar o saldo.');
+      const message = getErrorMessage(err, tx('appAbdFail'));
       if (opening === openingRef.current && mountedRef.current) setFormError(message);
       showError(message);
     } finally {
@@ -119,15 +121,15 @@ const AdjustBalanceDialog = ({ open, onClose, accountId, accountName, currentBal
 
   return (
     <DialogShell open={open && !!accountId} onClose={onClose} canClose={!saving} titleId="adjust-balance-title" widthClass="max-w-lg"
-      title={`Ajustar saldo de ${accountName}`}
+      title={tx('appAbdTitle', { name: accountName })}
       icon={<Scale className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       <div className="space-y-4 min-w-0">
         <p className={`text-sm ${MUTED_CLS}`}>
-          Saldo atual no Prumo: <strong className="font-medium text-gray-900 dark:text-white">{money(currentCents)}</strong>
+          {tx('appAbdCurrent')} <strong className="font-medium text-gray-900 dark:text-white">{money(currentCents)}</strong>
         </p>
 
         <div>
-          <label htmlFor="adjust-target" className={LABEL_CLS}>Saldo correto (o do banco)</label>
+          <label htmlFor="adjust-target" className={LABEL_CLS}>{tx('appAbdTarget')}</label>
           <input id="adjust-target" type="text" inputMode="numeric" autoComplete="off" value={target.display} disabled={saving} className={INPUT_CLS}
             placeholder="R$ 0,00" aria-invalid={targetText && check.errors.target ? true : undefined}
             onChange={(e) => edit(() => setTargetText(e.target.value))} />
@@ -135,20 +137,20 @@ const AdjustBalanceDialog = ({ open, onClose, accountId, accountName, currentBal
         </div>
 
         <div>
-          <label htmlFor="adjust-date" className={LABEL_CLS}>Data do ajuste</label>
+          <label htmlFor="adjust-date" className={LABEL_CLS}>{tx('appAbdDate')}</label>
           <input id="adjust-date" type="date" value={date} max={todayIsoDate()} disabled={saving} className={INPUT_CLS}
             aria-invalid={check.errors.date ? true : undefined} onChange={(e) => handleDate(e.target.value)} />
           {check.errors.date && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.date}</p>}
           <p className={`mt-1 text-xs ${MUTED_CLS}`}>
-            Para o saldo inicial, use {formatIsoDate(lastDayOfPreviousYear())}: o lançamento fica fora dos relatórios do ano atual.{' '}
+            {tx('appAbdOpeningHint', { date: formatIsoDate(lastDayOfPreviousYear()) })}{' '}
             <button type="button" className={LINK_CLS} disabled={saving} onClick={() => handleDate(lastDayOfPreviousYear())}>
-              Usar {formatIsoDate(lastDayOfPreviousYear())}
+              {tx('appAbdUse', { date: formatIsoDate(lastDayOfPreviousYear()) })}
             </button>
           </p>
         </div>
 
         <div>
-          <label htmlFor="adjust-reason" className={LABEL_CLS}>Motivo</label>
+          <label htmlFor="adjust-reason" className={LABEL_CLS}>{tx('appAbdReason')}</label>
           <input id="adjust-reason" type="text" maxLength={MAX_REASON_LENGTH} value={reason} disabled={saving} className={INPUT_CLS}
             onChange={(e) => edit(() => { reasonEditedRef.current = true; setReason(e.target.value); })} />
           {check.errors.reason && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.reason}</p>}
@@ -157,25 +159,24 @@ const AdjustBalanceDialog = ({ open, onClose, accountId, accountName, currentBal
         {diff !== null && diff !== 0 && (
           <div className={NOTICE_BOX_CLS} aria-live="polite">
             <p>
-              Diferença: <strong>{diff > 0 ? '+' : '-'}{money(Math.abs(diff))}</strong>. Será criada {describeAdjustment(diff, money)} em{' '}
-              {formatIsoDate(date) || 'data a definir'}, e o saldo passa a ser {money(target.cents ?? 0)}.
+              {tx('appAbdDiffLabel')} <strong>{diff > 0 ? '+' : '-'}{money(Math.abs(diff))}</strong>{tx('appAbdDiffRest', { what: describeAdjustment(diff, money), date: formatIsoDate(date) || tx('appAbdToDefine'), balance: money(target.cents ?? 0) })}
             </p>
-            <p className="text-xs">Nenhuma transação ou pagamento que já existe é alterado.</p>
+            <p className="text-xs">{tx('appAbdUntouched')}</p>
           </div>
         )}
 
         <label className="flex items-start gap-2 text-sm text-gray-900 dark:text-gray-100 cursor-pointer">
           <input type="checkbox" className={`${CHECKBOX_CLS} mt-0.5`} checked={confirmed} disabled={saving || !check.ok}
             onChange={(e) => setConfirmed(e.target.checked)} />
-          <span>Confirmo o saldo e a data acima.</span>
+          <span>{tx('appAbdConfirm')}</span>
         </label>
 
         {formError && <p role="alert" className={ERROR_CLS}>{formError}</p>}
 
         <div className="flex gap-3 justify-end pt-2">
-          <button type="button" onClick={onClose} disabled={saving} className={BTN_SECONDARY}>Cancelar</button>
+          <button type="button" onClick={onClose} disabled={saving} className={BTN_SECONDARY}>{tx('appAbdCancel')}</button>
           <button type="button" onClick={() => void handleSave()} disabled={saving || !ready} className={BTN_PRIMARY}>
-            {saving ? 'Ajustando…' : 'Ajustar saldo'}
+            {saving ? tx('appAbdSaving') : tx('appAbdSave')}
           </button>
         </div>
       </div>

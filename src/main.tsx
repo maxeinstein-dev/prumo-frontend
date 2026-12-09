@@ -8,6 +8,7 @@ import { isLocalHostname } from './utils/localHost'
 import { isNativeApp } from './native/captureReader'
 import { installNativeBack } from './native/nativeBack'
 import { getOpenLayers } from './hooks/useBackLayer'
+import { appTx } from './utils/appTexts'
 
 // Helper para verificar se está em localhost
 const isLocalhost = (): boolean => {
@@ -168,7 +169,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD && !isNativeApp()) {
 
 // Console Easter Egg
 console.log(
-  "%c Tá procurando algo aqui meu filho? \n" +
+  "%c Tá procurando algo aqui meu filho? \n" + // pt-data: easter egg do console para quem abre o devtools, não é tela
   "%c" +
   "          .-------.          \n" +
   "        /   _   _   \\        \n" +
@@ -191,7 +192,7 @@ export function AppWrapper() {
   }
   
   return (
-    <Sentry.ErrorBoundary fallback={<div>Algo deu errado. Por favor, recarregue a página.</div>} showDialog>
+    <Sentry.ErrorBoundary fallback={<div>{appTx('appMainError')}</div>} showDialog>
       <App />
     </Sentry.ErrorBoundary>
   );

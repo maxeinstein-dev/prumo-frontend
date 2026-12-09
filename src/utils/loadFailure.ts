@@ -4,6 +4,7 @@
  * has the data it had keeps showing that data (react-query keeps `data` across a failed refetch). No React and no
  * imports, so tools/fe-tests/t62_load_failure.mts runs it under tsx (LOAD_FAILURE_MODULE points it at a mutated copy).
  */
+import { appTx } from './appTexts';
 
 /** What the rule reads of a react-query result. */
 export interface LoadState {
@@ -22,5 +23,5 @@ export function anyLoadFailure(states: LoadState[]): boolean {
 }
 
 /** The message every screen shows in place of an empty state when the load failed. */
-export const LOAD_FAILURE_MESSAGE = 'Não foi possível carregar os dados.';
-export const LOAD_FAILURE_RETRY = 'Tentar de novo';
+export const loadFailureMessage = (): string => appTx('appLfMessage');
+export const loadFailureRetry = (): string => appTx('appLfRetry');

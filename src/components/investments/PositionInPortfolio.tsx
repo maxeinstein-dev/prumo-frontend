@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useCurrency } from '../../context/CurrencyContext';
 import { usePortfolio } from '../../hooks/api/usePortfolio';
 import { formatCurrency } from '../../utils/format';
@@ -36,6 +37,7 @@ export default function PositionInPortfolio({
   sectorSuggestion?: SectorSuggestion | null;
   onConfirmSector?: (sector: string) => void;
 }) {
+  const tx = useInvestTx();
   // Fixed income and treasury are one sector in the portfolio: nothing to choose for them.
   const hasSectors = sector !== undefined && !!onChooseSector && sectorOptions(assetClass).length > 0;
   const suggestion = sectorSuggestionView({ sector, sectorSuggestion });
@@ -59,15 +61,15 @@ export default function PositionInPortfolio({
 
   return (
     <section className={`${CARD} space-y-3`} aria-labelledby="inv-in-portfolio">
-      <h2 id="inv-in-portfolio" className="text-xs font-semibold uppercase tracking-wide text-rc-ink3">Na carteira</h2>
+      <h2 id="inv-in-portfolio" className="text-xs font-semibold uppercase tracking-wide text-rc-ink3">{tx('invInPortfolioTitle')}</h2>
       {x && klass && (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-          {figure('Variação (só preço)', pctText(x.variationPct, { sign: true }), toneOf(x.variationPct))}
-          {figure('Rentabilidade (com proventos)', pctText(x.returnPct, { sign: true }), toneOf(x.returnPct))}
-          {figure('Lucro', `${x.profitCents > 0 ? '+' : ''}${money(x.profitCents)}`, toneOf(x.profitCents))}
-          {figure('Proventos', money(x.incomeCents))}
-          {figure('% da carteira', pctText(x.sharePct))}
-          {figure(`% dentro de ${CLASS_LABEL[klass.assetClass]}`, pctText(x.shareInClassPct))}
+          {figure(tx('invVariationPriceOnly'), pctText(x.variationPct, { sign: true }), toneOf(x.variationPct))}
+          {figure(tx('invReturnWithIncome'), pctText(x.returnPct, { sign: true }), toneOf(x.returnPct))}
+          {figure(tx('invProfit'), `${x.profitCents > 0 ? '+' : ''}${money(x.profitCents)}`, toneOf(x.profitCents))}
+          {figure(tx('invIncomeWord'), money(x.incomeCents))}
+          {figure(tx('invPctOfPortfolioLabel'), pctText(x.sharePct))}
+          {figure(tx('invPctWithinClass', { label: CLASS_LABEL[klass.assetClass] }), pctText(x.shareInClassPct))}
         </dl>
       )}
       {taxRows && (
@@ -80,12 +82,12 @@ export default function PositionInPortfolio({
               </div>
             ))}
           </dl>
-          <p className="text-xs text-rc-ink3">Estimativa pela tabela de IR vigente, se resgatasse hoje; não é guia de pagamento.</p>
+          <p className="text-xs text-rc-ink3">{tx('invEstimateIrNote')}</p>
         </div>
       )}
       {rateRows && (
         <div className="space-y-1" data-testid="position-rates">
-          <h3 className="text-xs font-semibold text-rc-ink2">Taxa e vencimento</h3>
+          <h3 className="text-xs font-semibold text-rc-ink2">{tx('invRateAndMaturity')}</h3>
           <dl className="divide-y divide-rc-line">
             {rateRows.rows.map((r) => (
               <div key={r.label} className="flex items-baseline justify-between gap-3 py-1.5">
@@ -94,16 +96,16 @@ export default function PositionInPortfolio({
               </div>
             ))}
           </dl>
-          <p className="text-xs text-rc-ink3">{rateRows.note} Estimativa, não recomendação.</p>
+          <p className="text-xs text-rc-ink3">{rateRows.note} {tx('invEstimateNotRec')}</p>
         </div>
       )}
       {own && data?.hasPlan && own.plannedPct !== null && (
         <p className="text-xs tabular-nums text-rc-ink2">
-          {CLASS_LABEL[own.assetClass]}: {pctText(own.sharePct)} da carteira, planejado {own.plannedPct}%{statusText(own.status) ? ` · ${statusText(own.status)}` : ''}
+          {tx('invOwnPlanLine', { label: CLASS_LABEL[own.assetClass], share: pctText(own.sharePct), planned: own.plannedPct })}{statusText(own.status) ? ` · ${statusText(own.status)}` : ''}
         </p>
       )}
       <div>
-        <label htmlFor="inv-detail-class" className="mb-1 block text-xs text-rc-ink3">Tipo de ativo</label>
+        <label htmlFor="inv-detail-class" className="mb-1 block text-xs text-rc-ink3">{tx('invFieldAssetClass')}</label>
         <select
           id="inv-detail-class"
           className={`${INPUT_CLS} min-h-[44px]`}
@@ -111,21 +113,21 @@ export default function PositionInPortfolio({
           value={assetClass ?? ''}
           onChange={(e) => e.target.value && e.target.value !== assetClass && onChangeClass(e.target.value)}
         >
-          {!assetClass && <option value="">Escolha o tipo</option>}
+          {!assetClass && <option value="">{tx('invChooseType')}</option>}
           {assetClassOptions(kind).map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </select>
-        {assetClass && <p className="mt-1 text-xs text-rc-ink3">Agrupado em {CLASS_LABEL[assetClass as AssetClass] ?? assetClass}.</p>}
+        {assetClass && <p className="mt-1 text-xs text-rc-ink3">{tx('invGroupedUnder', { label: CLASS_LABEL[assetClass as AssetClass] ?? assetClass })}</p>}
       </div>
       {hasSectors && (
         <div className="flex items-center justify-between gap-3 border-t border-rc-line pt-3" data-testid="position-sector">
           <div className="min-w-0">
-            <p className="text-xs text-rc-ink3">Setor</p>
-            <p className={`text-sm font-semibold ${sector ? 'text-rc-ink' : 'text-rc-ink2'}`}>{sector ?? 'Sem setor'}</p>
+            <p className="text-xs text-rc-ink3">{tx('invSectorWord')}</p>
+            <p className={`text-sm font-semibold ${sector ? 'text-rc-ink' : 'text-rc-ink2'}`}>{sector ?? tx('invNoSector')}</p>
           </div>
           <button type="button" disabled={busy} onClick={onChooseSector} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-rc-accentInk">
-            {sector ? 'Trocar' : 'Escolher'}
+            {sector ? tx('invChange') : tx('invChoose')}
           </button>
         </div>
       )}

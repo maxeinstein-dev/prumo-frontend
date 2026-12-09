@@ -5,6 +5,7 @@
  * Each validator returns the text key of the error per field (translated by the screen), never a string.
  * No React: tools/fe-tests/t31_income.mts runs it under tsx (INCOME_FORMS_MODULE points it at a mutated copy).
  */
+import { parseMoneyInput } from './locale';
 import { isDayKey, isMonthKey, type CalcMode, type FgtsMode, type FgtsWithdrawalKind, type ItemKind } from './income';
 import type { IncomeTextKey } from './incomeTexts';
 
@@ -24,17 +25,9 @@ export const hasErrors = (errors: object): boolean => Object.keys(errors).length
 
 // ---- Inputs --------------------------------------------------------------------------------------------------------
 
-/**
- * Reais from text: "1234,56" or "1.234,56" (comma decimal, dots as thousands) or "1234.56" (dot decimal). At most two
- * decimals. Null for anything else.
- */
+/** Reais from text in the language in effect ("1.234,56" in Portuguese, "1,234.50" in English); null for anything else. */
 export function parseMoneyText(text: string): number | null {
-  const raw = text.trim().replace(/\s/g, '');
-  if (!raw) return null;
-  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
+  return parseMoneyInput(text);
 }
 
 /** Reais to the input text with a comma: 5 -> "5,00". Empty for null. */

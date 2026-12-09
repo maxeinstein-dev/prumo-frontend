@@ -47,6 +47,7 @@ import { AccountType } from '../lib/enums';
 import MobileRowActions from '../components/transactions/MobileRowActions';
 import { rowActions, type RowAction } from '../utils/extratoMobile';
 import { confirmCopy, isConfirmable } from '../utils/confirmReceipt';
+import { normalizeDecimalText } from '../utils/locale';
 
 // Helper function to get icon component for category (supports enum or CUSTOM:uuid)
 const getCategoryIcon = (categoryName: string | undefined, customCategories?: { id: string; name: string; icon?: string | null }[]) => {
@@ -433,8 +434,8 @@ const Transactions = () => {
           // Remove caracteres não numéricos exceto ponto e vírgula
           const numericSearch = searchLower.replace(/[^\d.,]/g, '');
           if (numericSearch) {
-            // Normaliza vírgula para ponto
-            const normalizedSearch = numericSearch.replace(',', '.');
+            // Lê no formato do idioma (dinheiro: 1.000,50 ou 1,000.50) e normaliza para ponto decimal
+            const normalizedSearch = normalizeDecimalText(numericSearch, undefined, true) ?? '';
             const searchAmount = parseFloat(normalizedSearch);
             
             if (!isNaN(searchAmount) && isFinite(searchAmount)) {

@@ -197,12 +197,12 @@ export function shiftMonthKey(key: string, delta: number): string {
  */
 export function monthLabel(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  if (appLocale() === 'pt-BR') return `${MONTH_NAMES_PT[m - 1]} de ${y}`;
+  if (appLocale() === 'pt-BR') return monthLabelPt(key);
   return new Intl.DateTimeFormat(appLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
 }
 
 /** The label of a month key in Portuguese: 'novembro de 2026'. */
 export function monthLabelPt(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return `${MONTH_NAMES_PT[m - 1]} de ${y}`;
+  return `${MONTH_NAMES_PT[m - 1]} de ${y}`; // pt-data: variante explicita em portugues; monthLabel segue o idioma
 }

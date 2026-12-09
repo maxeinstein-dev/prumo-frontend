@@ -1,3 +1,4 @@
+import { appTx } from '../../utils/appTexts';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Briefcase } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
@@ -143,7 +144,7 @@ const EmploymentFormDialog = ({ open, onClose, householdId, employment, onCreate
           <select id="income-person" value={form.personId} disabled={saving || noOwners} className={FIELD_CLS} onChange={(e) => set('personId', e.target.value)}>
             <option value="">—</option>
             {ownerChoices.map((p) => (
-              <option key={p.id} value={p.id}>{p.isActive ? (p.isMe ? 'Você' : p.name) : `${p.name} (${tx('incomeStatusInactive')})`}</option>
+              <option key={p.id} value={p.id}>{p.isActive ? (p.isMe ? appTx('appIncYou') : p.name) : `${p.name} (${tx('incomeStatusInactive')})`}</option>
             ))}
           </select>
         </Field>

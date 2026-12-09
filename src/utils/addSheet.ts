@@ -2,6 +2,7 @@
  * Pure logic of the mobile add sheet (lote R2, below 768 px). No React here.
  * Amounts are in cents while typing and in reais when they leave for the form, as the form itself does.
  */
+import { appTx } from './appTexts';
 
 import { effectiveClosingDay } from './closingDay';
 import { invoiceMonthOf, monthWithYear } from './installmentScreens';
@@ -109,12 +110,14 @@ export function situationPaid(date: Date, now: Date, choice: boolean | null | un
 
 /** The two situation pills of the sheet, in the words of the type. */
 export function situationLabels(type: 'EXPENSE' | 'INCOME'): { paid: string; pending: string } {
-  return type === 'INCOME' ? { paid: 'Recebido', pending: 'A receber' } : { paid: 'Pago', pending: 'Pendente' };
+  return type === 'INCOME'
+    ? { paid: appTx('appAddReceived'), pending: appTx('appAddToReceive') }
+    : { paid: appTx('appAddPaid'), pending: appTx('appAddPending') };
 }
 
 /** The message the sheet shows when "Lançar" has no amount; null when the amount is fine. */
 export function sheetCreateError(state: Pick<AddSheetState, 'amountCents'>): string | null {
-  return state.amountCents > 0 ? null : 'Informe um valor maior que zero.';
+  return state.amountCents > 0 ? null : appTx('appAddAmountPositive');
 }
 
 /** The plain transaction the sheet creates: the same fields and defaults the form sends for a simple lançamento. */
@@ -143,7 +146,7 @@ export function fullFormOffers(accountType: string | undefined): { installments:
 
 /** The button that opens the full form: it names only what the form will offer for the account. */
 export function fullFormLabel(accountType: string | undefined): string {
-  return fullFormOffers(accountType).installments ? 'Parcelar, repetir ou dividir' : 'Repetir';
+  return fullFormOffers(accountType).installments ? appTx('appAddInstallRepeatSplit') : appTx('appAddRepeat');
 }
 
 /** What the full form opens with when "Parcelar, repetir ou dividir" is chosen. */
@@ -189,14 +192,14 @@ export function accountsRowState(loading: boolean, count: number): AccountsRowSt
 
 /** The text the row shows in place of the pills; null when the pills are there. */
 export function accountsRowMessage(state: AccountsRowState): string | null {
-  if (state === 'loading') return 'Carregando contas…';
-  if (state === 'empty') return 'Nenhuma conta disponível.';
+  if (state === 'loading') return appTx('appAddLoadingAccounts');
+  if (state === 'empty') return appTx('appAddNoAccounts');
   return null;
 }
 
 /** "Lançar" before the accounts arrive asks to wait (the form would say the account is required). */
 export function accountsNotReadyError(state: AccountsRowState, accountId: string): string | null {
-  return state === 'loading' && !accountId ? 'Aguarde as contas carregarem.' : null;
+  return state === 'loading' && !accountId ? appTx('appAddWaitAccounts') : null;
 }
 
 /**
@@ -240,5 +243,5 @@ export function summaryInvoiceLine(
 ): string | null {
   if (!account || account.type !== 'CREDIT') return null;
   const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  return `Fatura de ${monthWithYear(invoiceMonthOf(day, effectiveClosingDay(account)))}`;
+  return appTx('appSumInvoiceOf', { month: monthWithYear(invoiceMonthOf(day, effectiveClosingDay(account))) });
 }

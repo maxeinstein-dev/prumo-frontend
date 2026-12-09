@@ -200,7 +200,7 @@ check('AP5: only advance payments ticked is something to confirm (no blocker); n
 
 check('AP6: the headline and the effect say what happens, in plain Portuguese, with amount and bank date', () => {
   assert.equal(C.proposalHeadline(pA1), 'Pagamento antecipado de fatura: vira um crédito no cartão');
-  assert.equal(C.ADVANCE_PAYMENT_HEADLINE, 'Pagamento antecipado de fatura: vira um crédito no cartão');
+  assert.equal(C.ADVANCE_PAYMENT_HEADLINE(), 'Pagamento antecipado de fatura: vira um crédito no cartão');
   assert.equal(C.advancePaymentEffect([adv1], fmtMoney, fmtD), 'Crédito de R$ 100,00 no cartão, na data do banco (14/09/2026)');
   assert.equal(C.advancePaymentEffect([], fmtMoney, fmtD), null);
 });

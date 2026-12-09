@@ -3,6 +3,9 @@
  * what is sent. The amounts themselves are computed by the server (one place for the money arithmetic).
  */
 
+import { decimalText, moneyPlain, parseTypedNumber } from './locale';
+import { peopleTx } from './peopleTexts';
+
 /** One person of the default split of a recurrence, as the server answers it. */
 export interface DefaultShare {
   personId: string;
@@ -35,10 +38,8 @@ export function draftFromDefaultShares(shares: readonly DefaultShare[] | undefin
 
 /** "50" / "33,33" -> number with at most 2 decimals in (0, 100]; null when it is not one. */
 function parsePercent(text: string): number | null {
-  const clean = text.trim().replace(',', '.');
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(clean)) return null;
-  const value = Number(clean);
-  return value > 0 && value <= 100 ? value : null;
+  const value = parseTypedNumber(text, { maxDecimals: 2 });
+  return value !== null && value > 0 && value <= 100 ? value : null;
 }
 
 /**
@@ -58,15 +59,15 @@ export function defaultSharesToSend(draft: DefaultSplitDraft, stored: readonly D
 }
 
 function reais(value: number): string {
-  return `R$ ${value.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+  return moneyPlain(Math.round(value * 100));
 }
 
 /** One line for the list of recurrences ("É de Mãe", "Ana 50%"); null when there is no split. */
 export function defaultSplitSummary(shares: readonly DefaultShare[] | undefined | null): string | null {
   if (!shares || shares.length === 0) return null;
-  if (shares.length === 1 && shares[0]!.percent === 100) return `É de ${shares[0]!.personName}`;
+  if (shares.length === 1 && shares[0]!.percent === 100) return peopleTx('pplDsOwnedBy', { name: shares[0]!.personName });
   return shares
-    .map((s) => (s.percent != null ? `${s.personName} ${String(s.percent).replace('.', ',')}%` : `${s.personName} ${reais(s.amount ?? 0)}`))
+    .map((s) => (s.percent != null ? `${s.personName} ${decimalText(s.percent)}%` : `${s.personName} ${reais(s.amount ?? 0)}`))
     .join(', ');
 }
 
@@ -94,8 +95,8 @@ export function quickSplitPerson<P extends QuickSplitPerson>(people: readonly P[
 }
 
 export function quickSplitLabel(choice: QuickSplit, person: { name: string } | null): string {
-  if (choice === 'mine' || !person) return 'Só meu';
-  return choice === 'half' ? `Metade com ${person.name}` : `É de ${person.name}`;
+  if (choice === 'mine' || !person) return peopleTx('pplDsMine');
+  return choice === 'half' ? peopleTx('pplDsHalf', { name: person.name }) : peopleTx('pplDsOwnedBy', { name: person.name });
 }
 
 export interface QuickSplitBody {

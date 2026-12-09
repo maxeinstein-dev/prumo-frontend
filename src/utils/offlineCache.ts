@@ -1,3 +1,4 @@
+import { appTx } from './appTexts';
 import { MutationCache, dehydrate, hydrate, type DehydratedState, type QueryClient, type QueryKey } from '@tanstack/react-query';
 
 /**
@@ -21,10 +22,8 @@ export const OFFLINE_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
  * about a minute; past this a screen with no saved copy shows its error ("Tentar de novo") instead of loading forever.
  */
 export const OFFLINE_RETRY_LIMIT_MS = 90_000;
-export const OFFLINE_NOTICE_TEXT =
-  'Sem resposta do servidor: estes são os últimos dados salvos e podem estar desatualizados. Nada é salvo até ele responder.';
-export const OFFLINE_WRITE_BLOCKED_MESSAGE =
-  'O servidor ainda não respondeu. Nada foi salvo; tente de novo quando os dados atualizarem.';
+export const offlineNoticeText = (): string => appTx('appOcNotice');
+export const offlineWriteBlockedMessage = (): string => appTx('appOcBlocked');
 
 export interface CacheScope {
   userId: string;
@@ -233,7 +232,7 @@ export function createGuardedMutationCache(tracker: Pick<StaleTracker, 'isStale'
   return new MutationCache({
     onMutate: (_variables, mutation) => {
       if (tracker.isStale() && !mutation.options.meta?.allowWhileStale) {
-        throw new Error(OFFLINE_WRITE_BLOCKED_MESSAGE);
+        throw new Error(offlineWriteBlockedMessage());
       }
     },
   });

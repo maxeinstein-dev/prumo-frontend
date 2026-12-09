@@ -252,7 +252,7 @@ await checkAsync('writes are refused while the data is stale, without calling th
   tracker.markRestored();
   let called = 0;
   const m = guarded.getMutationCache().build(guarded, { mutationFn: async () => { called += 1; return 'ok'; } });
-  await assert.rejects(() => m.execute(undefined), (e: Error) => e.message === O.OFFLINE_WRITE_BLOCKED_MESSAGE);
+  await assert.rejects(() => m.execute(undefined), (e: Error) => e.message === O.offlineWriteBlockedMessage());
   assert.equal(called, 0);
   assert.equal(m.state.status, 'error');
 
@@ -293,9 +293,9 @@ check('stale tracker: reset() (logout) ends the stale state and tells the listen
 });
 
 check('the notice is short and in Portuguese', () => {
-  assert.match(O.OFFLINE_NOTICE_TEXT, /desatualizad/);
-  assert.match(O.OFFLINE_NOTICE_TEXT, /nada é salvo/i, 'the notice says writes wait for the server');
-  assert.match(O.OFFLINE_WRITE_BLOCKED_MESSAGE, /servidor/);
+  assert.match(O.offlineNoticeText(), /desatualizad/);
+  assert.match(O.offlineNoticeText(), /nada é salvo/i, 'the notice says writes wait for the server');
+  assert.match(O.offlineWriteBlockedMessage(), /servidor/);
 });
 
 check('staleAwareRetry gives up after OFFLINE_RETRY_LIMIT_MS: a screen with no saved copy then shows its error', () => {

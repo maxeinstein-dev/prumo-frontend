@@ -1,3 +1,4 @@
+import { investTx, useInvestTx } from '../../utils/investTexts';
 import { useRef, useState } from 'react';
 import { useAddStudyAsset, useRemoveStudyAsset, useStudyList } from '../../hooks/api/usePortfolio';
 import { studyAddError, studyListView, studyTicker } from '../../utils/portfolio';
@@ -7,7 +8,7 @@ import PositionRating from './PositionRating';
 type StudyClass = 'REAL_ESTATE_FUND' | 'STOCK';
 const KINDS: ReadonlyArray<{ value: StudyClass; label: string }> = [
   { value: 'REAL_ESTATE_FUND', label: 'FII' },
-  { value: 'STOCK', label: 'Ação' },
+  { value: 'STOCK', get label() { return investTx('invStudyKindStock'); } },
 ];
 const SEG = 'min-h-[44px] flex-1 rounded-md px-3 text-sm font-medium';
 
@@ -17,6 +18,7 @@ const SEG = 'min-h-[44px] flex-1 rounded-md px-3 text-sm font-medium';
  * portfolio. The app brings no list, search or suggestion of funds: the tickers are the user's.
  */
 export default function StudyListDialog({ householdId, owner, money, onClose }: { householdId?: string; owner?: string; money: (cents: number) => string; onClose: () => void }) {
+  const tx = useInvestTx();
   const query = useStudyList({ householdId, owner });
   const add = useAddStudyAsset({ householdId, owner });
   const remove = useRemoveStudyAsset();
@@ -36,7 +38,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
     if (sending.current || !v) return;
     const t = studyTicker(ticker);
     if (!t.ok) return setError(t.error);
-    if (v.chooseAccount && !accountId) return setError('Escolha a conta de investimento.');
+    if (v.chooseAccount && !accountId) return setError(tx('invChooseAccount'));
     sending.current = true;
     setError(null);
     try {
@@ -56,23 +58,23 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
       await remove.mutateAsync(positionId);
       setOpen(null);
     } catch {
-      setError('Não deu para tirar da lista. Tente de novo.');
+      setError(tx('invStudyRemoveFail'));
     }
   };
 
   return (
-    <DialogShell open onClose={onClose} canClose={!busy} titleId="study-title" title={opened ? opened.title : 'Lista de estudo'} widthClass="max-w-md" zClass="z-[70]">
+    <DialogShell open onClose={onClose} canClose={!busy} titleId="study-title" title={opened ? opened.title : tx('invStudyListTitle')} widthClass="max-w-md" zClass="z-[70]">
       {!v ? (
-        <p role="status" className="text-sm text-rc-ink2">{query.isError ? 'Não deu para carregar a lista agora.' : 'Carregando…'}</p>
+        <p role="status" className="text-sm text-rc-ink2">{query.isError ? tx('invStudyLoadFail') : tx('invLoadingDots')}</p>
       ) : opened ? (
         <div className="space-y-3">
-          <p className="text-xs text-rc-ink3">{opened.detail} · cotação {opened.price}{opened.yieldText ? ` · ${opened.yieldText}` : ''}</p>
+          <p className="text-xs text-rc-ink3">{opened.detail} · {tx('invStudyQuote')} {opened.price}{opened.yieldText ? ` · ${opened.yieldText}` : ''}</p>
           <PositionRating positionId={opened.positionId} readOnly={false} />
           {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
           <div className="flex flex-wrap justify-between gap-2">
-            <button type="button" className={BTN_SECONDARY} onClick={() => setOpen(null)} disabled={busy}>Voltar à lista</button>
+            <button type="button" className={BTN_SECONDARY} onClick={() => setOpen(null)} disabled={busy}>{tx('invStudyBackToList')}</button>
             <button type="button" className={BTN_SECONDARY} onClick={() => takeOff(opened.positionId)} disabled={busy}>
-              {remove.isPending ? 'Tirando…' : 'Tirar da lista'}
+              {remove.isPending ? tx('invStudyRemoving') : tx('invStudyRemove')}
             </button>
           </div>
         </div>
@@ -97,7 +99,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
             </ul>
           )}
           {v.full ? (
-            <p className="text-xs text-rc-ink3">A lista está cheia (20). Tire um ativo para adicionar outro.</p>
+            <p className="text-xs text-rc-ink3">{tx('invStudyFull')}</p>
           ) : (
             <form
               className="space-y-2"
@@ -106,7 +108,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
                 void submit();
               }}
             >
-              <label htmlFor="study-ticker" className="block text-sm font-medium text-rc-ink">Adicionar ticker</label>
+              <label htmlFor="study-ticker" className="block text-sm font-medium text-rc-ink">{tx('invAddTicker')}</label>
               <input
                 id="study-ticker"
                 className={`${INPUT_CLS} uppercase`}
@@ -117,7 +119,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
                 value={ticker}
                 onChange={(e) => setTicker(e.target.value)}
               />
-              <div role="radiogroup" aria-label="Tipo do ativo" className="flex gap-2">
+              <div role="radiogroup" aria-label={tx('invAssetTypeLabel')} className="flex gap-2">
                 {KINDS.map((k) => (
                   <button
                     key={k.value}
@@ -131,26 +133,26 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
                   </button>
                 ))}
               </div>
-              <label htmlFor="study-name" className="block text-xs text-rc-ink2">Nome (opcional)</label>
+              <label htmlFor="study-name" className="block text-xs text-rc-ink2">{tx('invStudyNameOptional')}</label>
               <input id="study-name" className={INPUT_CLS} autoComplete="off" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
               {v.chooseAccount && (
                 <>
-                  <label htmlFor="study-account" className="block text-xs text-rc-ink2">Conta de investimento</label>
+                  <label htmlFor="study-account" className="block text-xs text-rc-ink2">{tx('invInvestmentAccount')}</label>
                   <select id="study-account" className={INPUT_CLS} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                    <option value="">Escolha…</option>
+                    <option value="">{tx('invChoosePlaceholder')}</option>
                     {query.data!.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </select>
                 </>
               )}
               {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
               <button type="submit" className={`${BTN_PRIMARY} w-full`} disabled={busy || ticker.trim() === ''}>
-                {add.isPending ? 'Adicionando…' : 'Adicionar à lista'}
+                {add.isPending ? tx('invOfAdding') : tx('invStudyAddToList')}
               </button>
             </form>
           )}
           <p className="text-xs text-rc-ink3">{v.note}</p>
           <div className="flex justify-end">
-            <button type="button" className={`${LINK_CLS} min-h-[44px]`} onClick={onClose} disabled={busy}>Fechar</button>
+            <button type="button" className={`${LINK_CLS} min-h-[44px]`} onClick={onClose} disabled={busy}>{tx('invCloseWord')}</button>
           </div>
         </div>
       )}

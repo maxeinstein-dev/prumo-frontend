@@ -4,11 +4,12 @@
  * With react-query's default network mode a read started offline is PAUSED (neither data nor error), so a screen that
  * only tests `!data` shows "Carregando…" for as long as the phone is offline. This tells that apart.
  */
+import { appTx } from './appTexts';
 
 export type ScreenLoadState = 'data' | 'loading' | 'offline' | 'error';
 
-export const OFFLINE_EMPTY_TITLE = 'Sem conexão';
-export const OFFLINE_EMPTY_TEXT = 'Ainda não há dados guardados desta tela. Ela carrega sozinha quando a internet voltar.';
+export const offlineEmptyTitle = (): string => appTx('appSlOfflineTitle');
+export const offlineEmptyText = (): string => appTx('appSlOfflineText');
 
 /**
  * `unreachable`: the read has failed for lack of any answer (utils/api.ts NetworkError) and is retrying. A page opened

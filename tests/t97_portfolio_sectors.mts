@@ -81,7 +81,7 @@ check('sectorForm and sectorBody: a listed sector, "outro" with free text, or no
 
 check('the screens: Onde está switches "Por tipo / Por setor"; the detail opens the sector dialog', () => {
   const view = readFileSync(frontSrc('components/investments/PortfolioView.tsx'), 'utf8');
-  assert.match(view, /Por setor/);
+  assert.match(view, /invBySector/); // the text is in utils/investTexts (INVEST_TEXTS_PT: 'Por setor')
   assert.match(view, /sectorWhere\(/);
   const dialogs = readFileSync(frontSrc('components/investments/InvestmentDialogs.tsx'), 'utf8');
   assert.match(dialogs, /export function SectorDialog/);

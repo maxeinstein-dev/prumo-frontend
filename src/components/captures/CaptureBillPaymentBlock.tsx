@@ -1,3 +1,4 @@
+import { useAppTx } from '../../utils/appTexts';
 import { useEffect, useId } from 'react';
 import { Receipt } from 'lucide-react';
 import { useCurrencyMask } from '../../hooks/useCurrencyMask';
@@ -35,6 +36,7 @@ const BillRow = ({ candidate, checked, amount, disabled, onToggle, onAmount }: {
   onToggle: (checked: boolean) => void;
   onAmount: (amount: number) => void;
 }) => {
+  const tx = useAppTx();
   const ids = { check: useId(), amount: useId() };
   const mask = useCurrencyMask(amount ?? candidate.amount);
   const editable = candidate.kind !== 'existing';
@@ -55,7 +57,7 @@ const BillRow = ({ candidate, checked, amount, disabled, onToggle, onAmount }: {
         className="mt-3 h-5 w-5 shrink-0 accent-primary-600"
       />
       <label htmlFor={ids.check} className={`${TOUCH} flex-1 min-w-0 flex flex-col justify-center text-sm font-light text-gray-900 dark:text-white`}>
-        <span className="break-words">{candidate.description || 'Conta'}</span>
+        <span className="break-words">{candidate.description || tx('appCbkBillDefault')}</span>
         <span className={`text-xs ${MUTED_CLS}`}>{candidateDetail(candidate)}</span>
       </label>
       {editable ? (
@@ -65,7 +67,7 @@ const BillRow = ({ candidate, checked, amount, disabled, onToggle, onAmount }: {
           type="text"
           inputMode="decimal"
           autoComplete="off"
-          aria-label={`Valor pago de ${candidate.description || 'conta'}`}
+          aria-label={tx('appCbkPaidAria', { name: candidate.description || tx('appCbkBillLower') })}
           disabled={disabled || !checked}
           value={mask.value}
           onChange={mask.onChange}
@@ -88,6 +90,7 @@ const BillRow = ({ candidate, checked, amount, disabled, onToggle, onAmount }: {
  * captured value show as the user picks and corrects values.
  */
 const CaptureBillPaymentBlock = ({ options, on, selected, amounts, disabled, onToggle, onSelected, onAmount }: CaptureBillPaymentBlockProps) => {
+  const tx = useAppTx();
   const ids = { toggle: useId(), note: useId(), diff: useId() };
   const note = suggestionText(options);
   const diff = differenceCents(options, selected, amounts);
@@ -107,7 +110,7 @@ const CaptureBillPaymentBlock = ({ options, on, selected, amounts, disabled, onT
         />
         <span className="flex items-center gap-1.5">
           <Receipt className="h-4 w-4" aria-hidden="true" />
-          É pagamento de contas (fatura, boletos)
+          {tx('appCbkToggle')}
         </span>
       </label>
       {note && (
@@ -118,7 +121,7 @@ const CaptureBillPaymentBlock = ({ options, on, selected, amounts, disabled, onT
       {on && (
         <>
           {options.candidates.length === 0 ? (
-            <p className={`text-xs font-light ${MUTED_CLS}`}>Nenhuma fatura em aberto nem conta do mês para ligar a esta captura.</p>
+            <p className={`text-xs font-light ${MUTED_CLS}`}>{tx('appCbkNone')}</p>
           ) : (
             <ul className="divide-y divide-gray-200 dark:divide-gray-800" aria-describedby={diffText ? ids.diff : undefined}>
               {options.candidates.map((c) => (
@@ -136,11 +139,11 @@ const CaptureBillPaymentBlock = ({ options, on, selected, amounts, disabled, onT
           )}
           {diffText ? (
             <p id={ids.diff} role="status" className="rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-xs font-light text-amber-800 dark:text-amber-200">
-              {diffText} Ajuste os valores ou as contas marcadas.
+              {tx('appCbkAdjust', { diff: diffText })}
             </p>
           ) : (
             <p className={`text-xs font-light ${MUTED_CLS}`}>
-              Cada conta marcada é paga com o valor ao lado, saindo da conta abaixo; as que o app já pagou só ficam ligadas. Nada vira despesa a mais.
+              {tx('appCbkHelp')}
             </p>
           )}
         </>

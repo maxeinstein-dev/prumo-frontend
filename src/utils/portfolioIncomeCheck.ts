@@ -3,6 +3,7 @@
  * GET /open-finance/investments/income and of the answer of POST /open-finance/investments/income/launch: every number
  * comes from the server, in cents. Nothing here is launched without the user's tap.
  */
+import { investTx } from './investTexts';
 import { dayMonthYear } from './locale';
 
 export interface MissingIncome {
@@ -80,9 +81,9 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` :
  */
 export function incomeStrip(scope: IncomeCheckScope | null, notice: string | null): { text: string; canCheck: boolean } | null {
   if (!scope || scope.checked === 0) return notice ? { text: notice, canCheck: false } : null;
-  if (scope.missing.length > 0) return { text: plural(scope.missing.length, 'provento pago e não lançado', 'proventos pagos e não lançados'), canCheck: true };
-  if (scope.unseen.length > 0) return { text: plural(scope.unseen.length, 'provento lançado e não visto no banco', 'proventos lançados e não vistos no banco'), canCheck: true };
-  if (scope.unrecognized.length > 0) return { text: plural(scope.unrecognized.length, 'provento do banco não reconhecido', 'proventos do banco não reconhecidos'), canCheck: true };
+  if (scope.missing.length > 0) return { text: plural(scope.missing.length, investTx('invIncomeMissingOneWord'), investTx('invIncomeMissingManyWord')), canCheck: true };
+  if (scope.unseen.length > 0) return { text: plural(scope.unseen.length, investTx('invIncomeUnseenOne'), investTx('invIncomeUnseenMany')), canCheck: true };
+  if (scope.unrecognized.length > 0) return { text: plural(scope.unrecognized.length, investTx('invIncomeUnrecOne'), investTx('invIncomeUnrecMany')), canCheck: true };
   return null;
 }
 
@@ -95,12 +96,12 @@ export interface SheetRow {
 
 export function incomeSheetRows(scope: IncomeCheckScope, money: (cents: number) => string): { missing: SheetRow[]; unseen: SheetRow[]; unrecognized: SheetRow[] } {
   return {
-    missing: scope.missing.map((m) => ({ id: m.transactionId, title: m.label, detail: `pago em ${dayText(m.date)} · visto no banco`, amount: money(m.amountCents) })),
-    unseen: scope.unseen.map((m) => ({ id: m.movementId, title: m.label, detail: `lançado em ${dayText(m.date)} · pode estar em dobro`, amount: money(m.amountCents) })),
+    missing: scope.missing.map((m) => ({ id: m.transactionId, title: m.label, detail: investTx('invPaidOnSeen', { date: dayText(m.date) }), amount: money(m.amountCents) })),
+    unseen: scope.unseen.map((m) => ({ id: m.movementId, title: m.label, detail: investTx('invRecordedOnDouble', { date: dayText(m.date) }), amount: money(m.amountCents) })),
     unrecognized: scope.unrecognized.map((m) => ({
       id: m.transactionId,
       title: m.description,
-      detail: `pago em ${dayText(m.date)} · não casa com nenhum ativo`,
+      detail: investTx('invPaidNoAsset', { date: dayText(m.date) }),
       amount: money(m.amountCents),
     })),
   };
@@ -113,26 +114,26 @@ export function launchAllConfirmation(scope: IncomeCheckScope, money: (cents: nu
     ids: list.map((m) => m.transactionId),
     lines: list.map((m) => ({ id: m.transactionId, title: m.label, date: dayText(m.date), amount: money(m.amountCents) })),
     total: money(list.reduce((s, m) => s + m.amountCents, 0)),
-    title: list.length === 1 ? 'Lançar 1 provento?' : `Lançar ${list.length} proventos?`,
+    title: list.length === 1 ? investTx('invRecordOneIncome') : investTx('invRecordManyIncome', { count: list.length }),
   };
 }
 
 const SKIP_REASON: Record<LaunchAnswer['skipped'][number]['reason'], string> = {
-  changed: 'já foi lançado por outro caminho',
-  already: 'já estava lançado',
-  closed: 'a posição foi encerrada',
+  changed: investTx('invAlreadyOtherWay'),
+  already: investTx('invAlreadyRecorded'),
+  closed: investTx('invPositionEnded'),
 };
 
 /** The message after a launch: what was launched, and each item taken out of the list with why. */
 export function launchOutcome(answer: LaunchAnswer, scope: IncomeCheckScope | null): { tone: 'success' | 'warning'; text: string } {
   const n = answer.launched.length;
-  const done = n === 0 ? '' : n === 1 ? (answer.skipped.length === 0 ? 'Provento lançado.' : '1 provento lançado.') : `${n} proventos lançados.`;
+  const done = n === 0 ? '' : n === 1 ? (answer.skipped.length === 0 ? investTx('invIncomeRecorded') : investTx('invOneIncomeRecorded')) : investTx('invManyIncomeRecorded', { n: n });
   if (answer.skipped.length === 0) return { tone: 'success', text: done };
   const known = new Map((scope?.missing ?? []).map((m) => [m.transactionId, m]));
   const skipped = answer.skipped.map((s) => {
     const m = known.get(s.transactionId);
-    const who = m ? `${m.label} (${dayText(m.date)})` : 'Um provento';
-    return `${who} saiu da lista: ${SKIP_REASON[s.reason]}.`;
+    const who = m ? `${m.label} (${dayText(m.date)})` : investTx('invOneIncome');
+    return investTx('invLeftList', { who: who, reason: SKIP_REASON[s.reason] });
   });
   return { tone: 'warning', text: [done, ...skipped].filter(Boolean).join(' ') };
 }

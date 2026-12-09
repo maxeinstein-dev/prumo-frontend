@@ -5,6 +5,7 @@
  * `import.meta`, so it also runs under `tsx`. Every request of the plan comes from buildConfirmPayload, so a
  * month confirmed from the workbook is exactly what the .csv flow would send for that month.
  */
+import { importTx } from './importTexts';
 import {
   MAXFIN_MAX_ROWS, buildConfirmPayload, buildConfirmSummary, confirmResultNeedsReview, countLabel, monthToInputValue, parseMonthInput,
   reconcileSelection, toCents,
@@ -22,7 +23,7 @@ import type {
 // ---- Month keys and labels --------------------------------------------------------------------------------
 
 const MONTH_NAMES = [
-  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro', // pt-data: nomes de mês da aba da planilha, lidos em português (dado do arquivo, não texto de tela)
 ];
 
 /** True for a 'YYYY-MM' the server accepts (years 2000..2100, months 01..12). */
@@ -244,7 +245,7 @@ export function buildWorkbookPlan(
       return {
         id,
         monthKey,
-        label: monthKey ? monthKeyLabel(monthKey) : `mês não identificado (${index + 1})`,
+        label: monthKey ? monthKeyLabel(monthKey) : importTx('impMaxfinMonthUnidentified', { index: index + 1 }),
         preview,
         built: buildConfirmPayload(preview, selection[id] ?? {}, categoryChoices, context, realignSelection[id]),
       };
@@ -315,15 +316,15 @@ export interface MaxFinWorkbookBlocker {
  * not refreshed since) is required on purpose, as in confirmBlocker: the stored part would be sent again.
  */
 export function workbookConfirmBlocker(plan: MaxFinWorkbookPlan | null, needsRefresh: boolean): MaxFinWorkbookBlocker | null {
-  if (needsRefresh) return { code: 'needs-refresh', message: 'Atualize a pré-visualização antes de confirmar de novo.' };
-  if (!plan || plan.months.length === 0) return { code: 'none-selected', message: 'Marque ao menos um mês.' };
+  if (needsRefresh) return { code: 'needs-refresh', message: importTx('impPreviewRefresh') };
+  if (!plan || plan.months.length === 0) return { code: 'none-selected', message: importTx('impMaxfinTickOneMonth') };
   if (plan.unsendable.length > 0) {
     return {
       code: 'no-month',
-      message: `Mês não identificado ou repetido (${plan.unsendable.join(', ')}): atualize a pré-visualização.`,
+      message: importTx('impMaxfinUnsendable', { months: plan.unsendable.join(', ') }),
     };
   }
-  if (plan.steps.length === 0) return { code: 'none-selected', message: 'Selecione ao menos uma transação.' };
+  if (plan.steps.length === 0) return { code: 'none-selected', message: importTx('impSelectAtLeastOneTx') };
   const manyBlocks = plan.steps.find((step) => step.totals.realign.total > MAXFIN_MAX_REALIGN_DECISIONS);
   if (manyBlocks) {
     return { code: 'too-many-realign', message: realignTextPt('maxfinRealignTooMany', { max: MAXFIN_MAX_REALIGN_DECISIONS }) };
@@ -332,7 +333,7 @@ export function workbookConfirmBlocker(plan: MaxFinWorkbookPlan | null, needsRef
   if (over) {
     return {
       code: 'too-many',
-      message: `Selecione no máximo ${MAXFIN_MAX_ROWS} linhas por mês: ${over.label} tem ${over.totals.count} selecionadas.`,
+      message: importTx('impMaxfinTooManyRowsMonth', { max: MAXFIN_MAX_ROWS, label: over.label, count: over.totals.count }),
     };
   }
   return null;
@@ -342,7 +343,7 @@ export function workbookConfirmBlocker(plan: MaxFinWorkbookPlan | null, needsRef
 
 /** 'Importando março/2026 (3 de 10)…' */
 export function workbookProgressLabel(label: string, index: number, total: number): string {
-  return `Importando ${label} (${index + 1} de ${total})…`;
+  return importTx('impMaxfinImporting', { label, index: index + 1, total });
 }
 
 export interface MaxFinWorkbookMonthOutcome {
@@ -423,14 +424,14 @@ export function summarizeWorkbookRun(
 /** Toast after a run where every month went through. */
 export function workbookRunToast(summary: MaxFinWorkbookRunSummary, tx: MaxFinRealignTextFn = realignTextPt): string {
   const { totals } = summary;
-  const parts = [countLabel(totals.imported, 'transação importada', 'transações importadas')];
-  if (totals.replaced > 0) parts.push(countLabel(totals.replaced, 'substituída', 'substituídas'));
+  const parts = [countLabel(totals.imported, importTx('impTxImportedOne'), importTx('impTxImportedMany'))];
+  if (totals.replaced > 0) parts.push(countLabel(totals.replaced, importTx('impTxReplacedOne'), importTx('impTxReplacedMany')));
   if (totals.assumedRecurring > 0) parts.push(`assumiu ${countLabel(totals.assumedRecurring, 'recorrente', 'recorrentes')}`);
   const realigned = realignedSummaryPart(summary.realigned, tx);
   if (realigned) parts.push(realigned);
   if (totals.invoices > 0) parts.push(countLabel(totals.invoices, 'fatura registrada', 'faturas registradas'));
   if (totals.skipped > 0) parts.push(countLabel(totals.skipped, 'linha ignorada', 'linhas ignoradas'));
-  let text = `${countLabel(summary.imported.length, 'mês importado', 'meses importados')}: ${parts.join(', ')}.`;
+  let text = importTx('impMaxfinImportedSummary', { count: countLabel(summary.imported.length, importTx('impMonthImportedOne'), importTx('impMonthImportedMany')), parts: parts.join(', ') });
   if (summary.warnings.length > 0) text += ` ${countLabel(summary.warnings.length, 'aviso', 'avisos')}.`;
   return text;
 }
@@ -440,15 +441,15 @@ export function workbookRunToast(summary: MaxFinWorkbookRunSummary, tx: MaxFinRe
  * be partial), the months not sent and what to do next.
  */
 export function workbookStopMessage(summary: MaxFinWorkbookRunSummary): string {
-  const done = summary.imported.length > 0 ? `Meses importados: ${summary.imported.join(', ')}.` : 'Nenhum mês foi importado.';
-  const notSent = summary.notSent.length > 0 ? ` Não enviados: ${summary.notSent.join(', ')}.` : '';
+  const done = summary.imported.length > 0 ? importTx('impMaxfinMonthsImported', { months: summary.imported.join(', ') }) : importTx('impMaxfinNoMonthImported');
+  const notSent = summary.notSent.length > 0 ? importTx('impMaxfinNotSent', { months: summary.notSent.join(', ') }) : '';
   const { failed } = summary;
-  if (!failed) return `Importação interrompida. ${done}${notSent}`;
-  const reason = failed.reason.trim() || 'Não foi possível confirmar a importação.';
-  const head = `Falha ao importar ${failed.label}: ${/[.!?]$/.test(reason) ? reason : `${reason}.`}`;
+  if (!failed) return importTx('impMaxfinInterrupted', { done, notSent });
+  const reason = failed.reason.trim() || importTx('impCouldNotConfirm');
+  const head = importTx('impMaxfinFailedImport', { label: failed.label, reason: /[.!?]$/.test(reason) ? reason : `${reason}.` });
   const invoice = failed.invoicePromised
-    ? ` O pagamento da fatura só soma as linhas importadas na mesma confirmação: confira a fatura de ${failed.label}.`
+    ? importTx('impMaxfinPaymentPartial', { label: failed.label })
     : '';
-  return `${head} ${done} A importação de ${failed.label} pode ter sido parcial.${notSent}`
-    + ` Atualize a pré-visualização: as linhas já importadas aparecem como duplicadas.${invoice}`;
+  return importTx('impMaxfinFailedPartial', { head, done, label: failed.label, notSent })
+    + importTx('impMaxfinRefreshDuplicates', { invoice });
 }

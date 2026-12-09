@@ -5,6 +5,7 @@
  * user corrected (installmentAmount). Only an expense on a credit card can be split. No React and no imports, so
  * tools/fe-tests/t66_capture_installments.mts runs it under tsx.
  */
+import { appTx } from './appTexts';
 
 export const INSTALLMENTS_MAX = 24;
 
@@ -24,7 +25,7 @@ export function openingInstallments(read: number | null | undefined): string {
 export function installmentOptions(): Array<{ value: string; label: string }> {
   return Array.from({ length: INSTALLMENTS_MAX }, (_, i) => ({
     value: String(i + 1),
-    label: i === 0 ? 'À vista' : `${i + 1}x`,
+    label: i === 0 ? appTx('appCinCash') : `${i + 1}x`,
   }));
 }
 
@@ -48,12 +49,12 @@ export function installmentHint(total: number | null, count: number, partAmount:
   if (count < 2 || total === null || !(total > 0)) return null;
   if (partAmount !== null && toCents(partAmount) > 0) {
     const part = toCents(partAmount);
-    return `${count}x de ${brl(part)} (total ${brl(part * count)})`;
+    return appTx('appCinEven', { count, part: brl(part), total: brl(part * count) });
   }
   const [first, rest] = splitCents(toCents(total), count);
   return first === rest
-    ? `${count}x de ${brl(rest!)}`
-    : `${count}x: a primeira de ${brl(first!)} e as outras de ${brl(rest!)}`;
+    ? appTx('appCinEqual', { count, rest: brl(rest!) })
+    : appTx('appCinUneven', { count, first: brl(first!), rest: brl(rest!) });
 }
 
 export type InstallmentsResult<B> = { ok: true; body: B } | { ok: false; reason: 'tooSmall' | 'partAmount' };

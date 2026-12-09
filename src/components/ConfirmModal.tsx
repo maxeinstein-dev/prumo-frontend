@@ -97,7 +97,7 @@ const ConfirmModal = ({
             </div>
             <button
               onClick={onClose}
-              aria-label="Fechar modal"
+              aria-label={t.closeModal}
               className="text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1"
             >
               <X className="h-5 w-5" aria-hidden="true" />

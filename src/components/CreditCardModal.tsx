@@ -1,3 +1,4 @@
+import { appTx } from '../utils/appTexts';
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
@@ -178,7 +179,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
         }
         
         analyticsHelpers.logCreditCardUpdated();
-        success(t.accountUpdated || 'Cartão atualizado com sucesso!');
+        success(t.accountUpdated);
         onClose();
       } else {
         // Criação: cria novo cartão de crédito
@@ -193,11 +194,11 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
           ...(data.linkedAccountId ? { linkedAccountId: data.linkedAccountId } : {}),
         } as Omit<Account, 'id' | 'userId'>);
         analyticsHelpers.logCreditCardCreated();
-        success(t.accountCreated || 'Cartão criado com sucesso!');
+        success(t.accountCreated);
         onClose();
       }
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Erro ao salvar cartão';
+      const errorMessage = err instanceof Error ? err.message : appTx('appCcmSaveError');
       showError(errorMessage);
     } finally {
       setIsLoading(false);

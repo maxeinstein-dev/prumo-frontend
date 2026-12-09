@@ -3,7 +3,8 @@ import { Target } from 'lucide-react';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
 import { useCreateBudget, useUpdateBudget } from '../../hooks/api/useBudgets';
 import { CategoryType } from '../../lib/enums';
-import { monthLabelPt } from '../../utils/mobileShell';
+import { monthLabel } from '../../utils/mobileShell';
+import { usePeopleTx } from '../../utils/peopleTexts';
 import {
   ceilingFromForm,
   ceilingNow,
@@ -24,9 +25,9 @@ export interface CeilingTarget {
   row: SummaryRow | null;
 }
 
-const FORMS: ReadonlyArray<{ id: LimitForm; label: string }> = [
-  { id: 'share', label: '% da renda-base' },
-  { id: 'fixed', label: 'Valor fixo' },
+const FORMS: ReadonlyArray<{ id: LimitForm; labelKey: 'pplCeShare' | 'pplCeFixed' }> = [
+  { id: 'share', labelKey: 'pplCeShare' },
+  { id: 'fixed', labelKey: 'pplCeFixed' },
 ];
 
 /** What the field starts with: the budget's own form and number, or empty for a new ceiling. */
@@ -59,9 +60,10 @@ export function CeilingDialog({
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  const px = usePeopleTx();
   return (
     <DialogShell open={!!target} onClose={onClose} canClose titleId="spending-ceiling-title" widthClass="max-w-lg"
-      title={target ? (target.row ? `Teto de ${target.name}` : `Definir teto de ${target.name}`) : ''}
+      title={target ? (target.row ? px('pplCeTitleEdit', { name: target.name }) : px('pplCeTitleNew', { name: target.name })) : ''}
       icon={<Target className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {target && (
         <CeilingForm key={`${target.categoryName}:${target.row?.budgetId ?? 'new'}`} target={target} viewMonth={viewMonth} baseReais={baseReais}
@@ -80,6 +82,7 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
+  const px = usePeopleTx();
   const start = initialForm(target, baseReais);
   const [form, setForm] = useState<LimitForm>(start.form);
   const [text, setText] = useState(start.text);
@@ -118,9 +121,9 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose
           ...check.body,
         });
       }
-      onSaved(`Teto de ${target.name} salvo, valendo a partir de ${monthLabelPt(viewMonth)}.`);
+      onSaved(px('pplCeSaved', { name: target.name, month: monthLabel(viewMonth) }));
     } catch (err) {
-      setError(getErrorMessage(err, 'Não foi possível salvar o teto. Tente de novo.'));
+      setError(getErrorMessage(err, px('pplCeErrSave')));
     }
   };
 
@@ -129,34 +132,34 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose
     <div className="space-y-4">
       <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-now">{ceilingNow(target.row, baseReais, money)}</p>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-gray-900 dark:text-white">Forma do teto</legend>
+        <legend className="text-sm font-medium text-gray-900 dark:text-white">{px('pplCeFormLegend')}</legend>
         <div className="flex flex-wrap gap-2">
           {FORMS.map((f) => (
             <button key={f.id} type="button" aria-pressed={form === f.id} disabled={busy} onClick={() => choose(f.id)} data-testid={`ceiling-form-${f.id}`}
               className={`min-h-[44px] flex-1 rounded-lg border px-3 text-sm disabled:opacity-50 ${form === f.id
                 ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
                 : 'border-gray-200 text-gray-900 dark:border-gray-800 dark:text-white'}`}>
-              {f.label}
+              {px(f.labelKey)}
             </button>
           ))}
         </div>
       </fieldset>
       <div>
         <label htmlFor={fieldId} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">
-          {form === 'share' ? 'Percentual da renda-base (%)' : 'Valor do teto por mês (R$)'}
+          {form === 'share' ? px('pplCeLabelShare') : px('pplCeLabelFixed')}
         </label>
         <input id={fieldId} type="text" inputMode="decimal" autoComplete="off" value={text} disabled={busy}
           onChange={(e) => { setText(e.target.value); setError(null); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }}
           aria-invalid={percentTooHigh || undefined}
-          placeholder={form === 'share' ? 'Ex.: 12,5' : 'Ex.: 600,00'} className={INPUT_CLS} data-testid="ceiling-field" />
+          placeholder={form === 'share' ? px('pplCePlaceholderShare') : px('pplCePlaceholderFixed')} className={INPUT_CLS} data-testid="ceiling-field" />
       </div>
       <p aria-live="polite" className="min-h-[1.25rem] text-sm font-medium text-gray-900 dark:text-white" data-testid="ceiling-preview">{preview}</p>
-      <p className={`text-xs ${MUTED_CLS}`}>Vale a partir de {monthLabelPt(viewMonth)}; os meses anteriores mantêm o teto que tinham.</p>
+      <p className={`text-xs ${MUTED_CLS}`}>{px('pplCeValidFrom', { month: monthLabel(viewMonth) })}</p>
       {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="ceiling-error">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>Cancelar</button>
-        <button type="button" onClick={() => void save()} disabled={busy} className={BTN_PRIMARY} data-testid="ceiling-save">{busy ? 'Salvando…' : 'Salvar teto'}</button>
+        <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>{px('pplCeCancel')}</button>
+        <button type="button" onClick={() => void save()} disabled={busy} className={BTN_PRIMARY} data-testid="ceiling-save">{busy ? px('pplCeSaving') : px('pplCeSave')}</button>
       </div>
     </div>
   );

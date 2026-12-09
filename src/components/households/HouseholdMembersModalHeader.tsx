@@ -1,3 +1,4 @@
+import { useAppTx } from '../../utils/appTexts';
 import { X, UserPlus } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 
@@ -8,6 +9,7 @@ interface HouseholdMembersModalHeaderProps {
 
 export const HouseholdMembersModalHeader = ({ isSharedHousehold, onClose }: HouseholdMembersModalHeaderProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
 
   return (
     <div className="flex items-center justify-between mb-6 pb-6 border-b border-gray-100 dark:border-gray-800">
@@ -15,12 +17,12 @@ export const HouseholdMembersModalHeader = ({ isSharedHousehold, onClose }: Hous
         <UserPlus className="h-5 w-5 text-primary-600 dark:text-primary-400" />
         <div>
           <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white">
-            Gerenciar Membros
+            {tx('appHmhTitle')}
           </h3>
           <p className="text-xs font-light text-gray-500 dark:text-gray-400 mt-0.5">
             {isSharedHousehold 
-              ? 'Membros, convites e seleção de contas compartilhadas'
-              : 'Membros e convites desta household'}
+              ? tx('appHmhShared')
+              : tx('appHmhOwn')}
           </p>
         </div>
       </div>

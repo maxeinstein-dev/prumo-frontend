@@ -12,6 +12,7 @@ const P: any = await import(pathToFileURL(process.env.CARD_PAYER_MODULE || front
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const B: any = await import(pathToFileURL(process.env.BILLS_CHECKLIST_MODULE || frontSrc('utils/billsChecklist.ts')).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const AT: any = await import(pathToFileURL(frontSrc('utils/appTexts.ts')).href);
 const L: any = await import(pathToFileURL(process.env.CARD_LIMIT_MODULE || frontSrc('utils/cardLimit.ts')).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const S: any = await import(pathToFileURL(process.env.INVOICE_STATEMENT_MODULE || frontSrc('utils/invoiceStatement.ts')).href);
@@ -152,8 +153,8 @@ check('P30L3-n: the paying account field is on the card form (Cartões) and on t
   assert.equal((fields.match(/<PayingAccountField/g) ?? []).length, 2, 'creation and edition');
   assert.doesNotMatch(fields, /Conta Bancária Vinculada/);
   const field = read('components/credit-cards/PayingAccountField.tsx');
-  assert.match(field, /PAYING_ACCOUNT_LABEL/);
-  assert.equal(P.PAYING_ACCOUNT_LABEL, 'Conta que paga a fatura');
+  assert.match(field, /appPayingLabel/);
+  assert.equal(AT.APP_TEXTS_PT.appPayingLabel, 'Conta que paga a fatura');
   const modal = read('components/CreditCardModal.tsx');
   assert.match(modal, /linkedAccountId/);
 });
@@ -195,7 +196,8 @@ check('P30L3-r: over the limit the used limit is the real debt (the server balan
 check('P30L3-s: the screens warn "acima do limite" and do not cap the percentage', () => {
   assert.match(read('pages/CreditCards.tsx'), /overLimit/);
   assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /overLimit/);
-  assert.equal(L.OVER_LIMIT_TEXT, 'Acima do limite');
+  assert.equal(AT.APP_TEXTS_PT.appOverLimit, 'Acima do limite');
+  assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /appOverLimit/);
 });
 
 console.log('\n[P30 L3] a paid invoice with earlier open ones: the card still owes');

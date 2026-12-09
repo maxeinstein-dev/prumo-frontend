@@ -73,8 +73,9 @@ check('I-a: money text reads comma and dot decimals, and refuses more than two d
   assert.equal(F.parseMoneyText('1234.5'), 1234.5);
   assert.equal(F.parseMoneyText(' 36 '), 36);
   assert.equal(F.parseMoneyText('0,1'), 0.1);
-  assert.equal(F.parseMoneyText('1,234'), null);
-  assert.equal(F.parseMoneyText('10,005'), null);
+  assert.equal(F.parseMoneyText('1,234'), 1234); // um separador e três dígitos é milhar (regra do dinheiro)
+  assert.equal(F.parseMoneyText('1,2345'), null);
+  assert.equal(F.parseMoneyText('10,005'), 10005);
   assert.equal(F.parseMoneyText('abc'), null);
   assert.equal(F.parseMoneyText(''), null);
   assert.equal(F.formatMoneyText(36), '36,00');
@@ -323,7 +324,7 @@ check('F-e: the employment body: numbers as numbers, empty calendar and links as
 check('F-f: a salary needs a positive amount within the limit and a valid start date; its body is numeric', () => {
   assert.deepEqual(F.validateSalary({ amount: '3.000,00', startDate: '2026-03-01' }), {});
   assert.equal(F.validateSalary({ amount: '0', startDate: '2026-03-01' }).amount, 'incomeErrAmountPositive');
-  assert.equal(F.validateSalary({ amount: '10,001', startDate: '2026-03-01' }).amount, 'incomeErrAmount');
+  assert.equal(F.validateSalary({ amount: '10,0001', startDate: '2026-03-01' }).amount, 'incomeErrAmount');
   assert.equal(F.validateSalary({ amount: '100', startDate: '' }).startDate, 'incomeErrDate');
   assert.deepEqual(F.salaryBody({ amount: '3000,5', startDate: '2026-03-01' }), { amount: 3000.5, startDate: '2026-03-01' });
 });

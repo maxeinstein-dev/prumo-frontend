@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useTransactions } from '../context/TransactionsContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
+import { usePeopleTx } from '../utils/peopleTexts';
 import { useCommandMenu } from '../context/CommandMenuContext';
 import { Plus } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
@@ -28,6 +29,7 @@ const Budgets = () => {
   const { budgets, deleteBudget, loading, loadFailed, retryLoad } = useTransactions();
   const { baseCurrency } = useCurrency();
   const { t } = useI18n();
+  const tx = usePeopleTx();
   const navigate = useNavigate();
   const { registerHandler, unregisterHandler } = useCommandMenu();
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -181,7 +183,7 @@ const Budgets = () => {
         onEdit={(budget) => {
           // A percentage of the income base is edited where its base is shown: this form would turn it into a fixed amount
           if (budget.limitForm === 'share') {
-            showSuccess('Este teto é um percentual da renda-base: edite em Gastos.');
+            showSuccess(tx('pplBudShareHint'));
             navigate('/app/spending');
             return;
           }

@@ -61,7 +61,7 @@ const MUTANTS = [
   { name: 'f-last-date-older-ok', suite: 'pure', rel: FOL, old: 'own >= last ?', neu: 'own >= last || own < last ?', expect: 'hint with lastOccurrenceDate: the edited' },
   { name: 'f-last-date-no-window', suite: 'pure', rel: FOL, old: 'own <= addDaysKey(today, LATEST_WINDOW_DAYS) && own >= last', neu: 'own >= last', expect: 'hint with lastOccurrenceDate: null' },
   { name: 'f-last-date-null-hints', suite: 'pure', rel: FOL, old: 'return own && last && own <=', neu: 'return own && own <=', expect: 'hint with lastOccurrenceDate: null' },
-  { name: 'f-no-fallback', suite: 'pure', rel: FOL, old: '  return isLatestOccurrence(tx, known, today) ? FOLLOW_LAST_HINT : null;', neu: '  return null;', expect: 'an absent field falls back' },
+  { name: 'f-no-fallback', suite: 'pure', rel: FOL, old: '  return isLatestOccurrence(tx, known, today) ? FOLLOW_LAST_HINT() : null;', neu: '  return null;', expect: 'an absent field falls back' },
   { name: 'f-amount-changed-floats', suite: 'pure', rel: FOL, old: 'return cents(stored) !== cents(edited);', neu: 'return stored !== edited;', expect: 'amountChanged' },
   { name: 'm-detail-no-amounts', suite: 'pure', rel: PAY, old: "if (row.status !== 'matches-recurring' || typeof row.existingAmount", neu: "if (true || typeof row.existingAmount", expect: 'rowDetailText' },
   { name: 'm-detail-any-status', suite: 'pure', rel: PAY, old: "row.status !== 'matches-recurring' || typeof row.existingAmount", neu: "typeof row.existingAmount", expect: 'rowDetailText' },

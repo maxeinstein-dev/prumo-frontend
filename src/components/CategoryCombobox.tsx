@@ -5,6 +5,7 @@ import { useI18n } from '../context/I18nContext';
 import { CategoryType, getCategoryDisplayName, TransactionType } from '../lib/enums';
 import { getMergedCategories, type MergedCategoryOption } from '../utils/categories';
 import { useCategories, useCreateCategory } from '../hooks/api/useCategories';
+import { usePeopleTx } from '../utils/peopleTexts';
 import { categoryFailureMessage, createOptionFor, customValue } from '../utils/categoryManager';
 
 interface CategoryComboboxProps {
@@ -37,6 +38,7 @@ const CategoryCombobox = ({
   allowCreate = false,
 }: CategoryComboboxProps) => {
   const { t, locale } = useI18n();
+  const tx = usePeopleTx();
   const defaultPlaceholder = placeholder || t.selectCategory;
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -104,7 +106,7 @@ const CategoryCombobox = ({
       setOpen(false);
       setSearchTerm('');
     } catch (err: unknown) {
-      setCreateError(categoryFailureMessage(err, 'Não foi possível criar a categoria.'));
+      setCreateError(categoryFailureMessage(err, tx('pplComboErrCreate')));
     } finally {
       creatingRef.current = false;
       setCreating(false);
@@ -203,7 +205,7 @@ const CategoryCombobox = ({
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left rounded-sm text-primary-700 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/30 focus:bg-primary-100 dark:focus:bg-primary-900/30 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Plus className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                <span className="truncate">{creating ? 'Criando…' : createOption.label}</span>
+                <span className="truncate">{creating ? tx('pplComboCreating') : createOption.label}</span>
               </button>
               {createError && <p role="alert" className="px-3 pb-2 text-xs text-red-600 dark:text-red-400">{createError}</p>}
             </div>

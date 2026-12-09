@@ -1,3 +1,5 @@
+import { dayMonthYear } from './locale';
+import { appTx } from './appTexts';
 // Pure logic of the "Ajustar saldo" dialog. Money is integer cents everywhere here; the wire number is cents / 100
 // (exact: the division is correctly rounded), which the server accepts with at most two decimals.
 
@@ -6,8 +8,7 @@ export const MAX_ADJUST_DIGITS = 12;
 /** Server limit of the reason (accounts.schema.ts adjustBalanceSchema). */
 export const MAX_REASON_LENGTH = 255;
 
-export const DEFAULT_ADJUST_REASON = 'Ajuste de saldo';
-export const OPENING_BALANCE_REASON = 'Saldo inicial';
+
 
 export interface MaskedMoney {
   /** Typed amount in cents (negative when the text has a minus sign); null while no digit was typed. */
@@ -61,12 +62,12 @@ export function isValidIsoDate(value: string): boolean {
 /** YYYY-MM-DD to dd/mm/yyyy without any timezone shift. */
 export function formatIsoDate(value: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : value;
+  return m ? dayMonthYear(value) : value;
 }
 
 /** "Saldo inicial" when the date falls before the current year (an opening balance), else "Ajuste de saldo". */
 export function defaultAdjustReason(date: string, now: Date = new Date()): string {
-  return isValidIsoDate(date) && date < `${now.getFullYear()}-01-01` ? OPENING_BALANCE_REASON : DEFAULT_ADJUST_REASON;
+  return isValidIsoDate(date) && date < `${now.getFullYear()}-01-01` ? appTx('appAdjReasonOpening') : appTx('appAdjReasonDefault');
 }
 
 export interface AdjustInput {
@@ -88,12 +89,12 @@ export interface AdjustCheck {
 export function validateAdjust(input: AdjustInput, now: Date = new Date()): AdjustCheck {
   const errors: AdjustCheck['errors'] = {};
   const differenceCents = input.targetCents === null ? null : input.targetCents - input.currentCents;
-  if (input.targetCents === null) errors.target = 'Informe o saldo correto da conta.';
-  else if (differenceCents === 0) errors.target = 'A conta já está com esse saldo; não há o que ajustar.';
-  if (!input.date) errors.date = 'Informe a data do ajuste.';
-  else if (!isValidIsoDate(input.date)) errors.date = 'Data inválida.';
-  else if (input.date > todayIsoDate(now)) errors.date = 'A data não pode ser no futuro.';
-  if (input.reason.trim().length > MAX_REASON_LENGTH) errors.reason = `No máximo ${MAX_REASON_LENGTH} caracteres.`;
+  if (input.targetCents === null) errors.target = appTx('appAdjTargetEmpty');
+  else if (differenceCents === 0) errors.target = appTx('appAdjSame');
+  if (!input.date) errors.date = appTx('appAdjDateEmpty');
+  else if (!isValidIsoDate(input.date)) errors.date = appTx('appAdjDateInvalid');
+  else if (input.date > todayIsoDate(now)) errors.date = appTx('appAdjDateFuture');
+  if (input.reason.trim().length > MAX_REASON_LENGTH) errors.reason = appTx('appAdjReasonMax', { max: MAX_REASON_LENGTH });
   return { ok: Object.keys(errors).length === 0, differenceCents, errors };
 }
 
@@ -115,5 +116,5 @@ export function buildAdjustBody(input: AdjustInput, now: Date = new Date()): Adj
 
 /** What the entry will be, in words: "uma entrada de R$ 117,37" / "uma saída de R$ 10,00". */
 export function describeAdjustment(differenceCents: number, formatMoney: (cents: number) => string): string {
-  return `${differenceCents > 0 ? 'uma entrada' : 'uma saída'} de ${formatMoney(Math.abs(differenceCents))}`;
+  return appTx(differenceCents > 0 ? 'appAdjIncomeOf' : 'appAdjExpenseOf', { amount: formatMoney(Math.abs(differenceCents)) });
 }

@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { I18nContext } from '../../context/i18nCore';
+import { appText } from '../../utils/appTexts';
 
 // Shared styles of the people dialogs (the same tokens as ImportCardOfxDialog / ImportMaxFinDialog).
 
@@ -86,6 +88,8 @@ const FIELDS = 'input:not([disabled]):not([type=hidden]), select:not([disabled])
 
 /** Portal, backdrop, scroll lock, ESC for the topmost shell only, the Android back button, focus in and back, and the close guard. */
 export const DialogShell = ({ open, onClose, canClose, titleId, title, icon, widthClass = 'max-w-2xl', zClass = 'z-[60]', children }: DialogShellProps) => {
+  // Read from the context directly: the shell is also mounted without a provider (tests), where the text falls back to Portuguese.
+  const closeLabel = appText(useContext(I18nContext)?.t, 'appCloseModal');
   const canCloseRef = useRef(canClose);
   canCloseRef.current = canClose;
   const onCloseRef = useRef(onClose);
@@ -158,7 +162,7 @@ export const DialogShell = ({ open, onClose, canClose, titleId, title, icon, wid
               {icon}
               <h3 id={titleId} className="text-lg font-light tracking-tight text-gray-900 dark:text-white truncate">{title}</h3>
             </div>
-            <button type="button" data-shell-close onClick={requestClose} disabled={!canClose} aria-label="Fechar modal"
+            <button type="button" data-shell-close onClick={requestClose} disabled={!canClose} aria-label={closeLabel}
               className="text-gray-400 dark:text-gray-500 hover:opacity-70 transition-opacity p-1 disabled:opacity-40 disabled:cursor-not-allowed">
               <X className="h-5 w-5" aria-hidden="true" />
             </button>

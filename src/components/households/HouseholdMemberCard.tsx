@@ -2,6 +2,7 @@ import { Mail, Hourglass, Clock, Wallet, Trash2, XCircle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useI18n } from '../../context/I18nContext';
+import { useAppTx } from '../../utils/appTexts';
 
 interface MemberItem {
   id: string;
@@ -45,6 +46,7 @@ export const HouseholdMemberCard = ({
   onRoleChange,
 }: HouseholdMemberCardProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
 
   return (
     <div
@@ -147,7 +149,7 @@ export const HouseholdMemberCard = ({
                   }
                 }}
                 className="p-2 text-red-500 dark:text-red-400 hover:opacity-70 transition-opacity"
-                title="Cancelar convite"
+                title={tx('appCancelInvite')}
               >
                 <XCircle className="h-4 w-4" />
               </button>
@@ -173,7 +175,7 @@ export const HouseholdMemberCard = ({
                     }
                   }}
                   className="p-2 text-red-500 dark:text-red-400 hover:opacity-70 transition-opacity"
-                  title="Remover membro"
+                  title={tx('appRemoveMember')}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

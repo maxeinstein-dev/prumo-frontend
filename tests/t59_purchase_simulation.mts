@@ -32,7 +32,7 @@ check('amount text: Brazilian and plain formats, to cents; zero, negative and ju
   assert.equal(S.parseAmountText('R$ 100'), 100);
   assert.equal(S.parseAmountText('1.200'), 1200);
   assert.equal(S.parseAmountText('0,10'), 0.1);
-  for (const bad of ['', '  ', '0', '-5', 'abc', '1,234,56', '10,999']) assert.equal(S.parseAmountText(bad), null, bad);
+  for (const bad of ['', '  ', '0', '-5', 'abc', '1,234,56', '10,9999']) assert.equal(S.parseAmountText(bad), null, bad);
 });
 
 check('request: sends only what was filled, the installments as a whole number', () => {

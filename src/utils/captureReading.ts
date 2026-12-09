@@ -6,23 +6,23 @@
  * Money: the suggestion's `amount` is already in reais (the server derives it from the integer cents). The screen shows
  * it as it came and never computes it again from `parsed.amountCents`.
  */
+import { appTx, type AppTextKey } from './appTexts';
 import { buildConfirmBody, draftFromSuggestion, type CaptureItem, type CaptureSuggestion, type ConfirmBodyResult } from './captureInbox';
 
 /** The only warning the server sends today (buildSuggestion). */
 export const CAPTURE_WARNINGS = ['POSSIBLE_OWN_TRANSFER'] as const;
 export type CaptureWarning = (typeof CAPTURE_WARNINGS)[number];
 
-const WARNING_TEXT: Record<CaptureWarning, string> = {
-  POSSIBLE_OWN_TRANSFER: 'Pode ser transferência entre suas contas',
-};
-
-/** How the money moved, as the reader names it (parsed.method). */
-export const METHOD_TEXT: Record<string, string> = {
-  CREDIT: 'Crédito',
-  NUPAY: 'NuPay',
-  PIX: 'Pix',
-  TRANSFER: 'Transferência',
-};
+/** How the money moved, as the reader names it (parsed.method), in the language in effect; null for an unknown one. */
+export function methodText(method: string): string | null {
+  switch (method) {
+    case 'CREDIT': return appTx('appRdMethodCredit');
+    case 'NUPAY': return 'NuPay';
+    case 'PIX': return 'Pix';
+    case 'TRANSFER': return appTx('appRdMethodTransfer');
+    default: return null;
+  }
+}
 
 /** The suggestion as GET /captures sends it since backend#52 (older answers have no cardLast4/warning). */
 export type ReadSuggestion = CaptureSuggestion & { cardLast4?: string | null; warning?: string | null };
@@ -76,7 +76,7 @@ export function readingOf(item: Pick<CaptureItem, 'parsed'> & { suggestion: Read
 
 /** The text of a warning, or null when there is none. */
 export function warningText(warning: CaptureWarning | null | undefined): string | null {
-  return warning ? WARNING_TEXT[warning] ?? null : null;
+  return warning === 'POSSIBLE_OWN_TRANSFER' ? appTx('appRdWarnOwnTransfer') : null;
 }
 
 /** The category a one-tap confirm takes when the server suggests none (it never does today). */
@@ -110,17 +110,17 @@ export interface ReparseResult {
   parserVersion: number;
 }
 
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? appTx(one as AppTextKey) : appTx(many as AppTextKey)}`;
 
 /** The toast after POST /captures/reparse. */
 export function reparseSummary(r: ReparseResult): string {
-  if (!r.scanned) return `Nada para reprocessar: tudo já foi lido pela versão ${r.parserVersion} do leitor.`;
+  if (!r.scanned) return appTx('appRdSumNothing', { version: r.parserVersion });
   const parts = [
-    plural(r.understood, 'entendida', 'entendidas'),
-    plural(r.dismissed, 'aviso descartado', 'avisos descartados'),
-    plural(r.notUnderstood, 'não entendida', 'não entendidas'),
+    plural(r.understood, 'appRdUnderstoodOne', 'appRdUnderstoodMany'),
+    plural(r.dismissed, 'appRdDismissedOne', 'appRdDismissedMany'),
+    plural(r.notUnderstood, 'appRdNotUnderstoodOne', 'appRdNotUnderstoodMany'),
   ];
-  return `${r.updated} de ${r.scanned} capturas lidas de novo: ${parts.join(', ')}.`;
+  return appTx('appRdSummary', { updated: r.updated, scanned: r.scanned, parts: parts.join(', ') });
 }
 
 export interface CardRule {

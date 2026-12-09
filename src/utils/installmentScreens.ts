@@ -3,7 +3,10 @@
  * shown before saving. Pure: no React, no network. The division is the same as the server's (installment-rule.ts in the
  * backend): integer cents, the rest on the FIRST installment.
  */
+import { investMonthLong } from './investTexts';
+import { appTx } from './appTexts';
 import { appLocale } from './locale';
+import { monthLabel } from './mobileShell';
 
 /** "2/3" for an installment of a purchase; null for a single purchase or a number that does not fit the total. */
 export function installmentTag(number?: number | null, total?: number | null): string | null {
@@ -57,12 +60,10 @@ export function invoiceMonthOf(date: string, closingDay: number | null | undefin
   return `${year}-${pad(month)}`;
 }
 
-const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-
-const monthWords = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+const monthWords = (month: string) => investMonthLong(Number(month.slice(5, 7)) - 1) ?? '';
 
 /** 'YYYY-MM' as "janeiro de 2027". */
-export const monthWithYear = (month: string): string => `${monthWords(month)} de ${month.slice(0, 4)}`;
+export const monthWithYear = (month: string): string => monthLabel(month);
 
 const brl = (cents: number) => (cents / 100).toLocaleString(appLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -92,12 +93,12 @@ export function installmentPreview(input: {
   const rest = cents[1];
   const equal = first === rest;
   let amountsText: string;
-  if (equal) amountsText = `${installments}x de R$ ${brl(first)}`;
-  else if (installments <= 3) amountsText = `${installments}x de R$ ${brl(first)} + ${cents.slice(1).map(brl).join(' + ')}`;
-  else amountsText = `${installments}x: R$ ${brl(first)} na primeira e R$ ${brl(rest)} nas outras ${installments - 1}`;
+  if (equal) amountsText = appTx('appInsEqual', { n: installments, amount: brl(first) });
+  else if (installments <= 3) amountsText = appTx('appInsFew', { n: installments, first: brl(first), rest: cents.slice(1).map(brl).join(' + ') });
+  else amountsText = appTx('appInsMany', { n: installments, first: brl(first), rest: brl(rest), others: installments - 1 });
   const withInvoice = input.withInvoice !== false;
   const firstInvoice = withInvoice ? invoiceMonthOf(date, input.closingDay) : null;
-  const text = firstInvoice ? `${amountsText}, primeira na fatura de ${monthWords(firstInvoice)}` : amountsText;
+  const text = firstInvoice ? appTx('appInsFirstInvoice', { amounts: amountsText, month: monthWords(firstInvoice) }) : amountsText;
   return { text, amounts: cents.map((c) => c / 100), firstInvoice };
 }
 
@@ -170,7 +171,7 @@ export async function deleteInstallmentScope(input: {
     // "following" and "all" are the series route only: a row that cannot be placed in a series (no installmentId, or
     // "following" without its number) must NOT fall back to deleting just itself, the user asked for more than that.
     if (!current.installmentId || (scope === 'following' && !current.installmentNumber)) {
-      throw new Error('This purchase has no installment series to delete: nothing was deleted');
+      throw new Error('This purchase does not belong to any installment series: nothing was deleted');
     }
     const result = await deleteSeries(current.installmentId, scope === 'following' ? current.installmentNumber ?? undefined : undefined);
     return { deleted: result.deletedIds, error: null };

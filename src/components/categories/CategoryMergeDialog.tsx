@@ -14,6 +14,7 @@ import {
   mergeTargets,
 } from '../../utils/categoryManager';
 import type { ManagedCategory, MergeTargetOption } from '../../utils/categoryManager';
+import { usePeopleTx } from '../../utils/peopleTexts';
 import { BTN_DANGER, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LABEL_CLS, MUTED_CLS, NOTICE_BOX_CLS } from '../people/ui';
 
 interface CategoryMergeDialogProps {
@@ -29,6 +30,7 @@ const targetKey = (t: MergeTargetOption): string => `${t.kind}:${t.id}`;
 /** "Unir com…": pick the category that stays, see how many rows move (server preview), confirm. */
 const CategoryMergeDialog = ({ open, onClose, source, categories }: CategoryMergeDialogProps) => {
   const { t } = useI18n();
+  const tx = usePeopleTx();
   const { success, error: showError } = useToastContext();
   const mergeMutation = useMergeCategory();
   const queryClient = useQueryClient();
@@ -91,7 +93,7 @@ const CategoryMergeDialog = ({ open, onClose, source, categories }: CategoryMerg
     setError(null);
     try {
       await mergeMutation.mutateAsync({ sourceId: source.id, body: buildMergeRequest(source.id, target, false).body });
-      success(`"${source.name}" foi unida com "${target.label}".`);
+      success(tx('pplCmMerged', { source: source.name, target: target.label }));
       onClose();
     } catch (err: unknown) {
       const message = categoryFailureMessage(err);
@@ -108,42 +110,41 @@ const CategoryMergeDialog = ({ open, onClose, source, categories }: CategoryMerg
   const note = previewReady ? mergeBudgetNote(previewReady.counts) : null;
   return (
     <DialogShell open={open && !!source} onClose={onClose} canClose={!merging} titleId="category-merge-title" widthClass="max-w-lg"
-      title={source ? `Unir "${source.name}" com…` : 'Unir categorias'} icon={<Merge className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
+      title={source ? tx('pplCmTitleWith', { name: source.name }) : tx('pplCmTitle')} icon={<Merge className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {source && (
         <div className="space-y-4 min-w-0">
           <p className={`text-sm ${MUTED_CLS}`}>
-            Tudo que está em <strong>{source.name}</strong> passa para a categoria que você escolher, e <strong>{source.name}</strong> deixa de existir.
-            Só dá para unir categorias do mesmo tipo.
+            {tx('pplCmIntroPre')} <strong>{source.name}</strong> {tx('pplCmIntroMid')} <strong>{source.name}</strong> {tx('pplCmIntroPost')}
           </p>
           {targets.length === 0 ? (
-            <p className={`text-sm ${MUTED_CLS}`}>Não há outra categoria deste tipo para receber os lançamentos.</p>
+            <p className={`text-sm ${MUTED_CLS}`}>{tx('pplCmNoTargets')}</p>
           ) : (
             <div>
-              <label htmlFor="category-merge-target" className={LABEL_CLS}>Manter a categoria</label>
+              <label htmlFor="category-merge-target" className={LABEL_CLS}>{tx('pplCmKeep')}</label>
               <select id="category-merge-target" value={selected} disabled={merging} className={INPUT_CLS} onChange={(e) => pick(e.target.value)}>
-                <option value="">Escolha…</option>
-                <optgroup label="Suas categorias">
+                <option value="">{tx('pplCmChoose')}</option>
+                <optgroup label={tx('pplCmYours')}>
                   {targets.filter((o) => o.kind === 'custom').map((o) => <option key={targetKey(o)} value={targetKey(o)}>{o.label}</option>)}
                 </optgroup>
-                <optgroup label="Padrão do Prumo">
+                <optgroup label={tx('pplCmDefaultGroup')}>
                   {targets.filter((o) => o.kind === 'system').map((o) => <option key={targetKey(o)} value={targetKey(o)}>{o.label}</option>)}
                 </optgroup>
               </select>
             </div>
           )}
-          {previewing && <p className={`text-sm ${MUTED_CLS}`} role="status">Calculando…</p>}
+          {previewing && <p className={`text-sm ${MUTED_CLS}`} role="status">{tx('pplCmCalculating')}</p>}
           {previewReady && target && (
             <div className={NOTICE_BOX_CLS} role="status">
               <p>{mergePreviewSentence(previewReady.counts, target.label)}</p>
               {note && <p>{note}</p>}
-              <p className="text-xs">Esta ação não pode ser desfeita. Importações futuras de planilha ou fatura que ainda usem o rótulo "{source?.name}" vão recriar a categoria: escolha o destino delas na tela de importação.</p>
+              <p className="text-xs">{tx('pplCmIrreversible', { name: source?.name ?? '' })}</p>
             </div>
           )}
           {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
           <div className="flex gap-3 justify-end pt-2">
-            <button type="button" onClick={onClose} disabled={merging} className={BTN_SECONDARY}>Cancelar</button>
+            <button type="button" onClick={onClose} disabled={merging} className={BTN_SECONDARY}>{tx('pplCmCancel')}</button>
             <button type="button" onClick={() => void confirm()} disabled={merging || previewing || !previewReady || !target} className={BTN_DANGER}>
-              {merging ? 'Unindo…' : 'Unir categorias'}
+              {merging ? tx('pplCmMerging') : tx('pplCmMerge')}
             </button>
           </div>
         </div>

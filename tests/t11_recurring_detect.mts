@@ -97,7 +97,7 @@ check('amount: integer cents, accepts the usual notations, retyping the suggesti
   assert.equal(t('').errors.amount, 'Informe o valor.');
   assert.equal(t('abc').errors.amount, 'Valor inválido.');
   assert.equal(t('-5').errors.amount, 'Valor inválido.');
-  assert.equal(t('12,345').errors.amount, 'Valor inválido.');
+  assert.equal(t('12,3456').errors.amount, 'Valor inválido.');
   assert.equal(t('0').errors.amount, 'O valor precisa ser maior que zero.');
   assert.equal(t('0,00').amountCents, null);
 });

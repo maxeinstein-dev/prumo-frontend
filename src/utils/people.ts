@@ -7,7 +7,9 @@
  * Every amount here is an integer number of cents; reais (the wire format) appear only at the edges
  * (`centsToReais`, `reaisToCents`).
  */
+import { moneyPlain, parseMoneyInput, parseTypedNumber } from './locale';
 import { normalizeLabel } from './maxfinPayload';
+import { peopleTx } from './peopleTexts';
 import type {
   CreateSettlementInput, LedgerEntry, Person, PersonBalance, PutSharesInput, SettlementDirection, ShareDirection,
   SharesPreviewResponse, SplitStrategy, TransactionShare,
@@ -28,21 +30,14 @@ export function centsToReais(cents: number): number {
 }
 
 /**
- * What the user typed in a money field, in cents. Accepts "12", "12,5", "12.50", "1.234,56", "R$ 1.234,56" and a
- * dot-thousands integer ("1.234" is 1234). Null when empty or not an amount (negative, letters, 3 decimals).
+ * What the user typed in a money field, in cents, read in the language in effect (parseMoneyInput). Accepts "12", "12,5",
+ * "13.70", "1.234,56", "R$ 1.234,56" and, in both languages, a single separator with three digits as thousands ("1.234"
+ * and "1,234" are 1234). Null when empty or not an amount (negative, letters, more than 2 decimals).
  */
 export function parseMoneyToCents(text: string): number | null {
-  let value = text.replace(/R\$/gi, '').replace(/\s+/g, '');
-  if (!value) return null;
-  if (value.includes(',')) {
-    if (value.indexOf(',') !== value.lastIndexOf(',')) return null;
-    value = value.replace(/\./g, '').replace(',', '.');
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(value)) {
-    value = value.replace(/\./g, '');
-  }
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
-  if (!match || match[1].length > MAX_INT_DIGITS) return null;
-  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0') || '0');
+  const value = parseMoneyInput(text, { currency: true });
+  if (value === null || String(Math.floor(value)).length > MAX_INT_DIGITS) return null;
+  return Math.round(value * 100);
 }
 
 /** Cents as a money field value ("12,50"), without the thousands separator so it stays easy to edit. */
@@ -54,10 +49,9 @@ export function formatCentsInput(cents: number): string {
 
 /** Percent typed by the user, as hundredths of a percent (0.01 to 100.00 -> 1 to 10000); null when invalid. */
 export function parsePercentToHundredths(text: string): number | null {
-  const value = text.replace(/%/g, '').replace(/\s+/g, '').replace(',', '.');
-  const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(value);
-  if (!match) return null;
-  const hundredths = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0') || '0');
+  const value = parseTypedNumber(text.replace(/%/g, ''), { maxDecimals: 2 });
+  if (value === null || value >= 1000) return null;
+  const hundredths = Math.round(value * 100);
   return hundredths >= 1 && hundredths <= 10000 ? hundredths : null;
 }
 
@@ -94,30 +88,30 @@ export function parseMySharesText(text: string): number | null {
 // ---- Split strategies (mirror of the server rule, for the live preview) ----------------------------------
 
 export const STRATEGY_LABEL: Record<SplitStrategy, string> = {
-  equal: 'Igual (eu + as pessoas)',
-  exact: 'Valores exatos',
-  percent: 'Percentual do total',
-  shares: 'Por cotas',
+  get equal() { return peopleTx('pplStrategyEqual'); },
+  get exact() { return peopleTx('pplStrategyExact'); },
+  get percent() { return peopleTx('pplStrategyPercent'); },
+  get shares() { return peopleTx('pplStrategyShares'); },
 };
 
 export const DIRECTION_LABEL: Record<ShareDirection, string> = {
-  THEY_OWE_ME: 'Paguei e elas me devem',
-  I_OWE_THEM: 'Eu devo a elas',
+  get THEY_OWE_ME() { return peopleTx('pplDirTheyOweMe'); },
+  get I_OWE_THEM() { return peopleTx('pplDirIOweThem'); },
 };
 
 export const SHARE_MESSAGES = {
-  noPerson: 'Escolha a pessoa.',
-  duplicate: 'Esta pessoa já aparece nesta divisão.',
-  amount: 'Informe um valor maior que zero.',
-  percent: 'Informe um percentual entre 0,01 e 100.',
-  shares: 'Informe as cotas (número inteiro de 1 a 1000).',
-  myShares: 'As suas cotas devem ser um número inteiro de 0 a 1000.',
-  tooMany: 'Uma divisão aceita no máximo 50 pessoas.',
-  percentOver: 'Os percentuais somam mais de 100%.',
-  zeroPart: 'A parte ficou zerada: o valor é baixo demais para esta divisão.',
-  noRows: 'Adicione ao menos uma pessoa.',
-  noTotal: 'A transação não tem valor para dividir.',
-} as const;
+  get noPerson() { return peopleTx('pplMsgNoPerson'); },
+  get duplicate() { return peopleTx('pplMsgDuplicate'); },
+  get amount() { return peopleTx('pplMsgAmount'); },
+  get percent() { return peopleTx('pplMsgPercent'); },
+  get shares() { return peopleTx('pplMsgShares'); },
+  get myShares() { return peopleTx('pplMsgMyShares'); },
+  get tooMany() { return peopleTx('pplMsgTooMany'); },
+  get percentOver() { return peopleTx('pplMsgPercentOver'); },
+  get zeroPart() { return peopleTx('pplMsgZeroPart'); },
+  get noRows() { return peopleTx('pplMsgNoRows'); },
+  get noTotal() { return peopleTx('pplMsgNoTotal'); },
+};
 
 export interface ShareDraftRow {
   /** Stable React key; never sent. */
@@ -275,7 +269,7 @@ export function computeSharePreview(totalCents: number, draft: ShareDraft): Shar
   }
   const sumCents = cents ? cents.reduce((sum, c) => sum + c, 0) : 0;
   if (cents && errors.size === 0 && sumCents > totalCents) {
-    formError = `As partes somam ${moneyText(sumCents)}, mais que o valor da transação (${moneyText(totalCents)}).`;
+    formError = peopleTx('pplPartsExceed', { sum: moneyText(sumCents), total: moneyText(totalCents) });
   }
 
   return {
@@ -294,12 +288,9 @@ export function computeSharePreview(totalCents: number, draft: ShareDraft): Shar
   };
 }
 
-/** Plain "R$ 1.234,56" without Intl (the dialogs format with the currency context; messages here must be stable). */
+/** Plain "R$ 1.234,56" ("R$1,234.56" in English) without Intl: messages here must be stable (see moneyPlain). */
 export function moneyText(cents: number): string {
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(cents);
-  const int = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${sign}R$ ${int},${String(abs % 100).padStart(2, '0')}`;
+  return moneyPlain(cents);
 }
 
 /**
@@ -367,13 +358,13 @@ export function withLaterInstallments(input: PutSharesInput, later: number, chos
 
 /** The checkbox of the dialog. */
 export function laterInstallmentsLabel(later: number): string {
-  return later === 1 ? 'Aplicar também à próxima parcela' : `Aplicar também às próximas ${later} parcelas`;
+  return later === 1 ? peopleTx('pplLaterOne') : peopleTx('pplLaterOther', { count: later });
 }
 
 /** Appended to the saved message when the server repeated the split. */
 export function laterInstallmentsSaved(updated: number | undefined): string {
   if (!updated) return '';
-  return updated === 1 ? ' Também na próxima parcela.' : ` Também nas próximas ${updated} parcelas.`;
+  return updated === 1 ? peopleTx('pplLaterSavedOne') : peopleTx('pplLaterSavedOther', { count: updated });
 }
 
 /** Removes every share of one direction. */
@@ -415,14 +406,14 @@ export function draftFromServerPreview(draft: ShareDraft, server: SharesPreviewR
 
 /** The toast after saving: what is left for me when they owe me, what I owe when it is the other way round. */
 export function savedSharesMessage(direction: ShareDirection, result: { shares: ReadonlyArray<{ direction: string; amount: number }>; myPart: number }): string {
-  if (direction === 'THEY_OWE_ME') return `Divisão salva. Sua parte: ${moneyText(reaisToCents(result.myPart))}.`;
+  if (direction === 'THEY_OWE_ME') return peopleTx('pplSavedMine', { amount: moneyText(reaisToCents(result.myPart)) });
   const owed = result.shares.filter((s) => s.direction === direction).reduce((sum, s) => sum + reaisToCents(s.amount), 0);
-  return `Divisão salva. Você deve ${moneyText(owed)}.`;
+  return peopleTx('pplSavedOwed', { amount: moneyText(owed) });
 }
 
 /** "Sua parte" when they owe me; the whole amount I owe when it is the other direction. */
 export function restLabel(direction: ShareDirection): string {
-  return direction === 'THEY_OWE_ME' ? 'Sua parte' : 'Sobra da transação';
+  return direction === 'THEY_OWE_ME' ? peopleTx('pplRestMine') : peopleTx('pplRestLeft');
 }
 
 /**
@@ -446,17 +437,17 @@ export interface BalanceStatus {
 
 export function balanceStatus(balance: number): BalanceStatus {
   const cents = reaisToCents(balance);
-  if (cents > 0) return { kind: 'owes-me', label: 'ela te deve', cents };
-  if (cents < 0) return { kind: 'i-owe', label: 'você deve', cents: -cents };
-  return { kind: 'settled', label: 'quite', cents: 0 };
+  if (cents > 0) return { kind: 'owes-me', label: peopleTx('pplBalOwesMe'), cents };
+  if (cents < 0) return { kind: 'i-owe', label: peopleTx('pplBalIOwe'), cents: -cents };
+  return { kind: 'settled', label: peopleTx('pplBalSettled'), cents: 0 };
 }
 
 /** "Zelinda te deve R$ 10,00" / "Você deve R$ 10,00 a Zelinda" / "Quite com Zelinda". */
 export function balanceSentence(name: string, balance: number): string {
   const status = balanceStatus(balance);
-  if (status.kind === 'owes-me') return `${name} te deve ${moneyText(status.cents)}`;
-  if (status.kind === 'i-owe') return `Você deve ${moneyText(status.cents)} a ${name}`;
-  return `Quite com ${name}`;
+  if (status.kind === 'owes-me') return peopleTx('pplBalSentenceOwesMe', { name, amount: moneyText(status.cents) });
+  if (status.kind === 'i-owe') return peopleTx('pplBalSentenceIOwe', { name, amount: moneyText(status.cents) });
+  return peopleTx('pplBalSentenceSettled', { name });
 }
 
 export interface BalancesSummary {
@@ -506,8 +497,8 @@ export function mergePeopleRows(balances: readonly PersonBalance[], people: read
 // ---- Ledger ---------------------------------------------------------------------------------------------------
 
 export function ledgerKindLabel(entry: Pick<LedgerEntry, 'kind' | 'direction'>): string {
-  if (entry.kind === 'share') return entry.direction === 'THEY_OWE_ME' ? 'Parte dela' : 'Sua parte';
-  return entry.direction === 'RECEIVED' ? 'Ela te pagou' : 'Você pagou a ela';
+  if (entry.kind === 'share') return entry.direction === 'THEY_OWE_ME' ? peopleTx('pplLedgerHerShare') : peopleTx('pplLedgerYourShare');
+  return entry.direction === 'RECEIVED' ? peopleTx('pplLedgerSheYouPaid') : peopleTx('pplLedgerYouPaidHer');
 }
 
 /** "+R$ 10,00" / "-R$ 10,00" for the signed value of a ledger entry (positive = she owes me more). */
@@ -518,8 +509,8 @@ export function signedMoneyText(cents: number): string {
 // ---- Settlements ----------------------------------------------------------------------------------------------
 
 export const SETTLEMENT_DIRECTION_LABEL: Record<SettlementDirection, string> = {
-  RECEIVED: 'Ela me pagou',
-  PAID: 'Eu paguei a ela',
+  get RECEIVED() { return peopleTx('pplSettleReceived'); },
+  get PAID() { return peopleTx('pplSettlePaid'); },
 };
 
 /** The transaction type a settlement links to or creates: RECEIVED is an income, PAID an expense. */
@@ -553,7 +544,7 @@ export interface SettlementDraft {
 }
 
 export function defaultSettlementDescription(name: string, direction: SettlementDirection): string {
-  return direction === 'RECEIVED' ? `Acerto recebido de ${name}` : `Acerto pago a ${name}`;
+  return direction === 'RECEIVED' ? peopleTx('pplSettleDescReceived', { name }) : peopleTx('pplSettleDescPaid', { name });
 }
 
 export function defaultSettlementDraft(person: Pick<Person, 'name'>, balance: number, today: string, defaultAccountId: string): SettlementDraft {
@@ -587,10 +578,10 @@ export interface SettlementValidation {
 export function validateSettlement(draft: SettlementDraft): SettlementValidation {
   const errors: SettlementValidation['errors'] = {};
   const amountCents = parseMoneyToCents(draft.amountText);
-  if (amountCents === null || amountCents <= 0) errors.amount = 'Informe um valor maior que zero.';
-  if (!isValidIsoDate(draft.date)) errors.date = 'Informe uma data válida.';
-  if (draft.mode === 'create' && !draft.accountId) errors.account = 'Escolha a conta.';
-  if (draft.mode === 'link' && !draft.transactionId) errors.transaction = 'Escolha a transação a vincular.';
+  if (amountCents === null || amountCents <= 0) errors.amount = peopleTx('pplErrAmountPositive');
+  if (!isValidIsoDate(draft.date)) errors.date = peopleTx('pplErrDate');
+  if (draft.mode === 'create' && !draft.accountId) errors.account = peopleTx('pplErrAccount');
+  if (draft.mode === 'link' && !draft.transactionId) errors.transaction = peopleTx('pplErrTransaction');
   return { ok: Object.keys(errors).length === 0, amountCents: amountCents !== null && amountCents > 0 ? amountCents : null, errors };
 }
 
@@ -679,17 +670,17 @@ export interface PersonFormValidation {
  */
 export function validatePersonForm(name: string, aliases: readonly string[], others: ReadonlyArray<Pick<Person, 'id' | 'name' | 'aliases'>>, editingId: string | null): PersonFormValidation {
   const trimmed = name.trim();
-  if (!trimmed) return { ok: false, name: 'Informe o nome.' };
-  if (trimmed.length > MAX_PERSON_NAME) return { ok: false, name: `O nome pode ter no máximo ${MAX_PERSON_NAME} caracteres.` };
+  if (!trimmed) return { ok: false, name: peopleTx('pplErrNameRequired') };
+  if (trimmed.length > MAX_PERSON_NAME) return { ok: false, name: peopleTx('pplErrNameMax', { max: MAX_PERSON_NAME }) };
   const cleaned = cleanAliases(trimmed, aliases);
-  if (cleaned.length > MAX_ALIASES) return { ok: false, conflict: `No máximo ${MAX_ALIASES} apelidos.` };
-  if (cleaned.some((a) => a.length > MAX_PERSON_NAME)) return { ok: false, conflict: `Um apelido pode ter no máximo ${MAX_PERSON_NAME} caracteres.` };
+  if (cleaned.length > MAX_ALIASES) return { ok: false, conflict: peopleTx('pplErrAliasesMax', { max: MAX_ALIASES }) };
+  if (cleaned.some((a) => a.length > MAX_PERSON_NAME)) return { ok: false, conflict: peopleTx('pplErrAliasMax', { max: MAX_PERSON_NAME }) };
   const mine = [trimmed, ...cleaned];
   for (const other of others) {
     if (other.id === editingId) continue;
     const taken = new Set([normalizeLabel(other.name), ...other.aliases.map(normalizeLabel)]);
     const clash = mine.find((m) => taken.has(normalizeLabel(m)));
-    if (clash) return { ok: false, conflict: `"${clash}" já é o nome ou apelido de ${other.name}.` };
+    if (clash) return { ok: false, conflict: peopleTx('pplErrNameClash', { clash, other: other.name }) };
   }
   return { ok: true };
 }
@@ -701,19 +692,19 @@ export function myPerson<P extends { isMe?: boolean }>(people: readonly P[] | un
 
 /** Message for a failed split, preview or settlement: PERSON_IS_SELF is told in plain words, the rest keeps the server's text. */
 export function shareFailureMessage(error: unknown, fallback: string): string {
-  if ((error as { code?: string } | null)?.code === 'PERSON_IS_SELF') return 'Você não pode dividir um gasto com você mesmo.';
+  if ((error as { code?: string } | null)?.code === 'PERSON_IS_SELF') return peopleTx('pplErrSelf');
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
 /** Message for a failed "Este sou eu" / "Não sou eu": the 409 says the person already belongs to another user. */
 export function personMeFailureMessage(error: unknown): string {
-  if ((error as { status?: number } | null)?.status === 409) return 'Esta pessoa já está ligada a outro usuário.';
-  return error instanceof Error && error.message ? error.message : 'Não foi possível atualizar a pessoa.';
+  if ((error as { status?: number } | null)?.status === 409) return peopleTx('pplErrAlreadyLinked');
+  return error instanceof Error && error.message ? error.message : peopleTx('pplErrUpdatePerson');
 }
 
 /** Message for a failed save: the server's 409 says the name or alias is taken. */
 export function personSaveFailureMessage(error: unknown): string {
   const status = (error as { status?: number } | null)?.status;
-  if (status === 409) return 'Já existe uma pessoa com este nome ou apelido.';
-  return error instanceof Error && error.message ? error.message : 'Não foi possível salvar a pessoa.';
+  if (status === 409) return peopleTx('pplErrPersonExists');
+  return error instanceof Error && error.message ? error.message : peopleTx('pplErrSavePerson');
 }

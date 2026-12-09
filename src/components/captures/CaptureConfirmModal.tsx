@@ -1,3 +1,4 @@
+import { useAppTx, type AppTextKey } from '../../utils/appTexts';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
@@ -37,12 +38,12 @@ import { categoryListType } from '../../utils/refund';
 /** The touch target the phone needs (WCAG 2.5.5 and the Android guideline). */
 const TOUCH = 'min-h-[44px]';
 
-const PAYMENT_MISSING_TEXT: Record<PaymentMissing, string> = {
-  bills: 'marque ao menos uma conta',
-  amount: 'o valor de cada conta marcada',
-  difference: 'contas que somem o valor da captura',
-  account: 'a conta de onde saiu o pagamento (não um cartão)',
-  date: 'a data',
+const PAYMENT_MISSING_KEY: Record<PaymentMissing, AppTextKey> = {
+  bills: 'appCcmMissBills',
+  amount: 'appCcmMissAmount',
+  difference: 'appCcmMissDifference',
+  account: 'appCcmMissAccount',
+  date: 'appCcmMissDate',
 };
 
 const MISSING_TEXT: Record<CaptureDraftField, CaptureTextKey> = {
@@ -68,6 +69,7 @@ interface CaptureConfirmModalProps {
 const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConfirmModalProps) => {
   const { t } = useI18n();
   const tx = (key: CaptureTextKey) => captureText(t, key);
+  const ax = useAppTx();
   const { error: showError, success } = useToastContext();
   const confirm = useConfirmCapture();
   const confirmPayment = useConfirmCapturePayment();
@@ -139,14 +141,14 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     const cardIds = (availableAccounts?.accounts ?? []).filter((a) => a.type === 'CREDIT').map((a) => a.id ?? '');
     const result = paymentBody(paymentOptions!, billsSelected, billAmounts, { sourceAccountId: draft.accountId, date: draft.date, cardAccountIds: cardIds });
     if (!result.ok) {
-      setProblem(`${tx('captureFormMissing')}: ${result.missing.map((m) => PAYMENT_MISSING_TEXT[m]).join(', ')}.`);
+      setProblem(`${tx('captureFormMissing')}: ${result.missing.map((m) => ax(PAYMENT_MISSING_KEY[m])).join(', ')}.`);
       return;
     }
     setProblem(null);
     try {
       const done = await confirmPayment.mutateAsync({ id: item.id, householdId, body: result.body });
       const count = done?.transactionIds?.length ?? result.body.items.length;
-      success(count > 1 ? `Captura ligada a ${count} contas pagas.` : 'Captura ligada à conta paga.');
+      success(count > 1 ? ax('appCcmLinkedMany', { count }) : ax('appCcmLinkedOne'));
       onDone();
     } catch (error) {
       const status = (error as { status?: number }).status;
@@ -175,7 +177,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     }
     const parts = withInstallments(result.body, { count: installmentCount, accountType, installmentAmount: partValue });
     if (!parts.ok) {
-      setProblem(parts.reason === 'tooSmall' ? 'O valor é pequeno demais para dividir nessas parcelas.' : 'Informe um valor de parcela maior que zero.');
+      setProblem(parts.reason === 'tooSmall' ? ax('appCcmTooSmall') : ax('appCcmPartZero'));
       return;
     }
     setProblem(null);
@@ -199,7 +201,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const noAccounts = accountOptions.length === 0;
   const warning = warningText(reading.warning);
   // What the reader understood that the form has no field for: the merchant and the card ending.
-  const readNote = [reading.merchant, reading.cardLast4 ? `cartão final ${reading.cardLast4}` : null].filter(Boolean).join(' · ');
+  const readNote = [reading.merchant, reading.cardLast4 ? ax('appCcdCardEnding', { last4: reading.cardLast4 }) : null].filter(Boolean).join(' · ');
   const typeButton = (type: 'INCOME' | 'EXPENSE', label: string) => {
     const active = draft.type === type;
     return (
@@ -234,12 +236,12 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         </p>
         {readNote && (
           <p className="text-sm font-light text-gray-800 dark:text-gray-200 break-words">
-            <span className={MUTED_CLS}>Lido: </span>{readNote}
+            <span className={MUTED_CLS}>{ax('appCcmRead')}</span>{readNote}
           </p>
         )}
         {warning && (
           <p role="note" className="rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-xs font-light text-amber-800 dark:text-amber-200">
-            {warning}. Se for, descarte esta captura e lance a transferência pelo Extrato.
+            {ax('appCcmWarnTransfer', { warning })}
           </p>
         )}
 
@@ -300,7 +302,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         </div>
 
         <div>
-          <span className={LABEL_CLS}>{asBills ? 'Conta de onde saiu o pagamento' : tx('captureFormAccount')}</span>
+          <span className={LABEL_CLS}>{asBills ? ax('appCcmPaySource') : tx('captureFormAccount')}</span>
           <SelectCombobox
             value={draft.accountId}
             onValueChange={(value) => set('accountId', value)}
@@ -314,7 +316,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         {canSplit && !asBills && (
           <div className="space-y-2">
             <div>
-              <label htmlFor="capture-installments" className={LABEL_CLS}>Parcelada em</label>
+              <label htmlFor="capture-installments" className={LABEL_CLS}>{ax('appCcmInstallIn')}</label>
               <select
                 id="capture-installments"
                 value={installments}
@@ -330,13 +332,13 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
             </div>
             {installmentCount > 1 && (
               <div>
-                <label htmlFor="capture-installment-amount" className={LABEL_CLS}>Valor da parcela (se for diferente)</label>
+                <label htmlFor="capture-installment-amount" className={LABEL_CLS}>{ax('appCcmPartAmount')}</label>
                 <input
                   id="capture-installment-amount"
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
-                  placeholder="Divisão automática"
+                  placeholder={ax('appCcmAuto')}
                   disabled={saving}
                   value={partCurrency.value}
                   onChange={partCurrency.onChange}
@@ -344,7 +346,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
                 />
               </div>
             )}
-            {hint && <p id="capture-installments-hint" className={`text-xs font-light ${MUTED_CLS}`}>{hint}. O valor acima é o total da compra.</p>}
+            {hint && <p id="capture-installments-hint" className={`text-xs font-light ${MUTED_CLS}`}>{ax('appCcmHintTail', { hint })}</p>}
           </div>
         )}
 
@@ -385,11 +387,11 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
                 className="h-4 w-4 rounded border-gray-300 dark:border-gray-600"
                 data-testid="capture-settlement"
               />
-              {draft.type === 'INCOME' ? 'É um acerto: a pessoa me pagou' : 'É um acerto: paguei à pessoa'}
+              {draft.type === 'INCOME' ? ax('appCcmSettleIn') : ax('appCcmSettleOut')}
             </label>
             {isSettlement && (
               <div>
-                <label htmlFor="capture-settlement-person" className={LABEL_CLS}>Acerto com</label>
+                <label htmlFor="capture-settlement-person" className={LABEL_CLS}>{ax('appCcmSettleWith')}</label>
                 <select
                   id="capture-settlement-person"
                   value={splitPerson?.id ?? ''}
@@ -397,7 +399,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
                   onChange={(e) => setChosen(people.find((p) => p.id === e.target.value) ?? null)}
                   className={`${INPUT_CLS} ${TOUCH}`}
                 >
-                  {!splitPerson && <option value="">Selecione a pessoa</option>}
+                  {!splitPerson && <option value="">{ax('appCcmSelectPerson')}</option>}
                   {people.map((p) => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}

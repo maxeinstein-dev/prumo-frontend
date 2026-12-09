@@ -15,14 +15,16 @@ import {
 } from '../../utils/people';
 import type { SettlementDraft, SettlementMode } from '../../utils/people';
 import { shareFailureMessage } from '../../utils/people';
+import { usePeopleTx } from '../../utils/peopleTexts';
 import {
   BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LABEL_CLS, LINK_CLS, MUTED_CLS, fmtDate, todayIso,
 } from './ui';
 
-const MODES: Array<{ value: SettlementMode; label: (direction: SettlementDirection) => string }> = [
-  { value: 'create', label: (d) => (d === 'RECEIVED' ? 'Criar a receita na conta' : 'Criar a despesa na conta') },
-  { value: 'link', label: (d) => (d === 'RECEIVED' ? 'Vincular uma receita que já existe' : 'Vincular uma despesa que já existe') },
-  { value: 'none', label: () => 'Só registrar o acerto (sem transação)' },
+type TxFn = ReturnType<typeof usePeopleTx>;
+const modesOf = (tx: TxFn): Array<{ value: SettlementMode; label: (direction: SettlementDirection) => string }> => [
+  { value: 'create', label: (d) => (d === 'RECEIVED' ? tx('pplSetModeCreateIncome') : tx('pplSetModeCreateExpense')) },
+  { value: 'link', label: (d) => (d === 'RECEIVED' ? tx('pplSetModeLinkIncome') : tx('pplSetModeLinkExpense')) },
+  { value: 'none', label: () => tx('pplSetModeNone') },
 ];
 
 interface SettlementDialogProps {
@@ -36,6 +38,7 @@ interface SettlementDialogProps {
 
 /** "Registrar acerto": the amount defaults to the balance; creates the real transaction, links one, or just records it. */
 const SettlementDialog = ({ open, onClose, householdId, person, balance }: SettlementDialogProps) => {
+  const tx = usePeopleTx();
   const { success, error: showError } = useToastContext();
   const { baseCurrency } = useCurrency();
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
@@ -132,7 +135,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
     if (!draft || !effective || !person || !householdId || savingRef.current) return;
     const input = buildSettlementInput(effective, householdId);
     if (!input) {
-      setFormError('Revise os dados do acerto.');
+      setFormError(tx('pplSetReview'));
       return;
     }
     savingRef.current = true;
@@ -141,11 +144,11 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
     try {
       await createMutation.mutateAsync({ personId: person.id, input });
       if (draft.mode === 'create') saveSettlementAccount(householdId, draft.accountId);
-      const created = draft.mode === 'create' ? (draft.direction === 'RECEIVED' ? ' A receita foi lançada na conta.' : ' A despesa foi lançada na conta.') : '';
-      success(`Acerto registrado.${created}`);
+      const created = draft.mode === 'create' ? (draft.direction === 'RECEIVED' ? tx('pplSetCreatedIncome') : tx('pplSetCreatedExpense')) : '';
+      success(tx('pplSetSaved', { created }));
       onClose();
     } catch (err: unknown) {
-      const message = shareFailureMessage(err, 'Não foi possível registrar o acerto.');
+      const message = shareFailureMessage(err, tx('pplSetErr'));
       setFormError(message);
       showError(message);
     } finally {
@@ -158,15 +161,15 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
 
   return (
     <DialogShell open={open && !!person} onClose={onClose} canClose={!saving} titleId="settlement-dialog-title" widthClass="max-w-xl"
-      title={person ? `Registrar acerto com ${person.name}` : 'Registrar acerto'}
+      title={person ? tx('pplSetTitleWith', { name: person.name }) : tx('pplSetTitle')}
       icon={<HandCoins className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {person && draft && check && (
         <div className="space-y-4 min-w-0">
-          <p className={`text-sm ${MUTED_CLS}`}>Saldo atual: <strong className="font-medium text-gray-900 dark:text-white">{balanceSentence(person.name, balance)}</strong></p>
+          <p className={`text-sm ${MUTED_CLS}`}>{tx('pplSetCurrentBalance')} <strong className="font-medium text-gray-900 dark:text-white">{balanceSentence(person.name, balance)}</strong></p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="settle-direction" className={LABEL_CLS}>O que aconteceu</label>
+              <label htmlFor="settle-direction" className={LABEL_CLS}>{tx('pplSetWhatHappened')}</label>
               <select id="settle-direction" value={draft.direction} disabled={saving} className={INPUT_CLS}
                 onChange={(e) => handleDirection(e.target.value as SettlementDirection)}>
                 {(Object.keys(SETTLEMENT_DIRECTION_LABEL) as SettlementDirection[]).map((d) => (
@@ -175,30 +178,30 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
               </select>
             </div>
             <div>
-              <label htmlFor="settle-amount" className={LABEL_CLS}>Valor</label>
+              <label htmlFor="settle-amount" className={LABEL_CLS}>{tx('pplSetAmount')}</label>
               <MoneyInput id="settle-amount" value={draft.amountText} disabled={saving} className={INPUT_CLS} placeholder="0,00"
                 aria-invalid={check.errors.amount ? true : undefined} onValueChange={(text) => patch({ amountText: text })} />
               {check.errors.amount && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.amount}</p>}
             </div>
             <div>
-              <label htmlFor="settle-date" className={LABEL_CLS}>Data</label>
+              <label htmlFor="settle-date" className={LABEL_CLS}>{tx('pplSetDate')}</label>
               <input id="settle-date" type="date" value={draft.date} disabled={saving} className={INPUT_CLS} onChange={(e) => patch({ date: e.target.value })} />
               {check.errors.date && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.date}</p>}
             </div>
             <div>
-              <label htmlFor="settle-note" className={LABEL_CLS}>Nota</label>
-              <input id="settle-note" type="text" maxLength={200} value={draft.note} disabled={saving} className={INPUT_CLS} placeholder="Opcional"
+              <label htmlFor="settle-note" className={LABEL_CLS}>{tx('pplSetNote')}</label>
+              <input id="settle-note" type="text" maxLength={200} value={draft.note} disabled={saving} className={INPUT_CLS} placeholder={tx('pplSetOptional')}
                 onChange={(e) => patch({ note: e.target.value })} />
             </div>
           </div>
 
           {after !== null && (
-            <p className={`text-xs ${MUTED_CLS}`} aria-live="polite">Saldo depois do acerto: {balanceSentence(person.name, after / 100)}.</p>
+            <p className={`text-xs ${MUTED_CLS}`} aria-live="polite">{tx('pplSetBalanceAfter', { sentence: balanceSentence(person.name, after / 100) })}</p>
           )}
 
           <fieldset className="space-y-2" disabled={saving}>
-            <legend className={LABEL_CLS}>Transação</legend>
-            {MODES.map((mode) => (
+            <legend className={LABEL_CLS}>{tx('pplSetTransaction')}</legend>
+            {modesOf(tx).map((mode) => (
               <label key={mode.value} className="flex items-center gap-2 text-sm text-gray-900 dark:text-gray-100 cursor-pointer">
                 <input type="radio" name="settle-mode" value={mode.value} checked={draft.mode === mode.value}
                   onChange={() => patch({ mode: mode.value, transactionId: '' })} />
@@ -210,16 +213,16 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
           {draft.mode === 'create' && (
             <div className="space-y-3">
               <div>
-                <label htmlFor="settle-account" className={LABEL_CLS}>Conta</label>
+                <label htmlFor="settle-account" className={LABEL_CLS}>{tx('pplSetAccount')}</label>
                 <select id="settle-account" value={draft.accountId} disabled={saving} className={INPUT_CLS}
                   aria-invalid={check.errors.account ? true : undefined} onChange={(e) => patch({ accountId: e.target.value })}>
-                  <option value="">Selecione a conta</option>
+                  <option value="">{tx('pplSetSelectAccount')}</option>
                   {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
                 {check.errors.account && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.account}</p>}
               </div>
               <div>
-                <label htmlFor="settle-description" className={LABEL_CLS}>Descrição da transação</label>
+                <label htmlFor="settle-description" className={LABEL_CLS}>{tx('pplSetTxDescription')}</label>
                 <input id="settle-description" type="text" maxLength={120} value={draft.description} disabled={saving} className={INPUT_CLS}
                   onChange={(e) => { descriptionEditedRef.current = true; patch({ description: e.target.value }); }} />
               </div>
@@ -229,15 +232,15 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
           {draft.mode === 'link' && (
             <div className="space-y-3">
               <div>
-                <label htmlFor="settle-search" className={LABEL_CLS}>Buscar a transação</label>
-                <input id="settle-search" type="text" value={searchText} disabled={saving} className={INPUT_CLS} placeholder="Parte da descrição"
+                <label htmlFor="settle-search" className={LABEL_CLS}>{tx('pplSetSearchTx')}</label>
+                <input id="settle-search" type="text" value={searchText} disabled={saving} className={INPUT_CLS} placeholder={tx('pplSetDescPart')}
                   onChange={(e) => setSearchText(e.target.value)} />
               </div>
               <div>
-                <label htmlFor="settle-transaction" className={LABEL_CLS}>{draft.direction === 'RECEIVED' ? 'Receita' : 'Despesa'}</label>
+                <label htmlFor="settle-transaction" className={LABEL_CLS}>{draft.direction === 'RECEIVED' ? tx('pplSetIncome') : tx('pplSetExpense')}</label>
                 <select id="settle-transaction" value={chosen} disabled={saving} className={INPUT_CLS}
                   aria-invalid={check.errors.transaction ? true : undefined} onChange={(e) => patch({ transactionId: e.target.value })}>
-                  <option value="">{loadingCandidates ? 'Buscando…' : candidates.length === 0 ? 'Nenhuma transação encontrada' : 'Selecione a transação'}</option>
+                  <option value="">{loadingCandidates ? tx('pplSetSearching') : candidates.length === 0 ? tx('pplSetNoneFound') : tx('pplSetSelectTx')}</option>
                   {candidates.map((c) => (
                     <option key={c.id} value={c.id}>
                       {fmtDate(String(c.date))} · {c.description} · {money(reaisToCents(Number(c.amount)))}
@@ -245,27 +248,27 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
                   ))}
                 </select>
                 {check.errors.transaction && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.transaction}</p>}
-                <p className={`mt-1 text-xs ${MUTED_CLS}`}>Uma transação que já está ligada a outro acerto é recusada ao salvar.</p>
+                <p className={`mt-1 text-xs ${MUTED_CLS}`}>{tx('pplSetAlreadyLinked')}</p>
               </div>
               {candidateCents !== null && amountCents !== null && candidateCents !== amountCents && (
                 <p className={`text-xs ${MUTED_CLS}`}>
-                  A transação é de {money(candidateCents)} e o acerto de {money(amountCents)}.{' '}
-                  <button type="button" className={LINK_CLS} onClick={() => patch({ amountText: formatCentsInput(candidateCents) })}>Usar o valor da transação</button>
+                  {tx('pplSetTxIsOf', { tx: money(candidateCents), settle: money(amountCents) })}{' '}
+                  <button type="button" className={LINK_CLS} onClick={() => patch({ amountText: formatCentsInput(candidateCents) })}>{tx('pplSetUseTxAmount')}</button>
                 </p>
               )}
             </div>
           )}
 
           {draft.mode === 'none' && (
-            <p className={`text-xs ${MUTED_CLS}`}>Só o saldo da pessoa muda; nenhuma receita ou despesa é lançada nas contas.</p>
+            <p className={`text-xs ${MUTED_CLS}`}>{tx('pplSetNoneHint')}</p>
           )}
 
           {formError && <p role="alert" className={ERROR_CLS}>{formError}</p>}
 
           <div className="flex gap-3 justify-end pt-2">
-            <button type="button" onClick={onClose} disabled={saving} className={BTN_SECONDARY}>Cancelar</button>
+            <button type="button" onClick={onClose} disabled={saving} className={BTN_SECONDARY}>{tx('pplSetCancel')}</button>
             <button type="button" onClick={() => void handleSave()} disabled={saving || !check.ok} className={BTN_PRIMARY}>
-              {saving ? 'Registrando…' : 'Registrar acerto'}
+              {saving ? tx('pplSetRecording') : tx('pplSetTitle')}
             </button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { useAppTx } from '../utils/appTexts';
 import { X, CheckCircle, XCircle, Info, AlertTriangle } from 'lucide-react';
 import { Toast } from '../hooks/useToast';
 
@@ -7,6 +8,7 @@ interface ToastContainerProps {
 }
 
 const ToastItem = ({ toast, onRemove }: { toast: Toast; onRemove: (id: string) => void }) => {
+  const tx = useAppTx();
   const icons = {
     success: CheckCircle,
     error: XCircle,
@@ -45,7 +47,7 @@ const ToastItem = ({ toast, onRemove }: { toast: Toast; onRemove: (id: string) =
       )}
       <button
         onClick={() => onRemove(toast.id)}
-        aria-label="Fechar notificação"
+        aria-label={tx('appTcClose')}
         className="ml-3 flex-shrink-0 text-gray-400 hover:text-gray-600"
       >
         <X className="h-4 w-4" aria-hidden="true" />

@@ -1,3 +1,4 @@
+import { appTx } from '../utils/appTexts';
 import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -34,7 +35,7 @@ export function useConfirmReceipt(): { request: (tx: PendingTx) => void; dialog:
 
   const onConfirm = useCallback(
     async (patch: ConfirmPatch) => {
-      if (!pending?.id) throw new Error('Transação não encontrada.');
+      if (!pending?.id) throw new Error(appTx('appCfmNotFound'));
       return updateTransaction(pending.id, patch);
     },
     [pending, updateTransaction],

@@ -99,8 +99,8 @@ check('screenLoadState: data wins; no data offline is "offline", never "loading"
 });
 
 check('the offline text is short, in Portuguese, and says nothing was saved', () => {
-  assert.match(S.OFFLINE_EMPTY_TITLE, /Sem conexão/);
-  assert.match(S.OFFLINE_EMPTY_TEXT, /nada guardado|não há dados guardados|sem dados guardados/i);
+  assert.match(S.offlineEmptyTitle(), /Sem conexão/);
+  assert.match(S.offlineEmptyText(), /nada guardado|não há dados guardados|sem dados guardados/i);
 });
 
 await checkAsync('boundedRefresh ends by itself when the refresh never answers (paused queries offline)', async () => {

@@ -1,3 +1,4 @@
+import { appTx } from '../utils/appTexts';
 import { useAuthUser } from './api/useAuth';
 import { useHouseholds } from './api/useHouseholds';
 import { useAuth } from '../context/AuthContext';
@@ -202,7 +203,7 @@ export function useDefaultHousehold() {
       // This ensures that after a reload, we respect the user's selection immediately
       return {
         id: cachedHousehold.id,
-        name: cachedHousehold.name || 'Minhas Finanças',
+        name: cachedHousehold.name || appTx('appDhName'),
         role: (cachedHousehold.role as 'OWNER' | 'EDITOR' | 'VIEWER') || 'OWNER',
       };
     }

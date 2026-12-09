@@ -100,6 +100,6 @@ check('QN-g: the confirms of a queue of several invoices refresh once at the end
 });
 
 check('QN-h: texts of the queue notes', () => {
-  assert.equal(SQ.STATEMENT_NOTHING_NEW_QUEUE_NOTE, 'Sem novidades: nada a importar');
-  assert.equal(CQ.CARD_RECONCILED_QUEUE_NOTE, 'Já conciliada: nada a importar');
+  assert.equal(SQ.STATEMENT_NOTHING_NEW_QUEUE_NOTE(), 'Sem novidades: nada a importar');
+  assert.equal(CQ.CARD_RECONCILED_QUEUE_NOTE(), 'Já conciliada: nada a importar');
 });

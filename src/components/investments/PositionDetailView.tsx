@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Trash2 } from 'lucide-react';
@@ -52,6 +53,7 @@ type Pending = { kind: 'delete'; movement: Movement } | { kind: 'close' } | { ki
 
 /** The detail of one position: figures, marks, goal link, the movements and the actions (move, inform value, close). */
 export default function PositionDetailView({ accountId, positionId, goals }: { accountId: string; positionId: string; goals: GoalRef[] }) {
+  const tx = useInvestTx();
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const { success, error: showError } = useToastContext();
@@ -192,11 +194,11 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
           kind={p.kind}
           assetClass={p.effectiveAssetClass ?? null}
           busy={busy}
-          onChangeClass={(assetClass) => void run(() => update.mutateAsync({ assetClass }), 'generic', 'Tipo alterado.')}
+          onChangeClass={(assetClass) => void run(() => update.mutateAsync({ assetClass }), 'generic', tx('invTypeChanged'))}
           sector={p.sector}
           onChooseSector={() => setDialog('sector')}
           sectorSuggestion={p.sectorSuggestion}
-          onConfirmSector={(sector) => void run(() => update.mutateAsync({ sector }), 'generic', 'Setor salvo.')}
+          onConfirmSector={(sector) => void run(() => update.mutateAsync({ sector }), 'generic', tx('invSectorSaved'))}
         />
       )}
 
@@ -287,7 +289,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
         <ConfirmDialog
           title={invText(t, 'invMovementDeleteTitle')}
           message={invText(t, 'invMovementDeleteMessage', { type: movementTypeLabel(p.kind, pending.movement.type).toLowerCase(), date: fmtDate(pending.movement.date), amount: money(pending.movement.amount) })}
-          confirmText={t.delete ?? 'Apagar'}
+          confirmText={t.delete ?? tx('invDeleteWord')}
           busy={del.isPending}
           onConfirm={() => void confirmPending()}
           onCancel={() => setPending(null)}

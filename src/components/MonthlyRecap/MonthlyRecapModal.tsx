@@ -1,3 +1,4 @@
+import { useAppTx } from '../../utils/appTexts';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { X, ChevronLeft, ChevronRight, TrendingUp, TrendingDown } from 'lucide-react';
 import { useMonthlyRecap } from '../../hooks/api/useTransactions';
@@ -29,6 +30,7 @@ export function MonthlyRecapModal({ isOpen, onClose, householdId, month }: Month
   const { data: recap, isLoading } = useMonthlyRecap({ householdId, month });
   const { baseCurrency } = useCurrency();
   const { t, locale } = useI18n();
+  const ax = useAppTx();
   const { showConfetti } = useConfetti();
   const { data: categoriesData = [] } = useCategories({ householdId });
   const hasTrackedView = useRef(false);
@@ -502,7 +504,7 @@ export function MonthlyRecapModal({ isOpen, onClose, householdId, month }: Month
               }}
               disabled={currentSlide === 0}
               className="p-3 sm:p-4 rounded-full bg-white/20 hover:bg-white/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 shadow-lg backdrop-blur-sm border border-white/20"
-              aria-label="Slide anterior"
+              aria-label={ax('appMrPrev')}
             >
               <ChevronLeft size={24} className="text-white" />
             </button>
@@ -520,7 +522,7 @@ export function MonthlyRecapModal({ isOpen, onClose, householdId, month }: Month
                       ? 'w-8 bg-white shadow-lg' 
                       : 'w-2 bg-white/50 hover:bg-white/70'
                   } cursor-pointer`}
-                  aria-label={`Ir para slide ${idx + 1}`}
+                  aria-label={ax('appGoToSlide', { n: idx + 1 })}
                 />
               ))}
             </div>
@@ -531,7 +533,7 @@ export function MonthlyRecapModal({ isOpen, onClose, householdId, month }: Month
                 handleNext();
               }}
               className="p-3 sm:p-4 rounded-full bg-white/20 hover:bg-white/30 transition-all active:scale-95 shadow-lg backdrop-blur-sm border border-white/20"
-              aria-label={currentSlide === slides.length - 1 ? "Fechar" : "Próximo slide"}
+              aria-label={currentSlide === slides.length - 1 ? ax('appMrClose') : ax('appMrNext')}
             >
               <ChevronRight size={24} className="text-white" />
             </button>

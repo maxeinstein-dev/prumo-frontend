@@ -161,7 +161,7 @@ check('S-d: dependents 0..20, worked days 0..30, a real day, a positive amount w
   assert.equal(S.validateSim(form({ date: '' })).valid, true, 'an empty date is allowed');
   assert.equal(S.validateSim(form({ amount: '0' })).errors.amount, 'incomeErrAmountPositive');
   assert.equal(S.validateSim(form({ amount: '' })).errors.amount, 'incomeErrAmountPositive');
-  assert.equal(S.validateSim(form({ amount: '12,345' })).errors.amount, 'incomeErrAmount');
+  assert.equal(S.validateSim(form({ amount: '12,3456' })).errors.amount, 'incomeErrAmount');
   assert.equal(S.validateSim(form({ amount: '1.234,56' })).valid, true);
 });
 

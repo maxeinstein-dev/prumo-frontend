@@ -7,6 +7,7 @@
  * Money: the API answers in reais; every sum here is done in whole cents so a float never drifts.
  * Days are 'YYYY-MM-DD' strings and are compared as text; months are 'YYYY-MM'.
  */
+import { appTx } from './appTexts';
 import type { IncomeTextKey } from './incomeTexts';
 import { dayMonth, dayMonthYear } from './locale';
 
@@ -322,7 +323,7 @@ export interface EmploymentGroup {
 /** Title of a group of employments: "Você" for the logged user's person, else the name (or the no-owner label). */
 export function employmentGroupLabel(group: Pick<EmploymentGroup, 'person'>, noOwnerLabel: string): string {
   if (!group.person) return noOwnerLabel;
-  return group.person.isMe ? 'Você' : group.person.name;
+  return group.person.isMe ? appTx('appIncYou') : group.person.name;
 }
 
 /** The person of the logged user: the one whose userId is the user's id (null when there is none). */

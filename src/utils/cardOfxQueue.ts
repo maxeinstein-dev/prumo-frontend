@@ -2,6 +2,7 @@
  * Card invoices imported as a queue: the default plan for a file ("apply the default to the rest"), the notice
  * for a card with no closing day, and the totals of the final summary. Pure, like cardOfx.ts.
  */
+import { importTx } from './importTexts';
 import {
   buildCardOfxConfirm, buildCardOfxSections, cardOfxConfirmBlocker, isPaymentActionable, paymentNeedsSource, reconcileGroupSelection,
 } from './cardOfx';
@@ -13,8 +14,9 @@ import type { MaxFinCategoryTargetInput } from '../hooks/api/useImportMaxFin';
 
 // ---- Default plan -----------------------------------------------------------------------------------------
 
-export const QUEUE_PAYMENT_SOURCE_MISSING =
-  'O pagamento da fatura anterior precisa de uma conta de origem: escolha a conta no topo da fila.';
+export function QUEUE_PAYMENT_SOURCE_MISSING(): string {
+  return importTx('impCardOfxQueuePaymentSource');
+}
 
 export type CardDefaultPlan =
   | { ok: true; built: CardOfxBuiltConfirm }
@@ -37,7 +39,7 @@ export function planCardDefaultApply(
   const payment = preview.payment ?? null;
   const apply = isPaymentActionable(payment);
   if (apply && paymentNeedsSource(payment) && !options.sourceAccountId) {
-    return { ok: false, code: 'payment-source', reason: QUEUE_PAYMENT_SOURCE_MISSING };
+    return { ok: false, code: 'payment-source', reason: QUEUE_PAYMENT_SOURCE_MISSING() };
   }
   const sourceAccountId = apply && paymentNeedsSource(payment) ? options.sourceAccountId : '';
   const built = buildCardOfxConfirm(preview, selection, choices, { apply, sourceAccountId }, context);
@@ -48,8 +50,12 @@ export function planCardDefaultApply(
 
 // ---- The buttons of the queue --------------------------------------------------------------------------------
 
-export const CARD_RECONCILED_NOTE = 'Esta fatura já está conciliada: nada a importar.';
-export const CARD_RECONCILED_QUEUE_NOTE = 'Já conciliada: nada a importar';
+export function CARD_RECONCILED_NOTE(): string {
+  return importTx('impCardOfxReconciledNote');
+}
+export function CARD_RECONCILED_QUEUE_NOTE(): string {
+  return importTx('impCardOfxReconciledQueueNote');
+}
 
 export interface QueueControls {
   /** "Continuar para a próxima": the file on screen has nothing to apply and the queue goes on (counted as already reconciled). */
@@ -69,7 +75,7 @@ export interface QueueControls {
 export function cardQueueControls(input: { busy: boolean; hasBuilt: boolean; blocker: { code: string; message: string } | null }): QueueControls {
   if (input.busy || !input.hasBuilt) return { canContinue: false, applyRestEnabled: false, note: null, blockerText: null };
   if (!input.blocker) return { canContinue: false, applyRestEnabled: true, note: null, blockerText: null };
-  if (input.blocker.code === 'nothing-to-do') return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE, blockerText: null };
+  if (input.blocker.code === 'nothing-to-do') return { canContinue: true, applyRestEnabled: true, note: CARD_RECONCILED_NOTE(), blockerText: null };
   return { canContinue: false, applyRestEnabled: false, note: null, blockerText: input.blocker.message };
 }
 
@@ -88,8 +94,9 @@ export function visibleCardWarnings(warnings: readonly string[], noticeShown: bo
 
 // ---- Closing day ------------------------------------------------------------------------------------------
 
-export const NO_CLOSING_DAY_NOTICE =
-  'Este cartão não tem dia de fechamento nem de vencimento: o mês da fatura segue o mês do calendário. Para definir o dia, edite a conta do cartão (campos Dia de vencimento e Dia de fechamento).';
+export function NO_CLOSING_DAY_NOTICE(): string {
+  return importTx('impCardOfxNoClosingDay');
+}
 
 /**
  * The card has neither a closing day (absent, null or 0) nor a due day to derive it from (due - 7): the invoice
@@ -108,7 +115,7 @@ export function derivedClosingNotice(account: { closingDay?: number | null; dueD
   const hasStored = typeof account.closingDay === 'number' && account.closingDay >= 1 && account.closingDay <= 31;
   const effective = effectiveClosingDay(account);
   if (hasStored || effective === null) return null;
-  return `Fechamento calculado: dia ${effective} (${DAYS_BETWEEN_CLOSING_AND_DUE} dias antes do vencimento)`;
+  return importTx('impCardOfxClosingCalc', { day: effective, days: DAYS_BETWEEN_CLOSING_AND_DUE });
 }
 
 // ---- Final summary ----------------------------------------------------------------------------------------
@@ -153,16 +160,16 @@ export function sumCardOfxResults(results: ReadonlyArray<CardOfxConfirmResponse>
 /** One line for the whole queue; zero-valued parts are left out. */
 export function cardQueueTotalsLine(totals: CardQueueTotals): string {
   const parts: string[] = [];
-  if (totals.enriched > 0) parts.push(countLabel(totals.enriched, 'lançamento enriquecido', 'lançamentos enriquecidos'));
-  if (totals.absorbedRows > 0) parts.push(countLabel(totals.absorbedRows, 'lançamento absorvido', 'lançamentos absorvidos'));
-  if (totals.consumedFutures > 0) parts.push(countLabel(totals.consumedFutures, 'parcela futura consumida', 'parcelas futuras consumidas'));
-  if (totals.created > 0) parts.push(countLabel(totals.created, 'transação criada', 'transações criadas'));
-  if (totals.futureInstallments > 0) parts.push(countLabel(totals.futureInstallments, 'parcela futura gerada', 'parcelas futuras geradas'));
-  if (totals.reversalsImported > 0) parts.push(countLabel(totals.reversalsImported, 'compra/estorno importado', 'compras/estornos importados'));
-  if (totals.advancePayments > 0) parts.push(countLabel(totals.advancePayments, 'pagamento antecipado registrado', 'pagamentos antecipados registrados'));
-  if (totals.payments > 0) parts.push(countLabel(totals.payments, 'pagamento registrado ou ajustado', 'pagamentos registrados ou ajustados'));
-  if (totals.createdCategories > 0) parts.push(countLabel(totals.createdCategories, 'categoria criada', 'categorias criadas'));
-  if (totals.skippedProposals > 0) parts.push(countLabel(totals.skippedProposals, 'proposta ignorada', 'propostas ignoradas'));
-  if (totals.warnings > 0) parts.push(countLabel(totals.warnings, 'aviso', 'avisos'));
-  return parts.length > 0 ? parts.join(', ') : 'nada foi alterado';
+  if (totals.enriched > 0) parts.push(countLabel(totals.enriched, importTx('impCardOfxEnrichedShortOne'), importTx('impCardOfxEnrichedShortMany')));
+  if (totals.absorbedRows > 0) parts.push(countLabel(totals.absorbedRows, importTx('impCardOfxAbsorbedShortOne'), importTx('impCardOfxAbsorbedShortMany')));
+  if (totals.consumedFutures > 0) parts.push(countLabel(totals.consumedFutures, importTx('impQueueFutureConsumedOne'), importTx('impQueueFutureConsumedMany')));
+  if (totals.created > 0) parts.push(countLabel(totals.created, importTx('impTransactionCreatedOne'), importTx('impTransactionCreatedMany')));
+  if (totals.futureInstallments > 0) parts.push(countLabel(totals.futureInstallments, importTx('impFutureGeneratedOne'), importTx('impFutureGeneratedMany')));
+  if (totals.reversalsImported > 0) parts.push(countLabel(totals.reversalsImported, importTx('impQueueReversalOne'), importTx('impQueueReversalMany')));
+  if (totals.advancePayments > 0) parts.push(countLabel(totals.advancePayments, importTx('impQueueAdvanceOne'), importTx('impQueueAdvanceMany')));
+  if (totals.payments > 0) parts.push(countLabel(totals.payments, importTx('impQueuePaymentOne'), importTx('impQueuePaymentMany')));
+  if (totals.createdCategories > 0) parts.push(countLabel(totals.createdCategories, importTx('impQueueCategoryOne'), importTx('impQueueCategoryMany')));
+  if (totals.skippedProposals > 0) parts.push(countLabel(totals.skippedProposals, importTx('impQueueSkippedOne'), importTx('impQueueSkippedMany')));
+  if (totals.warnings > 0) parts.push(countLabel(totals.warnings, importTx('impQueueWarningOne'), importTx('impQueueWarningMany')));
+  return parts.length > 0 ? parts.join(', ') : importTx('impQueueNothingChanged');
 }

@@ -6,6 +6,7 @@ import { useToastContext } from '../../context/ToastContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
 import { describeInstallment } from '../../utils/installmentScreens';
+import { usePeopleTx } from '../../utils/peopleTexts';
 import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
 import {
   BOX_CLS, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, Chip, ERROR_CLS, H4_CLS, LINK_CLS, MUTED_CLS, TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS,
@@ -28,6 +29,7 @@ const BALANCE_TONE = { 'owes-me': 'text-green-600 dark:text-green-400', 'i-owe':
 
 /** The person's detail: balance, actions and the ledger (cursor pages, running balance). */
 const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle, onDeleted }: PersonDetailProps) => {
+  const tx = usePeopleTx();
   const { success, error: showError } = useToastContext();
   const { baseCurrency } = useCurrency();
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
@@ -53,7 +55,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
     setBusy(true);
     try {
       await updatePerson.mutateAsync({ id: person.id, isMe: true });
-      success('Pronto: esta pessoa agora é você e não aparece mais nas divisões.');
+      success(tx('pplDetThisIsMeDone'));
       onDeleted();
     } catch (err: unknown) {
       showError(personMeFailureMessage(err));
@@ -71,13 +73,13 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
       const result = await deletePerson.mutateAsync(person.id);
       setConfirmingDelete(false);
       if (result.deleted) {
-        success('Pessoa excluída.');
+        success(tx('pplDetDeleted'));
         onDeleted();
       } else {
-        success('A pessoa tem divisões ou acertos: ela foi desativada em vez de excluída.');
+        success(tx('pplDetDeactivated'));
       }
     } catch (err: unknown) {
-      showError(getErrorMessage(err, 'Não foi possível excluir a pessoa.'));
+      showError(getErrorMessage(err, tx('pplDetErrDelete')));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -91,9 +93,9 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
     try {
       await deleteSettlement.mutateAsync(id);
       setUndoId(null);
-      success('Acerto desfeito. A transação vinculada continua nas contas.');
+      success(tx('pplDetUndone'));
     } catch (err: unknown) {
-      showError(getErrorMessage(err, 'Não foi possível desfazer o acerto.'));
+      showError(getErrorMessage(err, tx('pplDetErrUndo')));
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -101,13 +103,13 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   };
 
   return (
-    <section aria-label={`Extrato de ${person.name}`} className="space-y-5 min-w-0">
+    <section aria-label={tx('pplDetStatementOf', { name: person.name })} className="space-y-5 min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-xl font-light tracking-tight text-gray-900 dark:text-white truncate">{person.name}</h2>
           <div className="mt-1 flex flex-wrap items-center gap-1">
-            {!person.isActive && <Chip tone="gray">inativa</Chip>}
-            {person.aliases.map((alias) => <Chip key={alias} tone="blue" title="Apelido">{alias}</Chip>)}
+            {!person.isActive && <Chip tone="gray">{tx('pplDetInactive')}</Chip>}
+            {person.aliases.map((alias) => <Chip key={alias} tone="blue" title={tx('pplDetNickname')}>{alias}</Chip>)}
           </div>
           <p className={`mt-2 text-base ${BALANCE_TONE[status.kind]}`}>{balanceSentence(person.name, balanceValue)}</p>
         </div>
@@ -115,31 +117,31 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => onSettle(person)} disabled={busy} className={BTN_PRIMARY}>
               <HandCoins className="h-4 w-4 mr-2" aria-hidden="true" />
-              Registrar acerto
+              {tx('pplDetRegisterSettlement')}
             </button>
             <button type="button" onClick={() => onEdit(person)} disabled={busy} className={BTN_SECONDARY}>
               <Pencil className="h-4 w-4 mr-2" aria-hidden="true" />
-              Editar
+              {tx('pplDetEdit')}
             </button>
             <button type="button" onClick={() => void handleThisIsMe()} disabled={busy} className={BTN_SECONDARY}>
               <UserCheck className="h-4 w-4 mr-2" aria-hidden="true" />
-              Este sou eu
+              {tx('pplDetThisIsMe')}
             </button>
             <button type="button" onClick={() => setConfirmingDelete(true)} disabled={busy} className={BTN_SECONDARY}>
               <Trash2 className="h-4 w-4 mr-2" aria-hidden="true" />
-              Excluir
+              {tx('pplDetDelete')}
             </button>
           </div>
         )}
       </div>
 
       {confirmingDelete && (
-        <div role="alertdialog" aria-label="Confirmar exclusão" className={BOX_CLS}>
-          <p className="text-sm text-gray-900 dark:text-white">Excluir {person.name}?</p>
-          <p className={`text-xs ${MUTED_CLS}`}>Se a pessoa tiver divisões ou acertos, ela só é desativada: o histórico e o saldo ficam.</p>
+        <div role="alertdialog" aria-label={tx('pplDetConfirmDelete')} className={BOX_CLS}>
+          <p className="text-sm text-gray-900 dark:text-white">{tx('pplDetDeleteQuestion', { name: person.name })}</p>
+          <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetDeleteHint')}</p>
           <div className="flex gap-3">
-            <button type="button" onClick={() => void handleDelete()} disabled={busy} className={BTN_DANGER}>{busy ? 'Excluindo…' : 'Excluir'}</button>
-            <button type="button" onClick={() => setConfirmingDelete(false)} disabled={busy} className={BTN_SECONDARY}>Cancelar</button>
+            <button type="button" onClick={() => void handleDelete()} disabled={busy} className={BTN_DANGER}>{busy ? tx('pplDetDeleting') : tx('pplDetDelete')}</button>
+            <button type="button" onClick={() => setConfirmingDelete(false)} disabled={busy} className={BTN_SECONDARY}>{tx('pplDetCancel')}</button>
           </div>
         </div>
       )}
@@ -147,10 +149,10 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
       {balance && (
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           {([
-            ['Partes dela', balance.owedToMe],
-            ['Suas partes', balance.iOwe],
-            ['Ela te pagou', balance.received],
-            ['Você pagou', balance.paid],
+            [tx('pplDetTheirShares'), balance.owedToMe],
+            [tx('pplDetYourShares'), balance.iOwe],
+            [tx('pplDetTheyPaidYou'), balance.received],
+            [tx('pplDetYouPaid'), balance.paid],
           ] as const).map(([label, value]) => (
             <div key={label}>
               <dt className={`text-xs ${MUTED_CLS}`}>{label}</dt>
@@ -161,28 +163,28 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
       )}
 
       <div className="space-y-2">
-        <h3 className={H4_CLS}>Extrato</h3>
-        {ledger.isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">Carregando…</p>}
+        <h3 className={H4_CLS}>{tx('pplDetStatement')}</h3>
+        {ledger.isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">{tx('pplDetLoading')}</p>}
         {ledger.isError && (
           <div className="flex flex-wrap items-center gap-3">
-            <p role="alert" className={ERROR_CLS}>{getErrorMessage(ledger.error, 'Não foi possível carregar o extrato.')}</p>
-            <button type="button" onClick={() => void ledger.refetch()} className={BTN_SECONDARY_SM}>Tentar de novo</button>
+            <p role="alert" className={ERROR_CLS}>{getErrorMessage(ledger.error, tx('pplDetErrLedger'))}</p>
+            <button type="button" onClick={() => void ledger.refetch()} className={BTN_SECONDARY_SM}>{tx('pplDetRetry')}</button>
           </div>
         )}
         {!ledger.isLoading && !ledger.isError && entries.length === 0 && (
-          <p className={`text-sm ${MUTED_CLS}`}>Nada no extrato ainda: divida uma transação ou registre um acerto.</p>
+          <p className={`text-sm ${MUTED_CLS}`}>{tx('pplDetEmpty')}</p>
         )}
         {entries.length > 0 && (
           <div className={TABLE_WRAP_CLS}>
             <table className="w-full text-sm">
               <thead>
                 <tr className={THEAD_ROW_CLS}>
-                  <th className={TH_CLS}>Data</th>
-                  <th className={TH_CLS}>Descrição</th>
-                  <th className={TH_CLS}>Tipo</th>
-                  <th className={`${TH_CLS} text-right`}>Valor</th>
-                  <th className={`${TH_CLS} text-right`}>Saldo</th>
-                  <th className={TH_CLS} aria-label="Ações" />
+                  <th className={TH_CLS}>{tx('pplDetColDate')}</th>
+                  <th className={TH_CLS}>{tx('pplDetColDescription')}</th>
+                  <th className={TH_CLS}>{tx('pplDetColType')}</th>
+                  <th className={`${TH_CLS} text-right`}>{tx('pplDetColAmount')}</th>
+                  <th className={`${TH_CLS} text-right`}>{tx('pplDetColBalance')}</th>
+                  <th className={TH_CLS} aria-label={tx('pplDetColActions')} />
                 </tr>
               </thead>
               <tbody className={TBODY_CLS}>
@@ -195,13 +197,13 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                       <td className={`${TD_CLS} max-w-[280px]`}>
                         <p className="truncate" title={describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}>{describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}</p>
                         {entry.kind === 'share' && entry.transactionAmount !== null && (
-                          <p className={`text-xs ${MUTED_CLS}`}>de {money(reaisToCents(entry.transactionAmount))}</p>
+                          <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetOfAmount', { amount: money(reaisToCents(entry.transactionAmount)) })}</p>
                         )}
                         {entry.note && <p className={`text-xs ${MUTED_CLS} truncate`} title={entry.note}>{entry.note}</p>}
                       </td>
                       <td className={`${TD_CLS} whitespace-nowrap`}>
                         {ledgerKindLabel(entry)}
-                        {entry.source === 'import' && <span className="ml-1"><Chip tone="gray" title="Criada pela organização das divisões">importada</Chip></span>}
+                        {entry.source === 'import' && <span className="ml-1"><Chip tone="gray" title={tx('pplDetImportedTitle')}>{tx('pplDetImported')}</Chip></span>}
                       </td>
                       <td className={`${TD_CLS} whitespace-nowrap text-right ${signedCents >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                         {signedMoneyText(signedCents)}
@@ -213,15 +215,15 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                         {entry.kind === 'settlement' && canEdit && (
                           undoId === entry.id ? (
                             <span className="inline-flex flex-col items-end gap-1">
-                              <span className={`text-xs ${MUTED_CLS}`}>A transação vinculada não é apagada.</span>
+                              <span className={`text-xs ${MUTED_CLS}`}>{tx('pplDetLinkedKept')}</span>
                               <span className="inline-flex gap-2">
-                                <button type="button" onClick={() => void handleUndo(entry.id)} disabled={busy} className={LINK_CLS}>Desfazer</button>
-                                <button type="button" onClick={() => setUndoId(null)} disabled={busy} className={LINK_CLS}>Cancelar</button>
+                                <button type="button" onClick={() => void handleUndo(entry.id)} disabled={busy} className={LINK_CLS}>{tx('pplDetUndo')}</button>
+                                <button type="button" onClick={() => setUndoId(null)} disabled={busy} className={LINK_CLS}>{tx('pplDetCancel')}</button>
                               </span>
                             </span>
                           ) : (
                             <button type="button" onClick={() => setUndoId(entry.id)} disabled={busy} className={LINK_CLS}
-                              aria-label={`Desfazer acerto de ${fmtDate(entry.date)}`}>Desfazer acerto</button>
+                              aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
                           )
                         )}
                       </td>
@@ -236,13 +238,13 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
           <div className="flex flex-wrap items-center gap-3">
             {ledger.hasNextPage && (
               <button type="button" onClick={() => void ledger.fetchNextPage()} disabled={ledger.isFetchingNextPage} className={BTN_SECONDARY_SM}>
-                {ledger.isFetchingNextPage ? 'Carregando…' : 'Carregar mais'}
+                {ledger.isFetchingNextPage ? tx('pplDetLoading') : tx('pplDetLoadMore')}
               </button>
             )}
             <span className={`text-xs ${MUTED_CLS}`}>
-              {total !== undefined ? `Mostrando ${entries.length} de ${total} lançamentos` : `${entries.length} lançamentos carregados`}
+              {total !== undefined ? tx('pplDetShowing', { shown: entries.length, total }) : tx('pplDetLoaded', { shown: entries.length })}
             </span>
-            {ledger.isFetchNextPageError && <span role="alert" className={ERROR_CLS}>Não foi possível carregar mais.</span>}
+            {ledger.isFetchNextPageError && <span role="alert" className={ERROR_CLS}>{tx('pplDetErrMore')}</span>}
           </div>
         )}
       </div>

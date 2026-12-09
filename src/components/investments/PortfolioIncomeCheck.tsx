@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useRef, useState } from 'react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useToastContext } from '../../context/ToastContext';
@@ -77,6 +78,7 @@ function IncomeCheckSheet({
   money: (cents: number) => string;
   onClose: () => void;
 }) {
+  const tx = useInvestTx();
   const { success } = useToastContext();
   const launch = useLaunchPortfolioIncome(householdId);
   const sending = useRef(false);
@@ -95,7 +97,7 @@ function IncomeCheckSheet({
       setMessage(outcome.tone === 'success' ? null : outcome);
       setConfirming(false);
     } catch {
-      setMessage({ tone: 'error', text: 'Não deu para lançar. Tente de novo.' });
+      setMessage({ tone: 'error', text: tx('invIncCheckFail') });
     } finally {
       sending.current = false;
     }
@@ -104,7 +106,7 @@ function IncomeCheckSheet({
   const nothing = rows.missing.length === 0 && rows.unseen.length === 0 && rows.unrecognized.length === 0;
 
   return (
-    <DialogShell open onClose={onClose} canClose={!launch.isPending} titleId="income-check-title" title={confirming ? all.title : 'Conferir proventos'} widthClass="max-w-md">
+    <DialogShell open onClose={onClose} canClose={!launch.isPending} titleId="income-check-title" title={confirming ? all.title : tx('invIncCheckTitle')} widthClass="max-w-md">
       <div className="space-y-4" data-testid="income-check-sheet">
         {message && (
           <p role={message.tone === 'error' ? 'alert' : 'status'} className={`rounded-xl px-3 py-2 text-sm ${message.tone === 'error' ? 'bg-rc-redSoft text-rc-red' : 'bg-rc-amberSoft text-rc-amber'}`}>
@@ -113,7 +115,7 @@ function IncomeCheckSheet({
         )}
 
         {confirming ? (
-          <section className={SECTION} aria-label="O que vai ser lançado">
+          <section className={SECTION} aria-label={tx('invIncToLaunch')}>
             <ul className="divide-y divide-rc-line" data-testid="income-launch-all-list">
               {all.lines.map((l) => (
                 <li key={l.id} className="flex min-h-[44px] items-center justify-between gap-3 py-2 text-sm">
@@ -125,15 +127,15 @@ function IncomeCheckSheet({
                 </li>
               ))}
               <li className="flex min-h-[44px] items-center justify-between gap-3 py-2 text-sm font-bold text-rc-ink">
-                <span>Total</span>
+                <span>{tx('invTotal')}</span>
                 <span className="tabular-nums">{all.total}</span>
               </li>
             </ul>
-            <p className="text-xs text-rc-ink3">Cada um vira um provento da posição, com a data e o valor do banco. O que já tiver sido lançado por outro caminho sai da lista.</p>
+            <p className="text-xs text-rc-ink3">{tx('invIncEach')}</p>
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <button type="button" className={BTN_SECONDARY} disabled={launch.isPending} onClick={() => setConfirming(false)}>Voltar</button>
               <button type="button" className={BTN_PRIMARY} disabled={launch.isPending} onClick={() => void run(all.ids)}>
-                {launch.isPending ? 'Lançando…' : 'Confirmar'}
+                {launch.isPending ? tx('invIncLaunching') : tx('invIncConfirm')}
               </button>
             </div>
           </section>
@@ -142,25 +144,25 @@ function IncomeCheckSheet({
             {scope.blocked.map((b) => (
               <p key={b} role="alert" className="text-sm text-rc-red">{b}</p>
             ))}
-            {nothing && <p className="text-sm text-rc-ink2">Tudo conferido: nada pago e não lançado nos últimos 90 dias.</p>}
+            {nothing && <p className="text-sm text-rc-ink2">{tx('invIncAllChecked')}</p>}
 
             {rows.missing.length > 0 && (
               <section className={SECTION} aria-labelledby="ic-missing">
                 <div className={SECTION_HEAD}>
-                  <h3 id="ic-missing" className={SECTION_TITLE}>Pagos e não lançados</h3>
-                  <span className="text-xs text-rc-ink3">últimos 90 dias</span>
+                  <h3 id="ic-missing" className={SECTION_TITLE}>{tx('invIncMissingTitle')}</h3>
+                  <span className="text-xs text-rc-ink3">{tx('invIncLast90')}</span>
                 </div>
                 <Rows
                   rows={rows.missing}
                   action={(r) => (
-                    <button type="button" className={`${BTN_PRIMARY} flex-none`} disabled={launch.isPending} onClick={() => void run([r.id])} aria-label={`Lançar ${r.title} de ${r.amount}`}>
-                      Lançar
+                    <button type="button" className={`${BTN_PRIMARY} flex-none`} disabled={launch.isPending} onClick={() => void run([r.id])} aria-label={tx('invIncLaunchRow', { title: r.title, amount: r.amount })}>
+                      {tx('invIncLaunch')}
                     </button>
                   )}
                 />
                 {rows.missing.length > 1 && (
                   <button type="button" className={`${BTN_SECONDARY} w-full`} disabled={launch.isPending} onClick={() => { setMessage(null); setConfirming(true); }}>
-                    Lançar todos
+                    {tx('invIncLaunchAll')}
                   </button>
                 )}
               </section>
@@ -168,20 +170,20 @@ function IncomeCheckSheet({
 
             {rows.unseen.length > 0 && (
               <section className={SECTION} aria-labelledby="ic-unseen">
-                <h3 id="ic-unseen" className={SECTION_TITLE}>Lançados e não vistos no banco</h3>
+                <h3 id="ic-unseen" className={SECTION_TITLE}>{tx('invIncUnseenTitle')}</h3>
                 <Rows rows={rows.unseen} />
               </section>
             )}
 
             {rows.unrecognized.length > 0 && (
               <section className={SECTION} aria-labelledby="ic-unknown">
-                <h3 id="ic-unknown" className={SECTION_TITLE}>Não reconhecidos</h3>
+                <h3 id="ic-unknown" className={SECTION_TITLE}>{tx('invIncUnknownTitle')}</h3>
                 <Rows rows={rows.unrecognized} />
-                <p className="text-xs text-rc-ink3">O texto do banco não casa com nenhum ativo da conta. Lance à mão na posição, se for o caso.</p>
+                <p className="text-xs text-rc-ink3">{tx('invIncUnknownNote')}</p>
               </section>
             )}
 
-            <p className="text-xs text-rc-ink3">Vem do Open Finance. Nada é lançado sem o seu toque.</p>
+            <p className="text-xs text-rc-ink3">{tx('invIncFromOpenFinance')}</p>
           </>
         )}
       </div>

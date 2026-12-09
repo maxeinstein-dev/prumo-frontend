@@ -1,3 +1,5 @@
+import { useI18n } from '../context/I18nContext';
+import { importTextFor, type ImportTextFn } from '../utils/importTexts';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw, Repeat } from 'lucide-react';
 import { useApplyDetectedRecurring, useDetectRecurring } from '../hooks/api/useDetectRecurring';
@@ -17,6 +19,11 @@ import {
   TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS, THEAD_ROW_CLS, WARN_BOX_CLS, fmtDate, getErrorMessage,
 } from './people/ui';
 
+function useImportTx(): ImportTextFn {
+  const { t } = useI18n();
+  return importTextFor(t);
+}
+
 const BLOCKER_ID = 'detect-recurring-blocker';
 const EMPTY_DRAFT: DetectDraft = { selected: {}, edits: {} };
 /** The server defaults (3 months in a 12 month window): nothing is asked of the user before detecting. */
@@ -32,6 +39,7 @@ interface DetectRecurringDialogProps {
 
 /** "Detectar recorrentes": proposes the recurring expenses found in the history; one apply creates the ones chosen. */
 const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectRecurringDialogProps) => {
+  const tx = useImportTx();
   const { success, showToast } = useToastContext();
   const { baseCurrency } = useCurrency();
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
@@ -83,7 +91,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
       setApplyError(null);
     } catch (err: unknown) {
       if (!isCurrent()) return;
-      const message = getErrorMessage(err, 'Não foi possível detectar as recorrentes.');
+      const message = getErrorMessage(err, tx('impDetectCouldNot'));
       setDetectError(message);
       showToast(message, 'error', ERROR_TOAST_MS);
     } finally {
@@ -125,7 +133,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
       success(applySummary(data));
       if (mountedRef.current) setResult(data);
     } catch (err: unknown) {
-      const message = applyFailureMessage(getErrorMessage(err, 'Não foi possível criar as recorrências.'), (err as { status?: number } | null)?.status);
+      const message = applyFailureMessage(getErrorMessage(err, tx('impRecurringCouldNotCreate')), (err as { status?: number } | null)?.status);
       showToast(message, 'error', ERROR_TOAST_MS);
       if (mountedRef.current) setApplyError(message);
     } finally {
@@ -148,14 +156,14 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
         <tr className={r.selected ? '' : 'bg-gray-50/60 dark:bg-gray-800/20'} data-candidate={c.id}>
           {canWrite && (
             <td className="px-3 py-2 align-top">
-              <input type="checkbox" checked={r.selected} disabled={busy} className={CHECKBOX_CLS} aria-label={`Criar recorrência: ${c.description}`}
+              <input type="checkbox" checked={r.selected} disabled={busy} className={CHECKBOX_CLS} aria-label={tx('impDetectCreateFor', { description: c.description })}
                 onChange={(e) => update((d) => setSelected(d, c.id, e.target.checked))} />
             </td>
           )}
           <td className={`${TD_CLS} min-w-[200px]`}>
             {canWrite ? (
               <>
-                <input type="text" value={r.description} disabled={busy} maxLength={600} aria-label={`Descrição de ${c.description}`} aria-invalid={r.errors.description ? true : undefined}
+                <input type="text" value={r.description} disabled={busy} maxLength={600} aria-label={tx('impDetectDescriptionOf', { description: c.description })} aria-invalid={r.errors.description ? true : undefined}
                   className={INPUT_SM_CLS} onChange={(e) => update((d) => setDescriptionText(d, c.id, e.target.value))} />
                 {r.errors.description && <p role="alert" className={ERROR_CLS}>{r.errors.description}</p>}
               </>
@@ -163,7 +171,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
               <p>{c.description}</p>
             )}
             <button type="button" className={`${LINK_CLS} mt-1 inline-flex items-center gap-1`} aria-expanded={open} aria-controls={`${rowId}-examples`}
-              aria-label={`Ver exemplos de ${c.description}`} onClick={() => setExpanded((e) => ({ ...e, [c.id]: !open }))}>
+              aria-label={tx('impDetectExamplesOf', { description: c.description })} onClick={() => setExpanded((e) => ({ ...e, [c.id]: !open }))}>
               {open ? <ChevronDown className="h-3 w-3" aria-hidden="true" /> : <ChevronRight className="h-3 w-3" aria-hidden="true" />}
               {c.examples.length === 1 ? '1 exemplo' : `${c.examples.length} exemplos`}
             </button>
@@ -172,7 +180,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
           <td className={`${TD_CLS} w-36`}>
             {canWrite ? (
               <>
-                <input type="text" inputMode="decimal" value={r.amountText} disabled={busy} aria-label={`Valor de ${c.description}`} aria-invalid={r.errors.amount ? true : undefined}
+                <input type="text" inputMode="decimal" value={r.amountText} disabled={busy} aria-label={tx('impDetectAmountOf', { description: c.description })} aria-invalid={r.errors.amount ? true : undefined}
                   className={INPUT_SM_CLS} onChange={(e) => update((d) => setAmountText(d, c.id, e.target.value))} />
                 {r.errors.amount && <p role="alert" className={ERROR_CLS}>{r.errors.amount}</p>}
               </>
@@ -184,7 +192,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
           <td className={`${TD_CLS} w-20`}>
             {canWrite ? (
               <>
-                <input type="text" inputMode="numeric" value={r.dayText} disabled={busy} maxLength={2} aria-label={`Dia do mês de ${c.description}`} aria-invalid={r.errors.day ? true : undefined}
+                <input type="text" inputMode="numeric" value={r.dayText} disabled={busy} maxLength={2} aria-label={tx('impDetectDayOf', { description: c.description })} aria-invalid={r.errors.day ? true : undefined}
                   className={INPUT_SM_CLS} onChange={(e) => update((d) => setDayText(d, c.id, e.target.value))} />
                 {r.errors.day && <p role="alert" className={ERROR_CLS}>{r.errors.day}</p>}
               </>
@@ -193,18 +201,18 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
             )}
           </td>
           <td className={`${TD_CLS} whitespace-nowrap`}>{monthsSeenText(c)}</td>
-          <td className={`${TD_CLS} whitespace-nowrap`}><Chip tone={c.kind === 'bill' ? 'blue' : 'green'}>{c.kind === 'bill' ? 'conta' : 'estável'}</Chip></td>
+          <td className={`${TD_CLS} whitespace-nowrap`}><Chip tone={c.kind === 'bill' ? 'blue' : 'green'}>{c.kind === 'bill' ? tx('impDetectBillWord') : tx('impDetectStableWord')}</Chip></td>
           <td className={`${TD_CLS} whitespace-nowrap`}>{confidenceText(c.confidence)}</td>
           <td className="px-3 py-2 align-top">
-            <input type="checkbox" checked={r.followLast} disabled={busy || !canWrite} className={CHECKBOX_CLS} title={FOLLOW_LAST_HELP}
-              aria-label={`${FOLLOW_LAST_LABEL}: ${c.description}`} onChange={(e) => update((d) => setFollowLast(d, c.id, e.target.checked))} />
+            <input type="checkbox" checked={r.followLast} disabled={busy || !canWrite} className={CHECKBOX_CLS} title={FOLLOW_LAST_HELP()}
+              aria-label={`${FOLLOW_LAST_LABEL()}: ${c.description}`} onChange={(e) => update((d) => setFollowLast(d, c.id, e.target.checked))} />
           </td>
         </tr>
         {open && (
           <tr id={`${rowId}-examples`} data-examples={c.id}>
             <td colSpan={canWrite ? 9 : 8} className="px-3 py-2 bg-gray-50/60 dark:bg-gray-800/20">
               {c.examples.length === 0 ? (
-                <p className={`text-xs ${MUTED_CLS}`}>Sem exemplos.</p>
+                <p className={`text-xs ${MUTED_CLS}`}>{tx('impNoExamples')}</p>
               ) : (
                 <ul className="text-xs space-y-1">
                   {c.examples.map((ex) => (
@@ -227,47 +235,47 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
 
   return (
     <DialogShell open={open} onClose={onClose} canClose={!applying} titleId="detect-recurring-title" widthClass={result || !candidates || list.length === 0 ? 'max-w-2xl' : 'max-w-6xl'}
-      title="Detectar recorrentes" icon={<Repeat className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
+      title={tx('impDetectTitle')} icon={<Repeat className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {result ? (
         <div className="space-y-4 min-w-0" data-step="result">
           <div>
-            <h4 className={H4_CLS}>Recorrências criadas</h4>
+            <h4 className={H4_CLS}>{tx('impCreatedRecurrings')}</h4>
             {applyResultLines(result).length > 0 ? (
               <ul className="mt-1 text-sm text-gray-900 dark:text-white list-disc list-inside space-y-1">
                 {applyResultLines(result).map((line) => <li key={line}>{line}</li>)}
               </ul>
-            ) : <p className="mt-1 text-sm text-gray-900 dark:text-white">Nada foi criado.</p>}
+            ) : <p className="mt-1 text-sm text-gray-900 dark:text-white">{tx('impRecurringNothingCreated')}</p>}
           </div>
           {result.warnings.length > 0 && (
             <ul className={`${WARN_BOX_CLS} max-h-64 overflow-y-auto`}>{result.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
           )}
           <div className="flex justify-end pt-2">
-            <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>Fechar</button>
+            <button type="button" onClick={onClose} autoFocus className={BTN_PRIMARY}>{tx('impClose')}</button>
           </div>
         </div>
       ) : loading ? (
-        <p className={`text-sm ${MUTED_CLS}`} role="status">Procurando despesas recorrentes no histórico…</p>
+        <p className={`text-sm ${MUTED_CLS}`} role="status">{tx('impDetectSearching')}</p>
       ) : candidates === null ? (
         <div className="space-y-4 min-w-0">
-          <p role="alert" className={ERROR_CLS}>{detectError ?? 'Não foi possível detectar as recorrentes.'}</p>
+          <p role="alert" className={ERROR_CLS}>{detectError ?? tx('impDetectCouldNot')}</p>
           <div className="flex gap-3 justify-end">
-            <button type="button" onClick={onClose} className={BTN_SECONDARY}>Fechar</button>
-            <button type="button" onClick={() => void runDetect()} disabled={!householdId} className={BTN_PRIMARY}>Tentar de novo</button>
+            <button type="button" onClick={onClose} className={BTN_SECONDARY}>{tx('impClose')}</button>
+            <button type="button" onClick={() => void runDetect()} disabled={!householdId} className={BTN_PRIMARY}>{tx('impTryAgain')}</button>
           </div>
         </div>
       ) : list.length === 0 ? (
         <div className="space-y-4 min-w-0" data-step="empty">
-          <p className="text-sm text-gray-900 dark:text-white">{EMPTY_DETECT_MESSAGE}</p>
+          <p className="text-sm text-gray-900 dark:text-white">{EMPTY_DETECT_MESSAGE()}</p>
           {reasons.length > 0 && (
             <div>
-              <p className={`text-xs ${MUTED_CLS}`}>Ficaram de fora:</p>
+              <p className={`text-xs ${MUTED_CLS}`}>{tx('impDetectLeftOut')}</p>
               <ul className={`mt-1 text-sm list-disc list-inside space-y-1 ${MUTED_CLS}`}>{reasons.map((line) => <li key={line}>{line}</li>)}</ul>
             </div>
           )}
           <div className="flex gap-3 justify-end">
-            <button type="button" onClick={onClose} className={BTN_SECONDARY}>Fechar</button>
+            <button type="button" onClick={onClose} className={BTN_SECONDARY}>{tx('impClose')}</button>
             <button type="button" onClick={() => void runDetect()} disabled={detecting || !householdId} className={BTN_SECONDARY}>
-              {detecting ? 'Detectando…' : 'Detectar de novo'}
+              {detecting ? tx('impDetecting') : tx('impDetectAgain')}
             </button>
           </div>
         </div>
@@ -276,7 +284,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className={`text-sm ${MUTED_CLS}`}>
               {list.length === 1 ? '1 despesa parece se repetir' : `${list.length} despesas parecem se repetir`} todo mês.
-              {canWrite ? ' Marque as que viram recorrência; o valor, o dia e a descrição podem ser ajustados antes.' : ''}
+              {canWrite ? tx('impDetectTickHint') : ''}
             </p>
             {detecting && (
               <span className={`inline-flex items-center gap-1 text-xs ${MUTED_CLS}`} role="status">
@@ -292,17 +300,17 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {(['stable', 'bill'] as const).filter((kind) => list.some((c) => (c.kind === 'bill') === (kind === 'bill'))).map((kind) => {
                 const full = kindFullySelected(draft, list, kind);
-                const what = kind === 'bill' ? 'as contas' : 'as estáveis';
+                const what = kind === 'bill' ? tx('impDetectBillsAll') : tx('impDetectStableAll');
                 return (
                   <button key={kind} type="button" className={LINK_CLS} disabled={busy}
                     onClick={() => update((d) => setKindSelected(d, list, kind, !full))}>
-                    {full ? 'Desmarcar' : 'Marcar'} todas {what}
+                    {full ? tx('impDetectUncheckAll', { what }) : tx('impDetectCheckAll', { what })}
                   </button>
                 );
               })}
-              <button type="button" className={LINK_CLS} disabled={busy} title={FOLLOW_LAST_HELP}
+              <button type="button" className={LINK_CLS} disabled={busy} title={FOLLOW_LAST_HELP()}
                 onClick={() => update((d) => setAllFollowLast(d, list, !allFollowLast(d, list)))}>
-                {allFollowLast(draft, list) ? 'Desligar' : 'Ligar'} “{FOLLOW_LAST_LABEL.toLowerCase()}” em todas
+                {allFollowLast(draft, list) ? tx('impDetectOff') : tx('impDetectOn')} {tx('impDetectFollowAll', { label: FOLLOW_LAST_LABEL().toLowerCase() })}
               </button>
             </div>
           )}
@@ -320,15 +328,15 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
                   <table className="w-full text-sm">
                     <thead>
                       <tr className={THEAD_ROW_CLS}>
-                        {canWrite && <th className={`${TH_CLS} w-8`} aria-label="Criar" />}
-                        <th className={TH_CLS}>Descrição</th>
-                        <th className={TH_CLS}>Conta</th>
-                        <th className={TH_CLS}>Valor</th>
-                        <th className={TH_CLS}>Dia</th>
-                        <th className={TH_CLS}>Meses vistos</th>
-                        <th className={TH_CLS}>Tipo</th>
-                        <th className={TH_CLS}>Confiança</th>
-                        <th className={TH_CLS} title={FOLLOW_LAST_HELP}>Acompanha o último valor</th>
+                        {canWrite && <th className={`${TH_CLS} w-8`} aria-label={tx('impDetectCreateAria')} />}
+                        <th className={TH_CLS}>{tx('impDescription')}</th>
+                        <th className={TH_CLS}>{tx('impAccount')}</th>
+                        <th className={TH_CLS}>{tx('impAmount')}</th>
+                        <th className={TH_CLS}>{tx('impDayWord')}</th>
+                        <th className={TH_CLS}>{tx('impMonthsSeen')}</th>
+                        <th className={TH_CLS}>{tx('impCardOfxTypeWord')}</th>
+                        <th className={TH_CLS}>{tx('impDetectConfidence')}</th>
+                        <th className={TH_CLS} title={FOLLOW_LAST_HELP()}>{tx('impDetectFollowLast')}</th>
                       </tr>
                     </thead>
                     <tbody className={TBODY_CLS}>{group.candidates.map(renderRow)}</tbody>
@@ -343,8 +351,8 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
               {canWrite && totals ? (
                 <p className="text-sm text-gray-900 dark:text-white min-w-0" data-summary>
                   {totals.count === 0
-                    ? 'Nada marcado.'
-                    : `${totals.count === 1 ? '1 recorrência' : `${totals.count} recorrências`} (${totals.stableCount} ${totals.stableCount === 1 ? 'estável' : 'estáveis'}, ${totals.billCount} ${totals.billCount === 1 ? 'conta' : 'contas'}) · ${money(totals.monthlyCents)} por mês · ${totals.followCount} ${totals.followCount === 1 ? 'acompanha' : 'acompanham'} o último valor`}
+                    ? tx('impDetectNothingTicked')
+                    : tx('impDetectSummary', { count: totals.count === 1 ? tx('impDetectRecurringOne') : tx('impDetectRecurringMany', { count: totals.count }), stable: totals.stableCount, stableWord: totals.stableCount === 1 ? tx('impDetectStableWord') : tx('impDetectStablePlural'), bills: totals.billCount, billWord: totals.billCount === 1 ? tx('impDetectBillWord') : tx('impDetectBillPlural'), monthly: money(totals.monthlyCents), follow: totals.followCount, followWord: totals.followCount === 1 ? tx('impDetectFollowsOne') : tx('impDetectFollowsMany') })}
                 </p>
               ) : <span />}
               <div className="flex gap-3">
@@ -352,11 +360,11 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
                   <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
                   Detectar de novo
                 </button>
-                <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>Fechar</button>
+                <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>{tx('impClose')}</button>
                 {canWrite && (
-                  <button type="button" onClick={() => void handleApply()} disabled={busy || detecting || blocker !== null} title={detecting ? 'Aguarde a detecção terminar.' : blocker?.message}
+                  <button type="button" onClick={() => void handleApply()} disabled={busy || detecting || blocker !== null} title={detecting ? tx('impDetectWaitDetect') : blocker?.message}
                     aria-describedby={blocker ? BLOCKER_ID : undefined} className={BTN_PRIMARY}>
-                    {applying ? 'Criando…' : totals && totals.count > 0 ? `Criar ${totals.count === 1 ? '1 recorrência' : `${totals.count} recorrências`}` : 'Criar recorrências'}
+                    {applying ? tx('impCreating') : totals && totals.count > 0 ? tx('impDetectCreateCount', { what: totals.count === 1 ? tx('impDetectRecurringOne') : tx('impDetectRecurringMany', { count: totals.count }) }) : tx('impCreateRecurring')}
                   </button>
                 )}
               </div>
@@ -368,7 +376,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
             {applyError && (
               <div className="flex flex-wrap items-center gap-3">
                 <p role="alert" className="text-sm text-red-600 dark:text-red-400">{applyError}</p>
-                <button type="button" onClick={() => void runDetect()} disabled={busy} className={BTN_SECONDARY_SM}>Detectar de novo</button>
+                <button type="button" onClick={() => void runDetect()} disabled={busy} className={BTN_SECONDARY_SM}>{tx('impDetectAgain')}</button>
               </div>
             )}
           </div>

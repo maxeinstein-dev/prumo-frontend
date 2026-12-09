@@ -1,3 +1,4 @@
+import { useAppTx } from '../utils/appTexts';
 import { useState } from 'react';
 import { MoreHorizontal, Edit, Trash2, CheckCircle, Clock, Eye, Users } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
@@ -29,6 +30,7 @@ export const TransactionActionsMenu = ({
   readOnly = false,
 }: TransactionActionsMenuProps) => {
   const { t } = useI18n();
+  const tx = useAppTx();
   const [open, setOpen] = useState(false);
   const actions = paymentMenuActions({ id: transaction.id, type: transaction.type, paid: transaction.paid }, !!onConfirm);
 
@@ -84,7 +86,7 @@ export const TransactionActionsMenu = ({
       <Popover.Trigger asChild>
         <button
           className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none rounded p-1.5 transition-opacity hover:opacity-70"
-          aria-label={t.moreOptions || 'Mais opções'}
+          aria-label={t.moreOptions}
         >
           <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -103,7 +105,7 @@ export const TransactionActionsMenu = ({
                 className="w-full flex items-center px-4 py-2.5 text-sm font-light text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-sm focus:outline-none transition-colors"
               >
                 <Eye className="h-4 w-4 mr-3" aria-hidden="true" />
-                <span>{t.viewDetails || 'Ver detalhes'}</span>
+                <span>{t.viewDetails}</span>
               </button>
             )}
             {!readOnly && (
@@ -123,7 +125,7 @@ export const TransactionActionsMenu = ({
                     className="w-full flex items-center px-4 py-2.5 text-sm font-light text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-sm focus:outline-none transition-colors"
                   >
                     <CheckCircle className="h-4 w-4 mr-3" aria-hidden="true" />
-                    <span>{t.markAsPaid || 'Marcar como pago'}</span>
+                    <span>{t.markAsPaid}</span>
                   </button>
                 ) : actions.markAsPending ? (
                   <button
@@ -131,7 +133,7 @@ export const TransactionActionsMenu = ({
                     className="w-full flex items-center px-4 py-2.5 text-sm font-light text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-sm focus:outline-none transition-colors"
                   >
                     <Clock className="h-4 w-4 mr-3" aria-hidden="true" />
-                    <span>{t.markAsPending || 'Marcar como pendente'}</span>
+                    <span>{t.markAsPending}</span>
                   </button>
                 ) : null}
                 <button
@@ -147,7 +149,7 @@ export const TransactionActionsMenu = ({
                     className="w-full flex items-center px-4 py-2.5 text-sm font-light text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-sm focus:outline-none transition-colors"
                   >
                     <Users className="h-4 w-4 mr-3" aria-hidden="true" />
-                    <span>Dividir</span>
+                    <span>{tx('appQspSplit')}</span>
                   </button>
                 )}
                 <button

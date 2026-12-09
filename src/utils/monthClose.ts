@@ -4,6 +4,8 @@
  * with the system one in whole cents, and says where each pending item is solved.
  */
 
+import { parseMoneyInput } from './locale';
+
 export type MonthCloseBlockerCode = 'pending_entries' | 'invoice_open' | 'review_queue' | 'uncategorized' | 'pending_captures';
 
 export interface MonthCloseBlocker {
@@ -74,29 +76,11 @@ export function monthRange(month: string): { start: string; end: string } {
 }
 
 /**
- * The balance the user typed from the statement: reais with comma or dot decimals (dots as thousands separators when
- * there is a comma, or when exactly three digits follow each dot and there is no comma), at most two decimals, an
- * optional leading minus (an overdrawn account). Null for anything else.
+ * The balance the user typed from the statement: reais in the language in effect (parseMoneyInput: '1.000,50' in Portuguese,
+ * '1,000.50' in English; one separator and three digits is thousands), at most two decimals, an optional leading minus (an overdrawn account). Null for anything else.
  */
 export function parseInformedBalance(text: string): number | null {
-  const raw = text.trim().replace(/\s/g, '');
-  const negative = raw.startsWith('-');
-  const body = negative ? raw.slice(1) : raw;
-  if (!body) return null;
-  let normalized: string;
-  if (body.includes(',')) {
-    if (!/^(\d{1,3}(\.\d{3})+|\d+),\d{1,2}$/.test(body)) return null;
-    normalized = body.replace(/\./g, '').replace(',', '.');
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(body)) {
-    normalized = body.replace(/\./g, ''); // 1.000 is one thousand
-  } else if (/^\d+(\.\d{1,2})?$/.test(body)) {
-    normalized = body;
-  } else {
-    return null;
-  }
-  const value = Number(normalized);
-  if (!Number.isFinite(value)) return null;
-  return negative ? -value : value;
+  return parseMoneyInput(text, { negative: true });
 }
 
 const toCents = (value: number): number => Math.round(value * 100);

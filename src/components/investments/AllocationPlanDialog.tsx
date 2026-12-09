@@ -1,3 +1,4 @@
+import { useInvestTx } from '../../utils/investTexts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAllocation, useSaveAllocation } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
@@ -11,6 +12,7 @@ import ContributionSection from './ContributionSection';
  * With a saved plan, "Quanto comprar" comes first (L16a): how to split the month's contribution following it.
  */
 export default function AllocationPlanDialog({ householdId, owner, money, onClose }: { householdId?: string; owner?: string; money: (cents: number) => string; onClose: () => void }) {
+  const tx = useInvestTx();
   const { success } = useToastContext();
   const query = useAllocation({ householdId, owner });
   const save = useSaveAllocation({ householdId, owner });
@@ -34,10 +36,10 @@ export default function AllocationPlanDialog({ householdId, owner, money, onClos
     sending.current = true;
     try {
       await save.mutateAsync(result.body);
-      success(result.body.targets.length === 0 ? 'Alocação planejada apagada.' : 'Alocação planejada salva.');
+      success(result.body.targets.length === 0 ? tx('invPlanDeleted') : tx('invPlanSaved'));
       onClose();
     } catch {
-      setError('Não deu para salvar. Tente de novo.');
+      setError(tx('invPlanSaveFail'));
     } finally {
       sending.current = false;
     }
@@ -46,14 +48,14 @@ export default function AllocationPlanDialog({ householdId, owner, money, onClos
   const groupSum = (classes: readonly string[]) => (form ? planTotal({ TREASURY: '', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '', ...Object.fromEntries(classes.map((c) => [c, form[c as keyof PlanForm]])) } as PlanForm) : '');
 
   return (
-    <DialogShell open onClose={onClose} canClose={!save.isPending} titleId="plan-title" title="Alocação planejada" widthClass="max-w-md">
+    <DialogShell open onClose={onClose} canClose={!save.isPending} titleId="plan-title" title={tx('invPlanTitle')} widthClass="max-w-md">
       {!form ? (
-        <p role="status" className="text-sm text-rc-ink2">{query.isError ? 'Não deu para carregar o plano.' : 'Carregando…'}</p>
+        <p role="status" className="text-sm text-rc-ink2">{query.isError ? tx('invPlanLoadFail') : tx('invLoadingDots')}</p>
       ) : (
         <div className="space-y-6">
         {(query.data?.targets.length ?? 0) > 0 && <ContributionSection householdId={householdId} owner={owner} money={money} />}
         <form onSubmit={submit} noValidate className="space-y-4">
-          <p className="text-sm text-rc-ink2">Quanto da carteira você quer em cada tipo. Os grupos são a soma dos seus tipos, e o total tem de dar 100%.</p>
+          <p className="text-sm text-rc-ink2">{tx('invPlanIntro')}</p>
           {planGroups().map((g) => (
             <fieldset key={g.label} className="min-w-0 space-y-2">
               <legend className="flex w-full justify-between rounded-lg bg-rc-card2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-rc-ink2">
@@ -78,11 +80,11 @@ export default function AllocationPlanDialog({ householdId, owner, money, onClos
               ))}
             </fieldset>
           ))}
-          <p className="flex justify-between border-t border-rc-line pt-2 text-sm font-semibold tabular-nums text-rc-ink"><span>Soma</span><span data-testid="plan-total">{planTotal(form)}</span></p>
+          <p className="flex justify-between border-t border-rc-line pt-2 text-sm font-semibold tabular-nums text-rc-ink"><span>{tx('invSumWord')}</span><span data-testid="plan-total">{planTotal(form)}</span></p>
           {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={save.isPending}>Cancelar</button>
-            <button type="submit" className={BTN_PRIMARY} disabled={save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar'}</button>
+            <button type="button" className={BTN_SECONDARY} onClick={onClose} disabled={save.isPending}>{tx('invCancelLink')}</button>
+            <button type="submit" className={BTN_PRIMARY} disabled={save.isPending}>{save.isPending ? tx('invSavingDots') : tx('invSaveWord')}</button>
           </div>
         </form>
         </div>

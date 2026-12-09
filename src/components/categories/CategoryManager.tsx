@@ -15,6 +15,7 @@ import {
   usageTotal,
 } from '../../utils/categoryManager';
 import type { CategoryKind, ManagedCategory } from '../../utils/categoryManager';
+import { usePeopleTx } from '../../utils/peopleTexts';
 import { BTN_PRIMARY, BTN_SECONDARY_SM, MUTED_CLS } from '../people/ui';
 import CategoryFormDialog from './CategoryFormDialog';
 import CategoryMergeDialog from './CategoryMergeDialog';
@@ -37,6 +38,7 @@ const BADGE_CLS = 'text-xs px-2 py-0.5 rounded-full border border-gray-200 dark:
  */
 const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
   const { t } = useI18n();
+  const tx = usePeopleTx();
   const { success, error: showError } = useToastContext();
   const { data: list = [], isLoading, isError } = useCategories({ householdId, includeUsage: true });
   const deleteMutation = useDeleteCategory();
@@ -52,7 +54,7 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
     if (!deleting || deleteMutation.isPending) return;
     try {
       await deleteMutation.mutateAsync(deleting.id);
-      success('Categoria excluída.');
+      success(tx('pplCmgDeleted'));
       setDeleting(null);
     } catch (err: unknown) {
       showError(categoryFailureMessage(err));
@@ -75,12 +77,11 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
         )}
       </div>
       <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>
-        As categorias padrão do Prumo não mudam. As suas podem ser renomeadas, coloridas e unidas: por exemplo, unir
-        "Investimento" com "Investimentos" leva todos os lançamentos para uma só.
+        {tx('pplCmgIntro')}
       </p>
 
-      {isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">Carregando categorias…</p>}
-      {isError && <p className="text-sm text-red-600 dark:text-red-400" role="alert">Não foi possível carregar as categorias.</p>}
+      {isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">{tx('pplCmgLoading')}</p>}
+      {isError && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{tx('pplCmgErrLoad')}</p>}
 
       {groups.map((group) => (
         <section key={group.type} className="mb-6 last:mb-0" aria-label={group.title}>
@@ -98,16 +99,16 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
                     <span className={`text-xs font-light ${MUTED_CLS}`}>{usageLabel(usageOf(c))}</span>
                     {canEdit && (
                       <>
-                        <button type="button" onClick={() => setForm({ category: c, type: c.type })} className="p-1.5 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400" aria-label={`Editar ${c.name}`} title="Editar">
+                        <button type="button" onClick={() => setForm({ category: c, type: c.type })} className="p-1.5 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400" aria-label={tx('pplCmgEditOf', { name: c.name })} title={tx('pplCmgEdit')}>
                           <Pencil className="h-4 w-4" />
                         </button>
-                        <button type="button" onClick={() => setMergeSource(c)} className="p-1.5 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400" aria-label={`Unir ${c.name} com…`} title="Unir com…">
+                        <button type="button" onClick={() => setMergeSource(c)} className="p-1.5 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400" aria-label={tx('pplCmgMergeOf', { name: c.name })} title={tx('pplCmgMerge')}>
                           <Merge className="h-4 w-4" />
                         </button>
                         {used ? (
-                          <span className="text-xs text-gray-400 dark:text-gray-500" title="Em uso: una com outra categoria para poder excluir">em uso</span>
+                          <span className="text-xs text-gray-400 dark:text-gray-500" title={tx('pplCmgInUseTitle')}>{tx('pplCmgInUse')}</span>
                         ) : (
-                          <button type="button" onClick={() => setDeleting(c)} className="p-1.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400" aria-label={`Excluir ${c.name}`} title="Excluir">
+                          <button type="button" onClick={() => setDeleting(c)} className="p-1.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400" aria-label={tx('pplCmgDeleteOf', { name: c.name })} title={tx('pplCmgDelete')}>
                             <Trash2 className="h-4 w-4" />
                           </button>
                         )}
@@ -118,14 +119,14 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
               );
             })}
             {group.custom.length === 0 && !isLoading && (
-              <li className={`text-sm font-light ${MUTED_CLS}`}>Você ainda não criou categorias de {group.type === 'INCOME' ? 'receita' : 'despesa'}.</li>
+              <li className={`text-sm font-light ${MUTED_CLS}`}>{group.type === 'INCOME' ? tx('pplCmgNoneIncome') : tx('pplCmgNoneExpense')}</li>
             )}
             {group.system.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
                 <span className="flex items-center gap-2 min-w-0">
                   <Dot color={c.color} />
                   <span className="font-light text-gray-900 dark:text-white truncate">{systemLabel(c)}</span>
-                  <span className={BADGE_CLS}>Padrão</span>
+                  <span className={BADGE_CLS}>{tx('pplCmgDefaultBadge')}</span>
                 </span>
                 <span className={`text-xs font-light ${MUTED_CLS}`}>{usageLabel(usageOf(c))}</span>
               </li>
@@ -134,7 +135,7 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
           {canEdit && (
             <button type="button" onClick={() => setForm({ category: null, type: group.type })} className={`${BTN_SECONDARY_SM} mt-2 gap-1`}>
               <Plus className="h-3 w-3" aria-hidden="true" />
-              Nova categoria de {group.type === 'INCOME' ? 'receita' : 'despesa'}
+              {group.type === 'INCOME' ? tx('pplCmgNewIncome') : tx('pplCmgNewExpense')}
             </button>
           )}
         </section>
@@ -147,8 +148,8 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
         isOpen={!!deleting}
         onClose={() => { if (!deleteMutation.isPending) setDeleting(null); }}
         onConfirm={() => void confirmDelete()}
-        title="Excluir categoria"
-        message={`Excluir "${deleting?.name ?? ''}"? Nenhum lançamento usa esta categoria.`}
+        title={tx('pplCmgDeleteTitle')}
+        message={tx('pplCmgDeleteMessage', { name: deleting?.name ?? '' })}
         variant="danger"
         isLoading={deleteMutation.isPending}
       />

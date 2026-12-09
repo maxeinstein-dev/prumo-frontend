@@ -1,3 +1,4 @@
+import { investTx } from './investTexts';
 /**
  * Pure part of the broker portfolio check (P25 L5): GET /open-finance/investments compares the portfolio Pluggy shows
  * with what P21 computes. Decision of 27/11/2026: the Início warns only when a quantity differs or an asset is on one
@@ -31,6 +32,8 @@ export interface PortfolioRow {
   prumoCents: number | null;
   diffCents: number | null;
   note: string;
+  /** The quantity of the line differs between the bank and Prumo: the note is shown in red. */
+  mismatch: boolean;
 }
 
 const qty = (n: number | null): string => (n === null ? '0' : String(Number(n.toFixed(6))));
@@ -43,9 +46,9 @@ export function portfolioMismatches(check: PortfolioCheck): PortfolioStock[] {
 
 /** "BBBB11: 47 no banco, 45 no Prumo" / "CCCC3: só no banco (5)" / "DDDD11: só no Prumo (3)". */
 export function mismatchText(stock: PortfolioStock): string {
-  if (stock.status === 'bank_only') return `${stock.ticker}: só no banco (${qty(stock.bankQuantity)})`;
-  if (stock.status === 'prumo_only') return `${stock.ticker}: só no Prumo (${qty(stock.prumoQuantity)})`;
-  return `${stock.ticker}: ${qty(stock.bankQuantity)} no banco, ${qty(stock.prumoQuantity)} no Prumo`;
+  if (stock.status === 'bank_only') return investTx('invOnlyInBank', { ticker: stock.ticker, qty: qty(stock.bankQuantity) });
+  if (stock.status === 'prumo_only') return investTx('invOnlyInPrumo', { ticker: stock.ticker, qty: qty(stock.prumoQuantity) });
+  return investTx('invQtyBoth', { ticker: stock.ticker, bank: qty(stock.bankQuantity), prumo: qty(stock.prumoQuantity) });
 }
 
 const diff = (bank: number | null, prumo: number | null): number | null => (bank === null || prumo === null ? null : bank - prumo);
@@ -58,17 +61,18 @@ export function portfolioRows(check: PortfolioCheck): PortfolioRow[] {
     bankCents: s.bankCents,
     prumoCents: s.prumoCents,
     diffCents: diff(s.bankCents, s.prumoCents),
+    mismatch: s.status !== 'same',
     note:
       s.status === 'same'
-        ? `${qty(s.bankQuantity)} cotas`
+        ? investTx('invQuotasQty', { qty: qty(s.bankQuantity) })
         : s.status === 'quantity'
-          ? `Quantidade diferente: ${qty(s.bankQuantity)} no banco, ${qty(s.prumoQuantity)} no Prumo`
+          ? investTx('invQtyDiff', { bank: qty(s.bankQuantity), prumo: qty(s.prumoQuantity) })
           : s.status === 'bank_only'
-            ? `Só no banco (${qty(s.bankQuantity)} cotas)`
-            : `Só no Prumo (${qty(s.prumoQuantity)} cotas)`,
+            ? investTx('invOnlyBankQty', { qty: qty(s.bankQuantity) })
+            : investTx('invOnlyPrumoQty', { qty: qty(s.prumoQuantity) }),
   }));
-  if (check.others) rows.push({ label: 'Renda fixa e fundos', ...check.others, diffCents: check.others.bankCents - check.others.prumoCents, note: '' });
-  if (check.cash) rows.push({ label: 'Caixa', ...check.cash, diffCents: check.cash.bankCents - check.cash.prumoCents, note: '' });
-  rows.push({ label: 'Total', bankCents: check.total.bankCents, prumoCents: check.total.prumoCents, diffCents: check.total.diffCents, note: '' });
+  if (check.others) rows.push({ label: investTx('invOtherHoldings'), ...check.others, diffCents: check.others.bankCents - check.others.prumoCents, mismatch: false, note: '' });
+  if (check.cash) rows.push({ label: investTx('invCash'), ...check.cash, diffCents: check.cash.bankCents - check.cash.prumoCents, mismatch: false, note: '' });
+  rows.push({ label: investTx('invTotal'), bankCents: check.total.bankCents, prumoCents: check.total.prumoCents, diffCents: check.total.diffCents, mismatch: false, note: '' });
   return rows;
 }

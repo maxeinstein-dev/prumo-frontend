@@ -4,6 +4,7 @@
  * and the result texts. Like maxfinPayload.ts: no React, no axios and no `import.meta`, so it also runs under `tsx`.
  * Types come from the hook modules through type-only imports (erased at runtime).
  */
+import { importTx } from './importTexts';
 import { AccountType } from '../lib/enums';
 import { monthKeyLabel } from './maxfinWorkbook';
 import { categoryChoiceKey, countLabel, effectiveCategoryTarget, toCents, toSignedCents } from './maxfinPayload';
@@ -14,6 +15,7 @@ import type {
   CardOfxConfirmLine, CardOfxConfirmRequest, CardOfxConfirmResponse, CardOfxLine, CardOfxPayment, CardOfxPaymentDecision,
   CardOfxPreviewResponse, CardOfxProposal, CardOfxProposalKind, CardOfxSheetOnly,
 } from '../hooks/api/useImportCardOfx';
+import { decimalText } from './locale';
 
 // ---- Limits (of the upload and of the confirm endpoint) ---------------------------------------------------
 
@@ -26,7 +28,7 @@ const MB = 1024 * 1024;
 
 /** Size shown to the user, rounded UP to one decimal so a file over the limit never reads as the limit itself. */
 function sizeLabel(bytes: number): string {
-  return `${(Math.ceil((bytes / MB) * 10 - 1e-9) / 10).toFixed(1).replace('.', ',')} MB`;
+  return `${decimalText(Number((Math.ceil((bytes / MB) * 10 - 1e-9) / 10).toFixed(1)))} MB`;
 }
 
 /** Case-insensitive. */
@@ -36,9 +38,9 @@ export function isOfxFileName(name: string): boolean {
 
 /** Message when the file cannot be uploaded (not .ofx, or over the 5 MB limit); null when it is fine. */
 export function validateCardOfxFile(file: { name: string; size: number }): string | null {
-  if (!isOfxFileName(file.name)) return 'Formato inválido. Envie a fatura do cartão exportada como .ofx.';
+  if (!isOfxFileName(file.name)) return importTx('impCardOfxBadFormat');
   if (file.size > CARD_OFX_MAX_FILE_BYTES) {
-    return `Arquivo muito grande (${sizeLabel(file.size)}). O limite é ${CARD_OFX_MAX_FILE_BYTES / MB} MB.`;
+    return importTx('impCardOfxTooBig', { size: sizeLabel(file.size), limit: CARD_OFX_MAX_FILE_BYTES / MB });
   }
   return null;
 }
@@ -76,10 +78,10 @@ export const PROPOSAL_KIND_LABEL: Record<CardOfxProposalKind, string> = {
   'enrich-plan': 'plano antecipado',
   'enrich-sum': 'soma',
   'enrich-merge': 'mesclagem',
-  'enrich-neighbour': 'mês vizinho',
+  get 'enrich-neighbour'() { return importTx('impCardOfxAdjacentMonth'); },
   'enrich-group': 'por comerciante',
-  'enrich-near': 'valor próximo',
-  'enrich-recurrence': 'recorrência',
+  get 'enrich-near'() { return importTx('impCardOfxCloseAmount'); },
+  get 'enrich-recurrence'() { return importTx('impCardOfxRecurrence'); },
   'consume-future': 'parcela futura',
   create: 'nova',
   reversal: 'compra e estorno',
@@ -105,14 +107,19 @@ export function mergeRowCount(proposal: Pick<CardOfxProposal, 'kind' | 'target' 
 /** "Soma de N lançamentos da planilha" for a merge; null for any other proposal. */
 export function mergeSummary(proposal: Pick<CardOfxProposal, 'kind' | 'target' | 'absorbed'>): string | null {
   const rows = mergeRowCount(proposal);
-  return rows === null ? null : `Soma de ${rows} lançamentos da planilha`;
+  return rows === null ? null : importTx('impCardOfxSumRows', { rows });
+}
+/** The rows of a merge as a phrase for the card dialog: "3 sheet transactions", or the generic word when unknown. */
+export function mergeRowsPhrase(proposal: Pick<CardOfxProposal, 'kind' | 'target' | 'absorbed'>): string {
+  const rows = mergeRowCount(proposal);
+  return rows === null ? importTx('impCardOfxSheetTxWord') : importTx('impCardOfxRowsOfSheet', { rows });
 }
 
 /** What ticking a merge does to the sheet rows other than the one that stays; null when nothing is deleted. */
 export function mergeAbsorbedNotice(proposal: Pick<CardOfxProposal, 'kind' | 'absorbed'>): string | null {
   const n = proposal.kind === 'enrich-merge' ? (proposal.absorbed?.length ?? 0) : 0;
   if (n === 0) return null;
-  return `${countLabel(n, 'lançamento absorvido será apagado', 'lançamentos absorvidos serão apagados')}; a descrição e o valor ${n === 1 ? 'dele ficam' : 'deles ficam'} nas notas da linha que permanece.`;
+  return importTx('impCardOfxAbsorbedNote', { count: countLabel(n, importTx('impCardOfxAbsorbedOne'), importTx('impCardOfxAbsorbedMany')), keep: n === 1 ? importTx('impCardOfxKeepOne') : importTx('impCardOfxKeepMany') });
 }
 
 /** The sheet row takes the bank amount (enrich-near): what it holds now, what it will hold and the difference, integer cents. */
@@ -140,16 +147,16 @@ export function recurrenceChange(
 
 /** "Valor: R$ 50,00 → R$ 47,90 (−R$ 2,10)", or "Valor: R$ 50,00 (igual ao previsto)" when the bank amount is the forecast one. */
 export function recurrenceChangeText(change: { oldCents: number; newCents: number; diffCents: number }, formatCents: (cents: number) => string): string {
-  if (change.diffCents === 0) return `Valor: ${formatCents(change.newCents)} (igual ao previsto)`;
+  if (change.diffCents === 0) return importTx('impCardOfxValueSame', { value: formatCents(change.newCents) });
   const sign = change.diffCents > 0 ? '+' : '−';
-  return `Valor: ${formatCents(change.oldCents)} → ${formatCents(change.newCents)} (${sign}${formatCents(Math.abs(change.diffCents))})`;
+  return importTx('impCardOfxValueChange', { from: formatCents(change.oldCents), to: formatCents(change.newCents), diff: `${sign}${formatCents(Math.abs(change.diffCents))}` });
 }
 
 /** Visible explanation of an ambiguous recurrence pairing (unticked by the server); null for any other proposal. */
 export function recurrenceAmbiguityNotice(proposal: Pick<CardOfxProposal, 'kind' | 'reason' | 'ambiguous'>): string | null {
   if (proposal.kind !== 'enrich-recurrence') return null;
   if (proposal.reason !== 'recurrence-ambiguous' && proposal.ambiguous !== true) return null;
-  return 'Mais de uma linha do OFX ou mais de um lançamento da recorrência podem formar este par: confira se é o par certo antes de marcar.';
+  return importTx('impCardOfxPairRecurrenceAmbiguous');
 }
 
 /** "R$ 10,00 → R$ 10,03 (+3 centavos)" for a near-amount adoption; null for any other proposal. */
@@ -160,7 +167,9 @@ export function nearChangeText(change: { oldCents: number; newCents: number; dif
 }
 
 /** What an advance payment line becomes. */
-export const ADVANCE_PAYMENT_HEADLINE = 'Pagamento antecipado de fatura: vira um crédito no cartão';
+export function ADVANCE_PAYMENT_HEADLINE(): string {
+  return importTx('impCardOfxAdvancePaymentHeadline');
+}
 
 /** One line saying what kind of match the proposal is, for the kinds that need explaining; null for the plain ones. */
 export function proposalHeadline(proposal: Pick<CardOfxProposal, 'kind' | 'target' | 'absorbed'>): string | null {
@@ -168,15 +177,15 @@ export function proposalHeadline(proposal: Pick<CardOfxProposal, 'kind' | 'targe
     case 'enrich-merge':
       return mergeSummary(proposal);
     case 'enrich-near':
-      return 'Valor próximo: a planilha passa a ter o valor do banco';
+      return importTx('impCardOfxCloseAmountHint');
     case 'enrich-recurrence':
-      return 'Recorrência: o lançamento gerado passa a ter o valor e a data do banco e mantém o nome';
+      return importTx('impCardOfxRecurrenceHint');
     case 'enrich-neighbour':
-      return 'Compra do mês vizinho';
+      return importTx('impCardOfxAdjacentPurchase');
     case 'enrich-group':
-      return 'Soma por comerciante';
+      return importTx('impCardOfxSumByMerchant');
     case 'advance-payment':
-      return ADVANCE_PAYMENT_HEADLINE;
+      return ADVANCE_PAYMENT_HEADLINE();
     default:
       return null;
   }
@@ -214,103 +223,103 @@ export function proposalReasonChip(
   switch (reason) {
     case 'ambiguous':
       return {
-        reason, tone: 'orange', text: 'ambígua',
-        title: 'Mais de uma combinação de linhas fecha este valor: confira qual é a certa antes de marcar.',
+        reason, tone: 'orange', text: importTx('impCardOfxAmbiguous'),
+        title: importTx('impCardOfxAmbiguousTitle'),
       };
     case 'no-shared-words':
       return {
-        reason, tone: 'yellow', text: 'sem palavras em comum',
-        title: 'A descrição do banco não divide palavras com a da planilha: confira se é a mesma compra antes de marcar.',
+        reason, tone: 'yellow', text: importTx('impCardOfxNoSharedWords'),
+        title: importTx('impCardOfxNoSharedWordsTitle'),
       };
     case 'mixed-categories':
       return {
         reason, tone: 'yellow', text: 'categorias diferentes',
-        title: 'As linhas da planilha que somam este valor têm categorias diferentes: a linha que fica mantém a categoria dela.',
+        title: importTx('impCardOfxMixedCategoriesTitle'),
       };
     case 'sheet-residue': {
       const c = proposal.counterpart ?? null;
       if (!c) {
         return {
-          reason, tone: 'orange', text: 'sobra na planilha',
-          title: 'O mês tem linhas da planilha sem par no OFX: esta compra pode ser uma delas com outra data ou valor.',
+          reason, tone: 'orange', text: importTx('impCardOfxLeftover'),
+          title: importTx('impCardOfxLeftoverTitle'),
         };
       }
       const what = `${c.description} · ${formatDate(c.date)} · ${formatAmount(c.amount, c.type)}`;
       return {
-        reason, tone: 'orange', text: `parecida com a planilha: ${formatAmount(c.amount, c.type)}`,
-        title: `Pode ser a mesma compra de uma linha que sobrou na planilha (${what}). Confira antes de marcar: marcar cria uma segunda.`,
+        reason, tone: 'orange', text: importTx('impCardOfxSimilarToSheet', { amount: formatAmount(c.amount, c.type) }),
+        title: importTx('impCardOfxMaybeSameLeftover', { what }),
       };
     }
     case 'neighbour-weak':
       return {
-        reason, tone: 'yellow', text: 'mês vizinho, pouca semelhança',
-        title: 'A compra parece ser de uma linha da planilha do mês vizinho, mas as descrições têm pouco em comum: confira antes de marcar.',
+        reason, tone: 'yellow', text: importTx('impCardOfxAdjacentLowSimilarity'),
+        title: importTx('impCardOfxAdjacentLowSimilarityTitle'),
       };
     case 'neighbour-ambiguous':
       return {
-        reason, tone: 'orange', text: 'mês vizinho, mais de uma opção',
-        title: 'A linha do OFX ou a da planilha do mês vizinho tem outros candidatos: confira qual é o par certo antes de marcar.',
+        reason, tone: 'orange', text: importTx('impCardOfxAdjacentManyOptions'),
+        title: importTx('impCardOfxAdjacentManyOptionsTitle'),
       };
     case 'neighbour-month-not-imported':
       return {
-        reason, tone: 'yellow', text: 'fatura do mês vizinho ainda não importada',
-        title: 'A linha da planilha é de um mês cuja fatura ainda não foi importada: ela pode ser conciliada com o OFX daquele mês.',
+        reason, tone: 'yellow', text: importTx('impCardOfxAdjacentBillNotImported'),
+        title: importTx('impCardOfxAdjacentBillNotImportedTitle'),
       };
     case 'near-amount':
       return {
-        reason, tone: 'yellow', text: 'valor próximo, sem sinal forte',
-        title: 'Os valores diferem por poucos centavos e a descrição não confirma que é a mesma compra: marcar troca o valor da planilha pelo do banco.',
+        reason, tone: 'yellow', text: importTx('impCardOfxCloseAmountWeak'),
+        title: importTx('impCardOfxCloseAmountWeakTitle'),
       };
     case 'near-ambiguous':
       return {
-        reason, tone: 'orange', text: 'valor próximo, mais de uma opção',
-        title: 'Mais de uma linha tem valor a poucos centavos de diferença: confira qual é o par certo antes de marcar.',
+        reason, tone: 'orange', text: importTx('impCardOfxCloseAmountManyOptions'),
+        title: importTx('impCardOfxCloseAmountManyTitle'),
       };
     case 'recurrence-ambiguous':
       return {
-        reason, tone: 'orange', text: 'recorrência, mais de uma opção',
-        title: 'Mais de uma linha do OFX ou mais de um lançamento gerado pela recorrência podem formar este par: confira qual é o par certo antes de marcar.',
+        reason, tone: 'orange', text: importTx('impCardOfxRecurrenceManyOptions'),
+        title: importTx('impCardOfxRecurrenceManyTitle'),
       };
     case 'pool-too-large':
       return {
-        reason, tone: 'yellow', text: 'muitas compras do comerciante',
-        title: 'O comerciante tem compras demais para o servidor garantir que esta é a única combinação que fecha o valor: confira antes de marcar.',
+        reason, tone: 'yellow', text: importTx('impCardOfxManyMerchantPurchases'),
+        title: importTx('impCardOfxManyMerchantTitle'),
       };
     case 'sheet-credit-near': {
       const c = proposal.counterpart ?? null;
       if (!c) {
         return {
-          reason, tone: 'orange', text: 'parece o crédito que já está na planilha',
-          title: 'Sobrou na planilha um crédito de valor quase igual: este pagamento pode ser o mesmo. Confira antes de marcar: marcar registra um segundo crédito.',
+          reason, tone: 'orange', text: importTx('impCardOfxLooksLikeSheetCredit'),
+          title: importTx('impCardOfxLooksLikeSheetCreditTitle'),
         };
       }
       const what = `${c.description} · ${formatDate(c.date)} · ${formatAmount(c.amount, c.type)}`;
       return {
-        reason, tone: 'orange', text: 'parece o crédito que já está na planilha',
-        title: `Pode ser o mesmo pagamento de um crédito que sobrou na planilha (${what}). Confira antes de marcar: marcar registra um segundo crédito.`,
+        reason, tone: 'orange', text: importTx('impCardOfxLooksLikeSheetCredit'),
+        title: importTx('impCardOfxMaybeSameCredit', { what }),
       };
     }
     case 'payment-ambiguous':
       return {
-        reason, tone: 'orange', text: 'não deu para saber qual é o pagamento principal da fatura: confira antes de importar',
-        title: 'Há mais de um pagamento recebido e o servidor não conseguiu dizer qual deles paga a fatura anterior: se este for esse pagamento, registrá-lo como crédito duplica o que já foi pago. Confira antes de marcar.',
+        reason, tone: 'orange', text: importTx('impCardOfxUnknownMainPayment'),
+        title: importTx('impCardOfxUnknownMainPaymentTitle'),
       };
     case 'changed-in-statement': {
       const c = proposal.counterpart ?? null;
       const what = c ? ` como ${c.description} · ${formatDate(c.date)} · ${formatAmount(c.amount, c.type)}` : '';
       if (proposal.kind === 'advance-payment') {
         return {
-          reason, tone: 'orange', text: 'o pagamento antecipado mudou neste arquivo: confira antes de importar',
-          title: `Este pagamento já está registrado${what}: o extrato foi atualizado (valor, data ou descrição). Marcar registra um segundo crédito.`,
+          reason, tone: 'orange', text: importTx('impCardOfxAdvanceChanged'),
+          title: importTx('impCardOfxPaymentRegistered', { what }),
         };
       }
       return {
-        reason, tone: 'orange', text: 'a compra mudou neste arquivo: confira antes de importar',
-        title: `Esta compra já está registrada${what}: o extrato foi atualizado (valor, data ou descrição). Marcar cria uma segunda.`,
+        reason, tone: 'orange', text: importTx('impCardOfxPurchaseChanged'),
+        title: importTx('impCardOfxPurchaseRegistered', { what }),
       };
     }
     default:
-      return { reason, tone: 'gray', text: 'desmarcada pelo servidor', title: 'O servidor deixou esta proposta desmarcada por um motivo que esta versão não conhece: confira antes de marcar.' };
+      return { reason, tone: 'gray', text: importTx('impCardOfxUnmarkedByServer'), title: importTx('impCardOfxUnmarkedByServerTitle') };
   }
 }
 
@@ -326,8 +335,8 @@ export function counterpartNote(
   const c = proposal.counterpart ?? null;
   if (!c) return null;
   const what = `${c.description} · ${formatDate(c.date)} · ${formatAmount(c.amount, c.type)}`;
-  if (proposal.reason === 'sheet-credit-near') return `Crédito na planilha: ${what}`;
-  if (proposal.reason === 'changed-in-statement') return `Já registrada: ${what}`;
+  if (proposal.reason === 'sheet-credit-near') return importTx('impCardOfxCreditInSheet', { what });
+  if (proposal.reason === 'changed-in-statement') return importTx('impCardOfxAlreadyRecorded', { what });
   return null;
 }
 
@@ -338,7 +347,7 @@ export function advancePaymentEffect(
   formatDate: (isoDate: string) => string,
 ): string | null {
   const line = lines[0];
-  return line ? `Crédito de ${formatAmount(line.amount)} no cartão, na data do banco (${formatDate(line.date)})` : null;
+  return line ? importTx('impCardOfxCreditLine', { amount: formatAmount(line.amount), date: formatDate(line.date) }) : null;
 }
 
 // ---- Amounts ----------------------------------------------------------------------------------------------
@@ -586,10 +595,10 @@ export function paymentDecision(
 }
 
 export const PAYMENT_SOURCE_PROBLEM = {
-  missing: 'Escolha a conta de origem do pagamento da fatura anterior (ou desmarque o pagamento).',
-  notFound: 'A conta de origem do pagamento não foi encontrada: escolha outra.',
-  isCard: 'A conta de origem do pagamento não pode ser um cartão de crédito.',
-  inactive: 'A conta de origem do pagamento está inativa: escolha outra.',
+  get missing() { return importTx('impCardOfxPickSourceAccount'); },
+  get notFound() { return importTx('impCardOfxSourceNotFound'); },
+  get isCard() { return importTx('impCardOfxSourceIsCard'); },
+  get inactive() { return importTx('impCardOfxSourceInactive'); },
 } as const;
 
 export interface CardOfxAccountRef {
@@ -677,7 +686,7 @@ export function setOtherPerson(current: Readonly<Record<string, string>>, group:
 /** "3 linhas de outras pessoas"; null when there is none. */
 export function otherPeopleSummary(totals: { lines: number }): string | null {
   if (totals.lines <= 0) return null;
-  return countLabel(totals.lines, 'linha de outra pessoa', 'linhas de outras pessoas');
+  return countLabel(totals.lines, importTx('impCardOfxOtherPersonLine'), importTx('impCardOfxOtherPeopleLines'));
 }
 
 export interface CardOfxKindTotals {
@@ -885,23 +894,23 @@ export interface CardOfxBlocker {
  */
 export function cardOfxConfirmBlocker(built: CardOfxBuiltConfirm | null, needsRefresh: boolean): CardOfxBlocker | null {
   // A failed confirm may have applied part of the proposals: the preview on screen is stale until it runs again.
-  if (needsRefresh) return { code: 'needs-refresh', message: 'Atualize a pré-visualização antes de confirmar de novo.' };
-  if (!built) return { code: 'none-selected', message: 'Selecione ao menos uma proposta.' };
+  if (needsRefresh) return { code: 'needs-refresh', message: importTx('impPreviewRefresh') };
+  if (!built) return { code: 'none-selected', message: importTx('impSelectAtLeastOneProposal') };
   const lineCount = built.payload.lines.length;
   if (lineCount > CARD_OFX_MAX_LINES) {
     return {
       code: 'too-many',
-      message: `O arquivo tem ${lineCount} lançamentos: o limite por importação é ${CARD_OFX_MAX_LINES}.`,
+      message: importTx('impCardOfxTooManyLines', { count: lineCount, limit: CARD_OFX_MAX_LINES }),
     };
   }
-  if (!built.hasSelectable) return { code: 'nothing-to-do', message: 'Nada a importar: não há proposta nem pagamento a aplicar.' };
+  if (!built.hasSelectable) return { code: 'nothing-to-do', message: importTx('impNothingToImport') };
   if (built.selected.length === 0 && built.payload.payment?.apply !== true) {
-    return { code: 'none-selected', message: 'Selecione ao menos uma proposta ou o pagamento da fatura anterior.' };
+    return { code: 'none-selected', message: importTx('impSelectProposalOrPayment') };
   }
   if (built.conflicts.length > 0) {
     return {
       code: 'conflict',
-      message: 'Duas propostas marcadas usam a mesma linha do OFX ou a mesma transação: desmarque uma delas.',
+      message: importTx('impTwoProposalsSameLine'),
     };
   }
   if (built.paymentProblem) return { code: 'payment-source', message: built.paymentProblem };
@@ -938,7 +947,7 @@ export function newLinesNotice(sections: Pick<CardOfxSections, 'created' | 'shee
 export function cardOfxMonthSourceLabel(source: string): string {
   switch (source) {
     case 'statement':
-      return 'pelo fechamento do extrato';
+      return importTx('impByStatementClosing');
     case 'override':
       return 'informado manualmente';
     default:
@@ -962,7 +971,9 @@ export function lineKindLabel(kind: string): string | null {
 
 // ---- Result of a confirmed import -------------------------------------------------------------------------
 
-export const PAYMENTS_NOT_APPLIED_TEXT = 'O pagamento da fatura anterior e os pagamentos antecipados não foram aplicados: reabra a prévia.';
+export function PAYMENTS_NOT_APPLIED_TEXT(): string {
+  return importTx('impCardOfxPaymentsNotApplied');
+}
 
 /** The server skipped the payment and the advance payments because the preview no longer tells them apart ("Reabra a prévia"). */
 export function paymentsNotApplied(result: Pick<CardOfxConfirmResponse, 'warnings'>): boolean {
@@ -977,78 +988,78 @@ export function cardOfxResultLines(
 ): string[] {
   const lines: string[] = [];
   if (result.enriched > 0) {
-    lines.push(countLabel(result.enriched, 'lançamento da planilha enriquecido com os dados do banco', 'lançamentos da planilha enriquecidos com os dados do banco'));
+    lines.push(countLabel(result.enriched, importTx('impCardOfxEnrichedOne'), importTx('impCardOfxEnrichedMany')));
   }
   if ((result.absorbedRows ?? 0) > 0) {
-    lines.push(countLabel(result.absorbedRows ?? 0, 'lançamento da planilha absorvido e apagado em uma mesclagem', 'lançamentos da planilha absorvidos e apagados em mesclagens'));
+    lines.push(countLabel(result.absorbedRows ?? 0, importTx('impCardOfxAbsorbedMergeOne'), importTx('impCardOfxAbsorbedMergeMany')));
   }
   if (result.consumedFutures > 0) {
-    lines.push(countLabel(result.consumedFutures, 'parcela futura substituída pela compra real', 'parcelas futuras substituídas pelas compras reais'));
+    lines.push(countLabel(result.consumedFutures, importTx('impCardOfxFutureReplacedOne'), importTx('impCardOfxFutureReplacedMany')));
   }
   const futures = result.futureInstallments > 0
-    ? countLabel(result.futureInstallments, 'parcela futura gerada', 'parcelas futuras geradas')
+    ? countLabel(result.futureInstallments, importTx('impFutureGeneratedOne'), importTx('impFutureGeneratedMany'))
     : null;
   if (result.created > 0) {
-    const created = countLabel(result.created, 'transação criada', 'transações criadas');
-    lines.push(futures ? `${created}, mais ${countLabel(result.futureInstallments, 'parcela futura', 'parcelas futuras')}` : created);
+    const created = countLabel(result.created, importTx('impTransactionCreatedOne'), importTx('impTransactionCreatedMany'));
+    lines.push(futures ? importTx('impCreatedPlusFutures', { created, futures: countLabel(result.futureInstallments, importTx('impFutureOne'), importTx('impFutureMany')) }) : created);
   } else if (futures) {
     lines.push(futures);
   }
   if (result.reversalsImported > 0) {
-    lines.push(countLabel(result.reversalsImported, 'lançamento de compra e estorno importado', 'lançamentos de compra e estorno importados'));
+    lines.push(countLabel(result.reversalsImported, importTx('impCardOfxRefundPairOne'), importTx('impCardOfxRefundPairMany')));
   }
   if ((result.advancePayments ?? 0) > 0) {
-    lines.push(countLabel(result.advancePayments ?? 0, 'pagamento antecipado registrado', 'pagamentos antecipados registrados'));
+    lines.push(countLabel(result.advancePayments ?? 0, importTx('impCardOfxAdvanceRecordedOne'), importTx('impCardOfxAdvanceRecordedMany')));
   }
   if ((result.sharedWithPeople ?? 0) > 0) {
-    lines.push(countLabel(result.sharedWithPeople ?? 0, 'lançamento dividido 100% com outra pessoa', 'lançamentos divididos 100% com outras pessoas'));
+    lines.push(countLabel(result.sharedWithPeople ?? 0, importTx('impCardOfxSharedOne'), importTx('impCardOfxSharedMany')));
   }
   if ((result.settlementsRecorded ?? 0) > 0) {
-    lines.push(countLabel(result.settlementsRecorded ?? 0, 'acerto registrado com quem pagou antes', 'acertos registrados com quem pagou antes'));
+    lines.push(countLabel(result.settlementsRecorded ?? 0, importTx('impCardOfxSettlementOne'), importTx('impCardOfxSettlementMany')));
   }
   if (result.payment) {
-    const verb = result.payment.action === 'adjusted' ? 'ajustado' : 'registrado';
-    lines.push(`Pagamento da fatura anterior ${verb}: ${formatAmount(result.payment.amount)} em ${formatDate(result.payment.date)}`);
+    const verb = result.payment.action === 'adjusted' ? importTx('impCardOfxAdjusted') : importTx('impCardOfxRecorded');
+    lines.push(importTx('impCardOfxPaymentLine', { verb, amount: formatAmount(result.payment.amount), date: formatDate(result.payment.date) }));
   }
   const categories = result.createdCategories ?? [];
   if (categories.length > 0) {
     lines.push(`${countLabel(categories.length, 'categoria criada', 'categorias criadas')}: ${categories.map((c) => c.name).join(', ')}`);
   }
   if (result.skipped > 0) {
-    lines.push(countLabel(result.skipped, 'proposta ignorada (mudou desde a pré-visualização)', 'propostas ignoradas (mudaram desde a pré-visualização)'));
+    lines.push(countLabel(result.skipped, importTx('impCardOfxSkippedOne'), importTx('impCardOfxSkippedMany')));
   }
-  if (paymentsNotApplied(result)) lines.push(PAYMENTS_NOT_APPLIED_TEXT);
+  if (paymentsNotApplied(result)) lines.push(PAYMENTS_NOT_APPLIED_TEXT());
   return lines;
 }
 
 /** Toast text after a confirmed import; zero-valued parts are omitted. */
 export function buildCardOfxSummary(result: CardOfxConfirmResponse, formatAmount: (value: number) => string): string {
   const parts: string[] = [];
-  if (result.enriched > 0) parts.push(countLabel(result.enriched, 'lançamento enriquecido', 'lançamentos enriquecidos'));
-  if ((result.absorbedRows ?? 0) > 0) parts.push(countLabel(result.absorbedRows ?? 0, 'lançamento absorvido', 'lançamentos absorvidos'));
+  if (result.enriched > 0) parts.push(countLabel(result.enriched, importTx('impCardOfxEnrichedShortOne'), importTx('impCardOfxEnrichedShortMany')));
+  if ((result.absorbedRows ?? 0) > 0) parts.push(countLabel(result.absorbedRows ?? 0, importTx('impCardOfxAbsorbedShortOne'), importTx('impCardOfxAbsorbedShortMany')));
   if (result.consumedFutures > 0) parts.push(countLabel(result.consumedFutures, 'parcela futura consumida', 'parcelas futuras consumidas'));
-  if (result.created > 0) parts.push(countLabel(result.created, 'transação criada', 'transações criadas'));
+  if (result.created > 0) parts.push(countLabel(result.created, importTx('impTransactionCreatedOne'), importTx('impTransactionCreatedMany')));
   if (result.futureInstallments > 0) parts.push(countLabel(result.futureInstallments, 'parcela futura gerada', 'parcelas futuras geradas'));
   if (result.reversalsImported > 0) parts.push(countLabel(result.reversalsImported, 'compra/estorno importado', 'compras/estornos importados'));
-  if ((result.advancePayments ?? 0) > 0) parts.push(countLabel(result.advancePayments ?? 0, 'pagamento antecipado registrado', 'pagamentos antecipados registrados'));
+  if ((result.advancePayments ?? 0) > 0) parts.push(countLabel(result.advancePayments ?? 0, importTx('impCardOfxAdvanceRecordedOne'), importTx('impCardOfxAdvanceRecordedMany')));
   if (result.payment) {
-    parts.push(`pagamento ${result.payment.action === 'adjusted' ? 'ajustado' : 'registrado'} (${formatAmount(result.payment.amount)})`);
+    parts.push(`pagamento ${result.payment.action === 'adjusted' ? importTx('impCardOfxAdjusted') : importTx('impCardOfxRecorded')} (${formatAmount(result.payment.amount)})`);
   }
   const categories = result.createdCategories?.length ?? 0;
   if (categories > 0) parts.push(countLabel(categories, 'categoria criada', 'categorias criadas'));
   if (result.skipped > 0) parts.push(countLabel(result.skipped, 'proposta ignorada', 'propostas ignoradas'));
-  if (paymentsNotApplied(result)) parts.push('pagamentos não aplicados: reabra a prévia');
-  let text = parts.length > 0 ? `Fatura importada: ${parts.join(', ')}.` : 'Fatura importada: nada foi alterado.';
+  if (paymentsNotApplied(result)) parts.push(importTx('impCardOfxPaymentsNotAppliedShort'));
+  let text = parts.length > 0 ? importTx('impCardOfxImported', { parts: parts.join(', ') }) : importTx('impCardOfxImportedNothing');
   const warnings = result.warnings?.length ?? 0;
   if (warnings > 0) text += ` ${countLabel(warnings, 'aviso', 'avisos')}.`;
   return text;
 }
 
 export const CARD_OFX_REFRESH_NOTICE =
-  'Atualize a pré-visualização antes de confirmar de novo: o que já tiver sido aplicado aparece como conciliado.';
+  importTx('impCardOfxRefreshReconciled');
 
 /** Error text for a failed confirm: the reason plus what to do next. */
 export function cardOfxFailureMessage(reason: string): string {
-  const head = reason.trim() || 'Não foi possível confirmar a importação.';
+  const head = reason.trim() || importTx('impCouldNotConfirm');
   return `${/[.!?]$/.test(head) ? head : `${head}.`} ${CARD_OFX_REFRESH_NOTICE}`;
 }
