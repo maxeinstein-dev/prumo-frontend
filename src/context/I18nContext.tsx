@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState, ReactNode } from 'react';
+import React, { Fragment, useCallback, useEffect, useMemo, useState, ReactNode } from 'react';
 import { LOCALE_STORAGE_KEY, currentLocale, isAppLocale, setActiveLocale, type AppLocale } from '../utils/locale';
 import { queryClient } from '../lib/queryClient';
 import { I18nContext, useI18n, type I18nContextType } from './i18nCore';
@@ -1327,7 +1327,8 @@ export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
 
   return (
     <I18nContext.Provider value={value}>
-      {children}
+      {/* Remount the screens when the language changes: texts kept in useMemo/useState are built again in the new one. */}
+      <Fragment key={locale}>{children}</Fragment>
     </I18nContext.Provider>
   );
 };
