@@ -4585,5 +4585,6 @@
   "invLimitPlaceholder": "limite, ex.: 1.000.000.000",
   "invStudyNameOptional": "Nome (opcional)",
   "invWhoPaid": "quem pagou",
-  "invRemoveOffer": "Tirar esta oferta"
+  "invRemoveOffer": "Tirar esta oferta",
+  "appDocTitle": "Prumo — suas finanças em um só lugar"
 }

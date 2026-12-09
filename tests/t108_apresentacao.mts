@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { check, frontSrc } from './harness.mts';
+import { check, checkAsync, frontSrc } from './harness.mts';
 
 // Página de apresentação: quem abre a raiz do site sem ter entrado vê o que é o Prumo, com prints da demonstração,
 // "Ver demonstração" (/demo) e "Entrar" (/login). No app Android a raiz segue indo para o login.
@@ -59,6 +59,20 @@ check('a página existe, leva à demonstração e ao login, e os prints que ela 
     }
   }
   assert.match(src, /alt=\{f\.alt\}/, 'a imagem não usa o texto alternativo');
+});
+
+// Em inglês os prints eram as telas em português. Cada print tem a versão em inglês em public/apresentacao/en/, e a
+// página escolhe pelo idioma em vigor.
+await checkAsync('os prints seguem o idioma: em inglês vêm de /apresentacao/en/, em português ficam como estão', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const R: any = await import(pathToFileURL(frontSrc('utils/landingRoute.ts')).href);
+  assert.equal(R.presentationShot('/apresentacao/inicio.webp', 'en-US'), '/apresentacao/en/inicio.webp');
+  assert.equal(R.presentationShot('/apresentacao/inicio.webp', 'pt-BR'), '/apresentacao/inicio.webp');
+  const src = readFileSync(frontSrc('pages/Apresentacao.tsx'), 'utf8');
+  for (const img of [...src.matchAll(/["'`](\/apresentacao\/[^"'`]+)["'`]/g)].map((m) => m[1])) {
+    assert.ok(existsSync(root + 'public' + R.presentationShot(img, 'en-US')), `print em inglês ausente: ${img}`);
+  }
+  assert.match(src, /src=\{presentationShot\(f\.image, locale\)\}/, 'a imagem não escolhe o print pelo idioma');
 });
 
 check('App.tsx: a raiz mostra a apresentação quando publicHomeTarget pede', () => {

@@ -7,3 +7,8 @@ export function publicHomeTarget({ signedIn, native = false }: { signedIn: boole
   if (signedIn) return '/app';
   return native ? '/login' : 'presentation';
 }
+
+/** The presentation screenshot in the language in effect: the English one sits in /apresentacao/en/ with the same name. */
+export function presentationShot(path: string, locale: string): string {
+  return locale === 'en-US' ? path.replace('/apresentacao/', '/apresentacao/en/') : path;
+}

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../context/I18nContext';
 import { LanguageSwitcher } from '../components/LanguageSwitcher';
+import { presentationShot } from '../utils/landingRoute';
 
 /**
  * What "/" shows to someone who has not signed in on the site: what Prumo is, prints of the demo (invented data) and
@@ -16,7 +17,7 @@ interface Feature {
 }
 
 export default function Apresentacao() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const FEATURES: Feature[] = [
     { title: t.presentationHomeTitle, text: t.presentationHomeText, image: '/apresentacao/inicio.webp', alt: t.presentationHomeAlt, demo: '/demo' },
     { title: t.presentationStatementTitle, text: t.presentationStatementText, image: '/apresentacao/extrato.webp', alt: t.presentationStatementAlt, demo: '/demo?tela=/app/transactions' },
@@ -75,7 +76,7 @@ export default function Apresentacao() {
             <article key={f.title} className="flex flex-col">
               <img
                 alt={f.alt}
-                src={f.image}
+                src={presentationShot(f.image, locale)}
                 loading="lazy"
                 width={390}
                 height={844}
