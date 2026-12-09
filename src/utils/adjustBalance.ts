@@ -1,4 +1,4 @@
-import { dayMonthYear } from './locale';
+import { appLocale, dayMonthYear } from './locale';
 import { appTx } from './appTexts';
 // Pure logic of the "Ajustar saldo" dialog. Money is integer cents everywhere here; the wire number is cents / 100
 // (exact: the division is correctly rounded), which the server accepts with at most two decimals.
@@ -23,8 +23,9 @@ export function maskMoneyInput(text: string): MaskedMoney {
   const digits = text.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, MAX_ADJUST_DIGITS);
   if (!digits) return { cents: null, display: negative ? '-' : '' };
   const abs = Number(digits);
-  const whole = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  const display = `${negative ? '-' : ''}R$ ${whole},${String(abs % 100).padStart(2, '0')}`;
+  const [group, decimal] = appLocale() === 'en-US' ? [',', '.'] : ['.', ','];
+  const whole = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  const display = `${negative ? '-' : ''}R$ ${whole}${decimal}${String(abs % 100).padStart(2, '0')}`;
   return { cents: negative && abs !== 0 ? -abs : abs, display };
 }
 

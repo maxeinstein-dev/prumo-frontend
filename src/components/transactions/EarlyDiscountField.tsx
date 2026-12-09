@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
+import MoneyInput from '../MoneyInput';
+import { maskPastedMoney } from '../../utils/moneyField';
 import { formatCurrency } from '../../utils/format';
 import { discountPreview, validateDraft, type EarlyDiscountDraft, type EarlyDiscountType } from '../../utils/earlyDiscount';
 import { earlyDiscountText, type EarlyDiscountTextKey } from '../../utils/earlyDiscountTexts';
@@ -44,7 +46,7 @@ export const EarlyDiscountField = ({ draft, onChange, amount, showErrors = false
       role="radio"
       aria-checked={draft.type === type}
       disabled={disabled}
-      onClick={() => set({ type })}
+      onClick={() => set(type === 'FIXED' && draft.type !== 'FIXED' ? { type, value: maskPastedMoney(draft.value) } : { type })}
       className={`min-h-[44px] flex-1 px-3 text-sm font-light rounded-md transition-colors disabled:opacity-60 ${
         draft.type === type ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm' : 'text-gray-600 dark:text-gray-400'
       }`}
@@ -90,17 +92,29 @@ export const EarlyDiscountField = ({ draft, onChange, amount, showErrors = false
         <label htmlFor={`${uid}-value`} className={LABEL_CLS}>
           {draft.type === 'PERCENT' ? tx('earlyDiscountValueLabelPercent') : tx('earlyDiscountValueLabelFixed')}
         </label>
-        <input
-          id={`${uid}-value`}
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          value={draft.value}
-          disabled={disabled}
-          onChange={(e) => set({ value: e.target.value.replace(/[^\d.,]/g, '') })}
-          aria-invalid={error?.field === 'value'}
-          className={`${INPUT_CLS} ${border('value')}`}
-        />
+        {draft.type === 'FIXED' ? (
+          <MoneyInput
+            id={`${uid}-value`}
+            autoComplete="off"
+            value={draft.value}
+            disabled={disabled}
+            onValueChange={(text) => set({ value: text })}
+            aria-invalid={error?.field === 'value'}
+            className={`${INPUT_CLS} ${border('value')}`}
+          />
+        ) : (
+          <input
+            id={`${uid}-value`}
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            value={draft.value}
+            disabled={disabled}
+            onChange={(e) => set({ value: e.target.value.replace(/[^\d.,]/g, '') })}
+            aria-invalid={error?.field === 'value'}
+            className={`${INPUT_CLS} ${border('value')}`}
+          />
+        )}
       </div>
 
       {error && (

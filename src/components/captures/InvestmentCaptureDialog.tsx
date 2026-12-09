@@ -5,6 +5,7 @@ import { DialogShell, BTN_PRIMARY, BTN_SECONDARY, ERROR_CLS, INPUT_CLS, LABEL_CL
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
 import { useConfirmInvestmentCapture } from '../../hooks/api/useCaptures';
 import { useToastContext } from '../../context/ToastContext';
+import MoneyInput from '../MoneyInput';
 import { formatCurrency } from '../../utils/format';
 import { localDayKey, type CaptureItem } from '../../utils/captureInbox';
 import {
@@ -128,11 +129,10 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="investment-amount" className={LABEL_CLS}>{tx('invAmountRs')}</label>
-            <input
+            <MoneyInput
               id="investment-amount"
-              inputMode="decimal"
               value={draft.amountText}
-              onChange={(event) => set({ amountText: event.target.value })}
+              onValueChange={(text) => set({ amountText: text })}
               disabled={busy}
               className={`${INPUT_CLS} ${TOUCH}`}
               aria-invalid={shown.amount ? true : undefined}

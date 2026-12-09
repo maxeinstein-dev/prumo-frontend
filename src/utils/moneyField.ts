@@ -1,7 +1,7 @@
 // Pure logic of the shared money field (components/MoneyInput.tsx), P33 L3. The field is a bank-terminal mask: digits
 // fill from the right in cents, and a tap selects the whole text so the first digit typed replaces the old value.
 
-import { parseMoneyToCents } from './people';
+import { appLocale, parseMoneyInput } from './locale';
 
 /** 11 digits of cents (999.999.999,99): the integer part stays inside the 9 digits every screen's parser accepts. */
 export const MONEY_FIELD_MAX_DIGITS = 11;
@@ -15,8 +15,20 @@ export function maskMoneyText(text: string): string {
   const digits = String(text ?? '').replace(/\D/g, '').replace(/^0+/, '').slice(0, MONEY_FIELD_MAX_DIGITS);
   if (!digits) return '';
   const padded = digits.padStart(3, '0');
-  const whole = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${whole},${padded.slice(-2)}`;
+  const [group, decimal] = appLocale() === 'en-US' ? [',', '.'] : ['.', ','];
+  const whole = padded.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  return `${whole}${decimal}${padded.slice(-2)}`;
+}
+
+/** The example shown in an empty money field: "0,00" in Portuguese, "0.00" in English. */
+export function moneyPlaceholder(): string {
+  return appLocale() === 'en-US' ? '0.00' : '0,00';
+}
+
+/** The mask text of a stored amount in cents, to open an edit form ("1.234,56" / "1,234.56"); 0 is "" so the placeholder shows. */
+export function moneyFieldText(cents: number): string {
+  if (!Number.isFinite(cents) || cents <= 0) return '';
+  return maskMoneyText(String(Math.round(cents)));
 }
 
 /**
@@ -25,9 +37,9 @@ export function maskMoneyText(text: string): string {
  * 1.214,80), and the cents are masked. A text that parser does not read falls back to the digits-as-cents mask.
  */
 export function maskPastedMoney(text: string): string {
-  const cents = parseMoneyToCents(String(text ?? ''));
-  if (cents === null) return maskMoneyText(text);
-  return maskMoneyText(String(cents));
+  const value = parseMoneyInput(String(text ?? ''), { currency: true });
+  if (value === null || value < 0) return maskMoneyText(text);
+  return maskMoneyText(String(Math.round(value * 100)));
 }
 
 // Fields focused and not yet typed in: a tap there may still be the WebView placing its caret over the selection.

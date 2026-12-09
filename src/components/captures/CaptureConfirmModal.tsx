@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useCurrencyMask } from '../../hooks/useCurrencyMask';
+import MoneyInput from '../MoneyInput';
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
 import { useCapturePaymentOptions, useConfirmCapture, useConfirmCapturePayment } from '../../hooks/api/useCaptures';
 import { TransactionType, getCategoriesByType, CategoryType } from '../../lib/enums';
@@ -278,10 +279,8 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
 
         {!asBills && <div>
           <label htmlFor="capture-amount" className={LABEL_CLS}>{tx('captureFormAmount')}</label>
-          <input
+          <MoneyInput
             id="capture-amount"
-            type="text"
-            inputMode="decimal"
             autoComplete="off"
             disabled={saving}
             value={currency.value}
@@ -333,10 +332,8 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
             {installmentCount > 1 && (
               <div>
                 <label htmlFor="capture-installment-amount" className={LABEL_CLS}>{ax('appCcmPartAmount')}</label>
-                <input
+                <MoneyInput
                   id="capture-installment-amount"
-                  type="text"
-                  inputMode="decimal"
                   autoComplete="off"
                   placeholder={ax('appCcmAuto')}
                   disabled={saving}

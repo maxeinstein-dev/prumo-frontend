@@ -94,7 +94,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     date: openedAt,
     paidChoice: null,
   });
-  const [amountText, setAmountText] = useState(() => formatAmountInput(0, currency.decimalPlaces, currency.locale));
+  const [amountText, setAmountText] = useState(() => formatAmountInput(0, currency.decimalPlaces, appLocale()));
   const [dateChip, setDateChip] = useState<'today' | 'yesterday' | 'other'>('today');
   const [showOtherCategory, setShowOtherCategory] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -210,7 +210,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
   const onAmountChange = (e: ChangeEvent<HTMLInputElement>) => {
     const cents = amountDigitsToCents(e.target.value);
-    setAmountText(formatAmountInput(cents, currency.decimalPlaces, currency.locale));
+    setAmountText(formatAmountInput(cents, currency.decimalPlaces, appLocale()));
     setState((prev) => ({ ...prev, amountCents: cents }));
     setError(null);
     keepCaretAtEnd(e.target);

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoneyInput from '../MoneyInput';
+import { moneyPlaceholder } from '../../utils/moneyField';
 import { Plus, Trash2, Users } from 'lucide-react';
 import { usePeople, usePutTransactionShares, useSharesPreview, useTransactionShares } from '../../hooks/api/usePeople';
 import type { Person, PutSharesInput, SharesPreviewResponse, SplitStrategy, ShareDirection } from '../../hooks/api/usePeople';
@@ -302,7 +303,7 @@ const DivideTransactionDialog = ({ open, onClose, householdId, transaction, read
                         {strategy === 'exact' && (
                           <div className="w-32">
                             <label htmlFor={`divide-amount-${row.key}`} className="sr-only">{tx('pplDivAmountOf', { name: personName(row.personId) })}</label>
-                            <MoneyInput id={`divide-amount-${row.key}`} placeholder="0,00" value={row.amountText}
+                            <MoneyInput id={`divide-amount-${row.key}`} placeholder={moneyPlaceholder()} value={row.amountText}
                               disabled={saving || readOnly} className={INPUT_SM_CLS} onValueChange={(text) => updateRow(row.key, { amountText: text })} />
                           </div>
                         )}

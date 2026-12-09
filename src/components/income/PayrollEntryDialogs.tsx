@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useToastContext } from '../../context/ToastContext';
+import MoneyInput from '../MoneyInput';
 import { useI18n } from '../../context/I18nContext';
 import { useCreateItemValue, useCreateSub, useUpdateSub } from '../../hooks/api/usePayroll';
 import type { CalcMode, FgtsMode, FgtsWithdrawalKind, Item, FgtsModeRecord } from '../../utils/income';
@@ -11,6 +12,7 @@ import {
   MAX_NOTE,
   emptyItemForm,
   parseMoneyText,
+  formatMoneyText,
   emptyVacationForm,
   fgtsBalanceBody,
   fgtsModeAfterSwitch,
@@ -120,7 +122,7 @@ export function SalaryFormDialog({ open, onClose, householdId, employmentId }: B
     <ShellOf open={open} onClose={onClose} saving={flow.saving} id="income-salary-title" title={tx('incomeNewSalary')}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field id="salary-amount" label={tx('incomeFormAmount')} error={err('amount')}>
-          <input id="salary-amount" inputMode="decimal" type="text" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+          <MoneyInput id="salary-amount" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onValueChange={(text) => setForm({ ...form, amount: text })} />
         </Field>
         <Field id="salary-start" label={tx('incomeFormStart')} error={err('startDate')}>
           <input id="salary-start" type="date" value={form.startDate} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
@@ -247,7 +249,7 @@ export function ItemFormDialog({ open, onClose, householdId, employmentId, item 
         {!editing && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field id="item-amount" label={perDay ? tx('incomeFormValuePerDay') : tx('incomeFormValueFixed')} error={err('amount')} hint={tx('incomeFormItemValueRequired')}>
-              <input id="item-amount" inputMode="decimal" type="text" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+              <MoneyInput id="item-amount" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onValueChange={(text) => setForm({ ...form, amount: text })} />
             </Field>
             <Field id="item-start" label={tx('incomeFormStart')} error={err('startDate')}>
               <input id="item-start" type="date" value={form.startDate} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
@@ -331,7 +333,7 @@ export function ItemValueDialog({ open, onClose, householdId, employmentId, item
     <ShellOf open={open} onClose={onClose} saving={flow.saving} id="income-value-title" title={`${tx('incomeItemNewValue')}: ${item.name}`}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field id="value-amount" label={perDay ? tx('incomeFormValuePerDay') : tx('incomeFormValueFixed')} error={err('amount')}>
-          <input id="value-amount" inputMode="decimal" type="text" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+          <MoneyInput id="value-amount" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onValueChange={(text) => setForm({ ...form, amount: text })} />
         </Field>
         <Field id="value-start" label={tx('incomeFormStart')} error={err('startDate')} hint={tx('incomeFormStart')}>
           <input id="value-start" type="date" value={form.startDate} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
@@ -434,7 +436,7 @@ export function FgtsBalanceDialog({ open, onClose, householdId, employmentId }: 
     <ShellOf open={open} onClose={onClose} saving={flow.saving} id="income-fgts-balance-title" title={tx('incomeFgtsNewBalance')}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field id="fgts-balance-amount" label={tx('incomeFormAmount')} error={err('amount')}>
-          <input id="fgts-balance-amount" inputMode="decimal" type="text" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+          <MoneyInput id="fgts-balance-amount" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onValueChange={(text) => setForm({ ...form, amount: text })} />
         </Field>
         <Field id="fgts-balance-date" label={tx('incomeFormFgtsAsOf')} error={err('asOfDate')}>
           <input id="fgts-balance-date" type="date" value={form.asOfDate} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, asOfDate: e.target.value })} />
@@ -473,7 +475,7 @@ export function FgtsWithdrawalDialog({ open, onClose, householdId, employmentId 
     <ShellOf open={open} onClose={onClose} saving={flow.saving} id="income-fgts-withdrawal-title" title={tx('incomeFgtsNewWithdrawal')}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field id="fgts-withdrawal-amount" label={tx('incomeFormAmount')} error={err('amount')}>
-          <input id="fgts-withdrawal-amount" inputMode="decimal" type="text" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+          <MoneyInput id="fgts-withdrawal-amount" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onValueChange={(text) => setForm({ ...form, amount: text })} />
         </Field>
         <Field id="fgts-withdrawal-date" label={tx('incomeFormFgtsDate')} error={err('date')}>
           <input id="fgts-withdrawal-date" type="date" value={form.date} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, date: e.target.value })} />
@@ -550,7 +552,7 @@ export function FgtsModeDialog({ open, onClose, householdId, employmentId, curre
               </select>
             </Field>
             <Field id="fgts-expected" label={tx('incomeFormExpectedOptional')} error={err('expectedAmount')} hint={tx('incomeFgtsExpectedHint')}>
-              <input id="fgts-expected" inputMode="decimal" type="text" value={form.expectedAmount} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, expectedAmount: e.target.value })} />
+              <MoneyInput id="fgts-expected" value={form.expectedAmount} disabled={flow.saving} className={FIELD_CLS} onValueChange={(text) => setForm({ ...form, expectedAmount: text })} />
             </Field>
           </>
         )}
@@ -573,7 +575,7 @@ export function FgtsExpectedDialog({ open, onClose, householdId, employmentId, m
   const [error, setError] = useState<string | undefined>();
   useEffect(() => {
     if (open) {
-      setText(mode.expectedAmount !== null && mode.expectedAmount !== undefined ? mode.expectedAmount.toFixed(2).replace('.', ',') : '');
+      setText(mode.expectedAmount !== null && mode.expectedAmount !== undefined ? formatMoneyText(mode.expectedAmount) : '');
       setError(undefined);
       flow.reset();
     }
@@ -591,7 +593,7 @@ export function FgtsExpectedDialog({ open, onClose, householdId, employmentId, m
     <ShellOf open={open} onClose={onClose} saving={flow.saving} id="income-fgts-expected-title" title={tx('incomeFgtsExpectedLabel')}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field id="fgts-expected-value" label={tx('incomeFgtsExpectedLabel')} error={error} hint={tx('incomeFgtsExpectedHint')}>
-          <input id="fgts-expected-value" inputMode="decimal" type="text" value={text} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setText(e.target.value)} />
+          <MoneyInput id="fgts-expected-value" value={text} disabled={flow.saving} className={FIELD_CLS} onValueChange={setText} />
         </Field>
         <FormError text={flow.formError} />
         <FormActions onCancel={onClose} saving={flow.saving} tx={tx} />

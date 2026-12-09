@@ -9,6 +9,8 @@ import SelectCombobox from '../SelectCombobox';
 import type { Account as AccountWithPersonal } from '../../hooks/api/useAccounts';
 import type { HouseholdMember } from '../../hooks/api/useHouseholds';
 import { parseAmountOrZero } from '../../utils/locale';
+import { moneyFieldText, moneyPlaceholder } from '../../utils/moneyField';
+import MoneyInput from '../MoneyInput';
 
 interface Split {
   userId: string;
@@ -165,19 +167,16 @@ export const SplitTransactionForm = ({
                 <div className="space-y-2">
                   <div className="flex items-center space-x-2">
                     <DollarSign className="h-4 w-4 text-gray-400" />
-                    <input
-                      type="text"
-                      inputMode="decimal"
+                    <MoneyInput
                       value={localInputValues[split.userId] !== undefined 
                         ? localInputValues[split.userId]
-                        : split.amount.toFixed(2).replace('.', ',')}
+                        : (moneyFieldText(Math.round(split.amount * 100)) || moneyPlaceholder())}
                       className={`flex-1 px-2 py-1 text-sm border rounded-md bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-primary-500 focus:border-primary-500 ${
                         splitBalanceErrors[split.userId]
                           ? 'border-red-300 dark:border-red-600'
                           : 'border-gray-300 dark:border-gray-600'
                       }`}
-                      onChange={(e) => {
-                        const inputValue = e.target.value;
+                      onValueChange={(inputValue) => {
                         setLocalInputValues(prev => ({
                           ...prev,
                           [split.userId]: inputValue

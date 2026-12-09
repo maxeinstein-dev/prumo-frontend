@@ -118,7 +118,7 @@ check('discountFields: an invalid draft never sends anything', () => {
 
 check('draftFromRecurrence: reads the stored columns back into the form; blank when it has none', () => {
   assert.deepEqual(E.draftFromRecurrence({ earlyDiscountDay: 8, earlyDiscountType: 'PERCENT', earlyDiscountValue: 5.5 }), { day: '8', type: 'PERCENT', value: '5,5' });
-  assert.deepEqual(E.draftFromRecurrence({ earlyDiscountDay: 8, earlyDiscountType: 'FIXED', earlyDiscountValue: 30 }), { day: '8', type: 'FIXED', value: '30' });
+  assert.deepEqual(E.draftFromRecurrence({ earlyDiscountDay: 8, earlyDiscountType: 'FIXED', earlyDiscountValue: 30 }), { day: '8', type: 'FIXED', value: '30,00' });
   assert.deepEqual(E.draftFromRecurrence({}), E.emptyDraft());
   assert.deepEqual(E.draftFromRecurrence({ earlyDiscountDay: null, earlyDiscountType: null, earlyDiscountValue: null }), E.emptyDraft());
 });

@@ -176,13 +176,14 @@ export function registerDetectScenarios({ B, w, fake, scenario, flush, all, btn,
   ds('DR5 adjustment validation: amount, day and description; the button and the reason follow; a fix unblocks', async () => {
     await mountDetect(newServer());
     assert.ok(!applyBtn().disabled);
+    // The amount is the money mask now: letters and zeros never get in (the field stays empty), so the only bad amount is none.
     await typeInto(field('Valor de Streaming Alfa'), 'abc');
-    assert.match(rowOf('c-stream').textContent, /Valor inválido\./);
+    assert.equal(field('Valor de Streaming Alfa').value, '');
+    assert.match(rowOf('c-stream').textContent, /Informe o valor\./);
     assert.ok(applyBtn().disabled);
     assert.equal(blockerText(), 'Corrija o ajuste inválido antes de criar.');
     await typeInto(field('Valor de Streaming Alfa'), '0');
-    assert.match(rowOf('c-stream').textContent, /O valor precisa ser maior que zero\./);
-    await typeInto(field('Valor de Streaming Alfa'), '');
+    assert.equal(field('Valor de Streaming Alfa').value, '');
     assert.match(rowOf('c-stream').textContent, /Informe o valor\./);
     await typeInto(field('Valor de Streaming Alfa'), '41,90');
     assert.doesNotMatch(rowOf('c-stream').textContent, /Valor inválido|Informe o valor|maior que zero/);

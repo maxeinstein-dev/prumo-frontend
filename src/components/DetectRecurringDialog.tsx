@@ -12,6 +12,7 @@ import {
   defaultDraft, detectBlocker, groupCandidates, kindFullySelected, monthsSeenText, reconcileDraft, resolveCandidate, setAllFollowLast, setAmountText,
   setDayText, setDescriptionText, setFollowLast, setKindSelected, setSelected, skippedLines,
 } from '../utils/recurringDetect';
+import MoneyInput from './MoneyInput';
 import type { DetectDraft } from '../utils/recurringDetect';
 import { FOLLOW_LAST_HELP, FOLLOW_LAST_LABEL } from '../utils/recurringFollow';
 import {
@@ -180,8 +181,8 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
           <td className={`${TD_CLS} w-36`}>
             {canWrite ? (
               <>
-                <input type="text" inputMode="decimal" value={r.amountText} disabled={busy} aria-label={tx('impDetectAmountOf', { description: c.description })} aria-invalid={r.errors.amount ? true : undefined}
-                  className={INPUT_SM_CLS} onChange={(e) => update((d) => setAmountText(d, c.id, e.target.value))} />
+                <MoneyInput value={r.amountText} disabled={busy} aria-label={tx('impDetectAmountOf', { description: c.description })} aria-invalid={r.errors.amount ? true : undefined}
+                  className={INPUT_SM_CLS} onValueChange={(text) => update((d) => setAmountText(d, c.id, text))} />
                 {r.errors.amount && <p role="alert" className={ERROR_CLS}>{r.errors.amount}</p>}
               </>
             ) : (

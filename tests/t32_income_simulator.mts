@@ -224,7 +224,7 @@ check('S-i: a raise starts with the gross in force today, the dependents and the
   const start = S.raiseStart(employment(), TODAY);
   assert.equal(start.baselineGross, 3000, 'the salary in force today, not the one that starts in December');
   assert.equal(start.form.mode, 'net');
-  assert.equal(start.form.amount, '3000,00');
+  assert.equal(start.form.amount, '3.000,00');
   assert.equal(start.form.dependents, '2');
   assert.equal(start.form.date, TODAY);
   assert.deepEqual(

@@ -6,7 +6,8 @@
  *
  * Days are 'YYYY-MM-DD' strings compared by calendar day (no time zone shifts them).
  */
-import { parseMoneyInput, parseTypedNumber } from './locale';
+import { decimalText, parseMoneyInput, parseTypedNumber } from './locale';
+import { moneyFieldText } from './moneyField';
 import { earlyDiscountText, type EarlyDiscountTextKey } from './earlyDiscountTexts';
 
 export type EarlyDiscountType = 'FIXED' | 'PERCENT';
@@ -114,7 +115,7 @@ export function discountFields(result: DraftResult, mode: 'create' | 'update'): 
 export function draftFromRecurrence(r: { earlyDiscountDay?: number | null; earlyDiscountType?: string | null; earlyDiscountValue?: number | null }): EarlyDiscountDraft {
   const { earlyDiscountDay: day, earlyDiscountType: type, earlyDiscountValue: value } = r;
   if (day == null || value == null || (type !== 'FIXED' && type !== 'PERCENT')) return emptyDraft();
-  return { day: String(day), type, value: String(value).replace('.', ',') };
+  return { day: String(day), type, value: type === 'FIXED' ? moneyFieldText(Math.round(value * 100)) : decimalText(value) };
 }
 
 /** The discounted amount and the savings of a valid draft, in cents; null while the draft is blank or invalid. */

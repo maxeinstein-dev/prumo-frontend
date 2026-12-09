@@ -66,7 +66,7 @@ check('P30-f: the value field: focusing selects all, so typing 50000 over "1.214
   assert.equal(P.parsePaymentField('500,5'), 500.5);
   assert.equal(P.parsePaymentField(''), 0);
   assert.equal(P.parsePaymentField('abc'), 0);
-  assert.equal(P.paymentFieldText(1214.8), '1214,80');
+  assert.equal(P.paymentFieldText(1214.8), '1.214,80');
   // P33 L3: the field is the shared money field, which selects all on focus (utils/moneyField.ts, t112).
   const src = read('components/credit-cards/PayInvoiceDialog.tsx');
   assert.match(src, /<MoneyInput/, 'the field is the shared money field');

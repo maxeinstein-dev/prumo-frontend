@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import MoneyInput from '../MoneyInput';
+import { moneyPlaceholder } from '../../utils/moneyField';
 import { HandCoins } from 'lucide-react';
 import { useAccounts } from '../../hooks/api/useAccounts';
 import { useTransactions } from '../../hooks/api/useTransactions';
@@ -179,7 +180,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
             </div>
             <div>
               <label htmlFor="settle-amount" className={LABEL_CLS}>{tx('pplSetAmount')}</label>
-              <MoneyInput id="settle-amount" value={draft.amountText} disabled={saving} className={INPUT_CLS} placeholder="0,00"
+              <MoneyInput id="settle-amount" value={draft.amountText} disabled={saving} className={INPUT_CLS} placeholder={moneyPlaceholder()}
                 aria-invalid={check.errors.amount ? true : undefined} onValueChange={(text) => patch({ amountText: text })} />
               {check.errors.amount && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.amount}</p>}
             </div>
