@@ -4953,5 +4953,6 @@
   "invLimitPlaceholder": "limit, e.g. 1,000,000,000",
   "invStudyNameOptional": "Name (optional)",
   "invWhoPaid": "who paid",
-  "invRemoveOffer": "Remove this offer"
+  "invRemoveOffer": "Remove this offer",
+  "appDocTitle": "Prumo — your finances in one place"
 }

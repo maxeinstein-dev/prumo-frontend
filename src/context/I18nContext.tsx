@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState, ReactNode } from 'rea
 import { LOCALE_STORAGE_KEY, currentLocale, isAppLocale, setActiveLocale, type AppLocale } from '../utils/locale';
 import { queryClient } from '../lib/queryClient';
 import { I18nContext, useI18n, type I18nContextType } from './i18nCore';
+import { appText } from '../utils/appTexts';
 import { useAuth } from './AuthContext';
 import { useUpdateUserPreferences, useUser } from '../hooks/api/useUsers';
 import { isDemoActive } from '../demo/boot';
@@ -1269,6 +1270,8 @@ export const I18nProvider: React.FC<I18nProviderProps> = ({ children }) => {
 
   useEffect(() => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale;
+    // The fixed <title> in index.html is the English one of the link preview; the tab follows the chosen language.
+    if (typeof document !== 'undefined') document.title = appText(translations[locale], 'appDocTitle');
   }, [locale]);
 
   // Phase 5: with a login the choice is also kept in the account (utils/accountLocale.ts), where the API reads it.

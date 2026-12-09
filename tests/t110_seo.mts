@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { check } from './harness.mts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { check, checkAsync } from './harness.mts';
 
 // SEO e prévia de link (LinkedIn, WhatsApp, X). O mesmo index.html serve a raiz (apresentação) e o /demo, então as
 // tags valem para os dois, com canonical e og:url na raiz. O título cabe no card (o LinkedIn corta perto de 60).
@@ -42,6 +42,17 @@ check('prévia do link em inglês: título, descrição e JSON-LD, com a frase d
   const data = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '{}');
   assert.equal(data.description, PREVIEW);
   assert.deepEqual(data.inLanguage, ['en-US', 'pt-BR']);
+});
+
+// O <title> fixo serve à prévia (em inglês); na aba, o título segue o idioma escolhido.
+await checkAsync('o título da aba segue o idioma: o do index.html em inglês, "suas finanças" em português', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const A: any = await import(pathToFileURL(root + 'src/utils/appTexts.ts').href);
+  const en = JSON.parse(read('src/i18n/en-US.json'));
+  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
+  assert.equal(A.appText(en, 'appDocTitle'), title);
+  assert.equal(A.appText(null, 'appDocTitle'), 'Prumo — suas finanças em um só lugar');
+  assert.match(read('src/context/I18nContext.tsx'), /document\.title = appText\(translations\[locale\], 'appDocTitle'\)/);
 });
 
 check('canonical e og:url apontam para a raiz do site', () => {

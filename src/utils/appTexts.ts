@@ -368,6 +368,7 @@ export const APP_TEXTS_PT = {
   appOccUndoSkip: 'Desfazer pulo',
   appOccSkipUndone: 'Pulo desfeito',
   appOccUndoSkipFail: 'Não foi possível desfazer o pulo',
+  appDocTitle: 'Prumo — suas finanças em um só lugar',
 } as const;
 
 export type AppTextKey = keyof typeof APP_TEXTS_PT;
