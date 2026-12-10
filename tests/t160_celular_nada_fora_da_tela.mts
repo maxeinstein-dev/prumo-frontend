@@ -81,3 +81,29 @@ check('ToastContainer: no computador continua no topo, abaixo da barra de status
   const src = read('components/ToastContainer.tsx');
   assert.ok(src.includes("top: 'calc(env(safe-area-inset-top, 0px) + 16px)'"), 'o topo do computador sumiu');
 });
+
+// Ações dentro da largura: a fileira de botões de um diálogo das telas citadas quebra de linha em vez de passar da borda
+// (visto em 320 px no "Detectar recorrentes": 3 botões numa linha só empurravam o diálogo 37 px para o lado).
+const ACTION_ROW_FILES = [
+  'components/people/PersonDetail.tsx',
+  'components/people/SettlementUndoPanel.tsx',
+  'components/ImportTransactionsDialog.tsx',
+  'components/ImportCardOfxDialog.tsx',
+  'components/ImportHubDialog.tsx',
+  'components/DetectRecurringDialog.tsx',
+  'components/CardOfxReviewDialog.tsx',
+];
+
+for (const file of ACTION_ROW_FILES) {
+  check(`${file}: a fileira de botões (flex gap-N com <button> logo abaixo) tem flex-wrap`, () => {
+    const lines = read(file).split('\n');
+    const bad: string[] = [];
+    lines.forEach((line, i) => {
+      const m = /className=(?:"|\{`)(flex [^"`]*gap-\d[^"`]*)/.exec(line);
+      if (!m || /flex-wrap|flex-col/.test(m[1])) return;
+      const next = lines.slice(i + 1, i + 4).join('\n');
+      if (/<button\b/.test(next) && !/<(div|section|li|ul)\b/.test(next.split('<button')[0].replace(/^\s*\n/, ''))) bad.push(`l.${i + 1}: ${line.trim().slice(0, 90)}`);
+    });
+    assert.deepEqual(bad, [], 'fileira de botões sem flex-wrap:\n' + bad.join('\n'));
+  });
+}
