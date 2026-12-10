@@ -36,7 +36,7 @@ export default function FirstUseGuide({ steps, onNoCard }: { steps: readonly Fir
       <p className="mt-1 text-sm text-rc-ink2">{hx('firstUseIntro')}</p>
       <ul className="mt-2 divide-y divide-rc-line">
         {steps.map((step) => (
-          <li key={step.id} className="flex min-h-[44px] items-center gap-3 py-2" data-testid={`first-use-${step.id}`} data-done={step.done ? 'true' : 'false'}>
+          <li key={step.id} className="flex min-h-[44px] flex-wrap items-center gap-x-3 py-2" data-testid={`first-use-${step.id}`} data-done={step.done ? 'true' : 'false'}>
             {step.done ? (
               <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-rc-greenSoft text-rc-green"><Check className="h-4 w-4" aria-hidden="true" /></span>
             ) : (
@@ -47,19 +47,17 @@ export default function FirstUseGuide({ steps, onNoCard }: { steps: readonly Fir
               {step.done && <span className="sr-only"> ({hx('firstUseDone')})</span>}
             </span>
             {!step.done && (
-              <span className="flex flex-none items-center gap-1">
-                {step.id === 'card' && (
-                  <button type="button" onClick={onNoCard} className="min-h-[44px] rounded-xl px-2 text-xs font-medium text-rc-ink2" data-testid="first-use-no-card">{hx('firstUseNoCard')}</button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => navigate(step.to)}
-                  className="flex min-h-[44px] items-center rounded-xl bg-rc-accentSoft px-3 text-sm font-semibold text-rc-accentInk"
-                >
-                  {hx(ACTION[step.id])}
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </span>
+              <button
+                type="button"
+                onClick={() => navigate(step.to)}
+                className="flex min-h-[44px] flex-none items-center rounded-xl bg-rc-accentSoft px-3 text-sm font-semibold text-rc-accentInk"
+              >
+                {hx(ACTION[step.id])}
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+            {!step.done && step.id === 'card' && (
+              <button type="button" onClick={onNoCard} className="min-h-[44px] basis-full pl-9 text-left text-xs font-medium text-rc-ink2 underline" data-testid="first-use-no-card">{hx('firstUseNoCard')}</button>
             )}
           </li>
         ))}
