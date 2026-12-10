@@ -7,6 +7,7 @@ import { referenceChip } from '../../utils/referenceMonth';
 import { confirmCopy, isConfirmable } from '../../utils/confirmReceipt';
 import type React from 'react';
 import { statementText } from '../../utils/statementTexts';
+import { statementAmount } from '../../utils/statementAmount';
 
 interface TransactionItemProps {
   transaction: Transaction;
@@ -132,20 +133,16 @@ export const TransactionItem = ({
             </div>
           </div>
           <div className="flex items-center justify-between sm:justify-end gap-3 sm:ml-4">
-            <span className={`text-lg font-light ${
-              transaction.type === TransactionType.INCOME 
-                ? 'text-green-500' 
-                : transaction.type === TransactionType.TRANSFER || transaction.type === TransactionType.ALLOCATION
-                ? 'text-blue-500'
-                : 'text-red-500'
-            }`}>
-              {transaction.type === TransactionType.INCOME 
-                ? '+' 
-                : transaction.type === TransactionType.TRANSFER || transaction.type === TransactionType.ALLOCATION
-                ? ''
-                : '-'}
-              {formatCurrency(Math.abs(transaction.amount || 0), baseCurrency)}
-            </span>
+            {(() => {
+              // On the statement of an account the row carries its signed effect on that account (accountAmount).
+              const shown = statementAmount({ type: transaction.type, amount: transaction.amount, accountAmount: transaction.accountAmount });
+              return (
+                <span className={`text-lg font-light ${shown.tone === 'in' ? 'text-green-500' : shown.tone === 'transfer' ? 'text-blue-500' : 'text-red-500'}`}>
+                  {shown.sign}
+                  {formatCurrency(shown.value, baseCurrency)}
+                </span>
+              );
+            })()}
             <TransactionActionsMenu
               transaction={transaction}
               onEdit={onEdit}
