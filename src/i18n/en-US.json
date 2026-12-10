@@ -638,6 +638,8 @@
   "frequencyRequired": "Frequency is required",
   "installmentsMin": "Minimum number of installments is 1",
   "installmentsMax": "Maximum number of installments is 120",
+  "onboardingPayDayLabel": "Payment day",
+  "onboardingPayDayHint": "Day of the month your salary arrives. If it has not passed yet, it already counts this month.",
   "dueDayMin": "Day must be between 1 and 31",
   "dueDayMax": "Day must be between 1 and 31",
   "csvFileName": "transactions",

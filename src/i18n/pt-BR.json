@@ -667,6 +667,8 @@
   "frequencyRequired": "A frequência é obrigatória",
   "installmentsMin": "Número mínimo de parcelas é 1",
   "installmentsMax": "Número máximo de parcelas é 120",
+  "onboardingPayDayLabel": "Dia do pagamento",
+  "onboardingPayDayHint": "Dia do mês em que o salário cai. Se ele ainda não passou, já conta neste mês.",
   "dueDayMin": "Dia deve ser entre 1 e 31",
   "dueDayMax": "Dia deve ser entre 1 e 31",
   "csvFileName": "transacoes",
