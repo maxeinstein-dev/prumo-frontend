@@ -360,6 +360,16 @@ check('projectedLeftover: a past month shows only what was posted, whatever the 
   assert.equal(r.addedExpenseCents, 0);
 });
 
+check('projectedLeftover: carries what was posted (income and expense) apart from what is still to come, so the screen can show the math', () => {
+  const r = H.projectedLeftover({ income: 1000, expense: 300, today: TODAY, monthKey: '2026-11', events: [PE({ source: 'recurrence', date: '2026-11-20', amount: -50 })] });
+  assert.equal(r.postedIncomeCents, 100000);
+  assert.equal(r.postedExpenseCents, 30000);
+  assert.equal(r.addedExpenseCents, 5000);
+  const past = H.projectedLeftover({ income: 100, expense: 40, today: TODAY, monthKey: '2026-10', events: [] });
+  assert.equal(past.postedIncomeCents, 10000);
+  assert.equal(past.postedExpenseCents, 4000);
+});
+
 check('projectedLeftover: a month beyond the 90 days shows only the posted amount and says so', () => {
   const r = H.projectedLeftover({ income: 100, expense: 40, today: TODAY, monthKey: '2027-02', events: [PE({ source: 'recurrence', date: '2027-02-10', amount: -500 })] });
   assert.equal(r.reach, 'beyond');
@@ -371,8 +381,9 @@ check('projectedLeftover: no events (or none loaded yet) is the posted amount, w
   assert.equal(r.leftover.cents, 20);
 });
 
-check('leftoverTitle and leftoverNote: Saldo previsto when it includes what is to come; Sobra lançada when it cannot; facts only', () => {
-  assert.equal(H.leftoverTitle('forecast'), 'Saldo previsto');
+check('leftoverTitle and leftoverNote: Sobra do mês when it includes what is to come (P36: "saldo previsto" is only the balance of the accounts, in the Fluxo); Sobra lançada when it cannot; facts only', () => {
+  assert.equal(H.leftoverTitle('forecast'), 'Sobra do mês');
+  for (const reach of ['forecast', 'past', 'beyond']) assert.doesNotMatch(H.leftoverTitle(reach), /saldo previsto/i);
   assert.equal(H.leftoverTitle('past'), 'Sobra do mês');
   assert.equal(H.leftoverTitle('beyond'), 'Sobra lançada');
   assert.equal(H.leftoverNote('past', 'outubro', 0, 0, brl), null);

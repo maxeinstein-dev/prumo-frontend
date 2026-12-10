@@ -92,6 +92,9 @@ export interface ProjectedLeftover {
   leftover: MonthLeftover;
   /** 'forecast' includes what is still to come; 'past' and 'beyond' are the posted amount only. */
   reach: 'forecast' | 'past' | 'beyond';
+  /** What the month holds already (the cash summary), apart from what the forecast adds. */
+  postedIncomeCents: number;
+  postedExpenseCents: number;
   addedIncomeCents: number;
   addedExpenseCents: number;
 }
@@ -126,7 +129,7 @@ export function projectedLeftover(input: { income: unknown; expense: unknown; ev
   const expenseCents = Math.abs(safeCents(input.expense));
   const plan = forecastPlan(input.today, input.monthKey);
   if (plan.kind !== 'flow') {
-    return { leftover: leftoverFromCents(incomeCents, expenseCents), reach: plan.kind, addedIncomeCents: 0, addedExpenseCents: 0 };
+    return { leftover: leftoverFromCents(incomeCents, expenseCents), reach: plan.kind, postedIncomeCents: incomeCents, postedExpenseCents: expenseCents, addedIncomeCents: 0, addedExpenseCents: 0 };
   }
   let addedIncomeCents = 0;
   let addedExpenseCents = 0;
@@ -139,12 +142,14 @@ export function projectedLeftover(input: { income: unknown; expense: unknown; ev
   return {
     leftover: leftoverFromCents(incomeCents + addedIncomeCents, expenseCents + addedExpenseCents),
     reach: 'forecast',
+    postedIncomeCents: incomeCents,
+    postedExpenseCents: expenseCents,
     addedIncomeCents,
     addedExpenseCents,
   };
 }
 
-/** The title of the first card: "Saldo previsto" only when it includes what is still to come. */
+/** The title of the first card: "Sobra do mês"; "Sobra lançada" when the forecast cannot reach the month ("saldo previsto" is only the balance of the accounts, in the Fluxo). */
 export function leftoverTitle(reach: ProjectedLeftover['reach'], tx: HomeTx = homeTextPt): string {
   return tx(reach === 'forecast' ? 'homeTitleForecast' : reach === 'past' ? 'homeTitlePast' : 'homeTitlePosted');
 }
@@ -478,6 +483,9 @@ export interface HomeSummaryData {
   month: string;
   elapsedPercent: number;
   savings: { savedCents: number; goalCents: number | null; accumulatedCents: number; estimated: boolean };
+  /** P36: "dinheiro em conta" and the card debt; absent on a backend older than P36 L1 (the screen falls back). */
+  moneyInAccountsCents?: number;
+  cardDebt?: unknown;
   watch: {
     items: Array<{ kind: string; key: string; label: string; cents: number }>;
     /** Today is what was paid; `forecastCents` adds the planned entries (decision of 02/12/2026). */

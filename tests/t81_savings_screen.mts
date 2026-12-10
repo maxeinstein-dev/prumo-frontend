@@ -76,10 +76,10 @@ check('accumulatedBlock: the big number is the server total, the same one the In
   assert.match(v.note, /Outros bens e débito/);
 });
 
-check('accumulatedBlock: four rows in order, each going to the screen that already exists', () => {
+check('accumulatedBlock: five rows in order, each going to the screen that already exists', () => {
   const rows = S.accumulatedBlock(acc(), money, []).rows;
-  assert.deepEqual(rows.map((r: { id: string }) => r.id), ['goals', 'investments', 'otherAssets', 'debt']);
-  assert.deepEqual(rows.map((r: { to: string }) => r.to), ['/app/goals', '/app/investments', '/app/net-worth', '/app/credit-cards']);
+  assert.deepEqual(rows.map((r: { id: string }) => r.id), ['goals', 'investments', 'otherAssets', 'debt', 'netWorth']);
+  assert.deepEqual(rows.map((r: { to: string }) => r.to), ['/app/goals', '/app/investments', '/app/net-worth', '/app/credit-cards', '/app/net-worth']);
   assert.equal(rows[0].detail, '3 metas');
   assert.equal(rows[0].amount, 'R$ 4000,00');
   assert.equal(rows[1].amount, 'R$ 11000,00');
@@ -98,6 +98,35 @@ check('accumulatedBlock: the debt is negative and says how many installments are
   const debt = S.accumulatedBlock(acc(), money, []).rows[3];
   assert.equal(debt.amount, '-R$ 3250,00');
   assert.equal(debt.negative, true);
+  assert.equal(debt.detail, 'Faltam 13 parcelas');
+});
+
+check('accumulatedBlock: the Patrimônio row leads to the Patrimônio and has no number of its own', () => {
+  const row = S.accumulatedBlock(acc(), money, []).rows[4];
+  assert.equal(row.id, 'netWorth');
+  assert.equal(row.title, 'Patrimônio');
+  assert.equal(row.to, '/app/net-worth');
+  assert.equal(row.amount, null);
+  assert.equal(row.negative, false);
+  assert.ok(row.detail);
+});
+
+check('accumulatedBlock: the debt row tells the invoice of the month and the total debt, the same as Cartões and Patrimônio', () => {
+  const debt = S.accumulatedBlock(acc({ debt: { cents: 150_000, totalCents: 150_000, currentInvoiceCents: 30_000, installmentInvoices: 4, lastMonth: '2027-03' } }), money, [], null, undefined, { month: '2026-12' }).rows[3];
+  assert.equal(debt.amount, '-R$ 1500,00');
+  assert.equal(debt.detail, 'Fatura de dezembro R$ 300,00 · dívida total R$ 1500,00 · Faltam 4 parcelas');
+});
+
+check('accumulatedBlock: the household cardDebt of the route wins over the old debt block', () => {
+  const cardDebt = { totalCents: 150_000, currentInvoiceCents: 30_000, currentInvoiceAmountCents: 40_000, previousOpenCents: 0, installmentInvoices: 4, lastMonth: '2027-03', cards: [] };
+  const debt = S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12', cardDebt }).rows[3];
+  assert.equal(debt.amount, '-R$ 1500,00');
+  assert.match(debt.detail, /^Fatura de dezembro R\$ 300,00 · dívida total R\$ 1500,00/);
+});
+
+check('accumulatedBlock: an old backend (no invoice, no cardDebt) keeps the old debt line', () => {
+  const debt = S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12' }).rows[3];
+  assert.equal(debt.amount, '-R$ 3250,00');
   assert.equal(debt.detail, 'Faltam 13 parcelas');
 });
 
