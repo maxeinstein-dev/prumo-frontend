@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { lendDom } from './dom-lend.mjs';
 
-export function registerEmploymentScenarios({ B, w, fake, scenario, flush, all, click }) {
+export function registerEmploymentScenarios({ B, w, fake, scenario, flush, click }) {
   if (!B.EmploymentFormDialog) return;
   const ptBR = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
   const ACCOUNTS = [

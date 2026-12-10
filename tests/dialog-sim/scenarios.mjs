@@ -1492,7 +1492,7 @@ if (B.AdjustDialog) {
 // ---- P40 L1: emprego do próprio usuário (dono "Você", recorrência do salário, oferta de ligar a uma parecida) -----------------
 {
   const { registerEmploymentScenarios } = await import('./employment-scenarios.mjs');
-  registerEmploymentScenarios({ B, w, fake, scenario, flush, all, click });
+  registerEmploymentScenarios({ B, w, fake, scenario, flush, click });
 }
 
 // ---- run ---------------------------------------------------------------------------------------------------------
