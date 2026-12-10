@@ -1013,11 +1013,11 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
   }, [householdId, currentUser, createTransferMutation, accounts]);
 
   // Installment functions
-  const createInstallments = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>, installments: number): Promise<void> => {
-    if (!currentUser) return;
+  const createInstallments = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>, installments: number): Promise<string[]> => {
+    if (!currentUser) return [];
     if (installments < 2) {
-      await addTransaction(transaction);
-      return;
+      const id = await addTransaction(transaction);
+      return id ? [id] : [];
     }
 
     // P31: the server divides the total (cents, the rest in the first installment), dates the installments from the
@@ -1032,7 +1032,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     }
 
     // householdId é opcional - backend criará household pessoal automaticamente se não fornecido
-    await createInstallmentPurchase.mutateAsync(installmentPurchaseBody({
+    // The ids come back in the order of the installments (the first one is dated on the purchase day)
+    const created = await createInstallmentPurchase.mutateAsync(installmentPurchaseBody({
       householdId,
       accountId,
       categoryName,
@@ -1043,6 +1044,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       // On a credit card the server makes every installment paid (it takes the limit); on a bank account it follows the form
       ...(!isCreditCardInstallment && { paid: transaction.paid !== undefined ? transaction.paid : false }),
     }));
+    return created.transactionIds;
   }, [householdId, currentUser, accounts, addTransaction, createInstallmentPurchase, t, custom]);
 
   // Process recurring transactions

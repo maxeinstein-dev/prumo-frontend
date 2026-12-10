@@ -239,7 +239,7 @@ export interface TransactionsContextType {
   addSavingsGoal: (goal: Omit<SavingsGoal, 'id' | 'userId'>) => Promise<void>;
   updateSavingsGoal: (id: string, goal: Partial<SavingsGoal>) => Promise<void>;
   deleteSavingsGoal: (id: string) => Promise<void>;
-  createInstallments: (transaction: Omit<Transaction, 'id' | 'userId'>, installments: number) => Promise<void>;
+  createInstallments: (transaction: Omit<Transaction, 'id' | 'userId'>, installments: number) => Promise<string[]>;
   createTransfer: (data: {
     fromAccountId: string;
     toAccountId: string;

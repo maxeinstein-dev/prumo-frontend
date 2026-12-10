@@ -69,6 +69,11 @@ export const apiClient = {
       // P34 L3: a scenario may make the server answer that the entry was linked to a recurrence
       return { data: g.__fake.createAnswer ?? { id: 't-new' } };
     }
+    // P37 L3: POST /transactions/installments answers the ids of the installments, in order
+    if (url === '/transactions/installments') {
+      g.__fake.calls.push({ kind: 'create-installments', url, payload });
+      return { data: g.__fake.installmentsAnswer ?? { installmentId: 'inst-1', transactionIds: ['ti-1', 'ti-2', 'ti-3'] } };
+    }
     if (isPeopleUrl(url)) return (await people('POST', url, payload)).body;
     if (url.startsWith('/recurring-transactions/detect')) {
       g.__fake.calls.push({ kind: 'recurring', method: 'POST', url, payload });

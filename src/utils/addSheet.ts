@@ -3,6 +3,7 @@
  * Amounts are in cents while typing and in reais when they leave for the form, as the form itself does.
  */
 import { appTx } from './appTexts';
+import type { QuickSplitPrefill } from './defaultSplit';
 
 import { effectiveClosingDay } from './closingDay';
 import { invoiceMonthOf, monthWithYear } from './installmentScreens';
@@ -149,9 +150,10 @@ export function fullFormLabel(accountType: string | undefined): string {
   return fullFormOffers(accountType).installments ? appTx('appAddInstallRepeatSplit') : appTx('appAddRepeat');
 }
 
-/** What the full form opens with when "Parcelar, repetir ou dividir" is chosen. */
-export function toFullFormPrefill(state: AddSheetState, now: Date) {
+/** What the full form opens with when "Parcelar, repetir ou dividir" is chosen (with the split chosen in the sheet, if any). */
+export function toFullFormPrefill(state: AddSheetState, now: Date, split?: QuickSplitPrefill) {
   return {
+    ...(split && { split }),
     type: state.type,
     amount: state.amountCents / 100,
     description: state.description.trim(),

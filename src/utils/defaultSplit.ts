@@ -111,6 +111,26 @@ export function quickSplitBody(choice: QuickSplit, person: { id: string } | null
   return { strategy: 'percent', entries: [{ personId: person.id, percent: 100 }] };
 }
 
+/** The split the quick sheet hands to the full form: only "Metade com" and "É de" travel ("Só meu" is no split). */
+export interface QuickSplitPrefill {
+  choice: 'half' | 'theirs';
+  personId: string;
+}
+
+export function quickSplitPrefill(choice: QuickSplit, person: { id: string } | null, type: string): QuickSplitPrefill | undefined {
+  if (choice === 'mine' || !person || type !== 'EXPENSE') return undefined;
+  return { choice, personId: person.id };
+}
+
+/**
+ * The PUT /transactions/:id/shares body of the split chosen at creation. For a purchase in installments the PUT goes to
+ * the FIRST installment with `nextInstallments`, and the server repeats the split on the later ones in the same database
+ * transaction (each by its own amount): one request, so the installments are never left half split.
+ */
+export function sharesInputForPurchase(body: QuickSplitBody, installments: number): QuickSplitBody & { direction: 'THEY_OWE_ME'; nextInstallments?: true } {
+  return { direction: 'THEY_OWE_ME', ...body, ...(installments > 1 && { nextInstallments: true as const }) };
+}
+
 /**
  * What the capture confirm adds to the body: "É um acerto com <pessoa>" sends the settlement (an expense: I paid the
  * person; an income: the person paid me) and no split; otherwise the quick split as before. A purchase in installments

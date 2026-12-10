@@ -15,6 +15,11 @@ import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency, formatDateForAPI } from '../utils/format';
 import { effectiveClosingDay } from '../utils/closingDay';
 import { fullFormOffers } from '../utils/addSheet';
+import { QuickSplitPills } from './people/QuickSplitPills';
+import { usePeople, usePutTransactionShares } from '../hooks/api/usePeople';
+import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
+import { shareFailureMessage } from '../utils/people';
+import { statementText, type StatementTextKey } from '../utils/statementTexts';
 import DiscardConfirm from './DiscardConfirm';
 import { scrollToFirstError } from '../utils/scrollToError';
 import InstallmentPreviewNote from './transactions/InstallmentPreviewNote';
@@ -59,6 +64,8 @@ export interface TransactionModalPrefill {
   paid?: boolean;
   fromAccountId?: string;
   toAccountId?: string;
+  /** The split chosen in the quick sheet ("Metade com Ana"): the form opens with it chosen and sends it with the purchase. */
+  split?: QuickSplitPrefill;
 }
 
 interface TransactionModalProps {
@@ -73,7 +80,7 @@ interface TransactionModalProps {
 
 const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill }: TransactionModalProps) => {
   const { addTransactionLinked, unlinkRecurrence, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
-  const { success, successWithAction, error: showError } = useToastContext();
+  const { success, successWithAction, warning: showWarning, error: showError } = useToastContext();
   const ax = useAppTx();
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
@@ -106,6 +113,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const todayKey = useToday();
   const paidChosen = useRef(false);
   const [refMonth, setRefMonth] = useState('');
+
+  // P37 L3: the split with a person ("Metade com Ana"), as in the quick sheet; it comes from the sheet through the prefill
+  const { data: people = [] } = usePeople(householdId ?? undefined);
+  const putShares = usePutTransactionShares();
+  const [quickSplit, setQuickSplit] = useState<QuickSplit>(prefill?.split?.choice ?? 'mine');
+  const [chosenPersonId, setChosenPersonId] = useState<string | null>(prefill?.split?.personId ?? null);
+  const splitPerson = people.find((p) => p.id === chosenPersonId && p.isActive) ?? quickSplitPerson(people, readLastSplitPerson());
+  const st = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
 
   // Estados para divisão de despesas (splits)
   const [isSplit, setIsSplit] = useState(false);
@@ -199,7 +214,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     isRefund !== (transaction?.isRefund === true) ||
     refEnabled !== (transaction ? isMonthKey(transaction.competenceMonth) : false) ||
     isSplit !== (transaction?.isSplit === true) ||
-    (!transaction && isRecurring);
+    (!transaction && isRecurring) ||
+    (!transaction && quickSplit !== 'mine');
   const hasTypedData = !readOnly && (isDirty || prefillHasData || externalChanged);
   const [confirmingClose, setConfirmingClose] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -433,6 +449,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       // Limpar splits quando for nova transação
       setIsSplit(false);
       setSplits([]);
+      setQuickSplit(prefill?.split?.choice ?? 'mine');
+      setChosenPersonId(prefill?.split?.personId ?? null);
       
       // Selecionar primeira conta disponível se não tiver defaultAccountId
       let selectedAccountId = defaultAccountId || '';
@@ -626,6 +644,36 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     setSplitBalanceErrors(errors);
   }, [splits, transactionPaid, accounts, householdMembers, isSplit, isSharedHousehold, transactionType, baseCurrency, t]);
 
+  /**
+   * P37 L3: saves the split chosen with a person for the purchase just created. On a purchase in installments it goes on
+   * the first installment and the server repeats it on the others. The purchase already exists when this runs: a failure
+   * is told apart and closes the form (staying open would invite creating the purchase twice); false = it failed.
+   */
+  /** The person chosen in the pills will not be applied (members split or recurrence): says so; true = go on. */
+  const warnSplitDropped = (): boolean => {
+    if (quickSplit !== 'mine' && splitPerson) showWarning(st('statementSplitNotApplied', { name: splitPerson.name }));
+    return true;
+  };
+
+  const saveSplitOf = async (transactionId: string | undefined, installments: number): Promise<boolean> => {
+    const shares = quickSplitBody(quickSplit, splitPerson, transactionType);
+    if (!shares || !splitPerson) return true;
+    // One split only: with the split among the household members the person's split is not applied (and says so)
+    if (isSplit) return warnSplitDropped();
+    try {
+      if (!transactionId) throw new Error('no id');
+      await putShares.mutateAsync({ transactionId, input: sharesInputForPurchase(shares, installments) });
+      writeLastSplitPerson(splitPerson.id);
+      return true;
+    } catch (splitError) {
+      showError((splitError as { code?: string } | null)?.code === 'PERSON_IS_SELF'
+        ? st('statementAddPostedWithMessage', { message: shareFailureMessage(splitError, '') })
+        : st('statementAddPostedSplitFailed'));
+      onClose();
+      return false;
+    }
+  };
+
   const onSubmit = async (data: TransactionFormData, shouldCreateNew = false) => {
     if (readOnly) {
       return; // Não permitir submit em modo read-only
@@ -787,7 +835,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           showError(earlyDiscountText(t, discountCheck.key));
           return;
         }
-        // Criar transação recorrente
+        // Criar transação recorrente (the recurrence has its own default split: the person chosen here is not applied)
         await addRecurringTransaction({
           ...(discountFields(discountCheck, 'create') as Partial<RecurringTransaction>),
           ...transactionData,
@@ -800,6 +848,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           competenceOffsetMonths: offsetToSend(recurringCompetenceOffset),
         });
         success(t.transactionCreated);
+        warnSplitDropped();
         if (!shouldCreateNew) {
           onClose();
         } else {
@@ -835,8 +884,11 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       } else if (offers.installments && data.installments > 1 && (data.type === TransactionType.INCOME || data.type === TransactionType.EXPENSE)) {
         // Criar parcelas (não permitido para transferências)
         // Installments are dated one per month: a single reference month would not fit them all.
-        await createInstallments({ ...transactionData, competenceMonth: null }, data.installments);
+        const installmentIds = await createInstallments({ ...transactionData, competenceMonth: null }, data.installments);
+        // P37 L3: the split goes on the first installment and the server repeats it on the later ones (one request)
+        if (!(await saveSplitOf(installmentIds[0], data.installments))) return;
         success(t.installmentsCreated);
+        setQuickSplit('mine');
         if (!shouldCreateNew) {
           onClose();
         } else {
@@ -873,6 +925,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       } else {
         // Criar transação simples
         const { id: createdId, linked } = await addTransactionLinked(transactionData);
+        if (!(await saveSplitOf(createdId, 1))) return;
+        setQuickSplit('mine');
         // P34 L3: an entry the server took as the occurrence of a recurrence says so, and can be let go
         const notice = createdNotice(t.transactionCreated, linked);
         if (notice.undo && createdId && linked) {
@@ -1045,6 +1099,26 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                 hasNoAccountsAvailable={hasNoAccountsAvailable}
                 authUser={authUser}
                 disabled={readOnly}
+              />
+            )}
+
+            {!transaction && !readOnly && transactionType === TransactionType.EXPENSE && !isRecurring && !isSplit && (
+              <QuickSplitPills
+                value={quickSplit}
+                onChange={setQuickSplit}
+                person={splitPerson}
+                people={people}
+                onPersonChange={(person) => setChosenPersonId(person.id)}
+                disabled={isSubmitting}
+                labelClass="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                selectClass="mt-1 block w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-white"
+                pillClass={(selected) =>
+                  `min-h-[44px] px-3 py-2 text-sm font-light rounded-full border transition-opacity disabled:opacity-50 ${
+                    selected
+                      ? 'border-primary-600 dark:border-primary-500 bg-primary-600 dark:bg-primary-500 text-white'
+                      : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white'
+                  }`
+                }
               />
             )}
 
