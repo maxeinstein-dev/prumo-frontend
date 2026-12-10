@@ -1101,7 +1101,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                 people={people}
                 onPersonChange={(person) => setChosenPersonId(person.id)}
                 disabled={isSubmitting}
-                labelClass="block text-sm font-light text-gray-700 dark:text-gray-300"
+                labelClass="block text-sm font-medium text-gray-700 dark:text-gray-300"
                 selectClass="mt-1 block w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-sm text-gray-900 dark:text-white"
                 pillClass={(selected) =>
                   `min-h-[44px] px-3 py-2 text-sm font-light rounded-full border transition-opacity disabled:opacity-50 ${
