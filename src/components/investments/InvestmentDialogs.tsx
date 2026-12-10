@@ -10,6 +10,9 @@ import { maskMoneyInput, todayIsoDate } from '../../utils/adjustBalance';
 import { invText, type InvestmentsTextKey } from '../../utils/investmentsTexts';
 import { assetClassOptions,
   anchorBody,
+  hasQuote,
+  isCrypto,
+  positionKindOptions,
   apiErrorParts,
   INDEXERS,
   investmentErrorText,
@@ -141,9 +144,10 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
   const set = <K extends keyof NewPositionForm>(key: K, value: NewPositionForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const err = (field: NewPositionField): string | undefined => {
     const code = errors[field];
-    return code ? invText(t, ERROR_TEXT[code]) : undefined;
+    return code ? invText(t, crypto && code === 'ticker' ? 'invErrCoinCode' : ERROR_TEXT[code]) : undefined;
   };
-  const stock = form.kind === 'STOCK_EXCHANGE';
+  const stock = hasQuote(form.kind);
+  const crypto = isCrypto(form.kind);
   const masked = maskMoneyInput(amountText);
   const chosenGoal = goals.find((g) => g.id === form.savingsGoalId);
 
@@ -179,7 +183,7 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
           <Segmented<PositionKind>
             label={invText(t, 'invCreateKind')}
             value={form.kind}
-            options={[{ value: 'STOCK_EXCHANGE', label: invText(t, 'invKindStock') }, { value: 'FIXED_INCOME', label: invText(t, 'invKindFixed') }]}
+            options={positionKindOptions((key) => invText(t, key))}
             onChange={(kind) => { setForm((f) => ({ ...f, kind, assetClass: assetClassOptions(kind)[0]!.value })); setErrors({}); }}
           />
         </div>
@@ -194,7 +198,7 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
 
         {stock ? (
           <>
-            <Field id="inv-ticker" label={invText(t, 'invTicker')} error={err('ticker')} hint={invText(t, 'invTickerHint')}>
+            <Field id="inv-ticker" label={invText(t, crypto ? 'invCoinCode' : 'invTicker')} error={err('ticker')} hint={invText(t, crypto ? 'invCoinCodeHint' : 'invTickerHint')}>
               <input id="inv-ticker" className={`${FIELD} uppercase`} autoComplete="off" autoCapitalize="characters" value={form.ticker} onChange={(e) => set('ticker', e.target.value)} aria-invalid={!!errors.ticker} />
             </Field>
             <Field id="inv-name" label={invText(t, 'invNameOptional')}>
@@ -276,7 +280,7 @@ export function MovementDialog({ position, onClose }: { position: Position; onCl
   const { success } = useToastContext();
   const create = useCreateMovement(position.id);
   const sending = useRef(false);
-  const stock = position.kind === 'STOCK_EXCHANGE';
+  const stock = hasQuote(position.kind);
   const [form, setForm] = useState<MovementForm>({ type: 'BUY', date: todayIsoDate(), quantityText: '', priceText: '', amountCents: null, notes: '' });
   const [amountText, setAmountText] = useState('');
   const [errors, setErrors] = useState<FormErrors<MovementField>>({});
@@ -462,11 +466,11 @@ export function QuoteDialog({ position, onClose }: { position: Position; onClose
   return (
     <DialogShell open onClose={onClose} canClose={!save.isPending} titleId="inv-quote-title" title={invText(t, 'invQuoteTitle', { name: position.ticker ?? position.name })} widthClass="max-w-md">
       <form onSubmit={submit} noValidate className="space-y-4">
-        <p className={`text-sm ${MUTED_CLS}`}>{invText(t, 'invQuoteIntro')}</p>
+        <p className={`text-sm ${MUTED_CLS}`}>{invText(t, isCrypto(position.kind) ? 'invQuoteIntroCrypto' : 'invQuoteIntro')}</p>
         <Field id="inv-quote-date" label={invText(t, 'invQuoteDate')} error={err('date')}>
           <input id="inv-quote-date" type="date" className={FIELD} value={date} max={todayIsoDate()} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field id="inv-quote-price" label={invText(t, 'invQuotePrice')} error={err('price')}>
+        <Field id="inv-quote-price" label={invText(t, isCrypto(position.kind) ? 'invQuotePriceCrypto' : 'invQuotePrice')} error={err('price')}>
           <input id="inv-quote-price" className={FIELD} inputMode="decimal" autoComplete="off" placeholder="0,00" value={priceText} onChange={(e) => setPriceText(e.target.value)} aria-invalid={!!errors.price} />
         </Field>
         {apiError && <p role="alert" className={ERROR_CLS}>{apiError}</p>}

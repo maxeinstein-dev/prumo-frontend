@@ -5,7 +5,7 @@ import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
 import { fmtDate } from '../people/ui';
 import { invText } from '../../utils/investmentsTexts';
-import { formatQuantity, indexerText, investmentsPath, resultTone, type Position } from '../../utils/investments';
+import { formatQuantity, hasQuote, indexerText, investmentsPath, resultTone, type Position } from '../../utils/investments';
 import PositionMarks from './PositionMarks';
 
 export const TONE_CLS = { up: 'text-rc-green', down: 'text-rc-red', flat: 'text-rc-ink3' } as const;
@@ -20,7 +20,7 @@ export default function PositionCard({ position }: { position: Position }) {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const money = (v: number) => formatCurrency(v, baseCurrency);
-  const stock = position.kind === 'STOCK_EXCHANGE';
+  const stock = hasQuote(position.kind);
   const tone = resultTone(position.result);
   const label = stock ? position.ticker : position.name;
 
