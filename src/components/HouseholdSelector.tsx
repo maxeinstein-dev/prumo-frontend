@@ -7,6 +7,8 @@ import { CreateHouseholdModal } from './CreateHouseholdModal';
 import { HouseholdMembersModal } from './HouseholdMembersModal';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../context/I18nContext';
+import { useAppTx } from '../utils/appTexts';
+import { householdDisplayName } from '../utils/householdName';
 
 interface HouseholdSelectorProps {
   collapsed?: boolean;
@@ -14,9 +16,13 @@ interface HouseholdSelectorProps {
 
 export function HouseholdSelector({ collapsed = false }: HouseholdSelectorProps) {
   const { t } = useI18n();
+  const ax = useAppTx();
   const { data: households, isLoading } = useHouseholds();
   const { householdId: currentHouseholdId, household: currentHousehold } = useDefaultHousehold();
   const queryClient = useQueryClient();
+  // The server names a house "<e-mail>'s Finances" when nobody chose a name: the menu shows the default instead.
+  const defaultName = ax('appHouseholdDefaultName');
+  const currentName = householdDisplayName(currentHousehold?.name || households?.find(h => h?.id === currentHouseholdId)?.name, defaultName);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isMembersModalOpen, setIsMembersModalOpen] = useState(false);
   const [selectedHouseholdForMembers, setSelectedHouseholdForMembers] = useState<{ id: string; role: 'OWNER' | 'EDITOR' | 'VIEWER' } | null>(null);
@@ -111,7 +117,7 @@ export function HouseholdSelector({ collapsed = false }: HouseholdSelectorProps)
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
             className="w-full flex items-center justify-center p-2 text-sm font-light text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg hover:opacity-70 transition-opacity"
-            title={currentHousehold?.name || households?.find(h => h?.id === currentHouseholdId)?.name || t.myFinances}
+            title={currentName}
           >
             <Users className="h-5 w-5" />
           </button>
@@ -152,7 +158,7 @@ export function HouseholdSelector({ collapsed = false }: HouseholdSelectorProps)
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="truncate">{household.name || `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
+                            <span className="truncate">{household.name ? householdDisplayName(household.name, defaultName) : `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
                             {household.id === currentHouseholdId && (
                               <span className="ml-2 text-xs text-primary-600 dark:text-primary-400 flex-shrink-0">✓</span>
                             )}
@@ -189,7 +195,7 @@ export function HouseholdSelector({ collapsed = false }: HouseholdSelectorProps)
                               className="flex items-center space-x-2 min-w-0 flex-1 text-left"
                             >
                               <Users className="h-3 w-3 flex-shrink-0" />
-                              <span className="truncate">{household.name || `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
+                              <span className="truncate">{household.name ? householdDisplayName(household.name, defaultName) : `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
                             </button>
                             <div className="flex items-center space-x-1 flex-shrink-0 ml-2">
                               {household.id === currentHouseholdId && (
@@ -265,8 +271,8 @@ export function HouseholdSelector({ collapsed = false }: HouseholdSelectorProps)
         >
           <div className="flex items-center space-x-2 min-w-0 flex-1">
             <Users className="h-4 w-4 flex-shrink-0" />
-            <span className="truncate" title={currentHousehold?.name || households?.find(h => h?.id === currentHouseholdId)?.name || t.myFinances}>
-              {currentHousehold?.name || households?.find(h => h?.id === currentHouseholdId)?.name || t.myFinances}
+            <span className="truncate" title={currentName}>
+              {currentName}
             </span>
           </div>
           <ChevronDown className={`h-4 w-4 flex-shrink-0 transition-transform ${isDropdownOpen ? 'transform rotate-180' : ''}`} />
@@ -308,7 +314,7 @@ export function HouseholdSelector({ collapsed = false }: HouseholdSelectorProps)
                         }`}
                       >
                         <div className="flex items-center justify-between">
-                          <span className="truncate">{household.name || `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
+                          <span className="truncate">{household.name ? householdDisplayName(household.name, defaultName) : `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
                           {household.id === currentHouseholdId && (
                             <span className="ml-2 text-xs text-primary-600 dark:text-primary-400 flex-shrink-0">✓</span>
                           )}
@@ -345,7 +351,7 @@ export function HouseholdSelector({ collapsed = false }: HouseholdSelectorProps)
                             className="flex items-center space-x-2 min-w-0 flex-1 text-left"
                           >
                             <Users className="h-3 w-3 flex-shrink-0" />
-                            <span className="truncate">{household.name || `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
+                            <span className="truncate">{household.name ? householdDisplayName(household.name, defaultName) : `Household ${household.id?.slice(0, 8) || 'N/A'}`}</span>
                           </button>
                           <div className="flex items-center space-x-1 flex-shrink-0 ml-2">
                             {household.id === currentHouseholdId && (
