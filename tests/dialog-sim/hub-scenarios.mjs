@@ -130,6 +130,29 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
     assert.equal(rowFor('fatura.ofx').textContent.includes('Período desde 02/09/2026 (início do período no OFX)'), true);
   });
 
+  // P41 L3: in English the hub has no fixed Portuguese (title, intro, picker, the type row, the destination and Continue).
+  hubScenario('H1b in English the hub shows its title, intro, picker and Continue button in English', async () => {
+    const EN = JSON.parse(fs.readFileSync(path.join(FRONT, 'src/i18n/en-US.json'), 'utf8'));
+    await mountHub({ setup: () => { globalThis.__translations = EN; } });
+    const PT = /Envie|Escolher|Continuar|Escolha|Período|Lendo|em ordem|Extrato de conta|Arquivos|Tipo\b/;
+    const dialog = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+    assert.match(dialog(), /^Import/, 'the title');
+    assert.match(dialog(), /Send statements/, 'the intro');
+    assert.ok(btn(/^Continue$/), 'the Continue button');
+    assert.ok(all('label').some((l) => l.textContent === 'Choose files'), 'the picker label');
+    assert.doesNotMatch(dialog(), PT, 'before a file');
+    await pickFiles([file('banco.csv', STATEMENT_CSV)]);
+    assert.match(dialog(), /Type/, 'the type row');
+    assert.match(dialog(), /Bank statement|checking account/i, 'the statement hint');
+    assert.doesNotMatch(dialog(), PT, 'with a file');
+    // Two invoices of the same kind (the kind and period names come from the language in effect, not from these texts).
+    await unmountAll();
+    await mountHub({ setup: () => { globalThis.__translations = EN; } });
+    await pickFiles([file('f1.ofx', cardOfx('20260902')), file('f2.ofx', cardOfx('20260802'))]);
+    assert.match(dialog(), /2 invoices in period order/, 'the queue note');
+    assert.doesNotMatch(dialog(), /em ordem|faturas em/, 'with two invoices');
+  });
+
   hubScenario('H2 the "Tipo" select overrides the detection and changes what the hub asks for', async () => {
     await mountHub();
     await pickFiles([file('banco.csv', STATEMENT_CSV)]);
