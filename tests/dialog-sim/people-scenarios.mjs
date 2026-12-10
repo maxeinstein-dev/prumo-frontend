@@ -941,6 +941,51 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.ok(undoBox(), 'the confirmation is still there');
   });
 
+  const settlementsGet = (method, url) => method === 'GET' && /\/settlements$/.test(url);
+
+  ps('P37-L2-9 the origin cached as "settlement" turned "bank" on the server: opening the confirmation reads it again, holds "Desfazer" meanwhile and leaves the option unticked', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    server.state.settlements[0].origin = 'bank'; // linked to an import after the screen cached the list
+    const gate = server.gate(settlementsGet);
+    await openUndo();
+    assert.equal(btn(/^Desfazer$/).disabled, true, 'held until the fresh list arrives');
+    assert.equal(undoBox()?.checked ?? false, false, 'never ticked from a stale origin');
+    gate.ok();
+    await flush(30);
+    assert.equal(undoBox().checked, false, 'the fresh origin (bank) leaves it unticked');
+    assert.equal(btn(/^Desfazer$/).disabled, false);
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(deleteCalls()[0].url, '/settlements/st-2', 'the entry is kept');
+  });
+
+  ps('P37-L2-10 the origin did not change: after the fresh read the option is ticked', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    await openUndo();
+    await flush(30);
+    assert.equal(undoBox().checked, true);
+    assert.equal(btn(/^Desfazer$/).disabled, false);
+  });
+
+  ps('P37-L2-11 the fresh read fails: the option stays unticked and the undo is still possible', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    server.failNext(settlementsGet, Object.assign(new Error('sem rede'), { status: 500 }));
+    await openUndo();
+    await flush(30);
+    assert.ok(undoBox(), 'still offered (the cached list says there is an entry)');
+    assert.equal(undoBox().checked, false);
+    assert.equal(btn(/^Desfazer$/).disabled, false);
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(deleteCalls()[0].url, '/settlements/st-2');
+  });
+
   ps('P-L4 delete: a person without data is gone (204); one with data is only deactivated (200)', async () => {
     const server = newServer();
     server.addShare('t-super', 'p-bia', 20);
