@@ -1,3 +1,5 @@
+import { signOutAndLeave } from '../utils/signOutFlow';
+import { appTx } from '../utils/appTexts';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
@@ -10,7 +12,7 @@ import { sendEmailVerification, reload } from 'firebase/auth';
 export const VerificationModal = () => {
   const { currentUser, logout } = useAuth();
   const { t } = useI18n();
-  const { success, error: showError } = useToastContext();
+  const { success, error: showError, warning } = useToastContext();
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -62,12 +64,14 @@ export const VerificationModal = () => {
   };
 
   const handleLogout = async () => {
-    try {
-      await logout();
-      window.location.href = '/login';
-    } catch (err) {
-      // Error logging out
-    }
+    // The sign-out is awaited before the reload; if Firebase could not be signed out, warn and stay (a reload would show
+    // the session again). The user is already forgotten, so the app leaves the verification screen on its own.
+    let signOutWarned = false;
+    await signOutAndLeave(
+      logout,
+      () => { if (!signOutWarned) window.location.href = '/login'; },
+      () => { signOutWarned = true; warning(appTx('appAuthSignOutFailed')); },
+    );
   };
 
   if (!currentUser || currentUser.emailVerified) return null;

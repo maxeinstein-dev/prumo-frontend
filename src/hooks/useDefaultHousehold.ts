@@ -6,7 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { 
   saveHouseholdToLocalStorage, 
   loadHouseholdFromLocalStorage,
-  clearHouseholdFromLocalStorage 
+  clearHouseholdFromLocalStorage,
+  pickHousehold,
 } from '../utils/householdStorage';
 
 /**
@@ -22,16 +23,23 @@ export function useDefaultHousehold() {
   const { data: authUser, isLoading: isAuthUserLoading } = useAuthUser();
   
   // Also fetch households list separately - this is more reliable after reload
-  const { data: households, isLoading: isHouseholdsLoading } = useHouseholds();
+  const { data: households, isLoading: isHouseholdsLoading, isFetching: isHouseholdsFetching } = useHouseholds();
   
   const isLoading = isAuthUserLoading || isHouseholdsLoading;
 
   // Use state to store cached household - this forces re-render when localStorage changes
   // We initialize with localStorage value, but also listen for changes
   // IMPORTANT: Initialize synchronously on mount to ensure we have the value immediately
-  const [cachedHousehold, setCachedHousehold] = useState<ReturnType<typeof loadHouseholdFromLocalStorage>>(() => 
+  const [storedHousehold, setCachedHousehold] = useState<ReturnType<typeof loadHouseholdFromLocalStorage>>(() => 
     loadHouseholdFromLocalStorage()
   );
+
+  // P35 L1: the stored household is used only if it belongs to the signed-in user. Once the user's list has settled
+  // and does not contain it, it is a leftover of another session: the user's first household takes its place.
+  const listSettled = isAuthenticated && !isLoading && !isHouseholdsFetching && !!households;
+  const pick = pickHousehold(storedHousehold, households, listSettled);
+  const storedIsForeign = pick.replacesStored;
+  const cachedHousehold = storedIsForeign ? null : storedHousehold;
 
   // Listen for localStorage changes (via storage event or custom event)
   useEffect(() => {
@@ -122,6 +130,13 @@ export function useDefaultHousehold() {
       return;
     }
 
+    // The stored household is not the user's: replace it with the user's first one.
+    if (storedIsForeign) {
+      const mine = households?.find((h) => h?.id === pick.id);
+      if (mine) saveHouseholdToLocalStorage(mine.id, mine.name, mine.role);
+      return;
+    }
+
     // CRITICAL: If cached household exists, NEVER overwrite it - respect user's selection
     // This check happens FIRST, before any API loading considerations
     if (cachedHousehold?.id) {
@@ -175,7 +190,7 @@ export function useDefaultHousehold() {
     } else if (isAuthenticated && !isLoading && households && households.length === 0) {
       // User authenticated but no households found
     }
-  }, [isAuthenticated, isLoading, cachedHousehold?.id, cachedHousehold?.name, cachedHousehold?.role, cachedHouseholdInAPI, fallbackHousehold, households, authUser]);
+  }, [isAuthenticated, isLoading, cachedHousehold?.id, cachedHousehold?.name, cachedHousehold?.role, cachedHouseholdInAPI, fallbackHousehold, households, authUser, storedIsForeign, pick.id]);
 
   // Use household ID - ALWAYS prioritize cached if it exists (user's selection)
   // This ensures user's selection is NEVER overwritten, even if API hasn't loaded yet

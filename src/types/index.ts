@@ -180,7 +180,8 @@ export interface AuthContextType {
   signup: (email: string, password: string, referralCode?: string) => Promise<{ user: User }>;
   login: (email: string, password: string) => Promise<{ user: User }>;
   loginWithGoogle: (referralCode?: string) => Promise<{ user: User }>;
-  logout: () => Promise<void>;
+  /** Ends the session; remoteSignOutFailed means Firebase could not be signed out (the screen warns). */
+  logout: () => Promise<{ remoteSignOutFailed: boolean }>;
   /** Backend sign-in mode, once known (local: email and password against the backend itself). */
   authMode?: 'local' | 'firebase';
   /** Whether new local accounts can be created (AUTH_ALLOW_REGISTRATION); true outside local mode. */

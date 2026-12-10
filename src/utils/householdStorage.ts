@@ -77,3 +77,33 @@ export function clearHouseholdFromLocalStorage(): void {
   }
 }
 
+
+export interface UserHousehold {
+  id: string;
+  createdAt?: string;
+  joinedAt?: string;
+}
+
+export interface HouseholdPick {
+  /** The household to use, or undefined when there is none yet. */
+  id: string | undefined;
+  /** True when the stored household is not the user's and `id` is the user's first one: save it over the stored one. */
+  replacesStored: boolean;
+}
+
+/**
+ * Which household the signed-in user works in. The stored one is used only when it belongs to the user: once the
+ * user's list has settled (loaded, not refetching) and the stored id is not in it, it is a leftover from another
+ * session and the user's first (oldest) household takes its place. Until the list settles, or when it is empty, the
+ * stored household is kept (a household just created is not in a stale list).
+ */
+export function pickHousehold(stored: { id: string } | null | undefined, households: readonly UserHousehold[] | undefined, settled: boolean): HouseholdPick {
+  const list = households ?? [];
+  const oldest = (): string | undefined => [...list].sort((a, b) =>
+    new Date(a.createdAt || a.joinedAt || 0).getTime() - new Date(b.createdAt || b.joinedAt || 0).getTime())[0]?.id;
+  if (stored?.id) {
+    if (settled && list.length > 0 && !list.some((h) => h?.id === stored.id)) return { id: oldest(), replacesStored: true };
+    return { id: stored.id, replacesStored: false };
+  }
+  return { id: oldest(), replacesStored: false };
+}
