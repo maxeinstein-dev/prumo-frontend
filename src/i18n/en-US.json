@@ -4986,7 +4986,7 @@
   "impMappingChoose": "Choose the column",
   "impMappingApply": "Use these columns",
   "impMappingChange": "Change columns",
-  "impMappingUsed": "Columns read with the saved mapping.",
+  "impMappingUsed": "Columns read with the chosen mapping.",
   "impMappingColumn": "Column {number}",
   "impMappingCredit": "Credit (money in)",
   "impMappingDebit": "Debit (money out), if any",

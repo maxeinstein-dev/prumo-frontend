@@ -754,7 +754,7 @@ export const IMPORT_TEXTS_PT = {
   impMappingChoose: 'Escolha a coluna',
   impMappingApply: 'Usar estas colunas',
   impMappingChange: 'Mudar colunas',
-  impMappingUsed: 'Colunas lidas pelo mapeamento guardado.',
+  impMappingUsed: 'Colunas lidas pelo mapeamento escolhido.',
   impMappingColumn: 'Coluna {number}',
   impMappingCredit: 'Crédito (entrada)',
   impMappingDebit: 'Débito (saída), se houver',
