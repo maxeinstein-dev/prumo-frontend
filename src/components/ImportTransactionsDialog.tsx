@@ -891,7 +891,7 @@ const ImportTransactionsDialog = ({
                 </p>
               ) : (
                 <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-md">
-                  <table className="w-full text-sm">
+                  <table className="stack-table w-full text-sm">
                     <thead>
                       <tr className="bg-gray-50 dark:bg-gray-800/50 text-left">
                         <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
@@ -923,19 +923,19 @@ const ImportTransactionsDialog = ({
                                 : undefined
                           }
                         >
-                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-900 dark:text-white">
+                          <td data-label={tx('impDate')} className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-900 dark:text-white">
                             {formatDate(parseDateFromAPI(row.date))}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 text-gray-900 dark:text-white max-w-[72px] sm:max-w-[220px] truncate">
+                          <td data-label={tx('impDescription')} className="px-2 sm:px-3 py-2 text-gray-900 dark:text-white max-w-[72px] sm:max-w-[220px] truncate">
                             {row.description}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-right text-gray-900 dark:text-white">
+                          <td data-label={tx('impAmount')} className="px-2 sm:px-3 py-2 whitespace-nowrap text-right text-gray-900 dark:text-white">
                             {formatCurrency(row.amount, baseCurrency)}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400 hidden sm:table-cell">
+                          <td data-label={tx('impCardOfxTypeWord')} className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400 hidden sm:table-cell">
                             {row.type === 'INCOME' ? tx('impIncomeCap') : tx('impExpenseCap')}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 sm:whitespace-nowrap">
+                          <td data-label={tx('impReviewStatusWord')} className="px-2 sm:px-3 py-2 sm:whitespace-nowrap">
                             {row.duplicate ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
                                 DUPLICADA

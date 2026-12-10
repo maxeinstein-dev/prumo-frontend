@@ -156,12 +156,12 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
       <Fragment key={c.id}>
         <tr className={r.selected ? '' : 'bg-gray-50/60 dark:bg-gray-800/20'} data-candidate={c.id}>
           {canWrite && (
-            <td className="px-3 py-2 align-top">
+            <td data-stack-skip className="px-3 py-2 align-top">
               <input type="checkbox" checked={r.selected} disabled={busy} className={CHECKBOX_CLS} aria-label={tx('impDetectCreateFor', { description: c.description })}
                 onChange={(e) => update((d) => setSelected(d, c.id, e.target.checked))} />
             </td>
           )}
-          <td className={`${TD_CLS} min-w-[200px]`}>
+          <td data-label={tx('impDescription')} className={`${TD_CLS} min-w-[200px]`}>
             {canWrite ? (
               <>
                 <input type="text" value={r.description} disabled={busy} maxLength={600} aria-label={tx('impDetectDescriptionOf', { description: c.description })} aria-invalid={r.errors.description ? true : undefined}
@@ -177,8 +177,8 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
               {c.examples.length === 1 ? '1 exemplo' : `${c.examples.length} exemplos`}
             </button>
           </td>
-          <td className={`${TD_CLS} whitespace-nowrap`}>{c.accountName}</td>
-          <td className={`${TD_CLS} w-36`}>
+          <td data-label={tx('impAccount')} className={`${TD_CLS} whitespace-nowrap`}>{c.accountName}</td>
+          <td data-label={tx('impAmount')} className={`${TD_CLS} w-36`}>
             {canWrite ? (
               <>
                 <MoneyInput value={r.amountText} disabled={busy} aria-label={tx('impDetectAmountOf', { description: c.description })} aria-invalid={r.errors.amount ? true : undefined}
@@ -190,7 +190,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
             )}
             {range && <span className={`block text-xs ${MUTED_CLS}`} data-range>{range}</span>}
           </td>
-          <td className={`${TD_CLS} w-20`}>
+          <td data-label={tx('impDayWord')} className={`${TD_CLS} w-20`}>
             {canWrite ? (
               <>
                 <input type="text" inputMode="numeric" value={r.dayText} disabled={busy} maxLength={2} aria-label={tx('impDetectDayOf', { description: c.description })} aria-invalid={r.errors.day ? true : undefined}
@@ -201,17 +201,17 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
               <span>{c.dayOfMonth}</span>
             )}
           </td>
-          <td className={`${TD_CLS} whitespace-nowrap`}>{monthsSeenText(c)}</td>
-          <td className={`${TD_CLS} whitespace-nowrap`}><Chip tone={c.kind === 'bill' ? 'blue' : 'green'}>{c.kind === 'bill' ? tx('impDetectBillWord') : tx('impDetectStableWord')}</Chip></td>
-          <td className={`${TD_CLS} whitespace-nowrap`}>{confidenceText(c.confidence)}</td>
-          <td className="px-3 py-2 align-top">
+          <td data-label={tx('impMonthsSeen')} className={`${TD_CLS} whitespace-nowrap`}>{monthsSeenText(c)}</td>
+          <td data-label={tx('impCardOfxTypeWord')} className={`${TD_CLS} whitespace-nowrap`}><Chip tone={c.kind === 'bill' ? 'blue' : 'green'}>{c.kind === 'bill' ? tx('impDetectBillWord') : tx('impDetectStableWord')}</Chip></td>
+          <td data-label={tx('impDetectConfidence')} className={`${TD_CLS} whitespace-nowrap`}>{confidenceText(c.confidence)}</td>
+          <td data-label={tx('impDetectFollowLast')} className="px-3 py-2 align-top">
             <input type="checkbox" checked={r.followLast} disabled={busy || !canWrite} className={CHECKBOX_CLS} title={FOLLOW_LAST_HELP()}
               aria-label={`${FOLLOW_LAST_LABEL()}: ${c.description}`} onChange={(e) => update((d) => setFollowLast(d, c.id, e.target.checked))} />
           </td>
         </tr>
         {open && (
           <tr id={`${rowId}-examples`} data-examples={c.id}>
-            <td colSpan={canWrite ? 9 : 8} className="px-3 py-2 bg-gray-50/60 dark:bg-gray-800/20">
+            <td data-stack-skip colSpan={canWrite ? 9 : 8} className="px-3 py-2 bg-gray-50/60 dark:bg-gray-800/20">
               {c.examples.length === 0 ? (
                 <p className={`text-xs ${MUTED_CLS}`}>{tx('impNoExamples')}</p>
               ) : (
@@ -326,7 +326,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
                   )}
                 </h4>
                 <div className={TABLE_WRAP_CLS}>
-                  <table className="w-full text-sm">
+                  <table className="stack-table w-full text-sm">
                     <thead>
                       <tr className={THEAD_ROW_CLS}>
                         {canWrite && <th className={`${TH_CLS} w-8`} aria-label={tx('impDetectCreateAria')} />}

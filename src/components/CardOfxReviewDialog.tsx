@@ -408,7 +408,7 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
               </span>
             </div>
             <div className={TABLE_WRAP_CLS}>
-              <table className="w-full min-w-[760px] table-fixed text-sm">
+              <table className="stack-table w-full min-w-[760px] table-fixed text-sm">
                 <colgroup>
                   <col className="w-28" />
                   <col />
@@ -429,8 +429,8 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
                     const problem = choice.action === 'move' ? moveTargetProblem(choice.targetAccountId, accounts) : null;
                     return (
                       <tr key={item.transactionId} data-review-row={item.transactionId}>
-                        <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(item.date)}</td>
-                        <td className={`${TD_CLS} min-w-[220px]`}>
+                        <td data-label={tx('impDate')} className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(item.date)}</td>
+                        <td data-label={tx('impDescription')} className={`${TD_CLS} min-w-[220px]`}>
                           <p className="truncate max-w-[320px]" title={item.description}>{item.description}</p>
                           <div className="flex flex-wrap items-center gap-1 mt-0.5 empty:hidden">
                             {categoryChipLabel(item.categoryName, customNames) && <Chip tone="gray">{categoryChipLabel(item.categoryName, customNames)}</Chip>}
@@ -442,11 +442,11 @@ const CardOfxReviewDialog = ({ open, onClose, accountId, householdId: householdI
                             {outcomeChip(item.transactionId)}
                           </div>
                         </td>
-                        <td className={`${TD_CLS} whitespace-nowrap text-right`}>
+                        <td data-label={tx('impAmount')} className={`${TD_CLS} whitespace-nowrap text-right`}>
                           {item.type === 'INCOME' ? '+' : ''}{formatCurrency(item.amount, baseCurrency)}
                           <span className="sr-only"> ({signedCents(item.amount, item.type) < 0 ? tx('impCreditWord') : tx('impPurchaseWord')})</span>
                         </td>
-                        <td className={`${TD_CLS} min-w-[220px]`}>
+                        <td data-label={kept ? tx('impReviewStatusWord') : tx('impReviewWhatToDo')} className={`${TD_CLS} min-w-[220px]`}>
                           {kept ? (
                             <button type="button" onClick={() => handleUnkeep(item)} disabled={busy || loading} className={BTN_SECONDARY_SM}
                               aria-label={`Desfazer: ${item.description}`}>

@@ -204,7 +204,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
         )}
         {entries.length > 0 && (
           <div className={TABLE_WRAP_CLS}>
-            <table className="w-full text-sm">
+            <table className="stack-table w-full text-sm">
               <thead>
                 <tr className={THEAD_ROW_CLS}>
                   <th className={TH_CLS}>{tx('pplDetColDate')}</th>
@@ -221,25 +221,25 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                   const after = balanceStatus(entry.balanceAfter);
                   return (
                     <tr key={`${entry.kind}-${entry.id}`} data-entry={entry.id}>
-                      <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(entry.date)}</td>
-                      <td className={`${TD_CLS} max-w-[280px]`}>
+                      <td data-label={tx('pplDetColDate')} className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(entry.date)}</td>
+                      <td data-label={tx('pplDetColDescription')} className={`${TD_CLS} max-w-[280px]`}>
                         <p className="truncate" title={describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}>{describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}</p>
                         {entry.kind === 'share' && entry.transactionAmount !== null && (
                           <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetOfAmount', { amount: money(reaisToCents(entry.transactionAmount)) })}</p>
                         )}
                         {entry.note && <p className={`text-xs ${MUTED_CLS} truncate`} title={entry.note}>{entry.note}</p>}
                       </td>
-                      <td className={`${TD_CLS} whitespace-nowrap`}>
+                      <td data-label={tx('pplDetColType')} className={`${TD_CLS} whitespace-nowrap`}>
                         {ledgerKindLabel(entry)}
                         {entry.source === 'import' && <span className="ml-1"><Chip tone="gray" title={tx('pplDetImportedTitle')}>{tx('pplDetImported')}</Chip></span>}
                       </td>
-                      <td className={`${TD_CLS} whitespace-nowrap text-right ${signedCents >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                      <td data-label={tx('pplDetColAmount')} className={`${TD_CLS} whitespace-nowrap text-right ${signedCents >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                         {signedMoneyText(signedCents)}
                       </td>
-                      <td className={`${TD_CLS} whitespace-nowrap text-right`} title={balanceSentence(person.name, entry.balanceAfter)}>
+                      <td data-label={tx('pplDetColBalance')} className={`${TD_CLS} whitespace-nowrap text-right`} title={balanceSentence(person.name, entry.balanceAfter)}>
                         <span className={BALANCE_TONE[after.kind]}>{signedMoneyText(reaisToCents(entry.balanceAfter))}</span>
                       </td>
-                      <td className={`${TD_CLS} whitespace-nowrap text-right`}>
+                      <td data-stack-skip className={`${TD_CLS} whitespace-nowrap text-right`}>
                         {entry.kind === 'settlement' && canEdit && undoId !== entry.id && (
                           <button type="button" onClick={() => openUndo(entry.id)} disabled={busy} className={LINK_CLS}
                             aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>

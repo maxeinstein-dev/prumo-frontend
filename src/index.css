@@ -417,6 +417,55 @@ input[type="month"] {
   }
 }
 
+/* P41 L1: tabela larga vira linhas empilhadas abaixo de 400 px (prévia de importação, extrato da pessoa, detectar
+   recorrentes). Cada <td> traz o rótulo da coluna em data-label (o <thead> sai); data-stack-skip é a célula sem rótulo
+   (caixa de marcar, ação). Sem largura mínima: nada passa da tela e nada precisa de rolagem para o lado. */
+@media (max-width: 399.98px) {
+  .stack-table {
+    min-width: 0;
+    table-layout: auto;
+  }
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  .stack-table thead,
+  .stack-table colgroup {
+    display: none;
+  }
+  .stack-table tr {
+    padding: 0.5rem 0;
+  }
+  .stack-table td {
+    padding: 0.125rem 0.75rem;
+    text-align: left;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td .truncate {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .stack-table td:empty {
+    display: none;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    opacity: 0.65;
+  }
+}
+
 /* ---------- Tokens da casca móvel (redesenho para celular, lote R0) ----------
    Valores do protótipo specs/prototipos/redesign-celular. Claro em :root; escuro na classe .dark,
    que o ThemeContext põe em <html>. Usados pelas classes rc-* do tailwind.config.js. */
