@@ -575,7 +575,7 @@ const ImportTransactionsDialog = ({
                 aria-hidden="true"
               />
               <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white truncate">
-                Importar transações
+                {tx('impTxDialogTitle')}
               </h3>
             </div>
             <button
@@ -596,12 +596,12 @@ const ImportTransactionsDialog = ({
                 <div className="flex flex-wrap gap-2">
                   {queueControls.canContinue && (
                     <button type="button" onClick={handleContinueNothingNew} className="inline-flex items-center font-light tracking-tight rounded-md transition-opacity px-3 py-1.5 text-xs text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 hover:opacity-80">
-                      Continuar para o próximo
+                      {tx('impTxContinueNext')}
                     </button>
                   )}
                   <button type="button" onClick={handleSkip} disabled={queueBusy} className={BTN_SECONDARY_SM}>
                     <SkipForward className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
-                    Pular este arquivo
+                    {tx('impTxSkipFile')}
                   </button>
                   {followingCount(queue) > 0 && (
                     <button type="button"
@@ -682,7 +682,7 @@ const ImportTransactionsDialog = ({
               <div className="flex justify-end pt-2">
                 <button type="button" onClick={requestClose} autoFocus
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity">
-                  Fechar
+                  {tx('impClose')}
                 </button>
               </div>
             </div>
@@ -701,7 +701,7 @@ const ImportTransactionsDialog = ({
               <div className="flex flex-wrap gap-3 justify-end pt-2">
                 <button type="button" onClick={requestClose}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity">
-                  Cancelar
+                  {tx('impCancel')}
                 </button>
                 <button type="button" onClick={() => file && void runQueuePreview(file)} disabled={isPreviewing || !file}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
@@ -717,7 +717,7 @@ const ImportTransactionsDialog = ({
                   htmlFor="import-account"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1"
                 >
-                  Conta de destino
+                  {tx('impDestAccount')}
                 </label>
                 <select
                   id="import-account"
@@ -760,8 +760,7 @@ const ImportTransactionsDialog = ({
                   </p>
                 )}
                 <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                  Extrato do banco ou fatura do cartão. A fatura de um cartão de crédito em .ofx abre a
-                  conciliação com a planilha. Para a planilha mensal, use o botão Planilha.
+                  {tx('impTxFormatHint')}
                 </p>
               </div>
 
@@ -771,7 +770,7 @@ const ImportTransactionsDialog = ({
                   onClick={requestClose}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity"
                 >
-                  Cancelar
+                  {tx('impCancel')}
                 </button>
                 <button
                   type="button"
@@ -844,10 +843,10 @@ const ImportTransactionsDialog = ({
             <div className="space-y-4 min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 font-medium">
-                  {newCount} {newCount === 1 ? 'nova' : 'novas'}
+                  {tx(newCount === 1 ? 'impTxNewOne' : 'impTxNewMany', { count: newCount })}
                 </span>
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300 font-medium">
-                  {duplicateCount} {duplicateCount === 1 ? 'duplicada' : 'duplicadas'}
+                  {tx(duplicateCount === 1 ? 'impTxDuplicateOne' : 'impTxDuplicateMany', { count: duplicateCount })}
                 </span>
               </div>
 
@@ -879,7 +878,7 @@ const ImportTransactionsDialog = ({
                   </ul>
                   {skippedCount > skippedRows.length && (
                     <p className="mt-1 text-xs">
-                      E mais {skippedCount - skippedRows.length} (só as primeiras {skippedRows.length} aparecem aqui).
+                      {tx('impTxSkippedMore', { count: skippedCount - skippedRows.length, shown: skippedRows.length })}
                     </p>
                   )}
                 </div>
@@ -887,7 +886,7 @@ const ImportTransactionsDialog = ({
 
               {rows.length === 0 ? (
                 <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Nenhuma transação encontrada no arquivo.
+                  {tx('impTxNoRows')}
                 </p>
               ) : (
                 <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-md">
@@ -895,19 +894,19 @@ const ImportTransactionsDialog = ({
                     <thead>
                       <tr className="bg-gray-50 dark:bg-gray-800/50 text-left">
                         <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
-                          Data
+                          {tx('impDate')}
                         </th>
                         <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
-                          Descrição
+                          {tx('impDescription')}
                         </th>
                         <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200 text-right">
-                          Valor
+                          {tx('impAmount')}
                         </th>
                         <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200 hidden sm:table-cell">
-                          Tipo
+                          {tx('impCardOfxTypeWord')}
                         </th>
                         <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
-                          Situação
+                          {tx('impReviewStatusWord')}
                         </th>
                       </tr>
                     </thead>
@@ -937,8 +936,8 @@ const ImportTransactionsDialog = ({
                           </td>
                           <td data-label={tx('impReviewStatusWord')} className="px-2 sm:px-3 py-2 sm:whitespace-nowrap">
                             {row.duplicate ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
-                                DUPLICADA
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium uppercase bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
+                                {tx('impMaxfinStatusDup')}
                               </span>
                             ) : row.repeatedInFile ? (
                               <label className="inline-flex items-start gap-2 text-xs font-medium text-orange-800 dark:text-orange-300 min-w-[100px]">
@@ -959,7 +958,7 @@ const ImportTransactionsDialog = ({
                               </label>
                             ) : (
                               <span className="text-xs text-gray-500 dark:text-gray-400">
-                                Nova
+                                {tx('impMaxfinStatusNew')}
                               </span>
                             )}
                           </td>
@@ -973,10 +972,10 @@ const ImportTransactionsDialog = ({
               {confirmError && (
                 <div className="flex flex-wrap items-center gap-3">
                   <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-                    {confirmError} Atualize a pré-visualização antes de confirmar de novo.
+                    {tx('impTxRefreshBeforeConfirm', { error: confirmError })}
                   </p>
                   <button type="button" onClick={() => void handleQueueRefresh()} disabled={queueBusy} className={BTN_SECONDARY_SM}>
-                    Atualizar pré-visualização
+                    {tx('impRefreshPreview')}
                   </button>
                 </div>
               )}
@@ -990,7 +989,7 @@ const ImportTransactionsDialog = ({
                     className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity disabled:opacity-50"
                   >
                     <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
-                    Voltar
+                    {tx('impBack')}
                   </button>
                 )}
                 <button
