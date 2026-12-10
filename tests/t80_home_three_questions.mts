@@ -111,12 +111,12 @@ check('savingsView: the goal reached says so and the bar stops at 100', () => {
   assert.equal(v.percent, 100);
 });
 
-check('savingsView: without an Investimentos budget there is no bar and the line says where the goal comes from', () => {
+check('savingsView: without an Investimentos budget there is no bar and the line does not promise a goal that does not exist', () => {
   const v = H.savingsView(savings({ goalCents: null, savedCents: 0 }), money);
   assert.equal(v.percent, null);
   // no big "R$ 0,00": without a goal there is nothing measured as saved (review of 02/12/2026)
   assert.equal(v.amount, null);
-  assert.equal(v.line, 'Sem meta: o teto do orçamento Investimentos vira a meta do mês');
+  assert.equal(v.line, 'Sem meta de economia neste mês');
 });
 
 check('savingsView: an estimated investment value is marked', () => {
