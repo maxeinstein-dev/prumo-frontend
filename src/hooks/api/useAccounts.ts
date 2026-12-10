@@ -136,6 +136,8 @@ export function useCreateAccount() {
       name: string;
       type: Account['type'];
       balance?: number;
+      /** P36: the day ('YYYY-MM-DD') the opening balance is from. */
+      openingBalanceDate?: string;
       color?: string;
       icon?: string;
       creditLimit?: number;

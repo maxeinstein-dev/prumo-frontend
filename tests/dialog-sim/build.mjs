@@ -207,7 +207,9 @@ import MobileCreditCards from ${JSON.stringify(posix(path.join(srcRoot, 'compone
 import NetWorthPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/NetWorth.tsx')))};
 import { Routes as MoneyRoutes, Route as MoneyRoute, useLocation as useMoneyLocation } from 'react-router-dom';
 import { SelectedMonthProvider } from ${JSON.stringify(posix(path.join(srcRoot, 'context/SelectedMonthContext.tsx')))};
-export { MobileHome, MobileCreditCards, NetWorthPage, MoneyRoutes, MoneyRoute, useMoneyLocation, SelectedMonthProvider };
+import { TransactionItem } from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/TransactionItem.tsx')))};
+import { AccountModal } from ${JSON.stringify(posix(path.join(srcRoot, 'components/AccountModal.tsx')))};
+export { TransactionItem, AccountModal, MobileHome, MobileCreditCards, NetWorthPage, MoneyRoutes, MoneyRoute, useMoneyLocation, SelectedMonthProvider };
 `));
 
 const stubPlugin = {

@@ -17,6 +17,9 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
   const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   const monthKey = today.slice(0, 7);
   const monthName = MONTHS_PT[now.getMonth()];
+  const nextIndex = (now.getMonth() + 1) % 12;
+  const nextMonthName = MONTHS_PT[nextIndex];
+  const nextMonthKey = `${nextIndex === 0 ? now.getFullYear() + 1 : now.getFullYear()}-${two(nextIndex + 1)}`;
 
   // The household's card debt as the server's money definitions send it (cents): invoice 300.00 of a 1500.00 debt.
   const CARD_DEBT = {
@@ -27,11 +30,17 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     installmentInvoices: 4,
     lastMonth: '2027-03',
     cards: [
-      { accountId: 'card-a', name: 'Cartão Alfa', totalCents: 100000, currentInvoiceCents: 20000 },
-      { accountId: 'card-b', name: 'Cartão Beta', totalCents: 50000, currentInvoiceCents: 10000 },
+      { accountId: 'card-a', name: 'Cartão Alfa', totalCents: 100000, currentInvoiceCents: 20000, currentInvoiceMonth: monthKey, dueDate: `${monthKey}-12`, state: 'closed' },
+      { accountId: 'card-b', name: 'Cartão Beta', totalCents: 50000, currentInvoiceCents: 10000, currentInvoiceMonth: nextMonthKey, dueDate: `${nextMonthKey}-08`, state: 'open' },
     ],
   };
-  const DEBT_LINE = `Fatura de ${monthName} R$ 300.00 · dívida total R$ 1500.00`;
+  // The contract before the review: the cards carry no invoice month.
+  const OLD_DEBT = { ...CARD_DEBT, cards: CARD_DEBT.cards.map(({ accountId, name, totalCents, currentInvoiceCents }) => ({ accountId, name, totalCents, currentInvoiceCents })) };
+  // What the page hands to the screen: the answer already read (readCardDebt adds the flag)
+  const READ_DEBT = { ...CARD_DEBT, invoiceMonths: true };
+  const DEBT_LINE = 'Faturas atuais R$ 300.00 · dívida total R$ 1500.00';
+  const CARD_A_LINE = `Fatura de ${monthName} R$ 200.00, vence 12/${monthKey.slice(5)} · dívida total R$ 1000.00`;
+  const CARD_B_LINE = `Fatura de ${nextMonthName} R$ 100.00, vence 08/${nextMonthKey.slice(5)} · dívida total R$ 500.00`;
 
   const ACCOUNTS = [
     { id: 'acc-1', householdId: HOUSE, name: 'Conta Alfa', type: 'CHECKING', isActive: true, balance: 1000 },
@@ -220,7 +229,7 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
     const row = byId('savings-row-debt');
     assert.ok(row, 'no debt row');
-    assert.ok(row.textContent.includes(DEBT_LINE), `debt row says: ${row.textContent}`);
+    assert.ok(row.textContent.includes(`Hoje · ${DEBT_LINE}`), `debt row says: ${row.textContent}`);
     assert.match(row.textContent, /R\$ -1500\.00/);
   });
 
@@ -246,10 +255,10 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
 
   as('MS9 Cartões tells the debt of the card on screen and the total of the household', async () => {
     serve({});
-    await mount(B.createElement(B.MobileCreditCards, cardProps({ cardDebt: CARD_DEBT })));
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ cardDebt: READ_DEBT })));
     const card = byId('cards-debt-card');
     assert.ok(card, 'no debt line for the card');
-    assert.ok(card.textContent.includes(`Fatura de ${monthName} R$ 200.00 · dívida total R$ 1000.00`), `card line: ${card.textContent}`);
+    assert.ok(card.textContent.includes(CARD_A_LINE), `card line: ${card.textContent}`);
     const all = byId('cards-debt-total');
     assert.ok(all, 'no debt of the household');
     assert.ok(all.textContent.includes(DEBT_LINE), `household line: ${all.textContent}`);
@@ -263,6 +272,137 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     assert.match(bodyText(), /Cartão Alfa/);
   });
 
+  as('MS9b Cartões: the second card is on another month, and its line says its own invoice and due day', async () => {
+    serve({});
+    const cards = cardProps().cards;
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ cardDebt: READ_DEBT, selectedAccount: cards[1] })));
+    const card = byId('cards-debt-card');
+    assert.ok(card.textContent.includes(CARD_B_LINE), `card line: ${card.textContent}`);
+    assert.ok(byId('cards-debt-total').textContent.includes(DEBT_LINE));
+  });
+
+  as('MS9c Cartões on the old contract (no invoice month on the cards) keeps the line it had, with the month of today', async () => {
+    serve({});
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ cardDebt: { ...OLD_DEBT, invoiceMonths: false } })));
+    assert.ok(byId('cards-debt-total').textContent.includes(`Fatura de ${monthName} R$ 300.00 · dívida total R$ 1500.00`));
+    assert.ok(byId('cards-debt-card').textContent.includes(`Fatura de ${monthName} R$ 200.00 · dívida total R$ 1000.00`));
+  });
+
+  // ---- Economias in a past month ----
+  as('MS14 Economias opened on a past month: the debt line is the debt of today, with no month of the screen', async () => {
+    serve({ '/dashboard/savings': SAVINGS({ month: '2026-03' }) });
+    await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
+    const row = byId('savings-row-debt').textContent;
+    assert.ok(row.includes(`Hoje · ${DEBT_LINE}`), row);
+    assert.doesNotMatch(row, /março/i);
+    serve({ '/dashboard/savings': SAVINGS({ month: '2026-03', cardDebt: OLD_DEBT }) });
+    await unmount();
+    await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
+    const old = byId('savings-row-debt').textContent;
+    assert.ok(old.includes(`Fatura de ${monthName} R$ 300.00`), old);
+    assert.doesNotMatch(old, /março/i);
+  });
+
+  as('MS14b Economias tells which goals are kept in an investment', async () => {
+    const base = SAVINGS();
+    serve({ '/dashboard/savings': SAVINGS({ accumulated: { ...base.accumulated, goals: { cents: 0, count: 1, inInvestmentsCount: 2 } } }) });
+    await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
+    const row = byId('savings-row-goals').textContent;
+    assert.match(row, /1 meta/);
+    assert.match(row, /2 metas estão em Investimentos/);
+  });
+
+  // ---- Extrato da conta ----
+  const row = (over) => ({ transaction: { id: 't1', description: 'Pix para a reserva', amount: 100, type: 'TRANSFER', date: new Date(2026, 11, 3), paid: true, accountId: 'acc-1', ...over },
+    accounts: ACCOUNTS, baseCurrency: 'BRL', onEdit() {}, onDelete() {}, onMarkAsPaid: async () => {}, onView() {}, formatTransactionDescription: (t) => t.description,
+    getCategoryIcon: () => () => null, t: {} });
+  const amountOf = () => document.querySelector('li span.text-lg');
+
+  as('MS15 a transfer row of the statement of an account shows its sign and colour: out is red with -, in is green with +', async () => {
+    serve({});
+    await mount(B.createElement(B.TransactionItem, row({ accountAmount: -100 })));
+    assert.match(amountOf().textContent, /^-R\$ 100\.00$/);
+    assert.match(amountOf().className, /text-red-500/);
+    await unmount();
+    await mount(B.createElement(B.TransactionItem, row({ accountAmount: 25 })));
+    assert.match(amountOf().textContent, /^\+R\$ 25\.00$/);
+    assert.match(amountOf().className, /text-green-500/);
+  });
+
+  as('MS16 a transfer row without accountAmount (any other list) stays neutral, as before', async () => {
+    serve({});
+    await mount(B.createElement(B.TransactionItem, row({})));
+    assert.match(amountOf().textContent, /^R\$ 100\.00$/);
+    assert.match(amountOf().className, /text-blue-500/);
+  });
+
+  // ---- Formulário de conta: "Saldo desde" ----
+  const mountAccountForm = async (account, defaultType) => {
+    document.body.innerHTML = '<div id="root"></div>';
+    globalThis.__household = { id: HOUSE, name: 'Pessoal' };
+    const root = B.createRoot(document.getElementById('root'));
+    await B.act(async () => {
+      root.render(B.createElement(B.QueryClientProvider, { client: client() },
+        B.createElement(B.TransactionsProvider, null, B.createElement(B.AccountModal, { account, onClose() {}, defaultType }))));
+    });
+    current = { root };
+    await flush(60);
+  };
+  const submitForm = async () => {
+    await B.act(async () => { document.querySelector('form').dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); });
+    await flush(80);
+  };
+  const type = async (input, value) => {
+    const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    await B.act(async () => { setter.call(input, value); input.dispatchEvent(new w.Event('input', { bubbles: true })); });
+  };
+  const sinceButton = () => document.querySelector('[data-testid="account-opening-since"] button');
+
+  as('MS17 creating an account: "Saldo desde" explains itself, the day picked goes to the API as openingBalanceDate', async () => {
+    serve({});
+    await mountAccountForm(null, 'CHECKING');
+    const field = byId('account-opening-since');
+    assert.ok(field, 'no "Saldo desde" field');
+    assert.match(field.textContent, /Saldo desde/);
+    assert.match(field.textContent, /se este dinheiro já existia antes, informe desde quando, para o Patrimônio dos meses anteriores/i);
+    await type(document.querySelector('input[type="text"]'), 'Conta Alfa');
+    await click(sinceButton());
+    const day5 = [...document.querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === '5');
+    assert.ok(day5, 'no day 5 in the calendar');
+    await click(day5);
+    await submitForm();
+    const call = fake.calls.find((c) => c.kind === 'create-account');
+    assert.ok(call, 'the account was not created');
+    assert.equal(call.payload.openingBalanceDate, `${monthKey}-05`);
+  });
+
+  as('MS17b creating without picking a day sends no openingBalanceDate', async () => {
+    serve({});
+    await mountAccountForm(null, 'CHECKING');
+    await type(document.querySelector('input[type="text"]'), 'Conta Beta');
+    await submitForm();
+    const call = fake.calls.find((c) => c.kind === 'create-account');
+    assert.ok(call, 'the account was not created');
+    assert.equal('openingBalanceDate' in call.payload, false);
+  });
+
+  as('MS18 a card has no "Saldo desde"', async () => {
+    serve({});
+    await mountAccountForm(null, 'CREDIT');
+    assert.equal(byId('account-opening-since'), null);
+  });
+
+  as('MS19 editing an account shows its "Saldo desde" (the ISO of the server cut to the day) and an untouched form does not send it', async () => {
+    serve({});
+    const account = { id: 'acc-1', name: 'Conta Alfa', type: 'CHECKING', balance: 1000, color: '#3b82f6', openingBalanceDate: '2026-11-05T00:00:00.000Z' };
+    await mountAccountForm(account, 'CHECKING');
+    assert.match(byId('account-opening-since').textContent, /05\/11\/2026/);
+    await submitForm();
+    const call = fake.calls.find((c) => c.kind === 'update-account');
+    assert.ok(call, 'the account was not updated');
+    assert.equal('openingBalanceDate' in call.payload, false);
+  });
+
   // ---- Patrimônio -------------------------------------------------------------------------------------------------
   as('MS11 Patrimônio shows the same debt next to the monthly series', async () => {
     serve({ '/dashboard/net-worth': NET_WORTH() });
@@ -270,6 +410,10 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     const el = byId('nw-card-debt');
     assert.ok(el, 'no current debt on the Patrimônio');
     assert.ok(el.textContent.includes(DEBT_LINE), `patrimônio says: ${el.textContent}`);
+    assert.match(el.textContent, /Dívida total dos cartões \(com parcelas futuras\)/);
+    const note = byId('nw-debt-note');
+    assert.ok(note, 'no note on why the Patrimônio total is smaller');
+    assert.match(note.textContent, /só o que já venceu ou está na fatura/);
     assert.ok(byId('nw-total'), 'the series screen is gone');
   });
 
@@ -277,6 +421,7 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     serve({ '/dashboard/net-worth': NET_WORTH({ cardDebt: undefined, moneyInAccountsCents: undefined }) });
     await mount(B.createElement(B.NetWorthPage), '/app/net-worth-screen');
     assert.equal(byId('nw-card-debt'), null);
+    assert.equal(byId('nw-debt-note'), null);
     assert.ok(byId('nw-total'));
   });
 
@@ -289,7 +434,7 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     await mount(B.createElement(B.NetWorthPage), '/app/net-worth-screen');
     seen.push(byId('nw-card-debt').textContent);
     await unmount();
-    await mount(B.createElement(B.MobileCreditCards, cardProps({ cardDebt: CARD_DEBT })));
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ cardDebt: READ_DEBT })));
     seen.push(byId('cards-debt-total').textContent);
     for (const text of seen) assert.ok(text.includes(DEBT_LINE), `a screen disagrees: ${text}`);
   });

@@ -856,6 +856,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       name: account.name,
       type: account.type,
       balance: account.balance,
+      // P36 "Saldo desde": only when informed
+      ...(typeof account.openingBalanceDate === 'string' && { openingBalanceDate: account.openingBalanceDate }),
       color: account.color,
       icon: account.icon,
       creditLimit: account.creditLimit,

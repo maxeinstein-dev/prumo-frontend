@@ -11,6 +11,7 @@ import { createSchemas, AccountFormData } from '../schemas';
 import { Account } from '../types';
 import { AccountType } from '../lib/enums';
 import { getAccountTypeLabel } from '../constants/accountTypes';
+import { openingDatePayload, readOpeningDate } from '../utils/accountOpeningDate';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useHouseholds } from '../hooks/api/useHouseholds';
 import { useUpdateSharedAccountIds, useHouseholdMembers } from '../hooks/api/useHouseholds';
@@ -108,6 +109,7 @@ export const AccountModal = ({ account, onClose, defaultType = AccountType.CHECK
       name: '',
       type: defaultType,
       balance: 0,
+      openingBalanceDate: null,
       color: '#3b82f6',
       creditLimit: undefined,
       dueDay: undefined,
@@ -125,6 +127,7 @@ export const AccountModal = ({ account, onClose, defaultType = AccountType.CHECK
         name: account.name,
         type: account.type as AccountType, // Ensure it's the enum value
         balance: account.balance,
+        openingBalanceDate: readOpeningDate(account.openingBalanceDate),
         color: account.color,
         creditLimit: account.creditLimit || undefined,
         dueDay: account.dueDay || undefined,
@@ -138,6 +141,7 @@ export const AccountModal = ({ account, onClose, defaultType = AccountType.CHECK
         name: '',
         type: defaultType,
         balance: 0,
+        openingBalanceDate: null,
         color: '#3b82f6',
         creditLimit: undefined,
         dueDay: undefined,
@@ -170,12 +174,15 @@ export const AccountModal = ({ account, onClose, defaultType = AccountType.CHECK
               linkedAccountId: data.linkedAccountId || null,
             }),
             // Não enviar type, balance, creditLimit ou dueDay na edição
+            // "Saldo desde": só o que mudou (a data nova, ou null para limpar)
+            ...openingDatePayload({ mode: 'edit', isCredit: account.type === AccountType.CREDIT, value: data.openingBalanceDate ?? null, current: readOpeningDate(account.openingBalanceDate) }),
           }
         : {
             name: data.name,
             type: data.type as AccountType,
             color: data.color,
             balance: data.balance || 0,
+            ...openingDatePayload({ mode: 'create', isCredit: data.type === AccountType.CREDIT, value: data.openingBalanceDate ?? null, current: null }),
             // Incluir campos específicos de cartão de crédito
             ...(data.type === AccountType.CREDIT && {
               creditLimit: data.creditLimit,

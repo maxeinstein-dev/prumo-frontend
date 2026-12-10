@@ -33,6 +33,8 @@ export interface Transaction {
   competenceMonth?: string | null;
   /** Estorno: an INCOME that cancels an expense; it is not income (the totals and budgets take it off the spending). */
   isRefund?: boolean;
+  /** Statement of one account: the signed effect of the row on that account (a transfer: -amount at the origin, +amount at the destination). */
+  accountAmount?: number;
 }
 
 export interface Category {
@@ -132,6 +134,8 @@ export interface Account {
   name: string;
   type: AccountType;
   balance: number; // Legacy field - mantido para compatibilidade
+  /** P36: the day the opening balance is from ('YYYY-MM-DD', or an ISO at midnight UTC from the server); the Patrimônio counts the account from it. */
+  openingBalanceDate?: string | null;
   totalBalance?: number; // Saldo total (available + allocated)
   availableBalance?: number; // Saldo disponível para uso
   allocatedBalance?: number; // Saldo alocado como garantia

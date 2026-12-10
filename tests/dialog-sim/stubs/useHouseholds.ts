@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 // P33 L2: stand-in for hooks/api/useHouseholds, only so the full lançamento form can be bundled. One personal household,
 // no other members (the split block stays hidden).
 export type HouseholdMember = { userId: string; email?: string; role?: string };
@@ -7,4 +7,9 @@ export function useHouseholds() {
 }
 export function useHouseholdMembers(_householdId: string) {
   return useQuery({ queryKey: ['stub-household-members'], queryFn: async () => [] as HouseholdMember[], enabled: false });
+}
+
+// P36 L4: the account modal can share an account: nothing here.
+export function useUpdateSharedAccountIds() {
+  return useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
 }

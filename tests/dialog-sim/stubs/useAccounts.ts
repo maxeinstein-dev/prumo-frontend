@@ -41,6 +41,17 @@ export function useAvailableAccounts(householdId: string, includeInactive = fals
 
 // P33: the accounts mutations the transactions context asks of this module; the scenarios never call them.
 const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
-export const useCreateAccount = useIdleMutation;
-export const useUpdateAccount = useIdleMutation;
+// P36 L4: the account form's bodies are recorded (kind 'create-account' / 'update-account'), as the real hooks send them.
+export const useCreateAccount = () => useMutation({
+  mutationFn: async (data: any) => {
+    (globalThis as any).__fake.calls.push({ kind: 'create-account', payload: data });
+    return { id: 'acc-new', householdId: data.householdId ?? 'h1', ...data };
+  },
+});
+export const useUpdateAccount = () => useMutation({
+  mutationFn: async (data: any) => {
+    (globalThis as any).__fake.calls.push({ kind: 'update-account', payload: data });
+    return { ...data, balance: 0 };
+  },
+});
 export const useDeleteAccount = useIdleMutation;
