@@ -40,7 +40,7 @@ const shortDay = (iso: string): string => new Date(iso).toLocaleDateString(appLo
 const dayLabel = (day: string): string => `${dayMonthYear(day)}`;
 
 /** The pending items of a block, each with the link to where it is solved. */
-const Blockers = ({ blockers, month, accountId, tx, currency }: { blockers: MonthCloseBlocker[]; month: string; accountId?: string; tx: Tx; currency: string }) => {
+const Blockers = ({ blockers, month, accountId, kind, tx, currency }: { blockers: MonthCloseBlocker[]; month: string; accountId?: string; kind?: 'account' | 'card'; tx: Tx; currency: string }) => {
   if (blockers.length === 0) {
     return (
       <p className="flex items-center gap-2 text-sm font-light text-emerald-700 dark:text-emerald-400">
@@ -52,8 +52,14 @@ const Blockers = ({ blockers, month, accountId, tx, currency }: { blockers: Mont
   return (
     <ul className="space-y-1.5">
       {blockers.map((blocker) => {
-        const href = blockerHref(blocker.code, { month, accountId });
-        const text = tx(blockerTextKey(blocker.code), { count: blocker.count, amount: formatCurrency(blocker.amount ?? 0, currency) });
+        const href = blockerHref(blocker.code, { month, accountId, kind });
+        const amount = blocker.amount ?? 0;
+        const text = tx(blockerTextKey(blocker.code), {
+          count: blocker.count,
+          amount: formatCurrency(blocker.code === 'statement_difference' ? Math.abs(amount) : amount, currency),
+          direction: amount > 0 ? tx('monthCloseMore') : tx('monthCloseLess'),
+          date: blocker.dueDate ? dayLabel(blocker.dueDate) : '',
+        });
         return (
           <li key={blocker.code} className="flex flex-wrap items-center justify-between gap-2 text-sm font-light text-amber-800 dark:text-amber-300">
             <span className="flex min-w-0 items-start gap-2">
@@ -198,7 +204,7 @@ const MonthClose = () => {
                 <p className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('monthCloseSystemBalance', { date: lastDay })}</p>
               </header>
               <p className={`text-base font-medium ${account.systemBalance < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>{formatCurrency(account.systemBalance, baseCurrency)}</p>
-              <Blockers blockers={account.blockers} month={month} accountId={account.accountId} tx={tx} currency={baseCurrency} />
+              <Blockers blockers={account.blockers} month={month} accountId={account.accountId} kind="account" tx={tx} currency={baseCurrency} />
               <ConferenceForm key={`${month}:${account.accountId}`} householdId={householdId} month={month} accountId={account.accountId} systemValue={account.systemBalance} label={tx('monthCloseInformedLabel')} closing={account.closing} currency={baseCurrency} tx={tx} />
             </article>
           ))}
@@ -215,7 +221,7 @@ const MonthClose = () => {
                 </header>
                 <p className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('monthCloseInvoiceTotal')}</p>
                 <p className="text-base font-medium text-gray-900 dark:text-white">{formatCurrency(card.invoiceTotal, baseCurrency)}</p>
-                <Blockers blockers={card.blockers} month={month} accountId={card.accountId} tx={tx} currency={baseCurrency} />
+                <Blockers blockers={card.blockers} month={month} accountId={card.accountId} kind="card" tx={tx} currency={baseCurrency} />
                 <ConferenceForm key={`${month}:${card.accountId}`} householdId={householdId} month={month} accountId={card.accountId} systemValue={card.invoiceTotal} label={tx('monthCloseInformedLabelCard')} closing={card.closing} currency={baseCurrency} tx={tx} />
               </article>
             ))}

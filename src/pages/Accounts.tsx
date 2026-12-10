@@ -81,7 +81,8 @@ const Accounts = () => {
     );
   }, [allAccounts]);
 
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  // ?account= (from the month close) opens the page on that account
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('account'));
   const [selectedMonth, setSelectedMonth] = useState(new Date());
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
@@ -108,7 +109,7 @@ const Accounts = () => {
 
   // Selecionar a primeira conta se nenhuma estiver selecionada
   useEffect(() => {
-    if (accounts.length > 0 && !selectedAccountId) {
+    if (accounts.length > 0 && (!selectedAccountId || !accounts.some((a) => a.id === selectedAccountId))) {
       setSelectedAccountId(accounts[0].id || null);
     }
   }, [accounts, selectedAccountId]);

@@ -18,9 +18,13 @@ check('P02 shiftMonth crosses the year both ways', () => {
   assert.equal(M.shiftMonth('2026-03', -14), '2025-01');
 });
 
-check('P02 the default month is the last complete one', () => {
-  assert.equal(M.defaultCloseMonth('2026-11-12'), '2026-10');
+check('P39 L4 the default month is the previous one until the 10th, the current one after', () => {
+  assert.equal(M.defaultCloseMonth('2026-11-12'), '2026-11');
+  assert.equal(M.defaultCloseMonth('2026-11-11'), '2026-11');
+  assert.equal(M.defaultCloseMonth('2026-11-10'), '2026-10');
+  assert.equal(M.defaultCloseMonth('2026-11-01'), '2026-10');
   assert.equal(M.defaultCloseMonth('2026-01-01'), '2025-12');
+  assert.equal(M.defaultCloseMonth('2026-12-31'), '2026-12');
 });
 
 check('P02 monthRange gives the first and the real last day', () => {
@@ -71,6 +75,21 @@ check('P02 each blocker leads to the place that solves it', () => {
   assert.equal(M.blockerHref('review_queue', { month: '2026-02' }), null);
 });
 
+check('P39 L4 an overdue invoice leads to the card, a statement difference to the account to adjust and check', () => {
+  const ctx = { month: '2026-02', accountId: 'acc-1' };
+  assert.equal(M.blockerHref('invoice_overdue', ctx), '/app/credit-cards?card=acc-1&month=2026-02');
+  assert.equal(M.blockerHref('invoice_overdue', { month: '2026-02' }), null);
+  assert.equal(M.blockerHref('statement_difference', { ...ctx, kind: 'account' }), '/app/accounts?account=acc-1');
+  assert.equal(M.blockerHref('statement_difference', { ...ctx, kind: 'card' }), '/app/credit-cards?card=acc-1&month=2026-02');
+  assert.equal(M.blockerHref('statement_difference', { month: '2026-02' }), null);
+});
+
+check('P39 L4 the page description says it is a check that records, and does not claim nothing is changed', () => {
+  assert.ok(!/nada é alterado/i.test(T.MONTH_CLOSE_TEXTS_PT.monthCloseDescription), T.MONTH_CLOSE_TEXTS_PT.monthCloseDescription);
+  assert.ok(/registr/i.test(T.MONTH_CLOSE_TEXTS_PT.monthCloseDescription), 'says that the check is recorded');
+  assert.ok(/não trava|nao trava/i.test(T.MONTH_CLOSE_TEXTS_PT.monthCloseDescription), 'says that the month is not locked');
+});
+
 check('P02 the month is ok only when everything is, and the pending count adds every block', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const data: any = {
@@ -93,7 +112,7 @@ check('P02 texts fill placeholders and fall back to Portuguese', () => {
 });
 
 check('P02 every blocker code has a text', () => {
-  for (const code of ['pending_entries', 'invoice_open', 'review_queue', 'uncategorized', 'pending_captures']) {
+  for (const code of ['pending_entries', 'invoice_open', 'invoice_overdue', 'statement_difference', 'review_queue', 'uncategorized', 'pending_captures']) {
     const key = M.blockerTextKey(code);
     assert.ok(key in T.MONTH_CLOSE_TEXTS_PT, `${code} -> ${key}`);
   }
