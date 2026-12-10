@@ -355,6 +355,8 @@ export function assetClassOptions(kind: PositionKind): Array<{ value: string; la
     ? [
         { value: 'REAL_ESTATE_FUND', label: investTx('invKindFii') },
         { value: 'STOCK', label: investTx('invStudyKindStock') },
+        { value: 'ETF', label: investTx('invKindEtf') },
+        { value: 'BDR', label: investTx('invKindBdr') },
         { value: 'OTHER', label: investTx('invKindOther') },
       ]
     : [
@@ -362,6 +364,11 @@ export function assetClassOptions(kind: PositionKind): Array<{ value: string; la
         { value: 'TREASURY', label: investTx('invClassTreasury') },
         { value: 'OTHER', label: investTx('invKindOther') },
       ];
+}
+
+/** P43 L1: ETF, BDR and crypto have no notes ("Sua nota" only weighs FIIs and stocks); a position with no class stored keeps it. */
+export function positionHasRating(p: { kind: PositionKind; effectiveAssetClass?: string | null }): boolean {
+  return p.kind === 'STOCK_EXCHANGE' && !['ETF', 'BDR', 'CRYPTO'].includes(p.effectiveAssetClass ?? '');
 }
 
 /** The body of POST /investments/accounts/:id/positions from the form, or what is wrong with it. */
@@ -588,7 +595,7 @@ export const SECTOR_MAX = 40;
 export function sectorOptions(assetClass: string | null | undefined): string[] {
   if (assetClass === 'REAL_ESTATE_FUND') return [...FII_SECTORS];
   if (assetClass === 'STOCK' || assetClass === 'OTHER') return [...STOCK_SECTORS];
-  return [];
+  return []; // fixed income and treasury, and (P43 L1) ETF, BDR and crypto: no sector to choose
 }
 
 export interface SectorForm {

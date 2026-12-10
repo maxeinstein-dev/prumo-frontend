@@ -12,6 +12,9 @@ export const CLASS_FILL: Record<AssetClass, string> = {
   REAL_ESTATE_FUND: 'bg-[#00b894] dark:bg-[#00a888]',
   STOCK: 'bg-[#6a4ce2] dark:bg-[#9887ef]',
   OTHER: 'bg-rc-ink3',
+  ETF: 'bg-[#0e8fa8] dark:bg-[#2fb4cc]',
+  BDR: 'bg-[#c4388c] dark:bg-[#e070b2]',
+  CRYPTO: 'bg-[#b7791f] dark:bg-[#e0a63a]',
 };
 const CLASS_STROKE: Record<AssetClass, string> = {
   TREASURY: 'stroke-[#257de0] dark:stroke-[#338ced]',
@@ -19,6 +22,9 @@ const CLASS_STROKE: Record<AssetClass, string> = {
   REAL_ESTATE_FUND: 'stroke-[#00b894] dark:stroke-[#00a888]',
   STOCK: 'stroke-[#6a4ce2] dark:stroke-[#9887ef]',
   OTHER: 'stroke-rc-ink3',
+  ETF: 'stroke-[#0e8fa8] dark:stroke-[#2fb4cc]',
+  BDR: 'stroke-[#c4388c] dark:stroke-[#e070b2]',
+  CRYPTO: 'stroke-[#b7791f] dark:stroke-[#e0a63a]',
 };
 /** Assets inside one class: the class hue, lighter for each next asset (the order is the screen's). */
 export const SHADE_OPACITY = [1, 0.7, 0.45, 0.28] as const;
