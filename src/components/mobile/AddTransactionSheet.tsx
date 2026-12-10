@@ -53,7 +53,7 @@ import { categoryListType } from '../../utils/refund';
 import { usePeople, usePutTransactionShares, type Person } from '../../hooks/api/usePeople';
 import { shareFailureMessage } from '../../utils/people';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
-import { quickSplitBody, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
+import { quickSplitBody, quickSplitPerson, quickSplitPrefill, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
 
 /** How many category pills show before "Outra…". */
 const CATEGORY_PILLS = 6;
@@ -540,7 +540,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
         <button
           type="button"
-          onClick={() => onOpenFullForm(toFullFormPrefill(state, new Date()))}
+          onClick={() => onOpenFullForm(toFullFormPrefill(state, new Date(), quickSplitPrefill(split, splitPerson, state.type)))}
           className="mt-3 flex min-h-[48px] w-full items-center justify-between text-left text-[14px] font-semibold text-rc-accentInk"
         >
           {fullFormLabel(accounts.find((account) => account.id === state.accountId)?.type)}
