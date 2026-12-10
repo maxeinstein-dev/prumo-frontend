@@ -7,3 +7,4 @@ const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new 
 export const useCreateSavingsGoal = useIdleMutation;
 export const useUpdateSavingsGoal = useIdleMutation;
 export const useDeleteSavingsGoal = useIdleMutation;
+export const useContributeToGoal = useIdleMutation;

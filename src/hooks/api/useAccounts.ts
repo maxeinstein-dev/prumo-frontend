@@ -21,6 +21,9 @@ export interface AccountsSummary {
   totalCreditLimit?: number;
   totalAvailableCredit?: number;
   accountsByType: Record<string, number>;
+  /** P36: "dinheiro em conta" in cents and the card debt (see utils/moneyDefinitions.ts); absent on an older backend. */
+  moneyInAccountsCents?: number;
+  cardDebt?: unknown;
 }
 
 export interface ListAccountsParams {

@@ -126,7 +126,7 @@ function Blocks({
     }
 
     if (block === 'accumulated') {
-      const v = accumulatedBlock(data.accumulated, money, portfolios, portfolio, hx);
+      const v = accumulatedBlock(data.accumulated, money, portfolios, portfolio, hx, { month: data.month, cardDebt: data.cardDebt });
       return (
         <section key={block} className={CARD} aria-labelledby="savings-acc-title" data-testid="savings-block-accumulated">
           <h2 id="savings-acc-title" className={BLOCK_TITLE}>{hx('savingsAccumulated')}</h2>

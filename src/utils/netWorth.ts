@@ -36,6 +36,9 @@ export interface NetWorthResponse {
   months: NetWorthMonth[];
   /** The pieces of the last month; they add up to its total. */
   composition: NetWorthItem[];
+  /** P36: "dinheiro em conta" in cents and the card debt of today, as every route reads them; absent on an older backend. */
+  moneyInAccountsCents?: number;
+  cardDebt?: unknown;
 }
 
 export const NET_WORTH_PERIODS = [6, 12, 24] as const;

@@ -30,6 +30,10 @@ import {
 } from '../utils/netWorth';
 import { netWorthText, type NetWorthTextKey } from '../utils/netWorthTexts';
 import { fmtDate } from '../components/people/ui';
+import { cardDebtLine, debtFigures, readCardDebt } from '../utils/moneyDefinitions';
+import { homeTx } from '../utils/homeTexts';
+import { useToday } from '../hooks/useToday';
+import { monthOfDayKey } from '../utils/currentDay';
 
 const CARD_CLS = 'rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4';
 const TAB_CLS = 'min-h-[44px] flex-1 px-3 py-2 text-sm font-light rounded-md transition-colors';
@@ -59,6 +63,8 @@ const NetWorth = () => {
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const [months, setMonths] = useState<number>(DEFAULT_NET_WORTH_MONTHS);
+  const hx = homeTx(t);
+  const today = useToday();
 
   const query = useNetWorth({ householdId, months });
   const accounts = useAccounts({ householdId: householdId ?? '' });
@@ -73,6 +79,9 @@ const NetWorth = () => {
   const data = query.data;
   const currency = data?.currency ?? baseCurrency;
   const money = (amount: number) => formatCurrency(amount, currency);
+  // P36: the debt of today as Cartões and Economias tell it; the monthly series below keeps its own history
+  // (the debt of each month is what was owed up to that date). Absent on an older backend: no line.
+  const debtLine = data ? cardDebtLine(debtFigures(readCardDebt(data.cardDebt), null), monthOfDayKey(today), (cents) => formatCurrency(cents / 100, currency), hx) : null;
   const last = data ? latest(data) : null;
   const change = data ? variation(data) : null;
   const series = useMemo(() => (data ? chartSeries(data) : []), [data]);
@@ -138,6 +147,11 @@ const NetWorth = () => {
               </p>
             )}
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{tx('netWorthFormula')}</p>
+            {debtLine && (
+              <p className="mt-1 text-sm text-gray-700 dark:text-gray-200" data-testid="nw-card-debt">
+                <span className="font-medium">{hx('homeCardDebtToday')}:</span> <span className="tabular-nums">{debtLine}</span>
+              </p>
+            )}
             {estimated.length > 0 && (
               <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                 {tx('netWorthEstimatedNotice', { kinds: estimated.map((k) => tx(KIND_WORDS[k])).join(', ') })}

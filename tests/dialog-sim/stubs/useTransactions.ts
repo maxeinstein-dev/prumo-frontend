@@ -39,3 +39,16 @@ export function useUpdateTransaction() {
 export const useDeleteTransaction = useIdleMutation;
 export const useCreateInstallmentPurchase = useIdleMutation;
 export const useCreateTransfer = useIdleMutation;
+
+// P36 L4: the Início reads the month overview (same request as the real hook, minus auth); the answer is the fake server's.
+export function useDashboardOverview(params: { householdId?: string; month: string }) {
+  return useQuery({
+    queryKey: ['dashboard', 'overview', params],
+    enabled: !!params.householdId && !!params.month,
+    staleTime: 0,
+    queryFn: async () => {
+      const response: any = await apiClient.get('/dashboard/overview', { month: params.month, householdId: params.householdId });
+      return response.data;
+    },
+  });
+}

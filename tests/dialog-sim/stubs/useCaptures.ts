@@ -28,3 +28,19 @@ export function useConfirmCapture() {
 export function useConfirmCapturePayment() {
   return useMutation({ mutationFn: async () => { throw new Error('the payment route is not simulated here'); } });
 }
+
+// P36 L4: the Início lists the captures waiting (none here): same shape as the real hooks, minus auth, the answer is the fake server's.
+export function useCaptures(params: { householdId?: string; status: string }) {
+  return useQuery({
+    queryKey: ['captures', 'list', params.householdId ?? null, params.status],
+    enabled: !!params.householdId,
+    queryFn: async () => ({ pages: [{ data: [], pagination: { nextCursor: null, hasMore: false } }], pageParams: [null] }),
+  });
+}
+export function useCapturesCount(householdId: string | undefined, _status = 'PENDING') {
+  return useQuery({
+    queryKey: ['captures', 'count', householdId ?? null],
+    enabled: !!householdId,
+    queryFn: async () => 0,
+  });
+}
