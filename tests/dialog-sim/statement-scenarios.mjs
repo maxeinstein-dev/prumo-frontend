@@ -3,6 +3,11 @@
 // column mapping of a CSV whose header is unknown (and its memory). Registered by scenarios.mjs (names `L3-*`); the fake
 // server is the one of stubs/api.ts. Every fixture is invented.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 export function registerStatementScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
   const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -251,5 +256,48 @@ export function registerStatementScenarios({ B, w, fake, scenario, flush, all, b
     await click(btn(/^Usar estas colunas$/));
     await flush(30);
     assert.equal('debit' in JSON.parse(previewCalls().at(-1).body.get('mapping')), false);
+  });
+
+  // ---- P41 L3: the dialog in English (nothing fixed in Portuguese) ------------------------------------------------
+
+  const EN = JSON.parse(fs.readFileSync(path.join(here, '../../src/i18n/en-US.json'), 'utf8'));
+  const PT_WORDS = /Importar transa|nova|duplicada|DUPLICADA|Nenhuma transa|Confirmar importa|Descrição|Situação|Atualize|Voltar|Cancelar|Conta de destino|Extrato do banco|Pular|Continuar|E mais/;
+  async function toPreviewEn(name, content) {
+    await changeSelect(document.getElementById('import-account'), 'acc-main');
+    await pickFile(name, content);
+    await click(btn(/^Preview$/));
+    await flush(30);
+  }
+
+  l3('13 in English the dialog has no fixed Portuguese: title, counters, empty file, table and confirm', async () => {
+    globalThis.__translations = EN;
+    try {
+      await mountStatement();
+      globalThis.__translations = EN;
+      await unmount();
+      await remount();
+      assert.match(bodyText(), /Import transactions/, 'the title');
+      assert.doesNotMatch(bodyText(), PT_WORDS, 'the first step');
+      servePreview({ rows: [], newCount: 0, duplicateCount: 0 });
+      await toPreviewEn('extrato.csv', 'Data,Descrição,Valor\n');
+      let text = bodyText();
+      assert.match(text, /0 new/, 'counter of new');
+      assert.match(text, /0 duplicates/, 'counter of duplicates');
+      assert.match(text, /No transactions found in the file/);
+      assert.match(text, /Confirm import/);
+      assert.doesNotMatch(text, PT_WORDS, 'empty preview');
+      servePreview({ rows: [R(0, 'Ride app', 41.19), R(1, 'Padaria Beta', 9.37, { duplicate: true })], newCount: 1, duplicateCount: 1 });
+      await click(btn(/^Back$/));
+      await flush(10);
+      await toPreviewEn('extrato.csv', 'Data,Descrição,Valor\n');
+      text = bodyText();
+      assert.match(text, /1 new/);
+      assert.match(text, /1 duplicate(?!s)/);
+      for (const head of ['Date', 'Description', 'Amount', 'Status']) assert.match(text, new RegExp(head), head);
+      assert.match(text, /duplicate/i);
+      assert.doesNotMatch(text, PT_WORDS, 'preview with rows');
+    } finally {
+      delete globalThis.__translations;
+    }
   });
 }

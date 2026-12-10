@@ -5090,5 +5090,22 @@
   "invStudyNameOptional": "Name (optional)",
   "invWhoPaid": "who paid",
   "invRemoveOffer": "Remove this offer",
-  "appDocTitle": "Prumo — your finances in one place"
+  "appDocTitle": "Prumo — your finances in one place",
+  "appHouseholdDefaultName": "My home",
+  "impTxDialogTitle": "Import transactions",
+  "impTxNewOne": "{count} new",
+  "impTxNewMany": "{count} new",
+  "impTxDuplicateOne": "{count} duplicate",
+  "impTxDuplicateMany": "{count} duplicates",
+  "impTxNoRows": "No transactions found in the file.",
+  "impTxContinueNext": "Continue to the next one",
+  "impTxSkipFile": "Skip this file",
+  "impTxFormatHint": "Bank statement or card invoice. A credit card invoice in .ofx opens the reconciliation with the spreadsheet. For the monthly spreadsheet, use the Spreadsheet button.",
+  "impTxSkippedMore": "And {count} more (only the first {shown} are shown here).",
+  "impTxRefreshBeforeConfirm": "{error} Refresh the preview before confirming again.",
+  "statementAccountFilter": "Account",
+  "statementAllAccounts": "All accounts",
+  "statementListTotalOne": "{count} entry · {total}",
+  "statementListTotalMany": "{count} entries · {total}",
+  "statementListTotalPartial": " (loaded so far only)"
 }

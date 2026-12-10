@@ -4716,5 +4716,22 @@
   "invStudyNameOptional": "Nome (opcional)",
   "invWhoPaid": "quem pagou",
   "invRemoveOffer": "Tirar esta oferta",
-  "appDocTitle": "Prumo — suas finanças em um só lugar"
+  "appDocTitle": "Prumo — suas finanças em um só lugar",
+  "appHouseholdDefaultName": "Minha casa",
+  "impTxDialogTitle": "Importar transações",
+  "impTxNewOne": "{count} nova",
+  "impTxNewMany": "{count} novas",
+  "impTxDuplicateOne": "{count} duplicada",
+  "impTxDuplicateMany": "{count} duplicadas",
+  "impTxNoRows": "Nenhuma transação encontrada no arquivo.",
+  "impTxContinueNext": "Continuar para o próximo",
+  "impTxSkipFile": "Pular este arquivo",
+  "impTxFormatHint": "Extrato do banco ou fatura do cartão. A fatura de um cartão de crédito em .ofx abre a conciliação com a planilha. Para a planilha mensal, use o botão Planilha.",
+  "impTxSkippedMore": "E mais {count} (só as primeiras {shown} aparecem aqui).",
+  "impTxRefreshBeforeConfirm": "{error} Atualize a pré-visualização antes de confirmar de novo.",
+  "statementAccountFilter": "Conta",
+  "statementAllAccounts": "Todas as contas",
+  "statementListTotalOne": "{count} lançamento · {total}",
+  "statementListTotalMany": "{count} lançamentos · {total}",
+  "statementListTotalPartial": " (só os já carregados)"
 }
