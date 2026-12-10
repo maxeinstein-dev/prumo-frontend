@@ -152,7 +152,7 @@ check('endExpiredLocalSession: forgets token and user, goes to /login once, not 
   session.endExpiredLocalSession();
   assert.equal(storage.getItem('prumo_token'), null);
   assert.equal(storage.getItem('prumo_user'), null);
-  assert.deepEqual(assigned, ['/login']);
+  assert.deepEqual(assigned, ['/login?reason=expired']);
   assigned.length = 0;
   win.location.pathname = '/login';
   session.endExpiredLocalSession();
@@ -185,7 +185,7 @@ await checkAsync('401 in local mode with a stored token clears the session and g
   assert.deepEqual(r, { ok: false, status: 401 });
   assert.equal(storage.getItem('prumo_token'), null);
   assert.equal(storage.getItem('prumo_user'), null);
-  assert.deepEqual(assigned, ['/login']);
+  assert.deepEqual(assigned, ['/login?reason=expired']);
 });
 
 await checkAsync('401 in firebase mode does not touch a stored local token or navigate', async () => {

@@ -1426,6 +1426,13 @@ if (B.AdjustDialog) {
   registerOfflineEconomiasScenarios({ B, w, fake, scenario, flush, bodyText });
 }
 
+// ---- Login (P35 L3) -----------------------------------------------------------------------------------------------
+// Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
+{
+  const { registerLoginScenarios } = await import('./login-scenarios.mjs');
+  registerLoginScenarios({ B, w, scenario, flush, all, bodyText, click });
+}
+
 // ---- Telas da parcela (P31 L4) -------------------------------------------------------------------------------------
 // Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
 {

@@ -359,7 +359,7 @@
   "installmentsCreated": "分割払いが正常に作成されました！",
   "required": "必須",
   "invalidEmail": "無効なメールアドレス",
-  "invalidPassword": "パスワードは6文字以上である必要があります",
+  "invalidPassword": "パスワードは8文字以上である必要があります",
   "error": "エラー",
   "confirmDelete": "削除してもよろしいですか？",
   "confirmDeleteAccount": "この口座を削除してもよろしいですか？",

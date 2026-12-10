@@ -7,12 +7,15 @@ import { Wallet, Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { createSchemas, LoginFormData } from '../schemas';
 import { useI18n } from '../context/I18nContext';
 import { sanitizeFirebaseError } from '../utils/errorHandler';
+import { postLoginTarget, wasSessionExpired } from '../utils/loginFlow';
+import { useAppTx } from '../utils/appTexts';
 import { LOCAL_AUTH_MESSAGE_KEY, LocalAuthError, isRegistrationOpen, wantsSignupForm } from '../utils/localSession';
 
 const Login = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useI18n();
+  const tx = useAppTx();
   
   // Check URL parameters to determine initial mode
   const searchParams = new URLSearchParams(location.search);
@@ -21,6 +24,8 @@ const Login = () => {
   
   const [isLogin, setIsLogin] = useState<boolean>(initialMode);
   const [error, setError] = useState<string>('');
+  // The notice "session expired" comes in the URL (?reason=expired) and goes away when the person starts typing.
+  const [expiredNotice, setExpiredNotice] = useState<boolean>(() => wasSessionExpired(location.search));
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const { login, signup, loginWithGoogle, authMode, registrationEnabled: registrationFlag } = useAuth();
@@ -58,6 +63,7 @@ const Login = () => {
     handleSubmit,
     formState: { errors, isSubmitting },
     reset,
+    setFocus,
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -65,6 +71,18 @@ const Login = () => {
       password: '',
     },
   });
+
+  // The cursor opens on the e-mail field.
+  useEffect(() => {
+    setFocus('email');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Typing is a new try: the error of the previous one (and the expired-session notice) goes away.
+  const onType = () => {
+    setError('');
+    setExpiredNotice(false);
+  };
 
   const onSubmit = async (data: LoginFormData) => {
     setError('');
@@ -82,7 +100,7 @@ const Login = () => {
       } else {
         await signup(data.email, data.password, referralCode);
       }
-      navigate('/app');
+      navigate(postLoginTarget(location.search));
     } catch (err: any) {
       setError(localAuthMessage(err) ?? (sanitizeFirebaseError(err) || t.loginError));
     } finally {
@@ -95,7 +113,7 @@ const Login = () => {
     setLoading(true);
     try {
       await loginWithGoogle(referralCode);
-      navigate('/app');
+      navigate(postLoginTarget(location.search));
     } catch (err: any) {
       setError(sanitizeFirebaseError(err) || t.googleLoginError);
     } finally {
@@ -167,8 +185,13 @@ const Login = () => {
           </p>
         </div>
         <div className="mt-8 space-y-6">
+          {expiredNotice && !error && (
+            <div role="status" className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 px-4 py-3 rounded">
+              {tx('appLoginSessionExpired')}
+            </div>
+          )}
           {error && (
-            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded">
+            <div role="alert" className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded">
               {error}
             </div>
           )}
@@ -223,7 +246,8 @@ const Login = () => {
                 </div>
                 <input
                   type="email"
-                  {...register('email')}
+                  autoComplete="email"
+                  {...register('email', { onChange: onType })}
                   className={`appearance-none rounded-t-md relative block w-full px-10 py-3 border placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 focus:outline-none focus:ring-primary-500 focus:border-primary-500 focus:z-10 sm:text-sm ${
                     errors.email ? 'border-red-300 dark:border-red-600' : 'border-gray-300 dark:border-gray-600'
                   }`}
@@ -239,7 +263,8 @@ const Login = () => {
                 </div>
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  {...register('password')}
+                  autoComplete={isLogin ? 'current-password' : 'new-password'}
+                  {...register('password', { onChange: onType })}
                   className={`appearance-none rounded-b-md relative block w-full px-10 pr-11 py-3 border placeholder-gray-500 dark:placeholder-gray-400 text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 focus:outline-none focus:ring-primary-500 focus:border-primary-500 focus:z-10 sm:text-sm ${
                     errors.password ? 'border-red-300 dark:border-red-600' : 'border-gray-300 dark:border-gray-600'
                   }`}

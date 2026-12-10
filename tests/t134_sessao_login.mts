@@ -76,7 +76,7 @@ check('a 401 clears token, user and household (and the saved copy of the data)',
   assigned.length = 0;
   session.endExpiredLocalSession();
   for (const k of ['prumo_token', 'prumo_user', 'household_id', 'household_id_timestamp', 'user_data', 'prumo_offline_cache']) assert.equal(storage.getItem(k), null, k);
-  assert.deepEqual(assigned, ['/login']);
+  assert.deepEqual(assigned, ['/login?reason=expired']);
   for (const k of KEPT_KEYS) assert.notEqual(storage.getItem(k), null, `${k} must stay`);
 });
 

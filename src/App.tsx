@@ -1,3 +1,4 @@
+import { loginUrl, postLoginTarget } from './utils/loginFlow';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { lazy, Suspense, ReactNode, Component, ErrorInfo, ReactElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -54,12 +55,16 @@ interface PrivateRouteProps {
 
 const PrivateRoute = ({ children }: PrivateRouteProps) => {
   const { currentUser } = useAuth();
-  return currentUser ? <>{children}</> : <Navigate to="/login" replace />;
+  const location = useLocation();
+  // A visit to a page without a session goes to the login, which brings the person back here after the sign-in.
+  return currentUser ? <>{children}</> : <Navigate to={loginUrl({ from: `${location.pathname}${location.search}` })} replace />;
 };
 
 const PublicRoute = ({ children }: PrivateRouteProps) => {
   const { currentUser } = useAuth();
-  return !currentUser ? <>{children}</> : <Navigate to="/app" replace />;
+  const location = useLocation();
+  // Signed in: the page asked for (?next=, internal only) or /app. The login page's own navigate would lose the race.
+  return !currentUser ? <>{children}</> : <Navigate to={postLoginTarget(location.search)} replace />;
 };
 
 // Loading fallback component

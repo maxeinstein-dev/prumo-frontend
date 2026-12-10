@@ -173,6 +173,7 @@ export const APP_TEXTS_PT = {
   appInsMany: '{n}x: R$ {first} na primeira e R$ {rest} nas outras {others}',
   appLfMessage: 'Não foi possível carregar os dados.',
   appLfRetry: 'Tentar de novo',
+  appLoginSessionExpired: 'Sua sessão expirou. Entre de novo para continuar.',
   appLuApkVersion: 'Versão do app (APK):',
   appLuBack: 'Voltar para a tela original',
   appLuBuiltin: 'Tela original do APK',

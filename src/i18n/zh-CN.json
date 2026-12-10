@@ -359,7 +359,7 @@
   "installmentsCreated": "分期付款创建成功！",
   "required": "必填",
   "invalidEmail": "无效的电子邮件",
-  "invalidPassword": "密码必须至少6个字符",
+  "invalidPassword": "密码必须至少8个字符",
   "error": "错误",
   "confirmDelete": "您确定要删除吗？",
   "confirmDeleteAccount": "您确定要删除此账户吗？",

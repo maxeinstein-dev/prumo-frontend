@@ -395,7 +395,7 @@
   "installmentsCreated": "cuotas creadas con éxito!",
   "required": "obligatorio",
   "invalidEmail": "Email inválido",
-  "invalidPassword": "La contraseña debe tener al menos 6 caracteres",
+  "invalidPassword": "La contraseña debe tener al menos 8 caracteres",
   "error": "Error",
   "confirmDelete": "¿Estás seguro de que deseas eliminar?",
   "confirmDeleteAccount": "¿Estás seguro de que deseas eliminar esta cuenta?",

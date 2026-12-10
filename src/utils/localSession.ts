@@ -1,5 +1,6 @@
 import { clearLocalToken } from './localToken';
 import { clearSessionStorage, type KeyedStorage } from './sessionKeys';
+import { loginUrl } from './loginFlow';
 
 /**
  * Local-mode (AUTH_MODE=local) session rules that do not depend on the browser build or on axios, so they can be
@@ -90,7 +91,9 @@ export function endExpiredLocalSession(): void {
     // Storage unavailable: nothing was kept.
   }
   if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-    window.location.assign('/login');
+    // The login page says the session expired and, after the sign-in, brings the person back to this page.
+    const { pathname, search = '' } = window.location;
+    window.location.assign(loginUrl({ from: `${pathname}${search}`, expired: true }));
   }
 }
 
