@@ -6,6 +6,9 @@ import { formatCurrency } from '../../utils/format';
 import { getDisplayBalance } from '../../utils/accountBalance';
 import { parseCurrencyValue } from '../../utils/currency';
 import SelectCombobox from '../SelectCombobox';
+import { DatePicker } from '../DatePicker';
+import { useAppTx } from '../../utils/appTexts';
+import { parseDateFromAPI, formatDateForAPI } from '../../utils/format';
 import type { AccountFormData } from '../../schemas';
 import type { Account } from '../../types';
 import type { UseFormReturn } from 'react-hook-form';
@@ -30,6 +33,7 @@ export const AccountBasicFields = ({
   setValue,
 }: AccountBasicFieldsProps) => {
   const { t } = useI18n();
+  const ax = useAppTx();
   const { register, control, watch, formState: { errors } } = form;
   const accountType = watch('type');
 
@@ -111,6 +115,28 @@ export const AccountBasicFields = ({
         </div>
       )}
       
+      {/* P36 "Saldo desde": the day the opening balance is from; a card has none */}
+      {accountType !== AccountType.CREDIT && account?.type !== AccountType.CREDIT && (
+        <div data-testid="account-opening-since">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {ax('appAccOpeningSince')}
+          </label>
+          <Controller
+            name="openingBalanceDate"
+            control={control}
+            render={({ field }) => (
+              <DatePicker
+                value={field.value ? parseDateFromAPI(field.value) : null}
+                onChange={(date) => field.onChange(date ? formatDateForAPI(date) : null)}
+                maxDate={new Date()}
+                placeholder={ax('appAccOpeningSince')}
+              />
+            )}
+          />
+          <p className="mt-1 text-xs text-gray-500">{ax('appAccOpeningSinceHint')}</p>
+        </div>
+      )}
+
       {/* Mostrar saldo atual quando estiver editando */}
       {account && (
         <div>

@@ -49,6 +49,10 @@ import { cardOptionsSections } from '../../utils/cardsScreen';
 import { coveredLabel, mobileInvoiceAction, paidInvoiceHeadline, previousOpenLine } from '../../utils/invoicePayment';
 import { useAppTx } from '../../utils/appTexts';
 import { dayMonth } from '../../utils/locale';
+import { cardDebtLine, cardDebtOf, debtFigures, type CardDebtData } from '../../utils/moneyDefinitions';
+import { homeTx } from '../../utils/homeTexts';
+import { useToday } from '../../hooks/useToday';
+import { monthOfDayKey } from '../../utils/currentDay';
 
 /** Limit figures of one card, from the same calculation the desktop page uses. */
 export interface CardLimitFigures {
@@ -106,6 +110,8 @@ export interface MobileCreditCardsProps {
   onReview?: () => void;
   householdId?: string;
   baseCurrency: string;
+  /** P36: the card debt of the household and of each card (parcels included, the invoice of the month apart); null or absent on an older backend. */
+  cardDebt?: CardDebtData | null;
 }
 
 const money = (value: number, currency: string) => formatCurrency(value, currency);
@@ -153,7 +159,14 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
     onLoadMorePurchases,
     householdId,
     baseCurrency,
+    cardDebt = null,
   } = props;
+  const hx = homeTx(t);
+  // The invoice told in the debt lines is the one of the current month, whatever month the header shows.
+  const debtMonth = monthOfDayKey(useToday());
+  const debtMoney = (cents: number): string => money(cents / 100, baseCurrency);
+  const householdDebt = cardDebtLine(debtFigures(cardDebt, null), debtMonth, debtMoney, hx);
+  const cardDebtText = selectedAccount?.id ? cardDebtLine(cardDebtOf(cardDebt, selectedAccount.id), debtMonth, debtMoney, hx) : null;
 
   // Under an open or a closed invoice: pay it (an open one counts as a payment of that invoice); a partial payment leaves
   // it open, so the payments already made can still be undone.
@@ -327,6 +340,17 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
         <p className="text-center text-xs text-rc-ink3" aria-live="polite">
           {cx('cardsOfCount', { n: index + 1, total: cards.length })}
         </p>
+      )}
+
+      {householdDebt && (
+        // Part of the carousel block (the screen keeps its four blocks, specs/redesign-enxuto.md): a note under the cards, not a block.
+        <div role="group" aria-label={hx('cardsDebtTitle')} className="rounded-2xl border border-rc-line px-4 py-3" data-testid="cards-debt">
+          <p className="text-xs font-semibold uppercase tracking-wide text-rc-ink3">{hx('cardsDebtTitle')}</p>
+          <p className="mt-1 text-sm tabular-nums text-rc-ink" data-testid="cards-debt-total">{householdDebt}</p>
+          {cardDebtText && cards.length > 1 && selectedAccount && (
+            <p className="mt-2 text-sm tabular-nums text-rc-ink2" data-testid="cards-debt-card">{selectedAccount.name}: {cardDebtText}</p>
+          )}
+        </div>
       )}
 
       {selectedAccount && (

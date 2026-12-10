@@ -200,6 +200,7 @@ const Accounts = () => {
             totalInstallments: t.totalInstallments,
             competenceMonth: (t as { competenceMonth?: string | null }).competenceMonth ?? null,
             notes: t.notes,
+            accountAmount: typeof t.accountAmount === 'number' ? t.accountAmount : undefined,
           };
         }
         
@@ -243,6 +244,7 @@ const Accounts = () => {
           totalInstallments: t.totalInstallments,
           competenceMonth: (t as { competenceMonth?: string | null }).competenceMonth ?? null,
           notes: t.notes,
+          accountAmount: typeof t.accountAmount === 'number' ? t.accountAmount : undefined,
         };
       })
       .filter((t): t is Transaction => t !== null);

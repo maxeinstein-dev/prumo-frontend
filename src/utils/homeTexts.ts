@@ -11,7 +11,7 @@ export const HOME_TEXTS_PT = {
   homeHintOver: 'As despesas passam da receita em {amount}',
   homeHintEven: 'Receita e despesas do mês se igualam',
   homeHintFree: '{percent}% da receita do mês fica livre depois das despesas',
-  homeTitleForecast: 'Saldo previsto',
+  homeTitleForecast: 'Sobra do mês',
   homeTitlePast: 'Sobra do mês',
   homeTitlePosted: 'Sobra lançada',
   homeNoteBeyond: 'A previsão não alcança {month}; o valor mostra só o que já foi lançado.',
@@ -148,9 +148,31 @@ export const HOME_TEXTS_PT = {
   savingsProfit: 'rendeu {amount}',
   savingsAssetsOne: '{count} ativo',
   savingsAssetsOther: '{count} ativos',
-  savingsNote: 'Soma de investimentos e reservas. Outros bens e débito ficam de fora.',
+  savingsNote: 'Metas e cofrinhos mais investimentos. Outros bens e débito ficam de fora.',
   savingsDebtLeftOne: 'Falta 1 parcela',
   savingsDebtLeftOther: 'Faltam {count} parcelas',
+  homeCardDebtHouse: 'Faturas atuais {invoice} · dívida total {total}',
+  homeCardDebtInvoice: 'Fatura de {month} {invoice}',
+  homeCardDebtInvoiceDue: 'Fatura de {month} {invoice}, vence {date}',
+  homeCardDebtTotalSuffix: ' · dívida total {total}',
+  savingsDebtToday: 'Hoje',
+  savingsGoalsInInvestmentsOne: '{count} meta está em Investimentos',
+  savingsGoalsInInvestmentsOther: '{count} metas estão em Investimentos',
+  homeNetWorthDebtNote: 'O total do Patrimônio conta só o que já venceu ou está na fatura; as parcelas futuras ficam de fora.',
+  homeCardDebtLine: 'Fatura de {month} {invoice} · dívida total {total}',
+  homeCardDebtTotal: 'Dívida total {total}',
+  homeCardDebtToday: 'Dívida total dos cartões (com parcelas futuras)',
+  homeInAccounts: 'Total nas contas',
+  homeLeftoverSeeMath: 'Ver a conta',
+  homeLeftoverHideMath: 'Esconder a conta',
+  homeWorkIncome: 'Receitas do mês',
+  homeWorkExpense: 'Despesas do mês',
+  homeWorkIncomeComing: 'Receitas que ainda vão vencer',
+  homeWorkExpenseComing: 'Despesas que ainda vão vencer',
+  homeWorkResult: 'Sobra do mês',
+  savingsRowNetWorth: 'Patrimônio',
+  savingsNetWorthDetail: 'O que você tem menos o que deve, mês a mês',
+  cardsDebtTitle: 'Dívida dos cartões',
   savingsExpected: 'de {amount} previstos',
   savingsLinkLinks: 'Vínculos',
   savingsLinkSimulator: 'Simulador',
@@ -235,7 +257,7 @@ export const homeTextPt: HomeTx = (key, vars) => homeText(null, key, vars);
 /** Builds the text function of a screen from the translations (`t` of useI18n). */
 export const homeTx = (translations: unknown): HomeTx => (key, vars) => homeText(translations, key, vars);
 
-type CountBase = 'homeLate' | 'homeBillCount' | 'savingsGoals' | 'savingsAssets' | 'homeWatchEntries' | 'homeMoreAccounts' | 'homeCaptures' | 'savingsNoCharge';
+type CountBase = 'savingsGoalsInInvestments' | 'homeLate' | 'homeBillCount' | 'savingsGoals' | 'savingsAssets' | 'homeWatchEntries' | 'homeMoreAccounts' | 'homeCaptures' | 'savingsNoCharge';
 
 /** "1 conta" / "2 contas": picks the `...One` or `...Other` key of a count. */
 export function homeCount(tx: HomeTx, base: CountBase, count: number): string {

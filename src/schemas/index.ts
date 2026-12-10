@@ -121,6 +121,8 @@ export const createSchemas = (t: Translations) => {
     name: sanitizeStringField(100, t.nameRequired),
     type: z.nativeEnum(AccountType).or(z.enum(['CHECKING', 'SAVINGS', 'CREDIT', 'CASH', 'INVESTMENT']).transform((val) => val as AccountType)),
     balance: z.number().default(0).transform((val) => sanitizeNumber(val, 1e15)),
+    // P36: the day the opening balance is from ('YYYY-MM-DD'); empty means "not informed"
+    openingBalanceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     color: z.string().regex(/^#[0-9A-F]{6}$/i, t.invalidColor).default('#3b82f6'),
     creditLimit: z.union([
       z.number().positive(t.limitMustBePositive).transform((val) => sanitizeNumber(val, 1e15)),

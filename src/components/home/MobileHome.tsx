@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import BillOccurrenceActions from '../recurring/BillOccurrenceActions';
 import { isLoadFailure } from '../../utils/loadFailure';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Check, ChevronRight, Circle, Clock, Inbox, Loader2, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Circle, Clock, Inbox, Loader2, X } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useI18n } from '../../context/I18nContext';
 import { useSelectedMonth } from '../../context/SelectedMonthContext';
@@ -72,6 +72,7 @@ import { monthLabel, monthNameOf } from '../../utils/mobileShell';
 import { homeCount, homeTx, type HomeTx } from '../../utils/homeTexts';
 import { EarlyDiscountNotice } from '../cashflow/EarlyDiscountBits';
 import { appLocale } from '../../utils/locale';
+import { leftoverWorking, moneyInAccounts } from '../../utils/moneyDefinitions';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const MUTED = 'text-sm text-rc-ink2';
@@ -120,6 +121,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const { tx, doneKeys, markedIds } = payments;
   const [billsOpen, setBillsOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
+  const [mathOpen, setMathOpen] = useState(false);
 
   const overview = useDashboardOverview({ householdId: householdId || undefined, month: monthKey });
   const accountsQuery = useAccounts({ householdId: householdId ?? '' });
@@ -156,6 +158,13 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     () => balanceCells(accounts.filter((a) => a.id).map((a) => ({ id: a.id as string, name: a.name, balance: Number(a.balance) || 0 })), usage),
     [accounts, usage],
   );
+
+  // P36: the total in the accounts is the server's definition (corrente, poupança, carteira); the old sum of the balances
+  // listed here stays as the reserve for a backend that does not send it yet. Held back while the summary loads.
+  const totalSettled = !(summary.isPending && !isLoadFailure(summary));
+  const totalInAccountsCents = totalSettled && accounts.length > 0
+    ? moneyInAccounts(summary.data?.moneyInAccountsCents, accounts.reduce((sum, a) => sum + Math.round((Number(a.balance) || 0) * 100), 0))
+    : null;
 
   const events = useMemo(() => (data ? allEvents(data) : []), [data]);
   const bills = useMemo(() => (data && today ? buildBills(events, today, doneKeys, data.unassignedInvoices ?? []) : []), [data, today, events, doneKeys]);
@@ -225,16 +234,47 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
             </div>
           ) : (
             <>
-              <p className={`mt-1 text-3xl font-bold tabular-nums ${leftover.tone === 'negative' ? 'text-rc-red' : leftover.tone === 'positive' ? 'text-rc-green' : 'text-rc-ink'}`} data-testid="home-leftover">
-                {money(leftover.cents)}
-              </p>
-              <p className="mt-1 text-sm text-rc-ink2">{leftoverHint(leftover, money, hx)}</p>
-              {note && <p className="mt-1 text-xs text-rc-ink2" data-testid="home-leftover-note">{note}</p>}
+              <button
+                type="button"
+                onClick={() => setMathOpen((open) => !open)}
+                aria-expanded={mathOpen}
+                aria-controls="home-leftover-math"
+                className={`${TOUCH} mt-1 block w-full text-left`}
+                data-testid="home-leftover-toggle"
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className={`block text-3xl font-bold tabular-nums ${leftover.tone === 'negative' ? 'text-rc-red' : leftover.tone === 'positive' ? 'text-rc-green' : 'text-rc-ink'}`} data-testid="home-leftover">
+                    {money(leftover.cents)}
+                  </span>
+                  <span className="mt-2 flex flex-none items-center text-xs font-medium text-rc-accentInk">
+                    {mathOpen ? hx('homeLeftoverHideMath') : hx('homeLeftoverSeeMath')}
+                    <ChevronDown className={`h-4 w-4 transition-transform ${mathOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </span>
+                </span>
+                <span className="mt-1 block text-sm text-rc-ink2">{leftoverHint(leftover, money, hx)}</span>
+                {note && <span className="mt-1 block text-xs text-rc-ink2" data-testid="home-leftover-note">{note}</span>}
+              </button>
+              {mathOpen && projected && (
+                <dl id="home-leftover-math" className="mt-2 space-y-1 rounded-xl bg-rc-card2 p-3 text-sm" data-testid="home-leftover-math">
+                  {leftoverWorking(projected, money, hx).map((row) => (
+                    <div key={row.id} className={`flex items-baseline justify-between gap-3 ${row.id === 'result' ? 'border-t border-rc-line pt-1 font-semibold text-rc-ink' : 'text-rc-ink2'}`}>
+                      <dt>{row.label}</dt>
+                      <dd className="tabular-nums">{row.amount}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </>
           )}
 
+          {totalInAccountsCents !== null && (
+            <p className="mt-4 flex items-baseline justify-between gap-3 text-sm text-rc-ink2" data-testid="home-total-accounts">
+              <span>{hx('homeInAccounts')}</span>
+              <span className={`font-semibold tabular-nums ${totalInAccountsCents < 0 ? 'text-rc-red' : 'text-rc-ink'}`}>{money(totalInAccountsCents)}</span>
+            </p>
+          )}
           {cells.length > 0 && (
-            <div role="group" aria-label={hx('homeBalancesGroup')} className="mt-4 grid grid-cols-3 gap-2" data-testid="home-balance-row">
+            <div role="group" aria-label={hx('homeBalancesGroup')} className={`${totalInAccountsCents !== null ? 'mt-2' : 'mt-4'} grid grid-cols-3 gap-2`} data-testid="home-balance-row">
               {cells.map((cell) => {
                 const name = cell.kind === 'account' ? cell.name : homeCount(hx, 'homeMoreAccounts', cell.count);
                 return (
@@ -325,7 +365,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
         );
       }
       return (
-        <button key={block} type="button" onClick={() => navigate('/app/goals')} className={`${CARD} block w-full text-left`} data-testid="home-block-savings">
+        <button key={block} type="button" onClick={() => navigate('/app/savings')} className={`${CARD} block w-full text-left`} data-testid="home-block-savings">
           <span className="flex items-center justify-between gap-2">
             <span className={BLOCK_TITLE}>{hx('homeSavingsQuestion')}</span>
             <span className="flex items-center text-xs font-medium text-rc-accentInk">{hx('homeSavingsLink')}<ChevronRight className="h-4 w-4" aria-hidden="true" /></span>

@@ -200,6 +200,18 @@ import { Routes as LoginRoutes, Route as LoginRoute, useLocation as useLoginLoca
 export { LoginPage, LoginRoutes, LoginRoute, useLoginLocation };
 `));
 
+// P36 L4: the Início, Cartões (mobile) and Patrimônio screens with the one definition of money (total in accounts, card debt).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import MobileHome from ${JSON.stringify(posix(path.join(srcRoot, 'components/home/MobileHome.tsx')))};
+import MobileCreditCards from ${JSON.stringify(posix(path.join(srcRoot, 'components/credit-cards/MobileCreditCards.tsx')))};
+import NetWorthPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/NetWorth.tsx')))};
+import { Routes as MoneyRoutes, Route as MoneyRoute, useLocation as useMoneyLocation } from 'react-router-dom';
+import { SelectedMonthProvider } from ${JSON.stringify(posix(path.join(srcRoot, 'context/SelectedMonthContext.tsx')))};
+import { TransactionItem } from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/TransactionItem.tsx')))};
+import { AccountModal } from ${JSON.stringify(posix(path.join(srcRoot, 'components/AccountModal.tsx')))};
+export { TransactionItem, AccountModal, MobileHome, MobileCreditCards, NetWorthPage, MoneyRoutes, MoneyRoute, useMoneyLocation, SelectedMonthProvider };
+`));
+
 const stubPlugin = {
   name: 'stubs',
   setup(build) {

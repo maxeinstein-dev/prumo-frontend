@@ -32,6 +32,7 @@ import type { RecurringTransaction } from '../hooks/api/useRecurringTransactions
 import type { CashFlowResponse } from '../utils/cashFlow';
 import type { HomeSummaryData } from '../utils/homeMobile';
 import type { SavingsScreenData } from '../utils/savingsScreen';
+import type { CardDebtData } from '../utils/moneyDefinitions';
 import type { CardCommitmentResponse } from '../utils/cardCommitment';
 import type { BudgetSummary } from '../hooks/api/useBudgets';
 import type { IncomeBaseView } from '../utils/spendingScreen';
@@ -111,7 +112,8 @@ function authMe(w: DemoWorld): AuthMeUser {
 
 function accountsList(w: DemoWorld): AccountsListResponse {
   return {
-    accounts: w.accounts as unknown as AccountsListResponse['accounts'],
+    // "Saldo desde" of the cash accounts (invented): the day their opening balance is from, as the server sends it
+    accounts: w.accounts.map((a) => (DEMO_CASH_ACCOUNT_IDS.includes(String(a.id)) ? { ...a, openingBalanceDate: `${addMonths(w.month, -6)}-01T00:00:00.000Z` } : a)) as unknown as AccountsListResponse['accounts'],
     totals: [{ currency: 'BRL', amount: round2(w.accounts.reduce((s, a) => s + Number(a.balance), 0)) }],
   };
 }
@@ -236,6 +238,27 @@ function savingsOf(world: DemoWorld, key: string): HomeSummaryData['savings'] {
   return { ...base, savedCents: Math.round(expected * 100), estimated: true };
 }
 
+/** "Dinheiro em conta": the cash accounts of the demo, in cents (no investment, no card). */
+function demoMoneyInAccountsCents(world: DemoWorld): number {
+  return Math.round(world.accounts.filter((a) => DEMO_CASH_ACCOUNT_IDS.includes(String(a.id))).reduce((s, a) => s + Number(a.balance), 0) * 100);
+}
+
+/** "Dívida do cartão": the demo card has no parcels, so the debt is the invoice of the month (invented values). */
+function demoCardDebt(world: DemoWorld): CardDebtData {
+  const invoiceCents = Math.round(sum(invoiceLines(world.transactions, world.month)) * 100);
+  const card = world.accounts.find((a) => a.id === DEMO_CARD_ID);
+  return {
+    totalCents: invoiceCents,
+    currentInvoiceCents: invoiceCents,
+    currentInvoiceAmountCents: invoiceCents,
+    previousOpenCents: 0,
+    installmentInvoices: 0,
+    lastMonth: null,
+    invoiceMonths: true,
+    cards: [{ accountId: DEMO_CARD_ID, name: String(card?.name ?? ''), totalCents: invoiceCents, currentInvoiceCents: invoiceCents, currentInvoiceMonth: world.month, dueDate: invoiceWindow(world.month).dueDate, state: 'open' }],
+  };
+}
+
 function home(world: DemoWorld, key: string): HomeSummaryData {
   const share = elapsedShare(world, key);
   const month = world.transactions.filter((t) => inMonth(t, key) && t.type === 'EXPENSE');
@@ -248,24 +271,27 @@ function home(world: DemoWorld, key: string): HomeSummaryData {
     const pacePercent = share > 0 ? Math.round((paidCents / limitCents / share) * 100) : null;
     return { categoryName, state, paidCents, forecastCents, limitCents, pacePercent };
   }).filter((c) => c.state !== 'ahead' || (c.pacePercent ?? 0) > 100);
-  return { month: key, elapsedPercent: Math.round(share * 100), savings: savingsOf(world, key), watch: { items: [], categories } };
+  return { month: key, elapsedPercent: Math.round(share * 100), savings: savingsOf(world, key), watch: { items: [], categories }, moneyInAccountsCents: demoMoneyInAccountsCents(world), cardDebt: demoCardDebt(world) };
 }
 
 function savingsScreen(world: DemoWorld, key: string): SavingsScreenData {
   const goals = demoGoals(world);
+  const debt = demoCardDebt(world);
   const income = sum(world.transactions.filter((t) => inMonth(t, key) && t.type === 'INCOME'));
   return {
     month: key,
     savings: savingsOf(world, key),
     accumulated: {
       totalCents: 1820000 + Math.round(DEMO_PORTFOLIO_VALUE * 100) + Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100),
-      goals: { cents: Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100), count: goals.length },
+      goals: { cents: Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100), count: goals.length, inInvestmentsCount: 0 },
       investments: { cents: Math.round(DEMO_PORTFOLIO_VALUE * 100), estimated: false },
       otherAssets: { cents: 0, estimated: false },
-      debt: null,
+      debt: { cents: debt.totalCents, totalCents: debt.totalCents, currentInvoiceCents: debt.currentInvoiceCents, installmentInvoices: 0, lastMonth: null },
     },
     income: { receivedCents: Math.round(income * 100), expectedCents: 900000 },
     confirmed: null,
+    moneyInAccountsCents: demoMoneyInAccountsCents(world),
+    cardDebt: debt,
   };
 }
 
@@ -559,6 +585,16 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { pattern: '/households', sample: '/households', answer: (w) => ok([household(stampOf(w))]) },
   { pattern: '/categories', sample: '/categories', answer: () => ok([]) },
   { pattern: '/accounts', sample: '/accounts', answer: (w) => ok(accountsList(w)) },
+  {
+    pattern: '/accounts/summary',
+    sample: '/accounts/summary',
+    answer: (w) => ok({
+      totalBalance: round2(w.accounts.filter((a) => DEMO_CASH_ACCOUNT_IDS.includes(String(a.id))).reduce((s, a) => s + Number(a.balance), 0)),
+      accountsByType: {},
+      moneyInAccountsCents: demoMoneyInAccountsCents(w),
+      cardDebt: demoCardDebt(w),
+    }),
+  },
   { pattern: '/accounts/available', sample: '/accounts/available', answer: (w) => ok({ accounts: w.accounts, hasPersonalAccounts: false }) },
   {
     pattern: '/transactions',
@@ -644,7 +680,6 @@ const OPEN_FINANCE = 'Open Finance: sem banco conectado na demonstração';
 export const OUTSIDE_DEMO: Record<string, string> = {
   '/accounts/:p': EDIT,
   '/accounts/:p/valuations': 'histórico de valor de uma conta de investimento: fora da demonstração',
-  '/accounts/summary': OUTSIDE_TABS,
   '/budgets/:p': EDIT,
   '/captures/:p/payment-options': NO_DEVICE,
   '/captures/account-rules': NO_DEVICE,

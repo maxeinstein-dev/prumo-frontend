@@ -73,6 +73,10 @@ import {
 import { useDefaultHousehold } from "../hooks/useDefaultHousehold";
 import { useIsMobileShell } from "../hooks/useIsMobileShell";
 import { useToday } from "../hooks/useToday";
+import { useAccountsSummary } from "../hooks/api/useAccounts";
+import { cardDebtLine, cardDebtOf, debtFigures, readCardDebt } from "../utils/moneyDefinitions";
+import { homeTx } from "../utils/homeTexts";
+import { monthOfDayKey } from "../utils/currentDay";
 import { useSelectedMonth } from "../context/SelectedMonthContext";
 import MobileCreditCards from "../components/credit-cards/MobileCreditCards";
 import CardBankCheck from "../components/credit-cards/CardBankCheck";
@@ -94,6 +98,10 @@ const CreditCards = () => {
   const { baseCurrency } = useCurrency();
   const { success, error: showError } = useToastContext();
   const { householdId, household } = useDefaultHousehold();
+  // P36: the card debt as the server defines it (parcels included, the invoice of the month apart), the same figures
+  // Economias and Patrimônio show; absent on an older backend, and then the screen shows what it showed before.
+  const accountsSummary = useAccountsSummary(householdId ?? '');
+  const cardDebt = useMemo(() => readCardDebt(accountsSummary.data?.cardDebt), [accountsSummary.data]);
   // Dividing writes shares: EDITOR or more.
   const canSplitShares = canWritePeople(household);
   
@@ -220,6 +228,13 @@ const CreditCards = () => {
   const selectedAccount = useMemo(() => {
     return creditCards.find((acc) => acc.id === selectedAccountId);
   }, [creditCards, selectedAccountId]);
+
+  // The debt lines of the desktop block (the mobile screen draws its own from the same figures): the invoice told is the
+  // one of the current month, whatever month the header shows.
+  const hx = homeTx(t);
+  const debtMoney = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
+  const householdDebtLine = cardDebtLine(debtFigures(cardDebt, null), monthOfDayKey(todayIso), debtMoney, hx);
+  const selectedCardDebtLine = selectedAccount?.id ? cardDebtLine(cardDebtOf(cardDebt, selectedAccount.id), monthOfDayKey(todayIso), debtMoney, hx) : null;
 
   // The closing day is also the best day to buy; without one it is the due day - 7.
   const effectiveClosing = effectiveClosingDay(selectedAccount);
@@ -785,6 +800,7 @@ const CreditCards = () => {
           invoiceError={!!invoiceError && !invoiceData}
           onRetryInvoice={() => { void refetchInvoice(); }}
           cards={creditCards}
+          cardDebt={cardDebt}
           selectedAccount={selectedAccount}
           onSelectCard={(id) => setSelectedAccountId(id)}
           limitsOf={limitsOf}
@@ -913,9 +929,21 @@ const CreditCards = () => {
       {/* P27 L9: the strip of L8 (bill or installments different from the bank's), also on desktop */}
       <CardsNoticeStrip selectedCardId={selectedAccountId} onOpen={(cardId) => setSelectedAccountId(cardId)} />
 
+      {householdDebtLine && (
+        <section aria-label={hx('cardsDebtTitle')} className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4" data-testid="cards-debt">
+          <h2 className="text-sm font-light text-gray-500 dark:text-gray-400">{hx('cardsDebtTitle')}</h2>
+          <p className="mt-1 text-sm font-light tabular-nums text-gray-900 dark:text-white" data-testid="cards-debt-total">{householdDebtLine}</p>
+          {selectedCardDebtLine && creditCards.length > 1 && selectedAccount && (
+            <p className="mt-1 text-xs font-light tabular-nums text-gray-500 dark:text-gray-400" data-testid="cards-debt-card">{selectedAccount.name}: {selectedCardDebtLine}</p>
+          )}
+        </section>
+      )}
+
       {/* Seletor de Cartões */}
       <div className="flex overflow-x-auto pb-2 gap-4 scrollbar-hide">
-        {creditCards.map((card) => (
+        {creditCards.map((card) => {
+          const tileDebt = card.id ? cardDebtOf(cardDebt, card.id) : null;
+          return (
           <button
             key={card.id}
             onClick={() => setSelectedAccountId(card.id || null)}
@@ -940,19 +968,23 @@ const CreditCards = () => {
               </div>
               <div className="text-xs font-light text-gray-500 dark:text-gray-400">
                 {formatCurrency(
-                  // The selected card uses the same payload as the statement panel; the others a client estimate.
-                  card.id === selectedAccountId && statementView
-                    ? statementView.debtTotal
-                    : creditCardsInvoices[card.id || ""] || 0,
+                  // P36: the debt of the card as the server defines it (the same as the lines above and in Economias);
+                  // without it (older backend) the statement panel's payload for the selected card, a client estimate for the others.
+                  tileDebt
+                    ? tileDebt.totalCents / 100
+                    : card.id === selectedAccountId && statementView
+                      ? statementView.debtTotal
+                      : creditCardsInvoices[card.id || ""] || 0,
                   baseCurrency
                 )}
               </div>
               <div className="text-[10px] font-light text-gray-400 dark:text-gray-500 mt-0.5">
-                {t.cardStmtDebtTile || "Total debt"} {format(selectedMonth, "MMM", { locale: currentLocale })}
+                {t.cardStmtDebtTile || "Total debt"}{tileDebt ? "" : ` ${format(selectedMonth, "MMM", { locale: currentLocale })}`}
               </div>
             </div>
           </button>
-        ))}
+          );
+        })}
 
         {/* Botão para Adicionar Novo Cartão */}
         <button

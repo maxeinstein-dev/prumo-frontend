@@ -1470,6 +1470,12 @@ if (B.AdjustDialog) {
   registerEntryFormScenarios({ B, w, fake, scenario, flush, all, btn, click });
 }
 
+// ---- P36 L4: one definition of money on the Início, Economias, Cartões and Patrimônio -----------------------------------
+{
+  const { registerMoneyScreensScenarios } = await import('./money-screens-scenarios.mjs');
+  registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bodyText, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

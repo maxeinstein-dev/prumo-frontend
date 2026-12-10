@@ -4,13 +4,14 @@
  *
  * It only shapes what GET /dashboard/savings returns. A reading the server could not do arrives as null and is drawn
  * without a number ("Não deu para calcular"), never as zero. The accumulated rows do not add up to the big number
- * (decision of 02/12/2026): the total is the Início's (investments plus reserves); other assets and the debt are
- * listed beside it.
+ * (decision of 02/12/2026, P36): the total is the Início's (goals and piggy banks plus investments); other assets and the
+ * debt are listed beside it, and the Patrimônio row leads to the screen that adds it all up.
  */
 import { monthNameOf } from './mobileShell';
 import { homeCount, homeTextPt, type HomeTx } from './homeTexts';
 import { savingsView, type CentsFormatter, type HomeSummaryData } from './homeMobile';
 import { portfolioMismatches, type PortfolioCheck } from './openFinancePortfolio';
+import { cardDebtLine, debtFigures, readCardDebt, type CardDebtData } from './moneyDefinitions';
 
 /** GET /dashboard/savings. Whole cents; `null` means that reading failed on the server. */
 export interface SavingsScreenData {
@@ -18,12 +19,16 @@ export interface SavingsScreenData {
   savings: HomeSummaryData['savings'];
   accumulated: {
     totalCents: number;
-    goals: { cents: number; count: number };
+    /** `inInvestmentsCount`: goals kept in an investment account (or with a position): they are in the investments, not in `cents`. Absent on a backend that does not tell. */
+    goals: { cents: number; count: number; inInvestmentsCount?: number };
     investments: { cents: number; estimated: boolean };
     otherAssets: { cents: number; estimated: boolean };
     /** Positive; the screen shows it negative. */
-    debt: { cents: number; installmentInvoices: number; lastMonth: string | null } | null;
+    debt: { cents: number; totalCents?: number; currentInvoiceCents?: number; installmentInvoices: number; lastMonth: string | null } | null;
   };
+  /** P36: the card debt of the household, as every route reads it; absent on an older backend, null when its read failed. */
+  cardDebt?: unknown;
+  moneyInAccountsCents?: number;
   income: { receivedCents: number; expectedCents: number | null };
   confirmed: {
     realizedCents: number;
@@ -61,7 +66,7 @@ export function savedBlock(s: SavingsScreenData['savings'], money: CentsFormatte
 /* ---------- acumulado ---------- */
 
 export interface AccumulatedRow {
-  id: 'goals' | 'investments' | 'otherAssets' | 'debt';
+  id: 'goals' | 'investments' | 'otherAssets' | 'debt' | 'netWorth';
   title: string;
   detail: string | null;
   /** Null when the reading failed. */
@@ -90,6 +95,8 @@ export function accumulatedBlock(
   /** P29: the profit and the number of assets of the portfolio of who looks; null while unknown. */
   portfolio: { profitCents: number; positionsCount: number } | null = null,
   tx: HomeTx = homeTextPt,
+  /** P36: the month of the screen ('YYYY-MM', for "fatura de dezembro") and the household's card debt of the route. */
+  debtContext: { month?: string; cardDebt?: unknown } = {},
 ): { total: string; note: string; rows: AccumulatedRow[] } {
   // The bank-versus-Prumo warning belongs to the Investimentos line only (P25 L5: quantity or asset on one side).
   const divergent = portfolios.some((p) => portfolioMismatches(p).length > 0);
@@ -98,7 +105,7 @@ export function accumulatedBlock(
     {
       id: 'goals',
       title: tx('savingsRowGoals'),
-      detail: homeCount(tx, 'savingsGoals', goalsCount),
+      detail: goalsDetail(goalsCount, a.goals.inInvestmentsCount, tx),
       amount: money(a.goals.cents),
       negative: false,
       warning: null,
@@ -122,19 +129,43 @@ export function accumulatedBlock(
       warning: null,
       to: '/app/net-worth',
     },
-    debtRow(a.debt, money, tx),
+    debtRow(a.debt, readCardDebt(debtContext.cardDebt), debtContext.month ?? '', money, tx),
+    {
+      id: 'netWorth',
+      title: tx('savingsRowNetWorth'),
+      detail: tx('savingsNetWorthDetail'),
+      amount: null,
+      negative: false,
+      warning: null,
+      to: '/app/net-worth',
+    },
   ];
   return { total: money(a.totalCents), note: tx('savingsNote'), rows };
 }
 
-function debtRow(debt: SavingsScreenData['accumulated']['debt'], money: CentsFormatter, tx: HomeTx): AccumulatedRow {
+/** "3 metas", plus "2 metas estão em Investimentos" for the goals the value leaves out. */
+function goalsDetail(count: number, inInvestments: number | undefined, tx: HomeTx): string {
+  const base = homeCount(tx, 'savingsGoals', count);
+  const other = typeof inInvestments === 'number' && Number.isFinite(inInvestments) ? Math.floor(inInvestments) : 0;
+  return other > 0 ? `${base} · ${homeCount(tx, 'savingsGoalsInInvestments', other)}` : base;
+}
+
+function debtRow(debt: SavingsScreenData['accumulated']['debt'], cardDebt: CardDebtData | null, month: string, money: CentsFormatter, tx: HomeTx): AccumulatedRow {
   const base = { id: 'debt' as const, title: tx('savingsRowDebt'), warning: null, to: '/app/credit-cards' };
-  if (debt === null) return { ...base, detail: tx('savingsUnavailable'), amount: null, negative: false };
-  const left = Math.max(0, Math.floor(debt.installmentInvoices));
-  const detail = left === 0 ? null : left === 1 ? tx('savingsDebtLeftOne') : tx('savingsDebtLeftOther', { count: left });
+  // The household's cardDebt comes first, then the block of the route (totalCents, or the cents of an older backend).
+  const figures = debtFigures(cardDebt, debt === null ? null : debt.totalCents ?? debt.cents);
+  const invoiceCents = figures && figures.invoiceCents === null && debt && typeof debt.currentInvoiceCents === 'number' ? debt.currentInvoiceCents : figures?.invoiceCents ?? null;
+  if (figures === null) return { ...base, detail: tx('savingsUnavailable'), amount: null, negative: false };
+  const shown = { ...figures, invoiceCents };
+  const left = Math.max(0, Math.floor(cardDebt ? cardDebt.installmentInvoices : debt?.installmentInvoices ?? 0));
+  const leftText = left === 0 ? null : left === 1 ? tx('savingsDebtLeftOne') : tx('savingsDebtLeftOther', { count: left });
+  // Only when the invoice is known the line tells it (and the total); an older backend keeps the old detail.
+  const line = invoiceCents === null ? null : cardDebtLine(shown, month, money, tx);
+  // The debt is always the debt of today, whatever month the screen was opened on: the line says so.
+  const detail = [line === null ? null : tx('savingsDebtToday'), line, leftText].filter((p): p is string => p !== null).join(' · ') || null;
   // A zero debt is a plain zero, not "-R$ 0,00".
-  if (debt.cents <= 0) return { ...base, detail, amount: money(0), negative: false };
-  return { ...base, detail, amount: money(-debt.cents), negative: true };
+  if (figures.totalCents <= 0) return { ...base, detail, amount: money(0), negative: false };
+  return { ...base, detail, amount: money(-figures.totalCents), negative: true };
 }
 
 /* ---------- renda do mês ---------- */
