@@ -13,7 +13,7 @@ import { decimalText, parseMoneyInput, parseTypedNumber } from './locale';
 import { moneyFieldText } from './moneyField';
 import { watchView, type CentsFormatter, type HomeSummaryData } from './homeMobile';
 import { KIND_ORDER, type ReviewSuggestion } from './review';
-import { monthLabel } from './mobileShell';
+import { monthLabel, shiftMonthKey } from './mobileShell';
 import { peopleTx } from './peopleTexts';
 import { homeTextPt, type HomeTx } from './homeTexts';
 
@@ -74,6 +74,8 @@ export interface SummaryRow {
   incomeSharePercent?: number | null;
   /** First month in force ('YYYY-MM'). */
   month?: string;
+  /** How the budget is measured (absent on an older API: the whole spending). */
+  measure?: 'WHOLE' | 'OWN_SHARE';
 }
 
 /** A summary row with the amounts read the safe way (null stays null). */
@@ -299,6 +301,60 @@ export function ceilingSavePlan(row: Pick<SummaryRow, 'budgetId' | 'month'> | nu
 /** A past month is for looking at: a new ceiling would rewrite history the user already lived. */
 export function canEditCeilings(viewMonth: string, currentMonth: string): boolean {
   return viewMonth >= currentMonth;
+}
+
+/** P39 L1: the month after `key` ('2026-12' -> '2027-01'): where a ceiling that would start already over begins instead. */
+export function nextMonthKey(key: string): string {
+  return shiftMonthKey(key, 1);
+}
+
+export interface CategoryChoice {
+  value: string;
+  label: string;
+}
+
+/**
+ * P39 L1: the categories "Novo teto" offers: the general ceiling and every expense category, minus the ones that already
+ * have a ceiling in the month (those are edited from their own row). `merged` is the list of expense categories the app
+ * already builds for the budget form (system and custom, with their display name).
+ */
+export function ceilingChoices(merged: ReadonlyArray<{ value: string; display: string }>, withCeiling: ReadonlySet<string>, generalLabel: string): CategoryChoice[] {
+  const all: CategoryChoice[] = [{ value: 'GENERAL', label: generalLabel }, ...merged.map((c) => ({ value: c.value, label: c.display }))];
+  return all.filter((c) => !withCeiling.has(c.value));
+}
+
+/**
+ * P39 L1: what the category already spent in the month shown, in reais. A category with a ceiling brings its own measured
+ * number (the one the ceiling is compared with); without one, the month's expense of the overview. null when unknown;
+ * an income category is never spending.
+ */
+export function spentInMonth(
+  categoryName: string,
+  rows: ReadonlyArray<Pick<SummaryRow, 'categoryName'> & Partial<Pick<SummaryRow, 'measured' | 'spending'>>> | undefined,
+  breakdown: ReadonlyArray<{ name: string; expense: number; ownExpense?: number }> | undefined,
+  /** How the ceiling about to be created is measured: a ceiling by own share is compared with the own share of the month. */
+  measure: 'WHOLE' | 'OWN_SHARE' = 'WHOLE',
+): number | null {
+  const row = (rows ?? []).find((r) => r.categoryName === categoryName);
+  if (row) return limitFromApi(row.measured) ?? limitFromApi(row.spending);
+  const item = (breakdown ?? []).find((b) => b.name === categoryName);
+  if (!item) return null;
+  const spent = measure === 'OWN_SHARE' && typeof item.ownExpense === 'number' ? item.ownExpense : item.expense;
+  return spent > 0 ? spent : null;
+}
+
+/**
+ * P39 L1: how a ceiling saved from the dialog is measured. One that already exists keeps its own measure (editing an
+ * inherited one writes a new budget from this month on, and must not change how it is measured); a new one takes the
+ * `usual` measure the server sends (the one the other budgets of the month have), WHOLE when it says nothing.
+ */
+export function newCeilingMeasure(row: Pick<SummaryRow, 'measure'> | null, usual: 'WHOLE' | 'OWN_SHARE' | undefined): 'WHOLE' | 'OWN_SHARE' {
+  return row?.measure ?? usual ?? 'WHOLE';
+}
+
+/** P39 L1: the ceiling about to be saved is below what the month already spent: it would be born over. */
+export function ceilingBelowSpent(ceilingReais: number | null, spentReais: number | null): boolean {
+  return ceilingReais !== null && spentReais !== null && spentReais > 0 && ceilingReais < spentReais;
 }
 
 /* ---------- income base ---------- */

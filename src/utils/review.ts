@@ -196,6 +196,8 @@ export interface ReductionPreview {
   higherThanCurrent: boolean;
   /** A budget of the category already set for a later month ('YYYY-MM'): it would take over, so saving is refused. */
   laterBudgetMonth?: string | null;
+  /** P39 L1: the category had no spending in the months before: there is no average to start from (nothing is written). */
+  noBaseline?: boolean;
   budgetId: string | null;
 }
 
@@ -216,13 +218,14 @@ function monthsText(months: readonly string[]): string {
 /** "Teto de R$ 180,00 por mês a partir de 12/2026: 10% abaixo da média de R$ 200,00 (08/2026 a 10/2026)." */
 export function reductionSummary(p: ReductionPreview, text: Text, money: Money): string {
   const t = text as (key: string, vars?: Record<string, string | number>) => string;
+  if (p.noBaseline) return t('reviewReduceNoBaseline');
   const vars = { limit: money(p.limitCents), start: monthYear(p.startMonth), percent: p.percent, baseline: money(p.baselineCents), months: monthsText(p.baselineMonths) };
   return t(p.percent === 0 ? 'reviewReduceSummaryZero' : 'reviewReduceSummary', vars);
 }
 
-/** A later budget blocks the reduction (the server refuses it too). */
+/** A later budget blocks the reduction (the server refuses it too), and so does a category with no average (P39 L1). */
 export function reductionBlocked(p: ReductionPreview): boolean {
-  return !!p.laterBudgetMonth;
+  return !!p.laterBudgetMonth || !!p.noBaseline;
 }
 
 /**

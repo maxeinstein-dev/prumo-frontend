@@ -17,7 +17,8 @@ import { useCategories } from '../hooks/api/useCategories';
 import { useHomeSummary } from '../hooks/api/useHomeSummary';
 import { useDismissSuggestion, useReview, useUndecideSuggestion, useUndismissSuggestion } from '../hooks/api/useReview';
 import { useDashboardOverview } from '../hooks/api/useTransactions';
-import { getCategoryDisplayName } from '../lib/enums';
+import { CategoryType, getCategoryDisplayName, type CustomCategoryInfo } from '../lib/enums';
+import { getMergedCategories } from '../utils/categories';
 import { formatCurrency } from '../utils/format';
 import { monthOfDayKey } from '../utils/currentDay';
 import {
@@ -43,6 +44,7 @@ import {
   canEditCeilings,
   categoryRows,
   ceilingCategories,
+  ceilingChoices,
   comparisonView,
   hasCut,
   incomeBaseAmount,
@@ -51,6 +53,7 @@ import {
   noCeilingRows,
   spendingBlocks,
   spendingSections,
+  spentInMonth,
   type CeilingRow,
   type SpendingBlock,
   type SummaryRow,
@@ -193,6 +196,11 @@ export default function Spending() {
     if (await run(() => undismiss.mutateAsync({ householdId: householdId ?? undefined, kind: undo.kind, key: undo.key }))) setUndo(null);
   };
   const onUndecide = (d: ReviewDecision) => run(() => undecide.mutateAsync({ householdId: householdId ?? undefined, kind: d.kind, key: d.key }));
+  // P39 L1 "Novo teto": the categories that still have no ceiling this month, and the category chosen inside the dialog
+  const openNewCeiling = () => {
+    const merged = getMergedCategories(CategoryType.EXPENSE, (categories.data ?? []).filter((c) => !c.isSystem) as CustomCategoryInfo[], t as unknown as Record<string, string>);
+    setCeilingTarget({ categoryName: '', name: '', row: null, choices: ceilingChoices(merged, ceilings, categoryLabel('GENERAL')) });
+  };
   const openCeiling = (row: CeilingRow) => {
     setCeilingTarget({ categoryName: row.categoryName, name: row.name, row: row.source });
   };
@@ -201,7 +209,12 @@ export default function Spending() {
     if (block === 'categories') {
       return (
         <section key={block} className={CARD} aria-labelledby="spending-cat-title" data-testid="spending-block-categories">
-          <h2 id="spending-cat-title" className={BLOCK_TITLE}>{px('pplSpgCatTitle')}</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="spending-cat-title" className={BLOCK_TITLE}>{px('pplSpgCatTitle')}</h2>
+            {editable && summary.data && (
+              <button type="button" onClick={openNewCeiling} className={`${TOUCH} flex-none px-2 text-sm font-semibold text-rc-accentInk`} data-testid="spending-new-ceiling">{px('pplSpgNewCeiling')}</button>
+            )}
+          </div>
 
           {(() => {
             const text = incomeBase.isError ? px('pplSpgBaseError') : incomeBase.isPending ? px('pplSpgBaseLoading') : incomeBaseLine(incomeBase.data, monthKey, money);
@@ -458,6 +471,8 @@ export default function Spending() {
       {blocks.filter((b) => reviewBlocksReady || (b !== 'watch' && b !== 'cut')).map(renderBlock)}
 
       <CeilingDialog target={ceilingTarget} viewMonth={monthKey} baseReais={baseReais} householdId={householdId ?? undefined} money={money}
+        spentOf={(name) => spentInMonth(name, summaryRows, overview.data?.categoryBreakdown, summary.data?.usualMeasure)}
+        usualMeasure={summary.data?.usualMeasure}
         onClose={() => setCeilingTarget(null)} onSaved={(message) => { setCeilingTarget(null); setSaved(message); }} />
       <IncomeBaseDialog open={baseOpen} view={incomeBase.data} month={monthKey} householdId={householdId ?? undefined} money={money}
         onClose={() => setBaseOpen(false)} onSaved={(message) => { setBaseOpen(false); setSaved(message); }} />

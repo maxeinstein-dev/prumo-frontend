@@ -77,6 +77,7 @@ export const REVIEW_TEXTS_PT = {
   reviewReduceCurrent: 'Hoje o teto é {current}; passa a ser {limit}.',
   reviewReduceHigher: 'Seu orçamento atual já é menor: {current}. Reduzir assim subiria o teto para {limit}.',
   reviewReduceLater: 'Já existe um orçamento desta categoria a partir de {month}, que passaria a valer por cima. Ajuste aquele em Orçamentos.',
+  reviewReduceNoBaseline: 'Esta categoria não teve gasto nos meses anteriores, então não há média para calcular o teto. Use "Definir teto" e digite o valor.',
   reviewReduceCreate: 'Criar o orçamento',
   reviewReduceReplace: 'Trocar o teto',
   reviewReduceRaise: 'Subir o teto mesmo assim',

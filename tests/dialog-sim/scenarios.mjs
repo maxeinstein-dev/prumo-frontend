@@ -1483,6 +1483,12 @@ if (B.AdjustDialog) {
   registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bodyText, click });
 }
 
+// ---- P39 L1: Novo teto na tela Gastos, teto abaixo do gasto, Reduzir sem média -------------------------------------------
+{
+  const { registerSpendingScenarios } = await import('./spending-scenarios.mjs');
+  registerSpendingScenarios({ B, w, fake, scenario, flush, all, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

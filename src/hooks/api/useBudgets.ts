@@ -51,6 +51,8 @@ export interface BudgetSummary {
   totalLimit: number;
   totalSpending: number;
   totalOwnSpending?: number;
+  /** P39 L1: how a new ceiling of the month is measured (the measure of the other budgets); absent on an older API. */
+  usualMeasure?: 'WHOLE' | 'OWN_SHARE';
 }
 
 export interface ListBudgetsParams {
