@@ -338,7 +338,7 @@ export function MovementDialog({ position, onClose }: { position: Position; onCl
               <Field id="inv-move-qty" label={invText(t, 'invMovementQuantity')} error={err('quantity')}>
                 <input id="inv-move-qty" className={FIELD} inputMode="decimal" autoComplete="off" value={form.quantityText} onChange={(e) => set('quantityText', e.target.value)} aria-invalid={!!errors.quantity} />
               </Field>
-              <Field id="inv-move-price" label={invText(t, 'invMovementPrice')} error={err('price')}>
+              <Field id="inv-move-price" label={invText(t, isCrypto(position.kind) ? 'invMovementPriceCrypto' : 'invMovementPrice')} error={err('price')}>
                 <input id="inv-move-price" className={FIELD} inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.priceText} onChange={(e) => set('priceText', e.target.value)} aria-invalid={!!errors.price} />
               </Field>
             </div>

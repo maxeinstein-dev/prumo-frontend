@@ -1822,6 +1822,7 @@
   "invMovementDate": "Date",
   "invMovementQuantity": "Quantity",
   "invMovementPrice": "Price per unit",
+  "invMovementPriceCrypto": "Price per coin",
   "invMovementTotal": "Total amount (optional)",
   "invMovementTotalRequired": "Amount",
   "invMovementTotalHint": "When the total amount is filled in, it is used instead of the price.",

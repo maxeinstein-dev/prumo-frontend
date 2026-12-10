@@ -83,6 +83,7 @@ export const INVESTMENTS_TEXTS_PT = {
   invMovementDate: 'Data',
   invMovementQuantity: 'Quantidade',
   invMovementPrice: 'Preço por cota',
+  invMovementPriceCrypto: 'Preço por moeda',
   invMovementTotal: 'Valor total (opcional)',
   invMovementTotalRequired: 'Valor',
   invMovementTotalHint: 'Com o valor total preenchido, ele vale no lugar do preço.',

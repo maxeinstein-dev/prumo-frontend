@@ -121,6 +121,7 @@ check('as telas tratam a moeda como posição com cotação: código da moeda no
   const dialogs = readFileSync(frontSrc('components/investments/InvestmentDialogs.tsx'), 'utf8');
   assert.ok(dialogs.includes('invCoinCode'), 'o campo da moeda tem texto próprio');
   assert.ok(dialogs.includes('positionKindOptions'), 'o seletor vem de positionKindOptions');
+  assert.ok(dialogs.includes('invMovementPriceCrypto'), 'o preço da compra de moeda não é "por cota"');
   for (const file of ['PositionCard.tsx', 'PositionDetailView.tsx']) {
     assert.ok(readFileSync(frontSrc(`components/investments/${file}`), 'utf8').includes('hasQuote'), `${file} usa hasQuote em vez de comparar com STOCK_EXCHANGE`);
   }
@@ -128,5 +129,5 @@ check('as telas tratam a moeda como posição com cotação: código da moeda no
 
 check('os textos novos existem em português e em inglês', () => {
   const en = JSON.parse(readFileSync(frontSrc('i18n/en-US.json'), 'utf8'));
-  for (const key of ['invKindCrypto', 'invCoinCode', 'invCoinCodeHint', 'invErrCoinCode', 'invStaleQuoteHintCrypto', 'invQuoteIntroCrypto', 'invQuotePriceCrypto']) assert.equal(typeof en[key], 'string', `en-US: ${key}`);
+  for (const key of ['invKindCrypto', 'invCoinCode', 'invCoinCodeHint', 'invErrCoinCode', 'invStaleQuoteHintCrypto', 'invQuoteIntroCrypto', 'invQuotePriceCrypto', 'invMovementPriceCrypto']) assert.equal(typeof en[key], 'string', `en-US: ${key}`);
 });
