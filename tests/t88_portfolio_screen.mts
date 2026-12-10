@@ -378,10 +378,11 @@ check('incomeNotice: one fund by name, several by count, nothing when all paid',
 
 check('planForm: the stored plan as text per class, grouped; nothing stored is all empty', () => {
   const f = P.planForm([{ assetClass: 'TREASURY', percent: 20 }, { assetClass: 'FIXED_INCOME', percent: 35.5 }]);
-  assert.deepEqual(f, { TREASURY: '20', FIXED_INCOME: '35,5', REAL_ESTATE_FUND: '', STOCK: '' });
+  // P43 L1: with a plan saved, the classes it left out read 0 (ETF, BDR and crypto start there).
+  assert.deepEqual(f, { TREASURY: '20', FIXED_INCOME: '35,5', REAL_ESTATE_FUND: '0', STOCK: '0', ETF: '0', BDR: '0', CRYPTO: '0' });
   assert.deepEqual(P.planGroups().map((g: { label: string; classes: string[] }) => [g.label, g.classes]), [
     ['Renda fixa', ['TREASURY', 'FIXED_INCOME']],
-    ['Renda variável', ['REAL_ESTATE_FUND', 'STOCK']],
+    ['Renda variável', ['REAL_ESTATE_FUND', 'STOCK', 'ETF', 'BDR', 'CRYPTO']],
   ]);
 });
 
@@ -391,8 +392,9 @@ check('planBody: the four shares adding up to 100 become the body; empty ones ar
   assert.deepEqual(r.body, { targets: [
     { assetClass: 'TREASURY', percent: 20 }, { assetClass: 'FIXED_INCOME', percent: 35 },
     { assetClass: 'REAL_ESTATE_FUND', percent: 25 }, { assetClass: 'STOCK', percent: 20 },
+    { assetClass: 'ETF', percent: 0 }, { assetClass: 'BDR', percent: 0 }, { assetClass: 'CRYPTO', percent: 0 },
   ] });
-  assert.deepEqual(P.planBody({ TREASURY: '', FIXED_INCOME: '70', REAL_ESTATE_FUND: '30', STOCK: '' }).body.targets.map((t: { percent: number }) => t.percent), [0, 70, 30, 0]);
+  assert.deepEqual(P.planBody({ TREASURY: '', FIXED_INCOME: '70', REAL_ESTATE_FUND: '30', STOCK: '' }).body.targets.map((t: { percent: number }) => t.percent), [0, 70, 30, 0, 0, 0, 0]);
   assert.deepEqual(P.planBody({ TREASURY: '33,33', FIXED_INCOME: '33,33', REAL_ESTATE_FUND: '33,34', STOCK: '' }).ok, true);
 });
 

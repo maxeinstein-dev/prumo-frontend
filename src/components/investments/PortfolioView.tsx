@@ -359,6 +359,7 @@ export default function PortfolioView({
                               <td className="rounded-r-lg px-2 py-2 text-right">
                                 {g.status && <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.below ? 'bg-rc-accentSoft text-rc-accentInk' : 'bg-rc-card text-rc-ink2'}`}>{g.status}</span>}
                                 {g.missing && <span className="mt-0.5 block whitespace-nowrap text-[11px] font-normal text-rc-ink3">{g.missing}</span>}
+                                {g.above && <span className="mt-0.5 block whitespace-nowrap text-[11px] font-normal text-rc-ink3">{g.above}</span>}
                               </td>
                             </>
                           )}

@@ -21,6 +21,7 @@ import {
   investmentsPath,
   movementEffect,
   movementTypeLabel,
+  positionHasRating,
   quoteAction,
   reopenBody,
   resultTone,
@@ -220,7 +221,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
         </div>
       )}
 
-      {stock && <PositionRating positionId={p.id} readOnly={isClosed} />}
+      {positionHasRating(p) && <PositionRating positionId={p.id} readOnly={isClosed} />}
 
       <section className={`${CARD} space-y-2`} aria-labelledby="inv-goal-title">
         <h3 id="inv-goal-title" className="text-sm font-medium text-rc-ink">{invText(t, 'invGoalSection')}</h3>

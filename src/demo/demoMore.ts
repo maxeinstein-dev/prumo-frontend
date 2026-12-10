@@ -148,6 +148,7 @@ export function demoPositionDetail(w: DemoWorld, id: string): PositionDetail | n
 
 const GROUP_OF: Record<AssetClass, PortfolioData['groups'][number]['group']> = {
   TREASURY: 'FIXED_INCOME', FIXED_INCOME: 'FIXED_INCOME', REAL_ESTATE_FUND: 'VARIABLE_INCOME', STOCK: 'VARIABLE_INCOME', OTHER: 'OTHER',
+  ETF: 'VARIABLE_INCOME', BDR: 'VARIABLE_INCOME', CRYPTO: 'VARIABLE_INCOME',
 };
 
 export function demoPortfolio(w: DemoWorld): PortfolioData {

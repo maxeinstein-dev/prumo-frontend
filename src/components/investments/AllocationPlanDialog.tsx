@@ -2,7 +2,7 @@ import { useInvestTx } from '../../utils/investTexts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAllocation, useSaveAllocation } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
-import { CLASS_LABEL, planBody, planForm, planGroups, planTotal, type PlanForm } from '../../utils/portfolio';
+import { CLASS_LABEL, emptyPlanForm, planBody, planForm, planGroups, planTotal, type PlanForm } from '../../utils/portfolio';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS } from '../people/ui';
 import ContributionSection from './ContributionSection';
 
@@ -45,7 +45,7 @@ export default function AllocationPlanDialog({ householdId, owner, money, onClos
     }
   };
 
-  const groupSum = (classes: readonly string[]) => (form ? planTotal({ TREASURY: '', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '', ...Object.fromEntries(classes.map((c) => [c, form[c as keyof PlanForm]])) } as PlanForm) : '');
+  const groupSum = (classes: readonly string[]) => (form ? planTotal({ ...emptyPlanForm(), ...Object.fromEntries(classes.map((c) => [c, form[c as keyof PlanForm]])) } as PlanForm) : '');
 
   return (
     <DialogShell open onClose={onClose} canClose={!save.isPending} titleId="plan-title" title={tx('invPlanTitle')} widthClass="max-w-md">

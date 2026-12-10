@@ -162,8 +162,8 @@ check('newPositionBody (P29): o tipo escolhido vai no corpo; sem tipo, fica de f
   assert.equal('assetClass' in none.body, false);
 });
 
-check('assetClassOptions (P29): bolsa oferece FII, ação e outros; renda fixa oferece CDB/LCA/LCI, Tesouro e outros', () => {
-  assert.deepEqual(I.assetClassOptions('STOCK_EXCHANGE').map((o: { value: string }) => o.value), ['REAL_ESTATE_FUND', 'STOCK', 'OTHER']);
+check('assetClassOptions (P29, P43 L1): bolsa oferece FII, ação, ETF, BDR e outros; renda fixa oferece CDB/LCA/LCI, Tesouro e outros', () => {
+  assert.deepEqual(I.assetClassOptions('STOCK_EXCHANGE').map((o: { value: string }) => o.value), ['REAL_ESTATE_FUND', 'STOCK', 'ETF', 'BDR', 'OTHER']);
   assert.deepEqual(I.assetClassOptions('FIXED_INCOME').map((o: { value: string }) => o.value), ['FIXED_INCOME', 'TREASURY', 'OTHER']);
   assert.equal(I.assetClassOptions('FIXED_INCOME')[0].label, 'CDB, LCA ou LCI');
 });

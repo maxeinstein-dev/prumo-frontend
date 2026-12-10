@@ -11,7 +11,7 @@ import { indexerText, investmentsPath, quoteIsStale, type Indexer, type Position
 import { dayMonthYear, dayMonth, appLocale, parseMoneyInput, parseTypedNumber } from './locale';
 import { moneyFieldText, moneyPlaceholder } from './moneyField';
 
-export type AssetClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK' | 'OTHER';
+export type AssetClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK' | 'OTHER' | 'ETF' | 'BDR' | 'CRYPTO';
 export type PortfolioGroupId = 'FIXED_INCOME' | 'VARIABLE_INCOME' | 'OTHER';
 export type PlanStatus = 'BELOW' | 'ON' | 'ABOVE';
 export type Filter = 'all' | AssetClass;
@@ -98,6 +98,8 @@ export interface PortfolioClass extends Figures {
   plannedPct: number | null;
   status: PlanStatus | null;
   missingCents: number;
+  /** P43 L1: how much the class holds over its planned share (a plan of 0 makes it the whole value); absent on an older server. */
+  aboveCents?: number;
   positionsCount: number;
   sharePct: number;
   positions: PortfolioPosition[];
@@ -164,6 +166,15 @@ export const CLASS_LABEL: Record<AssetClass, string> = {
   get OTHER() {
     return investTx('invClassOther');
   },
+  get ETF() {
+    return investTx('invClassEtf');
+  },
+  get BDR() {
+    return investTx('invClassBdr');
+  },
+  get CRYPTO() {
+    return investTx('invClassCrypto');
+  },
 };
 /** Short names for the filter chips. */
 export const CLASS_CHIP: Record<AssetClass, string> = {
@@ -182,6 +193,15 @@ export const CLASS_CHIP: Record<AssetClass, string> = {
   get OTHER() {
     return investTx('invClassOther');
   },
+  get ETF() {
+    return investTx('invClassEtf');
+  },
+  get BDR() {
+    return investTx('invClassBdr');
+  },
+  get CRYPTO() {
+    return investTx('invClassCrypto');
+  },
 };
 export const GROUP_LABEL: Record<PortfolioGroupId, string> = {
   get FIXED_INCOME() {
@@ -194,7 +214,9 @@ export const GROUP_LABEL: Record<PortfolioGroupId, string> = {
     return investTx('invClassOther');
   },
 };
-const CLASS_ORDER: readonly AssetClass[] = ['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND', 'STOCK', 'OTHER'];
+const CLASS_ORDER: readonly AssetClass[] = ['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND', 'STOCK', 'ETF', 'BDR', 'CRYPTO', 'OTHER'];
+/** The classes that have a chip only when the portfolio brings them (the server lists them when used or planned above 0). */
+const CHIP_WHEN_PRESENT: readonly AssetClass[] = ['ETF', 'BDR', 'CRYPTO', 'OTHER'];
 
 export type Tone = 'up' | 'down' | 'flat';
 export const toneOf = (n: number | null | undefined): Tone => (n === null || n === undefined || n === 0 ? 'flat' : n > 0 ? 'up' : 'down');
@@ -230,7 +252,7 @@ export function filterOptions(p: PortfolioData): Array<{ value: Filter; label: s
   const present = new Set(allClasses(p).map((c) => c.assetClass));
   return [
     { value: 'all', label: investTx('invAll') },
-    ...CLASS_ORDER.filter((c) => c !== 'OTHER' || present.has('OTHER')).map((c) => ({ value: c as Filter, label: CLASS_CHIP[c] })),
+    ...CLASS_ORDER.filter((c) => !CHIP_WHEN_PRESENT.includes(c) || present.has(c)).map((c) => ({ value: c as Filter, label: CLASS_CHIP[c] })),
   ];
 }
 
@@ -332,6 +354,7 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
       classes: g.classes.map((c) => {
         const planned = plan ? c.plannedPct : null;
         const missing = planned !== null && c.status === 'BELOW' && c.missingCents > 0 ? investTx('invMissingAmountSuffix', { amount: money(c.missingCents) }) : '';
+        const above = planned !== null && c.status === 'ABOVE' && (c.aboveCents ?? 0) > 0 ? investTx('invAboveAmountSuffix', { amount: money(c.aboveCents ?? 0) }) : '';
         return {
           assetClass: c.assetClass,
           label: CLASS_LABEL[c.assetClass],
@@ -340,7 +363,7 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
           markPct: planned,
           status: planned !== null ? statusText(c.status) : null,
           below: planned !== null && c.status === 'BELOW',
-          detail: `${money(c.valueCents)}${missing}`,
+          detail: `${money(c.valueCents)}${missing}${above}`,
         };
       }),
     }));
@@ -525,6 +548,8 @@ export function assetsTable(p: PortfolioData, filter: Filter, money: CentsFormat
           status,
           // Its own line under the situation, so the column stays narrow.
           missing: below && c.missingCents > 0 ? investTx('invMissingAmount', { amount: money(c.missingCents) }) : null,
+          // P43 L1: over the plan (a class planned at 0 with money in it), with how much; not a warning.
+          above: planned !== null && c.status === 'ABOVE' && (c.aboveCents ?? 0) > 0 ? investTx('invAboveAmount', { amount: money(c.aboveCents ?? 0) }) : null,
           below,
           rows: c.positions.map((x) => tableRow(x, money, p.asOf)),
         };
@@ -615,21 +640,26 @@ export function incomeNotice(p: PortfolioData & { incomeWarnings?: IncomeWarning
 /* ---------- L6: alocação planejada ---------- */
 
 export type PlanClass = 'TREASURY' | 'FIXED_INCOME' | 'REAL_ESTATE_FUND' | 'STOCK';
-export type PlanForm = Record<PlanClass, string>;
-const PLAN_CLASSES: readonly PlanClass[] = ['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND', 'STOCK'];
+/** P43 L1: the classes of the plan by type: the four above plus ETF, BDR and crypto, which start at 0. */
+export type AllocationClass = PlanClass | 'ETF' | 'BDR' | 'CRYPTO';
+export type PlanForm = Record<AllocationClass, string>;
+const PLAN_CLASSES: readonly AllocationClass[] = ['TREASURY', 'FIXED_INCOME', 'REAL_ESTATE_FUND', 'STOCK', 'ETF', 'BDR', 'CRYPTO'];
+export const emptyPlanForm = (): PlanForm => ({ TREASURY: '', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '', ETF: '', BDR: '', CRYPTO: '' });
 
-export function planGroups(): Array<{ label: string; classes: PlanClass[] }> {
+export function planGroups(): Array<{ label: string; classes: AllocationClass[] }> {
   return [
     { label: GROUP_LABEL.FIXED_INCOME, classes: ['TREASURY', 'FIXED_INCOME'] },
-    { label: GROUP_LABEL.VARIABLE_INCOME, classes: ['REAL_ESTATE_FUND', 'STOCK'] },
+    { label: GROUP_LABEL.VARIABLE_INCOME, classes: ['REAL_ESTATE_FUND', 'STOCK', 'ETF', 'BDR', 'CRYPTO'] },
   ];
 }
 
 const percentText = (n: number): string => (Number.isInteger(n) ? String(n) : String(n).replace('.', investDecimalSep()));
 
+/** A saved plan lists 0 for the classes it left out (0 is a choice); with no plan every field is empty. */
 export function planForm(targets: ReadonlyArray<{ assetClass: string; percent: number }>): PlanForm {
-  const form = { TREASURY: '', FIXED_INCOME: '', REAL_ESTATE_FUND: '', STOCK: '' } as PlanForm;
-  for (const t of targets) if ((PLAN_CLASSES as readonly string[]).includes(t.assetClass)) form[t.assetClass as PlanClass] = percentText(t.percent);
+  const form = emptyPlanForm();
+  if (targets.length > 0) for (const c of PLAN_CLASSES) form[c] = '0';
+  for (const t of targets) if ((PLAN_CLASSES as readonly string[]).includes(t.assetClass)) form[t.assetClass as AllocationClass] = percentText(t.percent);
   return form;
 }
 
@@ -642,16 +672,16 @@ function parseShare(text: string): number | null {
 
 /** The running sum of what is typed, ignoring what is not a number. */
 export function planTotal(form: PlanForm): string {
-  const hundredths = PLAN_CLASSES.reduce((s, c) => s + Math.round((parseShare(form[c]) ?? 0) * 100), 0);
+  const hundredths = PLAN_CLASSES.reduce((s, c) => s + Math.round((parseShare(form[c] ?? '') ?? 0) * 100), 0);
   return `${percentText(hundredths / 100)}%`;
 }
 
 /** The body of PUT /investments/allocation, or what is wrong. All empty clears the plan. */
-export function planBody(form: PlanForm): { ok: true; body: { targets: Array<{ assetClass: PlanClass; percent: number }> } } | { ok: false; error: string } {
-  if (PLAN_CLASSES.every((c) => form[c].trim() === '')) return { ok: true, body: { targets: [] } };
-  const targets: Array<{ assetClass: PlanClass; percent: number }> = [];
+export function planBody(form: PlanForm): { ok: true; body: { targets: Array<{ assetClass: AllocationClass; percent: number }> } } | { ok: false; error: string } {
+  if (PLAN_CLASSES.every((c) => (form[c] ?? '').trim() === '')) return { ok: true, body: { targets: [] } };
+  const targets: Array<{ assetClass: AllocationClass; percent: number }> = [];
   for (const c of PLAN_CLASSES) {
-    const n = parseShare(form[c]);
+    const n = parseShare(form[c] ?? '');
     if (n === null) return { ok: false, error: investTx('invPlanShareError', { label: CLASS_LABEL[c] }) };
     targets.push({ assetClass: c, percent: n });
   }
