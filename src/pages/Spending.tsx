@@ -155,7 +155,7 @@ export default function Spending() {
   const decisions = review.data?.decisions ?? [];
   const blocks = spendingBlocks({
     hasWatch: sections.watch.length > 0,
-    hasCut: hasCut({ cut: sections.cut, decisions }),
+    hasCut: hasCut({ cut: sections.cut, decisions, renegotiate: sections.renegotiate }),
   });
 
   // Edits and decisions
@@ -346,8 +346,31 @@ export default function Spending() {
               );
             })}
           </ul>
+          {sections.renegotiate.length > 0 && (
+            <div className={sections.cut.length > 0 ? 'mt-2 border-t border-rc-line pt-3' : 'mt-2'} data-testid="spending-renegotiate">
+              <h3 className="text-sm font-semibold text-rc-ink">{tx('reviewRenegotiateTitle')}</h3>
+              <p className="text-xs text-rc-ink2">{tx('reviewRenegotiateHint')}</p>
+              <ul className="divide-y divide-rc-line">
+                {sections.renegotiate.map((s) => {
+                  const title = suggestionTitle(s, categoryLabel);
+                  return (
+                    <li key={`${s.kind}:${s.key}`} className="py-3" data-testid="spending-renegotiate-item">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 break-words text-sm font-medium text-rc-ink">{title}</span>
+                        <span className="flex-none text-sm font-semibold tabular-nums text-rc-ink">{tx('reviewPerMonth', { amount: reviewMoney(s.monthlyCents ?? 0) })}</span>
+                      </div>
+                      <p className="text-xs text-rc-ink2">{suggestionDetail(s, tx as never, reviewMoney)}</p>
+                      <div className="mt-2">
+                        <button type="button" onClick={() => void onDismiss(s, title)} disabled={busy} className={SMALL_BTN}>{tx('reviewDismiss')}</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           {(data.totals.realizedCents > 0 || decisions.length > 0) && (
-            <div className={`${sections.cut.length > 0 ? 'mt-2 border-t border-rc-line pt-3' : 'mt-2'}`} data-testid="spending-confirmed">
+            <div className={`${sections.cut.length > 0 || sections.renegotiate.length > 0 ? 'mt-2 border-t border-rc-line pt-3' : 'mt-2'}`} data-testid="spending-confirmed">
               <p className="text-sm font-semibold text-rc-green" data-testid="spending-realized">
                 {data.totals.realizedCents > 0 ? tx('reviewRealizedTotal', { amount: reviewMoney(data.totals.realizedCents) }) : tx('reviewDecisionsTitle')}
               </p>

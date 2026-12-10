@@ -412,23 +412,27 @@ const inOrder = (list: readonly ReviewSuggestion[], kinds: readonly string[]): R
 /**
  * The review split in the three places of the screen: categories above their normal that have no ceiling (block 1,
  * "Definir teto"), possible double charges and new places (para olhar) and fixed charges, subscriptions and ant
- * spending (onde cortar). A category with a ceiling is judged by it, so its "above the normal" is left out.
+ * spending (onde cortar; the fixed charges of an essential category go to "renegociar" instead). A category with a ceiling is judged by it, so its "above the normal" is left out.
  */
 export function spendingSections(suggestions: readonly ReviewSuggestion[] | undefined, withCeiling: ReadonlySet<string>): {
   noCeiling: ReviewSuggestion[];
   watch: ReviewSuggestion[];
   cut: ReviewSuggestion[];
+  /** Fixed charges of an essential category (P39 L2): not a cut, only worth renegotiating; no "Cancelei". */
+  renegotiate: ReviewSuggestion[];
 } {
   const list = suggestions ?? [];
+  const cuttable = inOrder(list, CUT_KINDS);
   return {
     noCeiling: list.filter((s) => s.kind === 'INCREASE' && !!s.categoryName && !withCeiling.has(s.categoryName)),
     watch: inOrder(list, WATCH_KINDS),
-    cut: inOrder(list, CUT_KINDS),
+    cut: cuttable.filter((s) => s.essential !== true),
+    renegotiate: cuttable.filter((s) => s.essential === true),
   };
 }
 
-export function hasCut(input: { cut: readonly unknown[]; decisions: readonly unknown[] }): boolean {
-  return input.cut.length > 0 || input.decisions.length > 0;
+export function hasCut(input: { cut: readonly unknown[]; decisions: readonly unknown[]; renegotiate?: readonly unknown[] }): boolean {
+  return input.cut.length > 0 || input.decisions.length > 0 || (input.renegotiate?.length ?? 0) > 0;
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);

@@ -10,6 +10,8 @@ export interface Category {
   color?: string | null;
   icon?: string | null;
   isSystem: boolean;
+  /** Expense categories only: left out of "Onde cortar" (P39 L2). */
+  isEssential?: boolean;
   householdId?: string;
   usage?: { transactions: number; recurringTransactions: number; budgets: number } | null;
 }
@@ -110,6 +112,24 @@ export function useUpdateCategory() {
     // Dashboard, budgets and reports resolve the name and colour on the server: refetch everything, like a merge does.
     onSettled: () => {
       void queryClient.invalidateQueries();
+    },
+  });
+}
+
+/**
+ * P39 L2: mark or unmark an expense category as essential (PUT /categories/:id/essential). The category list shows the
+ * mark, and "Onde cortar" (GET /review) leaves essential categories out, so both are read again.
+ */
+export function useSetCategoryEssential() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ path, body }: { path: string; body: { householdId?: string; essential: boolean } }) => {
+      await apiClient.put(path, body);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      void queryClient.invalidateQueries({ queryKey: ['review'] });
     },
   });
 }

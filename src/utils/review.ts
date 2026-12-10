@@ -18,6 +18,8 @@ export interface ReviewSuggestion {
   oneOffCents: number | null;
   transactionIds: string[];
   detail: Record<string, unknown>;
+  /** P39 L2: the category is essential (housing, health...): nothing to cancel, only to renegotiate; not in the yearly total. */
+  essential?: boolean;
 }
 
 export interface ReviewDecision {
@@ -75,8 +77,9 @@ export function decisionTitle(d: Pick<ReviewSuggestion, 'label' | 'categoryName'
   return d.label;
 }
 
-/** "Cancelei" is offered on what a person can stop: a fixed charge or an ant habit that costs something. */
+/** "Cancelei" is offered on what a person can stop: a fixed charge or an ant habit that costs something, never an essential one. */
 export function canDecide(s: ReviewSuggestion): boolean {
+  if (s.essential === true) return false;
   return (s.kind === 'FIXED' || s.kind === 'ANT') && (s.yearlyCents ?? 0) > 0;
 }
 

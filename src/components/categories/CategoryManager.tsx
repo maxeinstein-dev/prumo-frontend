@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Merge, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
-import { useCategories, useDeleteCategory } from '../../hooks/api/useCategories';
+import { useCategories, useDeleteCategory, useSetCategoryEssential } from '../../hooks/api/useCategories';
 import { useToastContext } from '../../context/ToastContext';
 import { useI18n } from '../../context/I18nContext';
 import { getCategoryDisplayName } from '../../lib/enums';
 import ConfirmModal from '../ConfirmModal';
 import {
   DEFAULT_CATEGORY_COLOR,
+  canMarkEssential,
   categoryFailureMessage,
+  essentialRequest,
   groupCategories,
+  isEssentialCategory,
   normalizeColor,
   usageLabel,
   usageOf,
@@ -30,6 +33,23 @@ const Dot = ({ color }: { color?: string | null }) => (
   <span className="inline-block h-3 w-3 rounded-full flex-shrink-0" style={{ backgroundColor: normalizeColor(color) ?? DEFAULT_CATEGORY_COLOR }} aria-hidden="true" />
 );
 
+/** The "Essencial" switch of an expense category (P39 L2): on = not a place to cut. */
+const EssentialSwitch = ({ checked, label, disabled, onToggle }: { checked: boolean; label: string; disabled: boolean; onToggle: () => void }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    disabled={disabled}
+    onClick={onToggle}
+    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center disabled:opacity-50"
+  >
+    <span className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${checked ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'}`}>
+      <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
+    </span>
+  </button>
+);
+
 const BADGE_CLS = 'text-xs px-2 py-0.5 rounded-full border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 font-light whitespace-nowrap';
 
 /**
@@ -42,6 +62,7 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
   const { success, error: showError } = useToastContext();
   const { data: list = [], isLoading, isError } = useCategories({ householdId, includeUsage: true });
   const deleteMutation = useDeleteCategory();
+  const essentialMutation = useSetCategoryEssential();
   const categories = list as ManagedCategory[];
   const systemLabel = useMemo(() => (c: ManagedCategory) => getCategoryDisplayName(c.id, t as unknown as Record<string, string>), [t]);
   const groups = useMemo(() => groupCategories(categories, systemLabel), [categories, systemLabel]);
@@ -49,6 +70,24 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
   const [form, setForm] = useState<{ category: ManagedCategory | null; type: CategoryKind } | null>(null);
   const [mergeSource, setMergeSource] = useState<ManagedCategory | null>(null);
   const [deleting, setDeleting] = useState<ManagedCategory | null>(null);
+
+  const toggleEssential = async (c: ManagedCategory) => {
+    if (essentialMutation.isPending) return;
+    try {
+      await essentialMutation.mutateAsync(essentialRequest(c, !isEssentialCategory(c), householdId));
+    } catch {
+      showError(tx('pplCmgEssentialErr'));
+    }
+  };
+
+  /** The switch of an expense category, with the label the screen reader reads (its name). */
+  const essentialSwitch = (c: ManagedCategory, name: string) =>
+    canMarkEssential(c) && (
+      <span className="flex items-center gap-1">
+        <span className={`text-xs font-light ${MUTED_CLS}`} aria-hidden="true">{tx('pplCmgEssential')}</span>
+        <EssentialSwitch checked={isEssentialCategory(c)} label={tx('pplCmgEssentialOf', { name })} disabled={!canEdit || essentialMutation.isPending} onToggle={() => void toggleEssential(c)} />
+      </span>
+    );
 
   const confirmDelete = async () => {
     if (!deleting || deleteMutation.isPending) return;
@@ -86,6 +125,7 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
       {groups.map((group) => (
         <section key={group.type} className="mb-6 last:mb-0" aria-label={group.title}>
           <h3 className={`text-sm font-medium mb-2 ${group.type === 'INCOME' ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>{group.title}</h3>
+          {group.type === 'EXPENSE' && <p className={`text-xs font-light mb-2 ${MUTED_CLS}`} data-testid="category-essential-help">{tx('pplCmgEssentialHelp')}</p>}
           <ul className="space-y-2">
             {group.custom.map((c) => {
               const used = usageTotal(c.usage) > 0;
@@ -95,8 +135,9 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
                     <Dot color={c.color} />
                     <span className="font-light text-gray-900 dark:text-white truncate">{c.name}</span>
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
                     <span className={`text-xs font-light ${MUTED_CLS}`}>{usageLabel(usageOf(c))}</span>
+                    {essentialSwitch(c, c.name)}
                     {canEdit && (
                       <>
                         <button type="button" onClick={() => setForm({ category: c, type: c.type })} className="p-1.5 text-gray-500 hover:text-primary-600 dark:hover:text-primary-400" aria-label={tx('pplCmgEditOf', { name: c.name })} title={tx('pplCmgEdit')}>
@@ -128,7 +169,10 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
                   <span className="font-light text-gray-900 dark:text-white truncate">{systemLabel(c)}</span>
                   <span className={BADGE_CLS}>{tx('pplCmgDefaultBadge')}</span>
                 </span>
-                <span className={`text-xs font-light ${MUTED_CLS}`}>{usageLabel(usageOf(c))}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className={`text-xs font-light ${MUTED_CLS}`}>{usageLabel(usageOf(c))}</span>
+                  {essentialSwitch(c, systemLabel(c))}
+                </span>
               </li>
             ))}
           </ul>
