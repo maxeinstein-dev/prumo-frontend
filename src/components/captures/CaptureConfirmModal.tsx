@@ -22,7 +22,7 @@ import {
 } from '../../utils/captureInbox';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
 import { readingOf, warningText } from '../../utils/captureReading';
-import { cardToRemember, matchQueryOfDraft, matchSearchKey, matchTitle, type MatchQuery, type PossibleMatch } from '../../utils/captureMatches';
+import { cardToRemember, linkLoses, matchQueryOfDraft, matchSearchKey, matchTitle, type MatchQuery, type PossibleMatch } from '../../utils/captureMatches';
 import { dayMonth } from '../../utils/locale';
 import SelectCombobox from '../SelectCombobox';
 import CategoryCombobox from '../CategoryCombobox';
@@ -160,6 +160,12 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   }, [rawMatchKey, rawMatchQuery, matchQuery]);
   const possible = usePossibleMatches(householdId, asBills || item.status !== 'PENDING' ? null : matchQuery);
   const matches: PossibleMatch[] = matchSearchKey(matchQuery) === dismissedKey || matchSearchKey(matchQuery) !== rawMatchKey ? [] : (possible.data ?? []);
+  const wants = confirmExtras({ settlement: isSettlement, split, person: splitPerson, type: draft.type ?? '', installments: 1 });
+  const LOSE_KEY = { split: 'appCcmMatchLoseSplit', settlement: 'appCcmMatchLoseSettlement', category: 'appCcmMatchLoseCategory', month: 'appCcmMatchLoseMonth' } as const;
+  const loseText = (match: PossibleMatch): string => {
+    const lost = linkLoses({ hasSplit: !!wants.shares, hasSettlement: !!wants.settlement, categoryName: draft.categoryName, date: draft.date }, match);
+    return lost.length ? ax('appCcmMatchLoses', { things: lost.map((key) => ax(LOSE_KEY[key])).join(', ') }) : '';
+  };
   const toRemember = asBills ? null : cardToRemember(item, draft);
   // The rule is saved after the capture is settled, never before: a failure only costs the rule, and says so.
   const rememberIfAsked = async () => {
@@ -383,11 +389,13 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
             {matches.map((match) => {
               const title = matchTitle(match);
               const date = dayMonth(match.date);
+              const loses = loseText(match);
               return (
                 <div key={match.id} className="space-y-2">
                   <p className="text-sm font-light text-amber-900 dark:text-amber-100 break-words">
                     {title ? ax('appCcmMatchLike', { title, date }) : ax('appCcmMatchLikeNoTitle', { date })}
                   </p>
+                  {loses && <p data-testid="capture-link-loses" className="text-xs font-light text-amber-800 dark:text-amber-200">{loses}</p>}
                   <button type="button" disabled={saving} onClick={() => void linkTo(match)} className={`${BTN_PRIMARY} ${TOUCH} w-full`}>
                     {linkCapture.isPending && linkCapture.variables?.transactionId === match.id ? ax('appCcmMatchLinking') : ax('appCcmMatchSame')}
                   </button>

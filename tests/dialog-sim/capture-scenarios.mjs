@@ -20,6 +20,7 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     },
   });
 
+  let nextPeople = []; // the people the next open() knows (for the split)
   let nextMatches = null; // what the next open() makes GET /captures/possible-matches answer
 
   // Opens the real dialog; returns what the scenario needs and a cleanup that always runs.
@@ -33,7 +34,9 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     nextMatches = null;
     fake.linkFails = 0;
     fake.rememberFails = false;
-    fake.people = async () => ({ status: 200, body: { success: true, data: [] } });
+    const people = nextPeople;
+    nextPeople = [];
+    fake.people = async () => ({ status: 200, body: { success: true, data: people } });
     fake.confirm = async () => ({ data: { capture: { id: item.id, status: 'CONFIRMED', transactionId: 't-1' }, transaction: { id: 't-1' } } });
     const qc = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
     const root = B.createRoot(document.getElementById('root'));
@@ -303,6 +306,44 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
       assert.equal(links().length, 1);
       assert.equal(confirmedBodies().length, 0);
       assert.equal(remembered().length, 1);
+    } finally { await view.cleanup(); }
+  });
+
+  const loseNote = () => document.querySelector('[data-testid="capture-link-loses"]');
+
+  scenario('P38-M13 same category and month and no split: linking says nothing extra', async () => {
+    withMatch([{ ...PIZZA, categoryName: 'SHOPPING', date: '2026-12-06' }]);
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      assert.ok(hint());
+      assert.equal(loseNote(), null);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M14 another category: the hint says linking does not change the existing transaction and names the category; the button stays', async () => {
+    withMatch([{ ...PIZZA, categoryName: 'FOOD', date: '2026-12-06' }]);
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      assert.ok(loseNote(), 'the note shows');
+      assert.match(loseNote().textContent ?? '', /Ligar não muda o lançamento existente/);
+      assert.match(loseNote().textContent ?? '', /a categoria/);
+      assert.ok(btn(/^É o mesmo \(ligar\)$/), 'the link button is still there');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M15 a split with a person chosen: the note names the split', async () => {
+    withMatch([{ ...PIZZA, categoryName: 'SHOPPING', date: '2026-12-06' }]);
+    nextPeople = [{ id: 'p1', name: 'Pessoa Teste', isActive: true }];
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      assert.equal(loseNote(), null, 'same category, no split: no note');
+      const half = btn(/^Metade/);
+      assert.ok(half, 'the split pills are there');
+      await click(half);
+      assert.match(loseNote()?.textContent ?? '', /a divisão/);
     } finally { await view.cleanup(); }
   });
 }

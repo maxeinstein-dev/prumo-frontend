@@ -81,3 +81,22 @@ export function cardToRemember(item: CaptureItem, draft: Pick<CaptureDraft, 'acc
   if (!last4 || !draft.accountId || draft.accountId === item.suggestion.accountId) return null;
   return { package: item.package, cardLast4: last4, accountId: draft.accountId };
 }
+
+/** What the user chose in the form that linking to an existing transaction will not apply. */
+export type LinkLoss = 'split' | 'settlement' | 'category' | 'month';
+
+/**
+ * "Ligar" changes nothing in the existing transaction, so the split, the settlement, a category or a month that differ
+ * from it are not applied. The form says so next to the hint (the button stays: the user may still want to link).
+ */
+export function linkLoses(
+  form: { hasSplit: boolean; hasSettlement: boolean; categoryName: string; date: string },
+  match: Pick<PossibleMatch, 'categoryName' | 'date'>,
+): LinkLoss[] {
+  const out: LinkLoss[] = [];
+  if (form.hasSplit) out.push('split');
+  if (form.hasSettlement) out.push('settlement');
+  if (form.categoryName && match.categoryName && form.categoryName !== match.categoryName) out.push('category');
+  if (DAY.test(form.date) && DAY.test(match.date) && form.date.slice(0, 7) !== match.date.slice(0, 7)) out.push('month');
+  return out;
+}

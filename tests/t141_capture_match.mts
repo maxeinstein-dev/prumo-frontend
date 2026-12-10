@@ -80,6 +80,21 @@ check('cardToRemember: nothing to offer when the account is the one the server a
   assert.equal(M.cardToRemember(item({}, { cardLast4: '12' }), draft({ accountId: 'acc-card' })), null);
 });
 
+check('linkLoses: says what the user chose that linking will not apply (the split, the settlement, another category, another month)', () => {
+  const base = { hasSplit: false, hasSettlement: false, categoryName: 'FOOD', date: '2026-12-01' };
+  assert.deepEqual(M.linkLoses(base, match()), [], 'nothing differs: nothing to say');
+  assert.deepEqual(M.linkLoses({ ...base, hasSplit: true }, match()), ['split']);
+  assert.deepEqual(M.linkLoses({ ...base, hasSettlement: true }, match()), ['settlement']);
+  assert.deepEqual(M.linkLoses({ ...base, categoryName: 'SHOPPING' }, match()), ['category']);
+  assert.deepEqual(M.linkLoses({ ...base, date: '2027-01-01' }, match({ date: '2026-12-30' })), ['month']);
+  assert.deepEqual(M.linkLoses({ ...base, hasSplit: true, categoryName: 'SHOPPING', date: '2027-01-01' }, match()), ['split', 'category', 'month']);
+});
+
+check('linkLoses: a category the form or the transaction does not have is not a difference', () => {
+  assert.deepEqual(M.linkLoses({ hasSplit: false, hasSettlement: false, categoryName: '', date: '2026-12-01' }, match()), []);
+  assert.deepEqual(M.linkLoses({ hasSplit: false, hasSettlement: false, categoryName: 'FOOD', date: '2026-12-01' }, match({ categoryName: null })), []);
+});
+
 check('the confirm form searches, offers "ligar" and "lembrar o final", and the one-tap paths open the form on a match', () => {
   const modal = read('components/captures/CaptureConfirmModal.tsx');
   assert.match(modal, /usePossibleMatches/);
