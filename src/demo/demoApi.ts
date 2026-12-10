@@ -556,7 +556,8 @@ function commitment(world: DemoWorld, months: number): CardCommitmentResponse {
 
 function recurring(world: DemoWorld, query: Record<string, string>): RecurringTransaction[] {
   const stamp = `${world.today}T12:00:00.000Z`;
-  const list = DEMO_TEMPLATES.filter((t) => t.recurring || SUBSCRIPTION_KEYS.includes(t.key)).map((t) => {
+  // `type` is the server's filter (the Início asks for the income ones to know whether there is any income)
+  const list = DEMO_TEMPLATES.filter((t) => (t.recurring || SUBSCRIPTION_KEYS.includes(t.key)) && (!query.type || t.type === query.type)).map((t) => {
     const thisMonth = `${world.month}-${String(t.day).padStart(2, '0')}`;
     const nextRunAt = thisMonth > world.today ? thisMonth : `${addMonths(world.month, 1)}-${String(t.day).padStart(2, '0')}`;
     return {
