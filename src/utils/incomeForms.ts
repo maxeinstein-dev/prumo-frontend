@@ -170,7 +170,7 @@ export function validateEmployment(form: EmploymentForm, ctx: EmploymentContext)
  * Body of POST /payroll/employments (create) or PATCH /payroll/employments/:id (edit). The optional calendar fields go as
  * null when empty, so clearing the UF or the city on edit really clears them.
  */
-export function employmentBody(form: EmploymentForm, mode: 'create' | 'edit', householdId?: string): Record<string, unknown> {
+export function employmentBody(form: EmploymentForm, mode: 'create' | 'edit', householdId?: string, ignoreSimilar = false): Record<string, unknown> {
   const uf = form.uf.trim().toUpperCase();
   const creating = form.recurringTransactionId === NEW_SALARY_RECURRENCE;
   const common: Record<string, unknown> = {
@@ -192,6 +192,8 @@ export function employmentBody(form: EmploymentForm, mode: 'create' | 'edit', ho
   if (form.personId) common.personId = form.personId;
   if (creating) {
     common.createSalaryRecurrence = true;
+    // The answer to "a similar recurrence exists": create another anyway
+    if (ignoreSimilar) common.ignoreSimilarRecurrence = true;
     if (mode === 'create') common.recurringTransactionId = null;
   } else {
     common.recurringTransactionId = form.recurringTransactionId || null;
@@ -202,32 +204,6 @@ export function employmentBody(form: EmploymentForm, mode: 'create' | 'edit', ho
     return { householdId, regime: 'CLT', isActive: true, ...common };
   }
   return common;
-}
-
-/** A free income recurrence that looks like the salary being registered, to offer linking to it instead of making another. */
-export interface SalaryRecurrenceCandidate {
-  id: string;
-  description: string | null;
-  amount: number;
-}
-
-const plain = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-
-/**
- * The first free recurrence whose description carries the employer's name (or is the usual "salary <employer>"), else the
- * first whose amount is within 5% of the net salary (when it is known). Recurrences that already feed something never match.
- */
-export function findSimilarSalaryRecurrence(
-  recurrences: readonly SalaryRecurrenceCandidate[],
-  freeIds: ReadonlySet<string>,
-  target: { employer: string; netAmount: number },
-): SalaryRecurrenceCandidate | null {
-  const free = recurrences.filter((r) => freeIds.has(r.id));
-  const employer = plain(target.employer);
-  const byName = employer.length >= 3 ? free.find((r) => plain(r.description ?? '').includes(employer)) : undefined;
-  if (byName) return byName;
-  if (!(target.netAmount > 0)) return null;
-  return free.find((r) => Math.abs(r.amount - target.netAmount) <= target.netAmount * 0.05) ?? null;
 }
 
 // ---- Salary --------------------------------------------------------------------------------------------------------

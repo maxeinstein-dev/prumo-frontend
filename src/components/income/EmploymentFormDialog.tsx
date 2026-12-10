@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Briefcase } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
 import { usePeople } from '../../hooks/api/usePeople';
-import { simulateNetRequest, useCreateEmployment, useUpdateEmployment } from '../../hooks/api/usePayroll';
+import { useCreateEmployment, useUpdateEmployment } from '../../hooks/api/usePayroll';
 import MoneyInput from '../MoneyInput';
 import { formatCurrency } from '../../utils/format';
 import type { Employment } from '../../utils/income';
@@ -11,9 +11,6 @@ import {
   MAX_CITY,
   MAX_EMPLOYER,
   NEW_SALARY_RECURRENCE,
-  findSimilarSalaryRecurrence,
-  parseMoneyText,
-  type SalaryRecurrenceCandidate,
   emptyEmploymentForm,
   employmentBody,
   hasErrors,
@@ -24,6 +21,19 @@ import {
 } from '../../utils/incomeForms';
 import { CHECKBOX_CLS, DialogShell, MUTED_CLS } from '../people/ui';
 import { Field, FormActions, FormError, FIELD_CLS, errorText, fieldErrorText, useFormSources, useIncomeTexts } from './shared';
+
+interface SimilarRecurrence {
+  id: string;
+  description: string;
+  amount: number;
+}
+
+/** The candidate of the server's 409 SIMILAR_SALARY_RECURRENCE (its id, description and amount travel in `details`); null for any other error. */
+function similarRecurrenceOf(error: unknown): SimilarRecurrence | null {
+  const e = error as { status?: number; code?: string; details?: Record<string, string[]> } | null;
+  if (!e || e.status !== 409 || e.code !== 'SIMILAR_SALARY_RECURRENCE' || !e.details?.id?.[0]) return null;
+  return { id: e.details.id[0], description: e.details.description?.[0] ?? '', amount: Number(e.details.amount?.[0]) || 0 };
+}
 
 interface EmploymentFormDialogProps {
   open: boolean;
@@ -71,9 +81,8 @@ const EmploymentFormDialog = ({ open, onClose, householdId, employment, onCreate
   const [errors, setErrors] = useState<FieldErrors<EmploymentField>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  // A free recurrence that looks like this salary, offered before another one is created
-  const [similar, setSimilar] = useState<SalaryRecurrenceCandidate | null>(null);
-  const [skipSimilar, setSkipSimilar] = useState(false);
+  // The recurrence the server says looks like this salary (409 SIMILAR_SALARY_RECURRENCE), offered before another is created
+  const [similar, setSimilar] = useState<SimilarRecurrence | null>(null);
   const savingRef = useRef(false);
 
   // Seeded when the dialog opens: a refetch must not wipe what the user is typing.
@@ -88,7 +97,6 @@ const EmploymentFormDialog = ({ open, onClose, householdId, employment, onCreate
     setErrors({});
     setFormError(null);
     setSimilar(null);
-    setSkipSimilar(false);
   }, [open, employment?.id]);
 
   // The active people, plus the current owner even when inactive (so editing keeps the owner visible).
@@ -117,49 +125,33 @@ const EmploymentFormDialog = ({ open, onClose, householdId, employment, onCreate
   const noOwners = !!employment && ownerChoices.length === 0;
   const canCreateRecurrence = !employment ? true : !employment.recurringTransactionId && employment.salaries.length > 0;
 
-  /** The recurrence that looks like the salary about to be created, using the net the server calculates for it (none when it cannot). */
-  const lookForSimilar = async (current: EmploymentForm): Promise<SalaryRecurrenceCandidate | null> => {
-    let netAmount = 0;
-    try {
-      const gross = parseMoneyText(current.grossSalary);
-      if (gross) {
-        const sim = await simulateNetRequest({ gross, dependents: Number(current.dependents), items: [], bracketMethod: 'DEDUCTION', rounding: 'TRUNCATE' });
-        netAmount = sim.payroll.net;
-      }
-    } catch {
-      netAmount = 0; // no net, only the name can match
-    }
-    return findSimilarSalaryRecurrence(incomeRecurrences, freeRecurrenceIds, { employer: current.employer, netAmount });
-  };
-
-  const submit = async (current: EmploymentForm, ignoreSimilar: boolean) => {
+  const submit = async (current: EmploymentForm, ignoreSimilar: boolean, linkedId?: string) => {
     if (savingRef.current) return;
-    const found = validateEmployment(current, ctx);
+    // The recurrence the server just pointed at is free by its own rule, even when the list on screen is older
+    const found = validateEmployment(current, linkedId ? { ...ctx, freeIncomeRecurrenceIds: new Set([...ctx.freeIncomeRecurrenceIds, linkedId]) } : ctx);
     setErrors(found);
     if (hasErrors(found)) return;
     savingRef.current = true;
     setSaving(true);
     setFormError(null);
     try {
-      if (current.recurringTransactionId === NEW_SALARY_RECURRENCE && !ignoreSimilar) {
-        const candidate = await lookForSimilar(current);
-        if (candidate) {
-          setSimilar(candidate);
-          return;
-        }
-      }
       if (employment) {
-        await updateMutation.mutateAsync({ householdId, id: employment.id, body: employmentBody(current, 'edit') });
+        await updateMutation.mutateAsync({ householdId, id: employment.id, body: employmentBody(current, 'edit', undefined, ignoreSimilar) });
       } else {
-        const created = await createMutation.mutateAsync({ householdId, body: employmentBody(current, 'create', householdId) });
+        const created = await createMutation.mutateAsync({ householdId, body: employmentBody(current, 'create', householdId, ignoreSimilar) });
         if (created?.id) onCreated?.(created.id);
       }
       success(tx('incomeSaved'));
       onClose();
     } catch (error: unknown) {
-      const message = errorText(error, tx);
-      setFormError(message);
-      showError(message);
+      const candidate = similarRecurrenceOf(error);
+      if (candidate) {
+        setSimilar(candidate);
+      } else {
+        const message = errorText(error, tx);
+        setFormError(message);
+        showError(message);
+      }
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -168,7 +160,7 @@ const EmploymentFormDialog = ({ open, onClose, householdId, employment, onCreate
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    await submit(form, skipSimilar);
+    await submit(form, false);
   };
 
   const linkSimilar = async () => {
@@ -176,12 +168,11 @@ const EmploymentFormDialog = ({ open, onClose, householdId, employment, onCreate
     const next = { ...form, recurringTransactionId: similar.id };
     setForm(next);
     setSimilar(null);
-    await submit(next, true);
+    await submit(next, true, similar.id);
   };
 
   const createAnyway = async () => {
     setSimilar(null);
-    setSkipSimilar(true);
     await submit(form, true);
   };
 
@@ -280,9 +271,9 @@ const EmploymentFormDialog = ({ open, onClose, householdId, employment, onCreate
         {similar && (
           <div role="alert" data-testid="income-similar-offer" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-100">
             <p className="font-medium">{tx('incomeSimilarTitle')}</p>
-            <p>{tx('incomeSimilarText', { name: similar.description ?? '', amount: formatCurrency(similar.amount) })}</p>
+            <p>{tx('incomeSimilarText', { name: similar.description, amount: formatCurrency(similar.amount) })}</p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <button type="button" data-testid="income-similar-link" disabled={saving} className="min-h-[44px] rounded-lg bg-primary-600 px-3 py-2 text-white" onClick={() => void linkSimilar()}>{tx('incomeSimilarLink', { name: similar.description ?? '' })}</button>
+              <button type="button" data-testid="income-similar-link" disabled={saving} className="min-h-[44px] rounded-lg bg-primary-600 px-3 py-2 text-white" onClick={() => void linkSimilar()}>{tx('incomeSimilarLink', { name: similar.description })}</button>
               <button type="button" data-testid="income-similar-create" disabled={saving} className="min-h-[44px] rounded-lg border border-current px-3 py-2" onClick={() => void createAnyway()}>{tx('incomeSimilarCreate')}</button>
             </div>
           </div>

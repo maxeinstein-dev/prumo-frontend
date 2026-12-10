@@ -17,7 +17,7 @@ export function registerEmploymentScenarios({ B, w, fake, scenario, flush, click
   let current = null;
   let restoreDom = null;
 
-  async function mount({ people = [], recurrences = [] } = {}) {
+  async function mount({ people = [], recurrences = [], similar = false } = {}) {
     document.body.innerHTML = '<div id="root"></div>';
     w.localStorage.clear();
     restoreDom = lendDom(w);
@@ -28,8 +28,13 @@ export function registerEmploymentScenarios({ B, w, fake, scenario, flush, click
     globalThis.__currentUser = { uid: 'u1' };
     globalThis.__defaultHousehold = 'h1';
     fake.calls = [];
-    fake.confirm = async (url) => {
-      if (url === '/payroll/simulate/net') return { data: { payroll: { net: 2500 } } };
+    fake.confirm = async (url, payload) => {
+      // The server's rule of "looks like the salary" (the real one is tested in the backend): 409 with the candidate
+      if (similar && url === '/payroll/employments' && payload.createSalaryRecurrence && !payload.ignoreSimilarRecurrence) {
+        throw Object.assign(new Error('A similar salary recurrence already exists'), {
+          status: 409, code: 'SIMILAR_SALARY_RECURRENCE', details: { id: ['rec-old'], description: ['Salário Empresa Exemplo'], amount: ['2400'] },
+        });
+      }
       return { data: { id: 'emp-new' } };
     };
     fake.people = async (method, url) => {
@@ -122,30 +127,33 @@ export function registerEmploymentScenarios({ B, w, fake, scenario, flush, click
     assert.deepEqual([...owner.options].map((o) => o.textContent), ['Você', 'Bia']);
   });
 
-  as('EMP4 a free recurrence that looks like the salary is offered first; "link" sends its id and no creation', async () => {
-    await mount({ recurrences: [{ id: 'rec-old', description: 'Salário Empresa Exemplo', amount: 2400, isActive: true }] });
+  as('EMP4 the server answers 409 with a similar recurrence: the offer shows it; "link" sends its id and no creation', async () => {
+    await mount({ similar: true });
     await fillAndSave();
-    assert.equal(posts().length, 0, 'nothing is created before the answer');
+    assert.equal(posts().length, 1, 'the one attempt the server refused');
     assert.ok(document.querySelector('[data-testid=income-similar-offer]'), 'the offer is on screen');
     assert.match(document.body.textContent, /Salário Empresa Exemplo/);
+    assert.ok(!(fake.calls.some((c) => c.url === '/payroll/simulate/net')), 'the form no longer calculates a net to compare');
     await click(document.querySelector('[data-testid=income-similar-link]'));
     await flush(30);
-    assert.equal(posts().length, 1);
-    const body = posts()[0].payload.body ?? posts()[0].payload;
+    assert.equal(posts().length, 2);
+    const body = posts()[1].payload.body ?? posts()[1].payload;
     assert.equal(body.recurringTransactionId, 'rec-old');
     assert.equal('createSalaryRecurrence' in body, false);
     assert.equal(body.grossSalary, 3000);
   });
 
-  as('EMP5 "create another anyway" sends the creation; a recurrence of a far amount and another name is not offered', async () => {
-    await mount({ recurrences: [{ id: 'rec-old', description: 'Salário Empresa Exemplo', amount: 2400, isActive: true }] });
+  as('EMP5 "create another anyway" sends ignoreSimilarRecurrence with the creation; without a similar one it saves straight away', async () => {
+    await mount({ similar: true });
     await fillAndSave();
     await click(document.querySelector('[data-testid=income-similar-create]'));
     await flush(30);
-    assert.equal(posts().length, 1);
-    assert.equal((posts()[0].payload.body ?? posts()[0].payload).createSalaryRecurrence, true);
+    assert.equal(posts().length, 2);
+    const body = posts()[1].payload.body ?? posts()[1].payload;
+    assert.equal(body.createSalaryRecurrence, true);
+    assert.equal(body.ignoreSimilarRecurrence, true);
     await unmount();
-    await mount({ recurrences: [{ id: 'rec-x', description: 'Aluguel recebido', amount: 900, isActive: true }] });
+    await mount({ similar: false });
     await fillAndSave();
     assert.equal(posts().length, 1, 'nothing similar: it saves straight away');
     assert.ok(!document.querySelector('[data-testid=income-similar-offer]'));

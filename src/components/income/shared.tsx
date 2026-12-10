@@ -43,7 +43,6 @@ export function useMoneyCents() {
 export interface RecurrenceChoice {
   id: string;
   description: string;
-  amount: number;
 }
 
 /** The recurrences of a list answer: a plain array or the envelope { data: [...] } (the route answers both ways). */
@@ -51,8 +50,8 @@ export function recurrenceList(raw: unknown): RecurrenceChoice[] {
   const list: unknown[] = Array.isArray(raw) ? raw : Array.isArray((raw as { data?: unknown } | null)?.data) ? (raw as { data: unknown[] }).data : [];
   const out: RecurrenceChoice[] = [];
   for (const item of list) {
-    const r = item as { id?: unknown; description?: unknown; amount?: unknown } | null;
-    if (r && typeof r.id === 'string') out.push({ id: r.id, description: typeof r.description === 'string' ? r.description : '', amount: Number(r.amount) || 0 });
+    const r = item as { id?: unknown; description?: unknown } | null;
+    if (r && typeof r.id === 'string') out.push({ id: r.id, description: typeof r.description === 'string' ? r.description : '' });
   }
   return out;
 }

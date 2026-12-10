@@ -72,20 +72,13 @@ check('P40-e: na edição, criar a recorrência manda createSalaryRecurrence e n
   assert.equal('createSalaryRecurrence' in unlink, false);
 });
 
-check('P40-f: uma recorrência parecida é a de mesma descrição ou de valor próximo ao líquido; só entre as livres', () => {
-  const list = [
-    { id: 'a', description: 'Salário Empresa Exemplo', amount: 9999 },
-    { id: 'b', description: 'Pagamento mensal', amount: 2500 },
-    { id: 'c', description: 'Aluguel recebido', amount: 1200 },
-    { id: 'd', description: 'Vale', amount: 800 },
-  ];
-  const free = new Set(['a', 'b', 'c', 'd']);
-  assert.equal(F.findSimilarSalaryRecurrence(list, free, { employer: 'Empresa Exemplo', netAmount: 2480 })?.id, 'a', 'a descrição vence o valor');
-  assert.equal(F.findSimilarSalaryRecurrence(list.slice(1), free, { employer: 'Empresa Exemplo', netAmount: 2480 })?.id, 'b', 'valor dentro de 5%');
-  assert.equal(F.findSimilarSalaryRecurrence(list.slice(2), free, { employer: 'Empresa Exemplo', netAmount: 2480 }), null, 'nada parecido');
-  assert.equal(F.findSimilarSalaryRecurrence(list, new Set(['c']), { employer: 'Empresa Exemplo', netAmount: 2480 }), null, 'uma recorrência que já alimenta outro trabalho não entra');
-  assert.equal(F.findSimilarSalaryRecurrence([{ id: 'x', description: 'SALARIO EMPRESA exemplo', amount: 1 }], new Set(['x']), { employer: 'Empresa Exemplo', netAmount: 2480 })?.id, 'x', 'sem acento nem caixa');
-  assert.equal(F.findSimilarSalaryRecurrence([{ id: 'y', description: 'Pagamento', amount: 1 }], new Set(['y']), { employer: 'Ab', netAmount: 0 }), null, 'sem líquido calculável, só a descrição vale');
+check('P40-f: "criar outra mesmo assim" manda ignoreSimilarRecurrence, e só junto com a criação; a regra de "parecida" não existe mais no frontend', () => {
+  const form = create({ recurringTransactionId: F.NEW_SALARY_RECURRENCE, accountId: 'acc-main', grossSalary: '3.000,00' });
+  assert.equal(F.employmentBody(form, 'create', 'hh-1').ignoreSimilarRecurrence, undefined);
+  assert.equal(F.employmentBody(form, 'create', 'hh-1', true).ignoreSimilarRecurrence, true);
+  assert.equal(F.employmentBody(create({ recurringTransactionId: 'rec-free' }), 'create', 'hh-1', true).ignoreSimilarRecurrence, undefined, 'ligar não leva o aviso');
+  assert.equal(F.employmentBody(create({ personId: 'p-2', recurringTransactionId: F.NEW_SALARY_RECURRENCE, accountId: 'acc-main' }), 'edit', undefined, true).ignoreSimilarRecurrence, true);
+  assert.equal(F.findSimilarSalaryRecurrence, undefined, 'a regra fica no servidor (SIMILAR_SALARY_RECURRENCE)');
 });
 
 check('P40-g: os textos novos existem nos dois idiomas e o inglês não repete o português', () => {
