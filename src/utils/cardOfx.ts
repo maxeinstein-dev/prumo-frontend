@@ -53,6 +53,20 @@ export function isCardOfxHandoff(accountType: string | null | undefined, fileNam
   return accountType === AccountType.CREDIT && isOfxFileName(fileName);
 }
 
+/**
+ * True when the text of an .ofx is a credit card statement (the CREDITCARDMSGSRSV1 / CCSTMTRS block), the same test the server applies.
+ * A bank statement has BANKMSGSRSV1 / STMTRS instead. The statement import uses it to send the user to the invoice import
+ * instead of reading a card invoice as account lines.
+ */
+export function isCardOfxText(text: string): boolean {
+  return /<CCSTMTRS>|<CREDITCARDMSGSRSV1>/i.test(text);
+}
+
+/** The credit cards among the accounts: where a card invoice sent to the statement import can go. */
+export function creditCardChoices<T extends { id: string; type: string }>(accounts: readonly T[]): T[] {
+  return accounts.filter((account) => account.type === AccountType.CREDIT);
+}
+
 // ---- Proposal kinds ---------------------------------------------------------------------------------------
 
 /** Where a group is shown. `other`: a kind this client does not know (shown, never sent). */
@@ -132,6 +146,21 @@ export function nearChange(
   return { oldCents, newCents: lineNetCents, diffCents: lineNetCents - oldCents };
 }
 
+/** A possible pair: same day and a similar name as a row Prumo already holds, another amount (a near-amount proposal the server never ticks). */
+export function isValuePair(proposal: Pick<CardOfxProposal, 'kind' | 'reason'>): boolean {
+  return proposal.kind === 'enrich-near' && proposal.reason === 'value-differs';
+}
+
+/** "No Prumo R$ 420,00, no banco R$ 385,00 (diferença −R$ 35,00)" for a possible pair. */
+export function valuePairText(change: { oldCents: number; newCents: number; diffCents: number }, formatCents: (cents: number) => string): string {
+  const sign = change.diffCents > 0 ? '+' : change.diffCents < 0 ? '−' : '';
+  return importTx('impCardOfxValuePair', {
+    from: formatCents(change.oldCents),
+    to: formatCents(change.newCents),
+    diff: `${sign}${formatCents(Math.abs(change.diffCents))}`,
+  });
+}
+
 /**
  * A recurrence occurrence takes the bank amount (enrich-recurrence): what it holds now (the forecast), what it will hold and the
  * difference, integer cents. Same arithmetic as the near-amount adoption.
@@ -172,12 +201,12 @@ export function ADVANCE_PAYMENT_HEADLINE(): string {
 }
 
 /** One line saying what kind of match the proposal is, for the kinds that need explaining; null for the plain ones. */
-export function proposalHeadline(proposal: Pick<CardOfxProposal, 'kind' | 'target' | 'absorbed'>): string | null {
+export function proposalHeadline(proposal: Pick<CardOfxProposal, 'kind' | 'target' | 'absorbed'> & { reason?: string | null }): string | null {
   switch (proposal.kind) {
     case 'enrich-merge':
       return mergeSummary(proposal);
     case 'enrich-near':
-      return importTx('impCardOfxCloseAmountHint');
+      return isValuePair(proposal as Pick<CardOfxProposal, 'kind' | 'reason'>) ? importTx('impCardOfxPairHint') : importTx('impCardOfxCloseAmountHint');
     case 'enrich-recurrence':
       return importTx('impCardOfxRecurrenceHint');
     case 'enrich-neighbour':
@@ -299,6 +328,10 @@ export function proposalReasonChip(
         title: importTx('impCardOfxMaybeSameCredit', { what }),
       };
     }
+    case 'value-differs':
+      return { reason, tone: 'orange', text: importTx('impCardOfxValueDiffersChip'), title: importTx('impCardOfxValueDiffersTitle') };
+    case 'third-party-paid':
+      return { reason, tone: 'yellow', text: importTx('impCardOfxThirdPartyChip'), title: importTx('impCardOfxThirdPartyTitle') };
     case 'payment-ambiguous':
       return {
         reason, tone: 'orange', text: importTx('impCardOfxUnknownMainPayment'),
@@ -519,13 +552,52 @@ export function setGroupSelected(
   return { ...selection, [group.proposal.group]: group.sendable && checked };
 }
 
-/** "Marcar todas": every group that can be sent, except ambiguous ones (those are ticked one by one). */
+/** A third person's purchase paid in advance, or its payment (the server holds both back, together). */
+export function isThirdParty(group: Pick<CardOfxGroupView, 'proposal'>): boolean {
+  return group.proposal.reason === 'third-party-paid';
+}
+
+/**
+ * The other half of a third-party pair: the purchase of a payment, or the payment of a purchase. Same amount, other section, the
+ * closest date first (the server's rule). Null when there is none.
+ */
+export function thirdPartyPartner(
+  groups: ReadonlyArray<CardOfxGroupView>,
+  group: CardOfxGroupView,
+): CardOfxGroupView | null {
+  if (!isThirdParty(group) || (group.section !== 'new' && group.section !== 'advance')) return null;
+  // The server names the partner (the same pairing it used to hold both back): use it when it is there.
+  const named = group.proposal.partnerGroup;
+  if (named) return groups.find((other) => other.proposal.group === named) ?? null;
+  const want = group.section === 'new' ? 'advance' : 'new';
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+  const mine = group.lines[0];
+  const candidates = groups.filter((other) => other !== group && isThirdParty(other) && other.section === want && Math.abs(other.netCents) === Math.abs(group.netCents) && other.lines.length > 0);
+  candidates.sort((a, b) => Math.abs(day(a.lines[0].date) - day(mine?.date ?? a.lines[0].date)) - Math.abs(day(b.lines[0].date) - day(mine?.date ?? b.lines[0].date)));
+  return candidates[0] ?? null;
+}
+
+/** Ticks or unticks a group; a third-party purchase and its payment always move together. */
+export function setGroupSelectedWithPartner(
+  selection: Readonly<CardOfxSelection>,
+  groups: ReadonlyArray<CardOfxGroupView>,
+  group: CardOfxGroupView,
+  checked: boolean,
+): CardOfxSelection {
+  const next = setGroupSelected(selection, group, checked);
+  const partner = thirdPartyPartner(groups, group);
+  return partner ? setGroupSelected(next, partner, checked) : next;
+}
+
+/** "Marcar todas": every group that can be sent, except ambiguous ones and possible pairs (those are decided one by one). */
 export function selectAllGroups(
   selection: Readonly<CardOfxSelection>,
   groups: ReadonlyArray<Pick<CardOfxGroupView, 'proposal' | 'sendable'>>,
 ): CardOfxSelection {
   const next = { ...selection };
-  for (const group of groups) if (group.sendable && group.proposal.ambiguous !== true) next[group.proposal.group] = true;
+  for (const group of groups) {
+    if (group.sendable && group.proposal.ambiguous !== true && !isValuePair(group.proposal) && !isThirdParty(group)) next[group.proposal.group] = true;
+  }
   return next;
 }
 
@@ -537,6 +609,61 @@ export function clearGroups(
   const next = { ...selection };
   for (const group of groups) next[group.proposal.group] = false;
   return next;
+}
+
+// ---- Possible pairs: update, create another, keep -----------------------------------------------------------
+
+/** group id -> the user keeps this possible pair apart: the OFX line becomes a new purchase and the Prumo row keeps its amount. */
+export type CardOfxApart = Record<string, boolean>;
+
+export type CardOfxPairChoice = 'update' | 'create' | 'keep';
+
+/** What the user chose for a possible pair: ticked = update the Prumo amount; apart = create another; neither = keep as it is. */
+/** A possible pair whose Prumo row cannot take another amount (split, installment, recurrence): "update" is not offered. */
+export function isUpdateBlocked(proposal: Pick<CardOfxProposal, 'updateBlocked'>): boolean {
+  return !!proposal.updateBlocked;
+}
+
+/** Why the amount cannot be updated, in words ("é dividido com Fulana; ajuste pelo Extrato"); null when it can. */
+export function updateBlockedText(proposal: Pick<CardOfxProposal, 'updateBlocked'>): string | null {
+  const block = proposal.updateBlocked;
+  if (!block) return null;
+  if (block.kind === 'installment') return importTx('impCardOfxPairBlockedInstallment');
+  if (block.kind === 'recurrence') return importTx('impCardOfxPairBlockedRecurrence');
+  return block.people.length > 0 ? importTx('impCardOfxPairBlockedSplitWith', { people: block.people.join(', ') }) : importTx('impCardOfxPairBlockedSplit');
+}
+
+export function groupChoice(
+  selection: Readonly<CardOfxSelection>,
+  apart: Readonly<CardOfxApart>,
+  group: Pick<CardOfxGroupView, 'proposal' | 'sendable'>,
+): CardOfxPairChoice {
+  if (isGroupSelected(selection, group)) return 'update';
+  return group.sendable && apart[group.proposal.group] === true ? 'create' : 'keep';
+}
+
+/** Sets the choice of a possible pair; the three are exclusive, so the tick and the "apart" flag never hold together. */
+export function setGroupChoice(
+  selection: Readonly<CardOfxSelection>,
+  apart: Readonly<CardOfxApart>,
+  group: Pick<CardOfxGroupView, 'proposal' | 'sendable'>,
+  choice: CardOfxPairChoice,
+): { selection: CardOfxSelection; apart: CardOfxApart } {
+  const id = group.proposal.group;
+  return {
+    selection: { ...selection, [id]: group.sendable && choice === 'update' && !isUpdateBlocked(group.proposal) },
+    apart: { ...apart, [id]: group.sendable && choice === 'create' },
+  };
+}
+
+/** The possible pairs kept apart (only a sendable, unticked pair counts: the server refuses anything else). */
+export function apartGroups(
+  groups: ReadonlyArray<CardOfxGroupView>,
+  selection: Readonly<CardOfxSelection>,
+  apart: Readonly<CardOfxApart> | undefined,
+): CardOfxGroupView[] {
+  if (!apart) return [];
+  return groups.filter((group) => group.sendable && isValuePair(group.proposal) && apart[group.proposal.group] === true && !isGroupSelected(selection, group));
 }
 
 // ---- Payment of the previous invoice ----------------------------------------------------------------------
@@ -563,9 +690,25 @@ export function isPaymentActionable(payment: Pick<CardOfxPayment, 'proposal'> | 
   return payment?.proposal === 'adjust' || payment?.proposal === 'create';
 }
 
-/** Ticked by default when there is something to apply; the source account starts empty (an explicit choice). */
-export function defaultPaymentChoice(payment: Pick<CardOfxPayment, 'proposal'> | null | undefined): CardOfxPaymentChoice {
-  return { apply: isPaymentActionable(payment), sourceAccountId: '' };
+/**
+ * Ticked by default when there is something to apply and the server does not say otherwise (`defaultApply: false`: the payment
+ * exceeds the invoice it pays); the source account starts empty (an explicit choice).
+ */
+export function defaultPaymentChoice(payment: Pick<CardOfxPayment, 'proposal'> & { defaultApply?: boolean } | null | undefined): CardOfxPaymentChoice {
+  return { apply: isPaymentActionable(payment) && payment?.defaultApply !== false, sourceAccountId: '' };
+}
+
+/** The sentence under the payment when it is above the invoice it pays (the server leaves it unticked); null otherwise. */
+export function paymentExceedsNotice(
+  payment: Pick<CardOfxPayment, 'amount' | 'invoiceMonthKey'> & { exceedsInvoice?: boolean; invoiceAmount?: number | null } | null | undefined,
+  formatAmount: (value: number) => string,
+): string | null {
+  if (!payment || payment.exceedsInvoice !== true || typeof payment.invoiceAmount !== 'number') return null;
+  return importTx('impCardOfxPaymentExceeds', {
+    amount: formatAmount(payment.amount),
+    month: monthKeyLabel(payment.invoiceMonthKey),
+    invoice: formatAmount(payment.invoiceAmount),
+  });
 }
 
 /**
@@ -575,11 +718,11 @@ export function defaultPaymentChoice(payment: Pick<CardOfxPayment, 'proposal'> |
 export function reconcilePaymentChoice(
   prevPayment: Pick<CardOfxPayment, 'ref' | 'proposal'> | null | undefined,
   prevChoice: CardOfxPaymentChoice,
-  nextPayment: Pick<CardOfxPayment, 'ref' | 'proposal'> | null | undefined,
+  nextPayment: (Pick<CardOfxPayment, 'ref' | 'proposal'> & { defaultApply?: boolean }) | null | undefined,
 ): CardOfxPaymentChoice {
   const same = !!prevPayment && !!nextPayment && prevPayment.ref === nextPayment.ref && prevPayment.proposal === nextPayment.proposal;
   return {
-    apply: isPaymentActionable(nextPayment) && (same ? prevChoice.apply : true),
+    apply: isPaymentActionable(nextPayment) && (same ? prevChoice.apply : nextPayment?.defaultApply !== false),
     sourceAccountId: prevChoice.sourceAccountId,
   };
 }
@@ -668,6 +811,8 @@ export interface CardOfxConfirmContext {
   customIdsByType: Readonly<Record<MaxFinTransactionType, ReadonlySet<string>>>;
   /** Group -> person id of the lines that belong to another person (an empty id means "mine"). */
   otherPeople?: Readonly<Record<string, string>>;
+  /** Possible pairs the user keeps apart ("create another"): they go in `createInstead`, not in `selectedGroups`. */
+  apart?: Readonly<CardOfxApart>;
 }
 
 /** Only a new purchase or an advance payment can belong to another person (a pairing with a sheet row keeps its own row). */
@@ -741,6 +886,8 @@ export interface CardOfxBuiltConfirm {
   paymentProblem: string | null;
   /** Ticked groups that share an OFX line or a stored transaction with another ticked group. */
   conflicts: string[];
+  /** Possible pairs kept apart: their lines become new purchases (sent in `createInstead`). */
+  apart: CardOfxGroupView[];
 }
 
 const emptyKindTotals = (): CardOfxKindTotals => ({ groups: 0, lines: 0, cents: 0 });
@@ -759,6 +906,8 @@ export function buildCardOfxConfirm(
 ): CardOfxBuiltConfirm {
   const sections = buildCardOfxSections(preview);
   const selected = sections.groups.filter((group) => isGroupSelected(selection, group));
+  const apart = apartGroups(sections.groups, selection, context.apart);
+  const apartIds = new Set(apart.map((group) => group.proposal.group));
 
   const enriched = emptyKindTotals();
   const consumed = emptyKindTotals();
@@ -771,6 +920,12 @@ export function buildCardOfxConfirm(
     bucket.lines += group.lines.length;
     bucket.cents += group.netCents;
     if (group.section === 'new') created.futureInstallments += Math.max(0, group.proposal.futureInstallments ?? 0);
+  }
+  // A pair kept apart: its line is created as a new purchase beside the Prumo row, which keeps its amount.
+  for (const group of apart) {
+    created.groups += 1;
+    created.lines += group.lines.length;
+    created.cents += group.netCents;
   }
 
   // Ticked groups must not claim the same OFX line or the same stored transaction (e.g. two ambiguous sums).
@@ -807,6 +962,7 @@ export function buildCardOfxConfirm(
         prumoCents += group.netCents;
       } else {
         prumoCents += signedCents(target.amount, target.type) + sumSignedCents(group.proposal.absorbed ?? []);
+        if (apartIds.has(group.proposal.group)) prumoCents += group.netCents;
       }
       continue;
     }
@@ -848,9 +1004,13 @@ export function buildCardOfxConfirm(
     ...(typeof preview.ledgerBalance === 'number' && Number.isFinite(preview.ledgerBalance) ? { ledgerBalance: preview.ledgerBalance } : {}),
     ...(typeof preview.payment?.ref === 'string' && preview.payment.ref !== '' ? { paymentLineRef: preview.payment.ref } : {}),
     selectedGroups: selected.map((group) => group.proposal.group),
+    ...(apart.length > 0 ? { createInstead: apart.map((group) => group.proposal.group) } : {}),
+    // The closing date only for a month derived from the file; a month chosen by hand follows the month (the server's rule).
+    ...(preview.monthSource === 'override' ? { monthSource: 'override' as const } : { monthSource: 'statement' as const }),
+    ...(preview.monthSource !== 'override' && typeof preview.period?.end === 'string' && preview.period.end !== '' ? { periodEnd: preview.period.end } : {}),
     categoryMap: categoryMapForCreates(
       preview.categoryMap ?? [],
-      selected.filter((group) => group.section === 'new'),
+      [...selected.filter((group) => group.section === 'new'), ...apart],
       categoryChoices,
       context.customIdsByType,
     ),
@@ -863,7 +1023,7 @@ export function buildCardOfxConfirm(
     sections,
     selected,
     totals: {
-      groups: selected.length,
+      groups: selected.length + apart.length,
       enriched,
       consumed,
       created,
@@ -880,6 +1040,7 @@ export function buildCardOfxConfirm(
     hasSelectable: sections.groups.some((group) => group.sendable) || isPaymentActionable(payment),
     paymentProblem,
     conflicts: [...conflicts],
+    apart,
   };
 }
 
@@ -904,7 +1065,7 @@ export function cardOfxConfirmBlocker(built: CardOfxBuiltConfirm | null, needsRe
     };
   }
   if (!built.hasSelectable) return { code: 'nothing-to-do', message: importTx('impNothingToImport') };
-  if (built.selected.length === 0 && built.payload.payment?.apply !== true) {
+  if (built.selected.length === 0 && built.apart.length === 0 && built.payload.payment?.apply !== true) {
     return { code: 'none-selected', message: importTx('impSelectProposalOrPayment') };
   }
   if (built.conflicts.length > 0) {

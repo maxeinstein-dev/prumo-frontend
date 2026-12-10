@@ -273,7 +273,7 @@ check('GC2: with the default selection the view IS the server closing (cents, ba
   assert.equal(v.ofxCents, 77270);
   assert.equal(v.recordedCents, 75160);
   assert.equal(v.deltaCents, 2110);
-  assert.deepEqual(v.components, { uncreated: 30000, heldMatches: 0, sheetOnlyInPeriod: 33890, foreignInPeriod: 1000, advancePayments: -7000, residual: 0 });
+  assert.deepEqual(v.components, { outsideWindow: 0, uncreated: 30000, heldMatches: 0, sheetOnlyInPeriod: 33890, foreignInPeriod: 1000, advancePayments: -7000, residual: 0 });
   assert.equal(v.explained, true);
 });
 

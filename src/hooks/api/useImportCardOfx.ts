@@ -49,7 +49,20 @@ export type CardOfxProposalKind = 'enrich-exact' | 'enrich-plan' | 'enrich-sum' 
 /** Why the server leaves a proposal unticked. The server may add reasons: the UI never relies on this list. */
 export type CardOfxProposalReason =
   | 'ambiguous' | 'no-shared-words' | 'mixed-categories' | 'sheet-residue' | 'neighbour-ambiguous' | 'neighbour-weak'
-  | 'neighbour-month-not-imported' | 'near-amount' | 'near-ambiguous' | 'recurrence-ambiguous' | 'pool-too-large' | 'sheet-credit-near' | 'changed-in-statement' | 'payment-ambiguous';
+  | 'neighbour-month-not-imported' | 'near-amount' | 'near-ambiguous' | 'recurrence-ambiguous' | 'pool-too-large' | 'sheet-credit-near' | 'changed-in-statement' | 'payment-ambiguous'
+  | 'value-differs' | 'third-party-paid';
+
+/** The purchase a partial credit comes from (create of one credit with a clear candidate). */
+export interface CardOfxRefundOrigin {
+  source: 'file' | 'card';
+  description: string;
+  amount: number;
+  /** YYYY-MM-DD */
+  date: string;
+  transactionId: string | null;
+  ref: string | null;
+  categoryName: string | null;
+}
 
 /** The stored transaction a proposal changes: the sheet row (enrich) or the future installment (consume). */
 export interface CardOfxTarget {
@@ -90,6 +103,17 @@ export interface CardOfxProposal {
   result: CardOfxResult | null;
   /** create: future installments that will be generated. */
   futureInstallments: number;
+  /**
+   * reason 'value-differs' (enrich-near): bank amount minus the amount Prumo holds, in reais (negative: the bank charged less). The
+   * user updates the Prumo amount (tick), creates another purchase (`createInstead`) or leaves it. Absent on an older server.
+   */
+  difference?: number | null;
+  /** value-differs: why "update the amount" is not offered (split with people, installment or recurrence occurrence); null otherwise. Absent on an older server. */
+  updateBlocked?: { kind: 'split' | 'installment' | 'recurrence'; people: string[] } | null;
+  /** third-party-paid: the group id of the other half of the pair. Absent on an older server. */
+  partnerGroup?: string | null;
+  /** create of a partial credit: the purchase it comes from, when there is one clear candidate. Absent on an older server. */
+  origin?: CardOfxRefundOrigin | null;
 }
 
 /** A card transaction of the invoice month that no OFX line matched (information only: nothing is deleted). */
@@ -120,6 +144,12 @@ export interface CardOfxPayment {
   invoiceMonthKey: string;
   recorded: CardOfxRecordedPayment | null;
   proposal: CardOfxPaymentProposal;
+  /** The previous invoice's net purchases in the card's real closing window; null when Prumo holds none of it. Absent on an older server. */
+  invoiceAmount?: number | null;
+  /** The payment (create or adjust) is more than 5 cents above `invoiceAmount`. Absent on an older server. */
+  exceedsInvoice?: boolean;
+  /** Whether "register the payment" starts ticked. Absent on an older server: ticked when there is something to apply. */
+  defaultApply?: boolean;
 }
 
 /**
@@ -136,6 +166,8 @@ export interface CardOfxClosing {
   /** ofxTotal - recordedTotal: positive = the card holds less than the bank charged. */
   delta: number;
   components: {
+    /** OFX lines dated outside the card's invoice window (they count in a neighbouring invoice). Absent on an older server. */
+    outsideWindow?: number;
     uncreated: number;
     heldMatches: number;
     sheetOnlyInPeriod: number;
@@ -144,7 +176,11 @@ export interface CardOfxClosing {
     residual: number;
   };
   sheetOnlyOutsidePeriod: number;
-  /** |residual| within 5 cents. */
+  /** Possible pairs (value-differs) left unticked: while any is pending the closing is not explained. Absent on an older server. */
+  pendingPairs?: number;
+  /** Part of `components.uncreated` left out on purpose (a third person's purchase paid in advance). Absent on an older server. */
+  leftOutOnPurpose?: number;
+  /** |residual| within 5 cents and no pending pair. */
   explained: boolean;
 }
 
@@ -203,6 +239,12 @@ export interface CardOfxConfirmRequest {
   /** The preview's `payment.ref` (the line taken as the previous invoice's payment), echoed; omitted when the preview had no payment. */
   paymentLineRef?: string;
   selectedGroups: string[];
+  /** Possible pairs (reason 'value-differs') the user keeps apart: the line is created as a new purchase. Omitted when there is none. */
+  createInstead?: string[];
+  /** The preview's `period.end` (the statement's closing date), echoed: the server derives the card's invoice window from it. */
+  periodEnd?: string;
+  /** The preview's `monthSource`, echoed: with 'override' the window and the previous invoice follow the month chosen by hand. */
+  monthSource?: 'statement' | 'override';
   /** Merchants of the selected create proposals. */
   categoryMap: MaxFinCategoryMapInput[];
   payment: CardOfxPaymentDecision | null;
