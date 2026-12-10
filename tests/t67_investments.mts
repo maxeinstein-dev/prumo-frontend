@@ -23,12 +23,12 @@ const fixed = (over = {}) => ({
   estimated: true, noQuote: false, ratesCarried: false, ratesMissing: false, lastQuote: null, ...over,
 });
 
-check('formatQuantity: até 6 casas, sem zeros sobrando, vírgula e milhar do pt-BR', () => {
+check('formatQuantity: até 8 casas (P43 L2), sem zeros sobrando, vírgula e milhar do pt-BR', () => {
   assert.equal(I.formatQuantity(11), '11');
   assert.equal(I.formatQuantity(0.333333), '0,333333');
   assert.equal(I.formatQuantity(10.5), '10,5');
   assert.equal(I.formatQuantity(1234.5), '1.234,5');
-  assert.equal(I.formatQuantity(2.1234567), '2,123457');
+  assert.equal(I.formatQuantity(2.123456789), '2,12345679');
   assert.equal(I.formatQuantity(0.1 + 0.2), '0,3');
   assert.equal(I.formatQuantity(0), '0');
   assert.equal(I.formatQuantity(null), '—');

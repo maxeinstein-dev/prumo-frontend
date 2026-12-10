@@ -15,6 +15,8 @@ import {
   apiErrorParts,
   closeBody,
   formatQuantity,
+  hasQuote,
+  isCrypto,
   goalLinkBody,
   indexerText,
   investmentErrorText,
@@ -87,7 +89,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
   }
 
   const p = query.data;
-  const stock = p.kind === 'STOCK_EXCHANGE';
+  const stock = hasQuote(p.kind);
   const isClosed = !!p.closedAt;
   const tone = resultTone(p.result);
   const label = stock ? (p.ticker ?? p.name) : p.name;
@@ -178,7 +180,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
             <p className="min-w-0 flex-1 text-sm text-rc-amber">
               {quote === 'suggest'
                 ? invText(t, 'invMarkNoQuoteHint')
-                : invText(t, 'invStaleQuoteHint', { date: fmtDate(p.lastQuote!.date), days: String(quoteAgeDays) })}
+                : invText(t, isCrypto(p.kind) ? 'invStaleQuoteHintCrypto' : 'invStaleQuoteHint', { date: fmtDate(p.lastQuote!.date), days: String(quoteAgeDays) })}
             </p>
             <button type="button" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-rc-accentInk underline-offset-2 hover:underline" onClick={() => setDialog('quote')}>
               {invText(t, 'invQuoteButton')}

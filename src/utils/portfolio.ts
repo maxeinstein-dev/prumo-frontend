@@ -7,7 +7,7 @@
  */
 import { investDecimalSep, investMonthShort, investTx } from './investTexts';
 import type { CentsFormatter } from './homeMobile';
-import { indexerText, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
+import { hasQuote, indexerText, isCrypto, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
 import { dayMonthYear, dayMonth, appLocale, parseMoneyInput, parseTypedNumber } from './locale';
 import { moneyFieldText, moneyPlaceholder } from './moneyField';
 
@@ -412,7 +412,8 @@ const staleOf = (x: PortfolioPosition, asOf: string): boolean =>
   // The portfolio lists open positions only; its valueMark is a plain string, so "closed" is read from it here.
   x.valueMark !== 'CLOSED' && quoteIsStale({ kind: x.kind, closedAt: null, valueMark: 'MARKET', lastQuote: x.lastQuote }, asOf);
 
-const quantityText = (q: number): string => q.toLocaleString(appLocale(), { maximumFractionDigits: 6 });
+// Up to 8 decimals (0,00012345 BTC), no trailing zeros.
+const quantityText = (q: number): string => q.toLocaleString(appLocale(), { maximumFractionDigits: 8 });
 
 /** L15: "IR estimado R$ Y" on a taxed title, "isento de IR" on an exempt one (so the user can check it), null otherwise. */
 function taxLine(x: PortfolioPosition, money: CentsFormatter): string | null {
@@ -437,10 +438,11 @@ export function rateEquivalence(x: PortfolioPosition): string | null {
 }
 
 function positionSub(x: PortfolioPosition, money: CentsFormatter): string {
-  if (x.kind === 'STOCK_EXCHANGE') {
+  if (hasQuote(x.kind)) {
     const price = x.lastQuote?.price ?? x.avgPrice;
     const qty = x.quantity ?? 0;
-    const unit = qty === 1 ? investTx('invQuotaOne') : investTx('invQuotaMany');
+    // A coin is counted in its own code (0,00012345 BTC); the exchange, in quotas.
+    const unit = isCrypto(x.kind) && x.ticker ? x.ticker : qty === 1 ? investTx('invQuotaOne') : investTx('invQuotaMany');
     return price !== null && price !== undefined ? `${quantityText(qty)} ${unit} · ${money(Math.round(price * 100))}` : `${quantityText(qty)} ${unit}`;
   }
   const parts = [indexerText(x.indexer, x.rate)];
@@ -492,7 +494,7 @@ const priceText = (price: number | null | undefined, money: CentsFormatter): str
   price === null || price === undefined ? DASH : money(Math.round(price * 100));
 
 function tableRow(x: PortfolioPosition, money: CentsFormatter, asOf: string) {
-  const market = x.kind === 'STOCK_EXCHANGE';
+  const market = hasQuote(x.kind);
   // Tesouro: up to two decimals on the screen (spec 5); the stock market keeps its fractions.
   const quantity = x.quantity === null || x.quantity === undefined
     ? DASH
