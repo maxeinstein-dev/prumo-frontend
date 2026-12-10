@@ -552,13 +552,49 @@ export function setGroupSelected(
   return { ...selection, [group.proposal.group]: group.sendable && checked };
 }
 
+/** A third person's purchase paid in advance, or its payment (the server holds both back, together). */
+export function isThirdParty(group: Pick<CardOfxGroupView, 'proposal'>): boolean {
+  return group.proposal.reason === 'third-party-paid';
+}
+
+/**
+ * The other half of a third-party pair: the purchase of a payment, or the payment of a purchase. Same amount, other section, the
+ * closest date first (the server's rule). Null when there is none.
+ */
+export function thirdPartyPartner(
+  groups: ReadonlyArray<CardOfxGroupView>,
+  group: CardOfxGroupView,
+): CardOfxGroupView | null {
+  if (!isThirdParty(group) || (group.section !== 'new' && group.section !== 'advance')) return null;
+  const want = group.section === 'new' ? 'advance' : 'new';
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+  const mine = group.lines[0];
+  const candidates = groups.filter((other) => other !== group && isThirdParty(other) && other.section === want && Math.abs(other.netCents) === Math.abs(group.netCents) && other.lines.length > 0);
+  candidates.sort((a, b) => Math.abs(day(a.lines[0].date) - day(mine?.date ?? a.lines[0].date)) - Math.abs(day(b.lines[0].date) - day(mine?.date ?? b.lines[0].date)));
+  return candidates[0] ?? null;
+}
+
+/** Ticks or unticks a group; a third-party purchase and its payment always move together. */
+export function setGroupSelectedWithPartner(
+  selection: Readonly<CardOfxSelection>,
+  groups: ReadonlyArray<CardOfxGroupView>,
+  group: CardOfxGroupView,
+  checked: boolean,
+): CardOfxSelection {
+  const next = setGroupSelected(selection, group, checked);
+  const partner = thirdPartyPartner(groups, group);
+  return partner ? setGroupSelected(next, partner, checked) : next;
+}
+
 /** "Marcar todas": every group that can be sent, except ambiguous ones and possible pairs (those are decided one by one). */
 export function selectAllGroups(
   selection: Readonly<CardOfxSelection>,
   groups: ReadonlyArray<Pick<CardOfxGroupView, 'proposal' | 'sendable'>>,
 ): CardOfxSelection {
   const next = { ...selection };
-  for (const group of groups) if (group.sendable && group.proposal.ambiguous !== true && !isValuePair(group.proposal)) next[group.proposal.group] = true;
+  for (const group of groups) {
+    if (group.sendable && group.proposal.ambiguous !== true && !isValuePair(group.proposal) && !isThirdParty(group)) next[group.proposal.group] = true;
+  }
   return next;
 }
 
@@ -954,7 +990,7 @@ export function buildCardOfxConfirm(
     ...(apart.length > 0 ? { createInstead: apart.map((group) => group.proposal.group) } : {}),
     categoryMap: categoryMapForCreates(
       preview.categoryMap ?? [],
-      selected.filter((group) => group.section === 'new'),
+      [...selected.filter((group) => group.section === 'new'), ...apart],
       categoryChoices,
       context.customIdsByType,
     ),

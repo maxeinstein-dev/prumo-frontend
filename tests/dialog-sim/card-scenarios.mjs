@@ -991,4 +991,18 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     assert.equal(cardPreviewCalls().length, 1);
     assert.equal(cardPreviewCalls()[0].body.get('accountId'), 'acc-card2');
   });
+
+  cardScenario('K33 statement queue: the card block far from the start of a big OFX is still found, and with no card registered the notice says to register one first', async () => {
+    const filler = '<!-- ' + 'x'.repeat(100 * 1024) + ' -->\n';
+    const file = new w.File(['OFXHEADER:100\n<OFX><BANKMSGSRSV1></BANKMSGSRSV1>' + filler + '<CREDITCARDMSGSRSV1><CCSTMTRS></CCSTMTRS></CREDITCARDMSGSRSV1></OFX>'], 'tudo.ofx', { type: 'application/x-ofx' });
+    await mountWith((onClose) => B.createElement(B.StatementDialog, { open: true, onClose, householdId: 'h1', defaultAccountId: 'acc-main', initialFiles: [file] }));
+    globalThis.__accountsPayload = { accounts: clone(ACCOUNTS).filter((a) => a.type !== 'CREDIT'), totals: [] };
+    await current.qc.invalidateQueries();
+    await flush(40);
+    assert.equal(fake.calls.filter((c) => c.kind === 'statement-preview').length, 0, 'never previewed');
+    const notice = document.querySelector('[data-card-invoice-notice]');
+    assert.ok(notice, 'found past the first 64 KB');
+    assert.match(notice.textContent, /cadastre o cartão primeiro/);
+    assert.equal(notice.querySelectorAll('button').length, 0);
+  });
 }

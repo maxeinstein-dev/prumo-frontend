@@ -2430,6 +2430,7 @@
   "impCardOfxPaymentExceeds": "O pagamento de {amount} é maior que a fatura de {month} no Prumo ({invoice}): pode ser de outra fatura ou haver compras faltando. Ele vem desmarcado.",
   "impTxCardInvoiceNotice": "Este arquivo é a fatura de um cartão de crédito, não um extrato de conta, e nada foi lido dele. Importe pela fatura do cartão, que concilia com o que já está lançado.",
   "impTxCardInvoiceGo": "Importar como fatura de {card}",
+  "impTxCardInvoiceNoCard": "Você ainda não tem um cartão de crédito cadastrado: cadastre o cartão primeiro e depois importe a fatura.",
   "impClosingDefaultNotRecalc": "com a seleção padrão do servidor (não recalculado: a sua seleção tem uma proposta que o cálculo não cobre)",
   "impClosingDiffMany": "propostas diferentes",
   "impClosingDiffOne": "proposta diferente",

@@ -48,7 +48,8 @@ interface ImportTransactionsDialogProps {
 /** The first bytes of the .ofx hold the statement block; the tag is ASCII, so any single-byte reading finds it. False when the file cannot be read. */
 async function fileHoldsCardInvoice(file: File): Promise<boolean> {
   try {
-    const slice = file.slice(0, 64 * 1024);
+    // The whole file: a card block can come after a bank block (a file with both), far from the start.
+    const slice = file.slice(0);
     const buffer: ArrayBuffer =
       typeof slice.arrayBuffer === 'function'
         ? await slice.arrayBuffer()
@@ -561,6 +562,7 @@ const ImportTransactionsDialog = ({
           {cardInvoiceFile && (
             <div role="alert" data-card-invoice-notice className="mb-4 space-y-2 rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200">
               <p>{tx('impTxCardInvoiceNotice')}</p>
+              {creditCardChoices(accounts).length === 0 && <p data-no-card>{tx('impTxCardInvoiceNoCard')}</p>}
               <div className="flex flex-wrap gap-2">
                 {creditCardChoices(accounts).map((card) => (
                   <button key={card.id} type="button" onClick={() => setCardOfx({ accountId: card.id, file: cardInvoiceFile })}

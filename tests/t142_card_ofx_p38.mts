@@ -196,3 +196,54 @@ check('P38-l: "Marcar todas" never ticks a possible pair (the amount changes onl
   assert.equal(all['g-livraria'], true);
   assert.equal(C.clearGroups({ ...all, 'g-pair': true }, sections.groups)['g-pair'], false);
 });
+
+// ---- Review of L2: third-party pairs move together, "Marcar todas" leaves them, live left-out, category of "create another" ----
+
+const gama = line('Loja Gama', 90, { date: '2026-09-15' });
+const advGama = line('Pagamento recebido', 90, { type: 'INCOME', kind: 'payment', date: '2026-09-16' });
+const gama2 = line('Loja Delta', 90, { date: '2026-09-02' });
+const pThird = prop('g-third', 'create', [gama], { defaultSelected: false, reason: 'third-party-paid' });
+const pThirdFar = prop('g-third-far', 'create', [gama2], { defaultSelected: false, reason: 'third-party-paid' });
+const pThirdAdv = prop('g-third-adv', 'advance-payment', [advGama], { defaultSelected: false, reason: 'third-party-paid' });
+const thirdPreview = (): Any => mkPreview({
+  lines: [gama, advGama, livraria], proposals: [pThird, pThirdAdv, pLivraria], ofxTotal: 130,
+  closing: closingOf({ ofxTotal: 130, recordedTotal: 40, delta: 90, pendingPairs: 0, explained: true, leftOutOnPurpose: 90, components: { uncreated: 90, heldMatches: 0, residual: 0 } }),
+});
+
+check('P38-m: "Marcar todas" ticks neither a third party\'s purchase nor its payment', () => {
+  const s = C.buildCardOfxSections(thirdPreview());
+  const all = C.selectAllGroups(C.reconcileGroupSelection([], {}, s.groups), s.groups);
+  assert.equal(all['g-third'], false);
+  assert.equal(all['g-third-adv'], false);
+  assert.equal(all['g-livraria'], true);
+});
+
+check('P38-n: ticking either side of a third-party pair ticks the other, unticking either unticks the other; the partner is the closest date', () => {
+  const s = C.buildCardOfxSections(mkPreview({ lines: [gama, gama2, advGama], proposals: [pThird, pThirdFar, pThirdAdv] }));
+  const at = (id: string) => s.groups.find((g: Any) => g.proposal.group === id);
+  assert.equal(C.thirdPartyPartner(s.groups, at('g-third-adv')).proposal.group, 'g-third', '15/09 is closer to the 16/09 payment than 02/09');
+  const on = C.setGroupSelectedWithPartner({}, s.groups, at('g-third'), true);
+  assert.deepEqual([on['g-third'], on['g-third-adv'], on['g-third-far'] === true], [true, true, false]);
+  const off = C.setGroupSelectedWithPartner(on, s.groups, at('g-third-adv'), false);
+  assert.deepEqual([off['g-third'], off['g-third-adv']], [false, false]);
+});
+
+check('P38-o: ticking a third party\'s purchase recomputes the left-out part live (and the closing still closes)', () => {
+  const p = thirdPreview();
+  const s = C.buildCardOfxSections(p);
+  const base = C.reconcileGroupSelection([], {}, s.groups);
+  assert.equal(CL.buildClosingView(p.closing, s.groups, base).leftOutOnPurposeCents, 9000);
+  const ticked = CL.buildClosingView(p.closing, s.groups, { ...base, 'g-third': true, 'g-third-adv': true });
+  assert.equal(ticked.leftOutOnPurposeCents, 0);
+  assert.equal(CL.closingLeftOutNote(ticked, fmt), null);
+});
+
+check('P38-p: the category map of the confirm covers the merchant of a pair kept apart ("create another")', () => {
+  const p = mkPreview({ categoryMap: [{ key: 'Mercado Beta', type: 'EXPENSE', count: 1, sections: ['credit'], suggestion: { kind: 'default', label: 'Padrão' } }] });
+  const s = C.buildCardOfxSections(p);
+  const base = C.reconcileGroupSelection([], {}, s.groups);
+  const built = C.buildCardOfxConfirm(p, base, {}, C.defaultPaymentChoice(null), { ...CTX, apart: { 'g-pair': true } });
+  assert.deepEqual(built.payload.categoryMap.map((e: Any) => e.key), ['Mercado Beta']);
+  const kept = C.buildCardOfxConfirm(p, base, {}, C.defaultPaymentChoice(null), CTX);
+  assert.deepEqual(kept.payload.categoryMap, []);
+});

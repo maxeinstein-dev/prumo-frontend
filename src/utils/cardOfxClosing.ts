@@ -100,9 +100,11 @@ interface Effect {
   sheetOnly: number;
   /** The possible pair is still waiting for the user. */
   pending: number;
+  /** A third person's purchase left out (unticked): part of `uncreated`, named apart. */
+  leftOut: number;
 }
 
-const NO_EFFECT: Effect = { recorded: 0, uncreated: 0, held: 0, advance: 0, sheetOnly: 0, pending: 0 };
+const NO_EFFECT: Effect = { recorded: 0, uncreated: 0, held: 0, advance: 0, sheetOnly: 0, pending: 0, leftOut: 0 };
 
 /** The proposal can be recomputed exactly: known kind, every ref among the lines, and a target when it is a match. */
 function recomputable(group: CardOfxGroupView): boolean {
@@ -122,7 +124,7 @@ function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: s
   // Only the lines inside the card's window count against the card; the ones outside have their own row (outsideWindow).
   const netIn = group.lines.reduce((sum, line) => sum + (inPeriod(line.date) ? signedCents(line.amount, line.type) : 0), 0);
   if (group.section === 'new') {
-    if (!selected) return { ...NO_EFFECT, uncreated: netIn };
+    if (!selected) return { ...NO_EFFECT, uncreated: netIn, leftOut: group.proposal.reason === 'third-party-paid' ? netIn : 0 };
     const recorded = group.lines.reduce((sum, line) => sum + (inPeriod(line.date) ? signedCents(line.amount, line.type) : 0), 0);
     return { ...NO_EFFECT, recorded };
   }
@@ -180,12 +182,14 @@ export function buildClosingView(
   const inPeriod = (date: string) => date >= start && (closing.endInclusive ? date <= end : date < end);
   let recorded = base.recordedCents;
   let pendingPairs = base.pendingPairs;
+  let leftOut = base.leftOutOnPurposeCents;
   const components = { ...base.components };
   for (const group of changed) {
     const was = effectOf(group, group.proposal.defaultSelected === true, inPeriod);
     const now = effectOf(group, group.sendable && selection[group.proposal.group] === true, inPeriod, isApart(group));
     recorded += now.recorded - was.recorded;
     pendingPairs += now.pending - was.pending;
+    leftOut += now.leftOut - was.leftOut;
     components.sheetOnlyInPeriod += now.sheetOnly - was.sheetOnly;
     components.uncreated += now.uncreated - was.uncreated;
     components.heldMatches += now.held - was.held;
@@ -199,6 +203,7 @@ export function buildClosingView(
     deltaCents,
     components,
     pendingPairs: Math.max(0, pendingPairs),
+    leftOutOnPurposeCents: leftOut,
     explained: Math.abs(components.residual) <= CLOSING_TOLERANCE_CENTS && pendingPairs <= 0,
     basis: 'live',
     changedGroups: changed.length,

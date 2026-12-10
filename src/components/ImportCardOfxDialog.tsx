@@ -32,8 +32,8 @@ import {
   PROPOSAL_KIND_LABEL, buildCardOfxConfirm, buildCardOfxSections, buildCardOfxSummary, cardOfxConfirmBlocker, cardOfxFailureMessage,
   cardOfxMonthSourceLabel, cardOfxResultLines, clearGroups, defaultPaymentChoice, isGroupSelected, isKnownProposalKind,
   ADVANCE_PAYMENT_HEADLINE, advancePaymentEffect, isOtherPersonAssignable, otherPeopleSummary, setOtherPerson, counterpartNote, isPaymentActionable, lineKindLabel, mergeAbsorbedNotice, mergeRowsPhrase, nearChange, nearChangeText, recurrenceAmbiguityNotice, recurrenceChange, recurrenceChangeText, neighbourMonthLabel, newLinesNotice, paymentNeedsSource, paymentSourceAccounts,
-  proposalHeadline, proposalReasonChip, reconcileGroupSelection, reconcilePaymentChoice, selectAllGroups, setGroupSelected, validateCardOfxFile,
-  groupChoice, isValuePair, paymentExceedsNotice, setGroupChoice, valuePairText,
+  proposalHeadline, proposalReasonChip, reconcileGroupSelection, reconcilePaymentChoice, selectAllGroups, validateCardOfxFile,
+  groupChoice, isValuePair, setGroupSelectedWithPartner, paymentExceedsNotice, setGroupChoice, valuePairText,
 } from '../utils/cardOfx';
 import { buildClosingView, closingBasisLabel, closingHeadline, closingLeftOutNote, closingResidualStatus, closingRows } from '../utils/cardOfxClosing';
 import type { ClosingView } from '../utils/cardOfxClosing';
@@ -1463,7 +1463,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   };
 
   const handleToggleGroup = (group: CardOfxGroupView, checked: boolean) => {
-    setSelection((prev) => setGroupSelected(prev, group, checked));
+    setSelection((prev) => setGroupSelectedWithPartner(prev, built?.sections.groups ?? [], group, checked));
     // Ticking a possible pair is "update the amount": it cannot also be created apart.
     if (checked && isValuePair(group.proposal)) setApart((prev) => ({ ...prev, [group.proposal.group]: false }));
   };
@@ -1648,7 +1648,13 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
                 <ReconciledSection lines={sections.reconciled} currency={baseCurrency} />
                 <GroupSection id="card-ofx-matched" title={tx('impCardOfxMatchedSection')} groups={sections.matched} {...groupSectionProps}
                   hint={tx('impCardOfxMatchedHint')}
-                  bulk={{ selectAll: tx('impCardOfxSelectMatched'), clear: tx('impCardOfxClearMatched') }} />
+                  bulk={{ selectAll: tx('impCardOfxSelectMatched'), clear: tx('impCardOfxClearMatched') }}>
+                  {built.apart.length > 0 && sections.created.length === 0 && (
+                    <CategoryTable
+                      entries={(preview.categoryMap ?? []).filter((entry) => built.apart.some((g) => g.lines.some((l) => l.merchant === entry.key && l.type === entry.type)))}
+                      choices={effectiveChoices} customCategories={customCategories} disabled={busy} onChange={handleCategoryChange} />
+                  )}
+                </GroupSection>
                 <GroupSection id="card-ofx-futures" title={tx('impCardOfxFuturesSection')} groups={sections.futures} {...groupSectionProps}
                   hint={tx('impCardOfxFuturesHint')}
                   bulk={{ selectAll: tx('impCardOfxSelectFuture'), clear: tx('impCardOfxClearFuture') }} />

@@ -2798,6 +2798,7 @@
   "impCardOfxPaymentExceeds": "The payment of {amount} is larger than the {month} invoice in Prumo ({invoice}): it may belong to another invoice or purchases may be missing. It comes unticked.",
   "impTxCardInvoiceNotice": "This file is a credit card invoice, not an account statement, and nothing was read from it. Import it as the card's invoice, which reconciles with what is already recorded.",
   "impTxCardInvoiceGo": "Import as the {card} invoice",
+  "impTxCardInvoiceNoCard": "You have no credit card registered yet: register the card first, then import the invoice.",
   "impClosingDefaultNotRecalc": "with the server's default selection (not recalculated: your selection has a proposal the calculation does not cover)",
   "impClosingDiffMany": "proposals that differ",
   "impClosingDiffOne": "proposal that differs",
