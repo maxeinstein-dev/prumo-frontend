@@ -16,6 +16,9 @@ import {
 } from '../utils/statementQueue';
 import { confirmFailureMessage, skippedLineLabel, skippedReasonText, skippedSummary } from '../utils/importStatement';
 import {
+  isValidCsvMapping, statementBalanceWarning, statementCanConfirm, statementImportCount, statementRepeatedPending, statementRepeatedRows,
+} from '../utils/statementChecks';
+import {
   applyDefaultsToRemaining, completeCurrent, createQueue, currentPhase, failCurrent, followingCount, isQueueFinished, markUpToDateCurrent, queueSummaryLine,
   retryCurrent, skipCurrent,
 } from '../utils/importQueue';
@@ -104,6 +107,13 @@ const ImportTransactionsDialog = ({
   /** The chosen .ofx is a card invoice sent to an account that is not a card: nothing was read, the user is pointed to the invoice import. */
   const [cardInvoiceFile, setCardInvoiceFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /** Lines repeated in the file that the user ticked (they come unchecked: the bank sometimes sends two equal purchases for real). */
+  const [confirmedRepeats, setConfirmedRepeats] = useState<ReadonlySet<number>>(new Set());
+  /** CSV with an unknown header: which column is which, as chosen on screen ('' = not chosen). */
+  const [mapChoice, setMapChoice] = useState<{ date: string; description: string; amount: string }>({ date: '', description: '', amount: '' });
+  /** Balance of a file that is not the account's after the import: kept on screen until the user reads it. */
+  const [balanceWarnings, setBalanceWarnings] = useState<Array<{ name: string; text: string }>>([]);
+  const [resultShown, setResultShown] = useState(false);
 
   // Fila de extratos (prop `initialFiles`): um arquivo por vez, o próximo só depois de confirmar ou pular o anterior.
   const queueFilesRef = useRef<File[]>(initialFiles ?? NO_FILES);
@@ -133,9 +143,18 @@ const ImportTransactionsDialog = ({
     };
   }, []);
 
+  // A new preview starts with every repeated line unchecked, and asks for the columns when the CSV header is unknown.
+  useEffect(() => {
+    setConfirmedRepeats(new Set());
+    const guess = preview?.needsMapping?.suggested;
+    setMapChoice({ date: guess?.date?.toString() ?? '', description: guess?.description?.toString() ?? '', amount: guess?.amount?.toString() ?? '' });
+  }, [preview]);
+
   // Reseta o estado sempre que o dialog abre/fecha.
   useEffect(() => {
     if (open) {
+      setBalanceWarnings([]);
+      setResultShown(false);
       setAccountId(defaultAccountId ?? '');
       setFile(null);
       setPreview(null);
@@ -199,9 +218,9 @@ const ImportTransactionsDialog = ({
   const queueBusy = isPreviewing || isConfirming || applying;
   const queueAccountId = defaultAccountId ?? '';
   // O que os botões da fila fazem com o arquivo da tela: um arquivo sem nada novo não trava a fila.
-  const queueControls = statementQueueControls({ busy: queueBusy, preview, confirmError });
+  const queueControls = statementQueueControls({ busy: queueBusy, preview, confirmError, confirmed: confirmedRepeats });
   const queuePhase = currentPhase({
-    previewing: isPreviewing || applying, confirming: isConfirming, hasPreview: preview !== null, nothingToApply: preview !== null && planStatementDefaultApply(preview).ok === false,
+    previewing: isPreviewing || applying, confirming: isConfirming, hasPreview: preview !== null, nothingToApply: preview !== null && planStatementDefaultApply(preview, confirmedRepeats).ok === false,
   });
   // Não fecha no meio de uma confirmação nem do loop da fila: a importação não pode ser abandonada pela metade.
   const requestClose = () => {
@@ -271,6 +290,16 @@ const ImportTransactionsDialog = ({
     if (await runQueuePreview(file)) setQueue((current) => (current ? retryCurrent(current) : current));
   };
 
+  const money = (amount: number) => formatCurrency(amount, baseCurrency);
+  const day = (iso: string) => formatDate(parseDateFromAPI(iso));
+  /** The file balance is not the account's: the text is kept for the result screen. Returns whether there was a warning. */
+  const collectBalanceWarning = (check: Parameters<typeof statementBalanceWarning>[0], name: string): boolean => {
+    const text = statementBalanceWarning(check, money, day);
+    if (text === null) return false;
+    setBalanceWarnings((prev) => [...prev, { name, text }]);
+    return true;
+  };
+
   /**
    * Os arquivos depois do que acabou de ser confirmado: pré-visualiza e confirma só as linhas novas, um por vez.
    * Um arquivo sem nada novo fica de fora; o primeiro que não puder seguir para a fila, com o motivo.
@@ -302,7 +331,8 @@ const ImportTransactionsDialog = ({
       }
       confirmingRef.current = true;
       try {
-        const result = await confirmMutation.mutateAsync({ householdId, accountId: queueAccountId, rows: plan.rows });
+        const result = await confirmMutation.mutateAsync({ householdId, accountId: queueAccountId, rows: plan.rows, fileBalance: data.fileBalance ?? undefined });
+        collectBalanceWarning(result?.balanceCheck, target.name);
         const count = result?.imported ?? plan.newCount;
         imported += count;
         success(statementImportNote(count) + '.');
@@ -394,6 +424,27 @@ const ImportTransactionsDialog = ({
     }
   };
 
+  /** The user chose the three columns of a CSV whose header is unknown: the file is read again with them (and they are remembered). */
+  const handleApplyMapping = async () => {
+    const headers = preview?.needsMapping?.headers;
+    const target = queue ? queueAccountId : accountId;
+    if (!headers || !file || !householdId || !target) return;
+    const columns = { date: Number(mapChoice.date), description: Number(mapChoice.description), amount: Number(mapChoice.amount) };
+    if (!isValidCsvMapping(columns, headers.length)) return;
+    try {
+      const result = await previewMutation.mutateAsync({ householdId, accountId: target, file, mapping: { columns, headers } });
+      setPreview(result);
+    } catch (err: unknown) {
+      showError(getErrorMessage(err, tx('impPreviewFileCouldNot')));
+    }
+  };
+
+  /** "Mudar colunas": the question again, with the columns in use already chosen. */
+  const handleChangeMapping = () => {
+    if (!preview?.csvHeaders || !preview.mappingUsed) return;
+    setPreview({ ...preview, rows: [], total: 0, newCount: 0, duplicateCount: 0, needsMapping: { headers: preview.csvHeaders, suggested: preview.mappingUsed } });
+  };
+
   /** O arquivo da tela não tem nada novo: a fila segue, contado como "sem novidades". */
   const handleContinueNothingNew = () => {
     if (!queue || queueBusy || confirmingRef.current || applyingRef.current) return;
@@ -426,16 +477,17 @@ const ImportTransactionsDialog = ({
     }
     // Vai o arquivo inteiro, duplicatas incluídas: o servidor reconhece o que já está na conta pela mesma regra da
     // prévia (a N-ésima linha idêntica só é duplicata se a conta já tem N) e só dá o mesmo resultado sobre a mesma lista.
-    const sentRows = statementConfirmRows(preview);
-    const newTotal = statementNewCount(preview);
+    const sentRows = statementConfirmRows(preview, confirmedRepeats);
+    const newTotal = statementNewCount(preview, confirmedRepeats);
     if (newTotal === 0 || confirmingRef.current) return;
     confirmingRef.current = true;
     // O dialog fica fechado do confirmar até o fim do loop.
     if (thenApply) applyingRef.current = true;
     let loopFrom: QueueState | null = null;
     try {
-      const result = await confirmMutation.mutateAsync({ householdId, accountId, rows: sentRows });
+      const result = await confirmMutation.mutateAsync({ householdId, accountId, rows: sentRows, fileBalance: preview.fileBalance ?? undefined });
       const imported = result?.imported ?? newTotal;
+      const balanceWarned = collectBalanceWarning(result?.balanceCheck, file?.name ?? '');
       success(
         imported === 1
           ? tx('impTxImportedOk1')
@@ -453,6 +505,9 @@ const ImportTransactionsDialog = ({
         } else {
           moveQueueTo(next);
         }
+      } else if (balanceWarned) {
+        // The balance of the file is not the account's: the dialog stays open until the user has read it.
+        setResultShown(true);
       } else {
         onClose();
       }
@@ -478,10 +533,27 @@ const ImportTransactionsDialog = ({
   };
 
   const rows = preview?.rows ?? [];
-  const newCount = preview?.newCount ?? rows.filter((row) => !row.duplicate).length;
+  const newCount = preview ? statementImportCount(preview, confirmedRepeats) : 0;
+  const repeatedRows = preview ? statementRepeatedRows(preview) : [];
+  const repeatedPending = preview ? statementRepeatedPending(preview, confirmedRepeats) : 0;
   const duplicateCount = preview?.duplicateCount ?? rows.filter((row) => row.duplicate).length;
   const skippedRows = preview?.skipped ?? [];
   const skippedCount = preview?.skippedCount ?? skippedRows.length;
+
+  const mappingValid = preview?.needsMapping
+    ? isValidCsvMapping(
+        { date: mapChoice.date === '' ? null : Number(mapChoice.date), description: mapChoice.description === '' ? null : Number(mapChoice.description), amount: mapChoice.amount === '' ? null : Number(mapChoice.amount) },
+        preview.needsMapping.headers.length,
+      )
+    : false;
+  const balanceWarningBlock = balanceWarnings.length > 0 && (
+    <div role="alert" data-balance-warning className="space-y-1 rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200">
+      <p className="font-medium">{tx('impStatementBalanceTitle')}</p>
+      {balanceWarnings.map((item, index) => (
+        <p key={`${item.name}-${index}`}>{item.name ? `${item.name}: ` : ''}{item.text}</p>
+      ))}
+    </div>
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-[60] overflow-y-auto">
@@ -574,7 +646,29 @@ const ImportTransactionsDialog = ({
             </div>
           )}
 
-          {queue && queueFinished ? (
+          {resultShown && !queue ? (
+            <div className="space-y-4 min-w-0">
+              <h4 className="text-sm font-medium text-gray-900 dark:text-white">{tx('impImportDone')}</h4>
+              {balanceWarningBlock}
+              <div className="flex justify-end pt-2">
+                <button type="button" onClick={requestClose} autoFocus
+                  className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity">
+                  {tx('impClose')}
+                </button>
+              </div>
+            </div>
+          ) : resultShown && queue && single ? (
+            <div className="space-y-4 min-w-0">
+              <h4 className="text-sm font-medium text-gray-900 dark:text-white">{tx('impImportDone')}</h4>
+              {balanceWarningBlock}
+              <div className="flex justify-end pt-2">
+                <button type="button" onClick={requestClose} autoFocus
+                  className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity">
+                  {tx('impClose')}
+                </button>
+              </div>
+            </div>
+          ) : queue && queueFinished ? (
             <div className="space-y-4 min-w-0">
               <div>
                 <h4 className="text-sm font-medium text-gray-900 dark:text-white">{tx('impImportDone')}</h4>
@@ -584,6 +678,7 @@ const ImportTransactionsDialog = ({
                 <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Total: {statementImportNote(queueImported)}.</p>
               </div>
               <QueueProgressList state={queue} statusText={{ done: tx('impTxImportedStatus'), skipped: tx('impTxSkippedStatus'), uptodate: tx('impNoNews') }} />
+              {balanceWarningBlock}
               <div className="flex justify-end pt-2">
                 <button type="button" onClick={requestClose} autoFocus
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity">
@@ -688,6 +783,48 @@ const ImportTransactionsDialog = ({
                 </button>
               </div>
             </div>
+          ) : preview.needsMapping ? (
+            /* CSV com cabeçalho desconhecido: quais são as colunas */
+            <div className="space-y-4 min-w-0" data-csv-mapping>
+              <div>
+                <h4 className="text-sm font-medium text-gray-900 dark:text-white">{tx('impMappingTitle')}</h4>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{tx('impMappingHelp')}</p>
+              </div>
+              {(['date', 'description', 'amount'] as const).map((column) => (
+                <div key={column}>
+                  <label htmlFor={`import-map-${column}`} className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
+                    {column === 'date' ? tx('impDate') : column === 'description' ? tx('impDescription') : tx('impAmount')}
+                  </label>
+                  <select
+                    id={`import-map-${column}`}
+                    value={mapChoice[column]}
+                    onChange={(e) => setMapChoice((prev) => ({ ...prev, [column]: e.target.value }))}
+                    className="w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  >
+                    <option value="">{tx('impMappingChoose')}</option>
+                    {preview.needsMapping!.headers.map((header, index) => (
+                      <option key={index} value={String(index)}>{header.trim() || tx('impMappingColumn', { number: index + 1 })}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+              {mapChoice.date !== '' && mapChoice.description !== '' && mapChoice.amount !== '' && !mappingValid && (
+                <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tx('impMappingInvalid')}</p>
+              )}
+              <div className="flex gap-3 justify-between pt-2">
+                {!queue ? (
+                  <button type="button" onClick={handleBack} disabled={isPreviewing}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity disabled:opacity-50">
+                    <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
+                    {tx('impBack')}
+                  </button>
+                ) : <span />}
+                <button type="button" onClick={() => void handleApplyMapping()} disabled={!mappingValid || isPreviewing}
+                  className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
+                  {isPreviewing ? tx('impAnalyzing') : tx('impMappingApply')}
+                </button>
+              </div>
+            </div>
           ) : (
             /* Passo 2: pré-visualização */
             <div className="space-y-4 min-w-0">
@@ -699,6 +836,19 @@ const ImportTransactionsDialog = ({
                   {duplicateCount} {duplicateCount === 1 ? 'duplicada' : 'duplicadas'}
                 </span>
               </div>
+
+              {repeatedRows.length > 0 && (
+                <p role="status" data-repeated-note className="rounded-md border border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20 p-3 text-sm text-yellow-900 dark:text-yellow-200">
+                  {tx('impStatementRepeatedNote', { count: repeatedRows.length })}
+                </p>
+              )}
+
+              {preview.mappingUsed && preview.csvHeaders && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {tx('impMappingUsed')}{' '}
+                  <button type="button" onClick={handleChangeMapping} className="underline hover:opacity-70">{tx('impMappingChange')}</button>
+                </p>
+              )}
 
               {skippedCount > 0 && (
                 <div
@@ -730,19 +880,19 @@ const ImportTransactionsDialog = ({
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-gray-50 dark:bg-gray-800/50 text-left">
-                        <th className="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
+                        <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
                           Data
                         </th>
-                        <th className="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
+                        <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
                           Descrição
                         </th>
-                        <th className="px-3 py-2 font-medium text-gray-700 dark:text-gray-200 text-right">
+                        <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200 text-right">
                           Valor
                         </th>
-                        <th className="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
+                        <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200 hidden sm:table-cell">
                           Tipo
                         </th>
-                        <th className="px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
+                        <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
                           Situação
                         </th>
                       </tr>
@@ -754,26 +904,45 @@ const ImportTransactionsDialog = ({
                           className={
                             row.duplicate
                               ? 'bg-yellow-50/50 dark:bg-yellow-900/10'
-                              : undefined
+                              : row.repeatedInFile && !confirmedRepeats.has(row.index)
+                                ? 'bg-orange-50/60 dark:bg-orange-900/10'
+                                : undefined
                           }
                         >
-                          <td className="px-3 py-2 whitespace-nowrap text-gray-900 dark:text-white">
+                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-900 dark:text-white">
                             {formatDate(parseDateFromAPI(row.date))}
                           </td>
-                          <td className="px-3 py-2 text-gray-900 dark:text-white max-w-[220px] truncate">
+                          <td className="px-2 sm:px-3 py-2 text-gray-900 dark:text-white max-w-[72px] sm:max-w-[220px] truncate">
                             {row.description}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-right text-gray-900 dark:text-white">
+                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-right text-gray-900 dark:text-white">
                             {formatCurrency(row.amount, baseCurrency)}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400">
+                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400 hidden sm:table-cell">
                             {row.type === 'INCOME' ? tx('impIncomeCap') : tx('impExpenseCap')}
                           </td>
-                          <td className="px-3 py-2 whitespace-nowrap">
+                          <td className="px-2 sm:px-3 py-2 sm:whitespace-nowrap">
                             {row.duplicate ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
                                 DUPLICADA
                               </span>
+                            ) : row.repeatedInFile ? (
+                              <label className="inline-flex items-start gap-2 text-xs font-medium text-orange-800 dark:text-orange-300 min-w-[100px]">
+                                <input
+                                  type="checkbox"
+                                  aria-label={tx('impStatementRepeatedConfirmLabel', { description: row.description })}
+                                  checked={confirmedRepeats.has(row.index)}
+                                  disabled={isConfirming}
+                                  onChange={(e) => setConfirmedRepeats((prev) => {
+                                    const next = new Set(prev);
+                                    if (e.target.checked) next.add(row.index);
+                                    else next.delete(row.index);
+                                    return next;
+                                  })}
+                                  className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-300 dark:border-gray-700"
+                                />
+                                {tx('impStatementRepeatedInFile')}
+                              </label>
                             ) : (
                               <span className="text-xs text-gray-500 dark:text-gray-400">
                                 Nova
@@ -813,8 +982,8 @@ const ImportTransactionsDialog = ({
                 <button
                   type="button"
                   onClick={() => void handleConfirm(false)}
-                  disabled={isConfirming || newCount === 0 || confirmError !== null}
-                  title={newCount === 0 ? tx('impNoNewTx') : undefined}
+                  disabled={!statementCanConfirm(preview, confirmedRepeats, isConfirming) || confirmError !== null}
+                  title={newCount === 0 ? (repeatedPending > 0 ? tx('impStatementRepeatedPending', { count: repeatedPending }) : tx('impNoNewTx')) : undefined}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 rounded-md hover:opacity-80 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isConfirming ? tx('impImporting') : queue && followingCount(queue) > 0 ? tx('impConfirmAndContinue') : tx('impConfirmImport')}

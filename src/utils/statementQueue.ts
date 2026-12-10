@@ -44,14 +44,14 @@ export type StatementDefaultPlan =
   | { ok: false; code: 'needs-mapping'; reason: string };
 
 /** The default for a statement is to import what is new. A file with only duplicates is up to date; one with no rows at all is an error. */
-export function planStatementDefaultApply(preview: Pick<ImportPreview, 'rows'> & { needsMapping?: unknown }): StatementDefaultPlan {
+export function planStatementDefaultApply(preview: Pick<ImportPreview, 'rows'> & { needsMapping?: unknown }, confirmed: ReadonlySet<number> = NO_CONFIRMED): StatementDefaultPlan {
   if (preview.needsMapping) return { ok: false, code: 'needs-mapping', reason: importTx('impStatementNeedsMapping') };
-  const pending = statementRepeatedPending(preview, NO_CONFIRMED);
+  const pending = statementRepeatedPending(preview, confirmed);
   if (pending > 0) return { ok: false, code: 'repeated', reason: importTx('impStatementRepeatedPending', { count: pending }) };
   if (preview.rows.length === 0) return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE() };
-  const newCount = statementNewCount(preview);
+  const newCount = statementNewCount(preview, confirmed);
   if (newCount === 0) return { ok: false, code: 'nothing-new', reason: STATEMENT_NOTHING_NEW() };
-  return { ok: true, rows: statementConfirmRows(preview), newCount };
+  return { ok: true, rows: statementConfirmRows(preview, confirmed), newCount };
 }
 
 export function STATEMENT_NOTHING_NEW_NOTE(): string {
@@ -75,14 +75,15 @@ export interface StatementQueueControls {
  */
 export function statementQueueControls(input: {
   busy: boolean;
-  preview: Pick<ImportPreview, 'rows'> | null;
+  preview: (Pick<ImportPreview, 'rows'> & { needsMapping?: unknown }) | null;
   confirmError: string | null;
+  confirmed?: ReadonlySet<number>;
 }): StatementQueueControls {
   if (input.busy || !input.preview) return { canContinue: false, applyRestEnabled: false, note: null, blockerText: null };
   if (input.confirmError !== null) {
     return { canContinue: false, applyRestEnabled: false, note: null, blockerText: importTx('impPreviewRefresh') };
   }
-  const plan = planStatementDefaultApply(input.preview);
+  const plan = planStatementDefaultApply(input.preview, input.confirmed);
   if (plan.ok) return { canContinue: false, applyRestEnabled: true, note: null, blockerText: null };
   if (plan.code === 'nothing-new') return { canContinue: true, applyRestEnabled: true, note: STATEMENT_NOTHING_NEW_NOTE(), blockerText: null };
   return { canContinue: false, applyRestEnabled: false, note: null, blockerText: plan.reason };
