@@ -23,7 +23,23 @@ export interface ManagedCategory {
   color?: string | null;
   icon?: string | null;
   isSystem: boolean;
+  /** P39 L2: an expense category the household marked "essential": left out of "Onde cortar". */
+  isEssential?: boolean;
   usage?: CategoryUsage | null;
+}
+
+/** Only an expense category takes the "Essencial" switch (never an income one, nor the transfer/allocation markers). */
+export function canMarkEssential(category: Pick<ManagedCategory, 'id' | 'type'>): boolean {
+  return category.type === 'EXPENSE' && category.id !== 'TRANSFER' && category.id !== 'ALLOCATION';
+}
+
+export function isEssentialCategory(category: Pick<ManagedCategory, 'isEssential'>): boolean {
+  return category.isEssential === true;
+}
+
+/** PUT /categories/:id/essential: the id is the system name or the custom uuid. */
+export function essentialRequest(category: Pick<ManagedCategory, 'id'>, essential: boolean, householdId: string | undefined): { path: string; body: { householdId?: string; essential: boolean } } {
+  return { path: `/categories/${category.id}/essential`, body: { ...(householdId ? { householdId } : {}), essential } };
 }
 
 const NO_USAGE: CategoryUsage = { transactions: 0, recurringTransactions: 0, budgets: 0 };

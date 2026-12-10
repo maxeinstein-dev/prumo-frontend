@@ -26,6 +26,9 @@ export const REVIEW_TEXTS_PT = {
   reviewKindNEW: 'Lugares novos',
 
   reviewPerYear: '{amount}/ano',
+  reviewPerMonth: '{amount}/mês',
+  reviewRenegotiateTitle: 'Para renegociar',
+  reviewRenegotiateHint: 'Gastos essenciais, como moradia e saúde: não entram na economia, mas vale pedir um preço melhor.',
   reviewOnce: '{amount}',
 
   reviewDetailIncrease: '{current} no mês; média de {baseline} nos {months} meses anteriores',
