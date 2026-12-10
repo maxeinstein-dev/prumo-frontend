@@ -742,6 +742,21 @@ export const IMPORT_TEXTS_PT = {
   impGeneratesFuture: 'gera parcelas futuras',
   impNounBill: 'Fatura',
   impNounFile: 'Arquivo',
+  impStatementBalanceDiff: 'O saldo do arquivo em {date} é {file}, mas o saldo no Prumo nessa data é {app} (diferença de {diff}). Confira se falta ou sobra algum lançamento.',
+  impStatementBalanceTitle: 'Saldo do arquivo diferente do saldo do Prumo',
+  impStatementNeedsMapping: 'O cabeçalho deste CSV não diz quais são as colunas de data, descrição e valor: escolha-as na tela do arquivo.',
+  impStatementRepeatedPending: '{count} linhas repetidas no arquivo esperam a sua confirmação.',
+  impStatementRepeatedInFile: 'repetida no arquivo: confirmar',
+  impStatementRepeatedConfirmLabel: 'Confirmar a linha repetida: {description}',
+  impStatementRepeatedNote: '{count} linhas aparecem mais de uma vez no arquivo e vêm desmarcadas: o banco às vezes manda duas compras iguais de verdade, então marque as que são suas.',
+  impMappingTitle: 'Quais são as colunas deste arquivo?',
+  impMappingHelp: 'O cabeçalho do arquivo não tem os nomes que o Prumo conhece. Diga qual coluna é a data, a descrição e o valor. A escolha fica guardada neste aparelho para os próximos arquivos com o mesmo cabeçalho.',
+  impMappingChoose: 'Escolha a coluna',
+  impMappingApply: 'Usar estas colunas',
+  impMappingChange: 'Mudar colunas',
+  impMappingUsed: 'Colunas lidas pelo mapeamento guardado.',
+  impMappingColumn: 'Coluna {number}',
+  impMappingInvalid: 'Escolha três colunas diferentes.',
 } as const;
 
 export type ImportTextKey = keyof typeof IMPORT_TEXTS_PT;

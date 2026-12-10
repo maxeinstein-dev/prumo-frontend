@@ -5,6 +5,9 @@
 import { importTx } from './importTexts';
 import { countLabel } from './maxfinPayload';
 import type { ConfirmImportRow, ImportPreview } from '../hooks/api/useImportTransactions';
+import { statementImportCount, statementImportRows, statementRepeatedPending } from './statementChecks';
+
+const NO_CONFIRMED: ReadonlySet<number> = new Set();
 
 /**
  * Every row of the preview goes in, duplicates included. The server finds the rows already on the account by occurrence
@@ -12,13 +15,14 @@ import type { ConfirmImportRow, ImportPreview } from '../hooks/api/useImportTran
  * preview when it sees the same list: sending just the "new" rows made it count over a subset, so three identical rows
  * in the file with one on the account imported 1 instead of 2.
  */
-export function statementConfirmRows(preview: Pick<ImportPreview, 'rows'>): ConfirmImportRow[] {
-  return preview.rows.map(({ date, description, amount, type }) => ({ date, description, amount, type }));
+export function statementConfirmRows(preview: Pick<ImportPreview, 'rows'>, confirmed: ReadonlySet<number> = NO_CONFIRMED): ConfirmImportRow[] {
+  return statementImportRows(preview, confirmed);
 }
 
+
 /** How many rows of the preview are not on the account yet (what a confirm will import). */
-export function statementNewCount(preview: Pick<ImportPreview, 'rows'>): number {
-  return preview.rows.filter((row) => !row.duplicate).length;
+export function statementNewCount(preview: Pick<ImportPreview, 'rows'>, confirmed: ReadonlySet<number> = NO_CONFIRMED): number {
+  return statementImportCount(preview, confirmed);
 }
 
 export function STATEMENT_EMPTY_FILE(): string {
@@ -33,10 +37,17 @@ export type StatementDefaultPlan =
   /** Every row is already in Prumo: nothing to import (left out). */
   | { ok: false; code: 'nothing-new'; reason: string }
   /** No row at all: the file is empty or could not be parsed (stops the loop). */
-  | { ok: false; code: 'empty'; reason: string };
+  | { ok: false; code: 'empty'; reason: string }
+  /** Lines repeated in the file wait for the user to confirm them: the loop stops on this file (P38 L3). */
+  | { ok: false; code: 'repeated'; reason: string }
+  /** A CSV with an unknown header: the user says which column is which (P38 L3). */
+  | { ok: false; code: 'needs-mapping'; reason: string };
 
 /** The default for a statement is to import what is new. A file with only duplicates is up to date; one with no rows at all is an error. */
-export function planStatementDefaultApply(preview: Pick<ImportPreview, 'rows'>): StatementDefaultPlan {
+export function planStatementDefaultApply(preview: Pick<ImportPreview, 'rows'> & { needsMapping?: unknown }): StatementDefaultPlan {
+  if (preview.needsMapping) return { ok: false, code: 'needs-mapping', reason: importTx('impStatementNeedsMapping') };
+  const pending = statementRepeatedPending(preview, NO_CONFIRMED);
+  if (pending > 0) return { ok: false, code: 'repeated', reason: importTx('impStatementRepeatedPending', { count: pending }) };
   if (preview.rows.length === 0) return { ok: false, code: 'empty', reason: STATEMENT_EMPTY_FILE() };
   const newCount = statementNewCount(preview);
   if (newCount === 0) return { ok: false, code: 'nothing-new', reason: STATEMENT_NOTHING_NEW() };

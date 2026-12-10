@@ -12,6 +12,27 @@ export interface ImportPreviewRow {
   amount: number;
   type: ImportTransactionType;
   duplicate: boolean;
+  /** The same line (type, day, amount, description) shows up more than once in the file: it comes unchecked, to be confirmed. */
+  repeatedInFile?: boolean;
+}
+
+/** The balance the file prints for itself (OFX): signed amount and the day it is from ('YYYY-MM-DD'). */
+export interface ImportFileBalance {
+  amount: number;
+  asOf: string;
+}
+
+/** Positions (0-based) of the three columns of a CSV. */
+export interface CsvColumnMapping {
+  date: number;
+  description: number;
+  amount: number;
+}
+
+/** A CSV whose header names no known columns: the header cells and the server's guess for each column (null: no guess). */
+export interface CsvMappingRequest {
+  headers: string[];
+  suggested: { date: number | null; description: number | null; amount: number | null };
 }
 
 /** A line of the file the server could not read: its position (CSV line or OFX entry) and why. */
@@ -25,15 +46,33 @@ export interface ImportPreview {
   total: number;
   duplicateCount: number;
   newCount: number;
+  repeatedInFileCount?: number;
+  /** The balance the file prints (OFX), or null. Sent back on confirm so the server compares it with the account. */
+  fileBalance?: ImportFileBalance | null;
+  /** CSV with an unknown header: no rows, and the dialog asks which column is which. */
+  needsMapping?: CsvMappingRequest;
+  /** The preview was read with a column mapping (the user's or a saved one). */
+  mappingUsed?: CsvColumnMapping;
   /** Lines left out of the preview (the first 100; `skippedCount` has the total). Absent on a backend that predates it. */
   skipped?: ImportSkippedRow[];
   skippedCount?: number;
+}
+
+/** The balance of the file against the account's on the same day (more than one cent apart is `matches: false`). */
+export interface ImportBalanceCheck {
+  fileBalance: number;
+  asOf: string;
+  appBalance: number;
+  /** app minus file */
+  difference: number;
+  matches: boolean;
 }
 
 export interface ImportResult {
   imported: number;
   skipped: number;
   ids: string[];
+  balanceCheck?: ImportBalanceCheck | null;
 }
 
 export interface ImportPreviewParams {
