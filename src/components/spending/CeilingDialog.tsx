@@ -12,10 +12,13 @@ import {
   ceilingNow,
   ceilingPreview,
   ceilingReais,
+  ceilingBelowSpent,
   ceilingSavePlan,
   equivalentText,
+  nextMonthKey,
   parseDecimal,
   percentText,
+  type CategoryChoice,
   type LimitForm,
   type SummaryRow,
 } from '../../utils/spendingScreen';
@@ -25,6 +28,8 @@ export interface CeilingTarget {
   name: string;
   /** The budget in force in the month, when the category has one. */
   row: SummaryRow | null;
+  /** P39 L1 "Novo teto": the categories to pick from; the category is then chosen in the dialog (`categoryName` is ''). */
+  choices?: CategoryChoice[];
 }
 
 const FORMS: ReadonlyArray<{ id: LimitForm; labelKey: 'pplCeShare' | 'pplCeFixed' }> = [
@@ -51,6 +56,7 @@ export function CeilingDialog({
   baseReais,
   householdId,
   money,
+  spentOf,
   onClose,
   onSaved,
 }: {
@@ -59,28 +65,31 @@ export function CeilingDialog({
   baseReais: number | null;
   householdId: string | undefined;
   money: (cents: number) => string;
+  /** What the category already spent in the month shown (reais); null when unknown. A ceiling below it is warned about. */
+  spentOf?: (categoryName: string) => number | null;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
   const px = usePeopleTx();
   return (
     <DialogShell open={!!target} onClose={onClose} canClose titleId="spending-ceiling-title" widthClass="max-w-lg"
-      title={target ? (target.row ? px('pplCeTitleEdit', { name: target.name }) : px('pplCeTitleNew', { name: target.name })) : ''}
+      title={target ? (target.choices ? px('pplCeTitleNewPick') : target.row ? px('pplCeTitleEdit', { name: target.name }) : px('pplCeTitleNew', { name: target.name })) : ''}
       icon={<Target className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {target && (
         <CeilingForm key={`${target.categoryName}:${target.row?.budgetId ?? 'new'}`} target={target} viewMonth={viewMonth} baseReais={baseReais}
-          householdId={householdId} money={money} onClose={onClose} onSaved={onSaved} />
+          householdId={householdId} money={money} spentOf={spentOf} onClose={onClose} onSaved={onSaved} />
       )}
     </DialogShell>
   );
 }
 
-function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose, onSaved }: {
+function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf, onClose, onSaved }: {
   target: CeilingTarget;
   viewMonth: string;
   baseReais: number | null;
   householdId: string | undefined;
   money: (cents: number) => string;
+  spentOf?: (categoryName: string) => number | null;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -89,11 +98,19 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose
   const [form, setForm] = useState<LimitForm>(start.form);
   const [text, setText] = useState(start.text);
   const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState(target.categoryName);
+  const picking = !!target.choices;
+  const categoryLabel = picking ? (target.choices?.find((c) => c.value === category)?.label ?? '') : target.name;
   const create = useCreateBudget();
   const update = useUpdateBudget();
   const busy = create.isPending || update.isPending;
   const preview = ceilingPreview({ form, text }, baseReais, money);
   const percentTooHigh = form === 'share' && (parseDecimal(text) ?? 0) > 100;
+  // P39 L1: a ceiling below what the month already spent is born over; say so and offer to start next month
+  const typedReais = ceilingReais({ form, text }, baseReais);
+  const spent = category ? (spentOf?.(category) ?? null) : null;
+  const below = ceilingBelowSpent(typedReais, spent);
+  const startNext = nextMonthKey(viewMonth);
 
   const choose = (next: LimitForm) => {
     if (next === form) return;
@@ -103,36 +120,59 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose
     setError(null);
   };
 
-  const save = async () => {
+  const save = async (month: string = viewMonth) => {
+    if (picking && !category) {
+      setError(px('pplCeNeedCategory'));
+      return;
+    }
     const check = ceilingFromForm({ form, text });
     if (!check.ok) {
       setError(check.error);
       return;
     }
     setError(null);
-    const plan = ceilingSavePlan(target.row, viewMonth);
+    const plan = ceilingSavePlan(target.row, month);
     try {
       if (plan.kind === 'update') {
         await update.mutateAsync({ id: plan.budgetId, ...check.body });
       } else {
         await create.mutateAsync({
           ...(householdId ? { householdId } : {}),
-          categoryName: target.categoryName as never,
+          categoryName: category as never,
           month: plan.month,
           type: CategoryType.EXPENSE,
           ...check.body,
         });
       }
-      onSaved(px('pplCeSaved', { name: target.name, month: monthLabel(viewMonth) }));
+      onSaved(px('pplCeSaved', { name: categoryLabel, month: monthLabel(month) }));
     } catch (err) {
       setError(getErrorMessage(err, px('pplCeErrSave')));
     }
   };
 
   const fieldId = 'spending-ceiling-field';
+  const categoryId = 'spending-ceiling-category';
+  if (picking && (target.choices?.length ?? 0) === 0) {
+    return (
+      <div className="space-y-4">
+        <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-no-choices">{px('pplCeNoChoices')}</p>
+        <div className="flex justify-end"><button type="button" onClick={onClose} className={BTN_SECONDARY}>{px('pplCeCancel')}</button></div>
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
-      <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-now">{ceilingNow(target.row, baseReais, money)}</p>
+      {picking ? (
+        <div>
+          <label htmlFor={categoryId} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{px('pplCeCategoryLabel')}</label>
+          <select id={categoryId} value={category} disabled={busy} onChange={(e) => { setCategory(e.target.value); setError(null); }} className={INPUT_CLS} data-testid="ceiling-category">
+            <option value="">{px('pplCeCategoryPlaceholder')}</option>
+            {target.choices?.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </div>
+      ) : (
+        <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-now">{ceilingNow(target.row, baseReais, money)}</p>
+      )}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-gray-900 dark:text-white">{px('pplCeFormLegend')}</legend>
         <div className="flex flex-wrap gap-2">
@@ -165,10 +205,18 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, onClose
       </div>
       <p aria-live="polite" className="min-h-[1.25rem] text-sm font-medium text-gray-900 dark:text-white" data-testid="ceiling-preview">{preview}</p>
       <p className={`text-xs ${MUTED_CLS}`}>{px('pplCeValidFrom', { month: monthLabel(viewMonth) })}</p>
+      {below && typedReais !== null && spent !== null && (
+        <p role="status" className="text-sm text-amber-800 dark:text-amber-300" data-testid="ceiling-below-spent">
+          {px('pplCeBelowSpent', { spent: money(Math.round(spent * 100)), name: categoryLabel, month: monthLabel(viewMonth), limit: money(Math.round(typedReais * 100)) })}
+        </p>
+      )}
       {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="ceiling-error">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>{px('pplCeCancel')}</button>
-        <button type="button" onClick={() => void save()} disabled={busy} className={BTN_PRIMARY} data-testid="ceiling-save">{busy ? px('pplCeSaving') : px('pplCeSave')}</button>
+        {below && (
+          <button type="button" onClick={() => void save(startNext)} disabled={busy} className={BTN_PRIMARY} data-testid="ceiling-start-next">{px('pplCeStartNext', { month: monthLabel(startNext) })}</button>
+        )}
+        <button type="button" onClick={() => void save()} disabled={busy} className={below ? BTN_SECONDARY : BTN_PRIMARY} data-testid="ceiling-save">{busy ? px('pplCeSaving') : below ? px('pplCeSaveNow') : px('pplCeSave')}</button>
       </div>
     </div>
   );

@@ -1,0 +1,224 @@
+// P39 L1: the REAL Gastos screen under jsdom with a fake server: "Novo teto" (also on the empty screen), a ceiling below what
+// the month already spent (warning and "Começar em <mês seguinte>"), and the "Reduzir" dialog on a category with no average.
+// Registered by scenarios.mjs, names SP* and RD*. Every value is invented.
+import assert from 'node:assert/strict';
+
+const HOUSE = 'house-sp-1';
+const USER = 'user-sp-1';
+const MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, click }) {
+  let current = null;
+  const now = new Date();
+  const two = (n) => String(n).padStart(2, '0');
+  const monthKey = `${now.getFullYear()}-${two(now.getMonth() + 1)}`;
+  const nextIndex = (now.getMonth() + 1) % 12;
+  const nextMonthKey = `${nextIndex === 0 ? now.getFullYear() + 1 : now.getFullYear()}-${two(nextIndex + 1)}`;
+  const nextMonthName = MONTHS_PT[nextIndex];
+
+  const INCOME_BASE = { month: monthKey, effective: null, source: null, automatic: null, manual: null, current: null, suggestion: null, history: [] };
+  const HOME = { month: monthKey, elapsedPercent: 40, savings: { savedCents: 0, goalCents: 0, accumulatedCents: 0, estimated: false }, watch: { items: [], categories: [] } };
+  const REVIEW = { month: monthKey, suggestions: [], decisions: [], totals: { yearlyCents: 0, onceCents: 0, realizedCents: 0 } };
+  const overview = (breakdown = []) => ({ summary: { totalIncome: 0, totalExpense: 0 }, categoryBreakdown: breakdown, monthlyComparison: [] });
+  const ceilingRow = (over = {}) => ({ budgetId: 'b-old', categoryName: 'TRANSPORT', type: 'EXPENSE', monthlyLimit: 300, spending: 100, measured: 100, remaining: 200, percentage: 33, isOverBudget: false, limitForm: 'fixed', incomeSharePercent: null, month: monthKey, ...over });
+
+  const serve = ({ budgets = [], breakdown = [], routes = {} } = {}) => {
+    const answers = {
+      '/budgets/summary': { budgets, totalLimit: 0, totalSpending: 0 },
+      '/budgets/income-base': INCOME_BASE,
+      '/dashboard/home': HOME,
+      '/review': REVIEW,
+      '/dashboard/overview': overview(breakdown),
+      ...routes,
+    };
+    fake.people = async (method, url) => {
+      const answer = answers[url];
+      if (method === 'GET' && answer !== undefined) return { status: 200, body: { success: true, data: typeof answer === 'function' ? answer() : answer } };
+      throw Object.assign(new Error(`not found: ${url}`), { status: 404 });
+    };
+  };
+
+  function reset() {
+    globalThis.__currentUser = { uid: USER };
+    globalThis.__defaultHousehold = HOUSE;
+    globalThis.__categoriesPayload = [];
+    globalThis.__translations = undefined;
+    globalThis.__toasts = [];
+    w.localStorage.clear();
+    fake.calls.length = 0;
+    fake.createBudgetFails = false;
+  }
+  const client = () => new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  async function mount(element) {
+    document.body.innerHTML = '<div id="root"></div>';
+    const root = B.createRoot(document.getElementById('root'));
+    await B.act(async () => {
+      root.render(B.createElement(B.QueryClientProvider, { client: client() },
+        B.createElement(B.MemoryRouter, { initialEntries: ['/app/spending'] }, B.createElement(B.SelectedMonthProvider, null, element))));
+    });
+    current = { root };
+    await flush(80);
+  }
+  async function unmount() {
+    if (!current) return;
+    const { root } = current;
+    current = null;
+    await B.act(async () => { root.unmount(); });
+    document.body.innerHTML = '';
+  }
+  const as = (name, fn) => scenario(name, async () => {
+    reset();
+    try { await fn(); } finally { await unmount(); reset(); }
+  });
+  const byId = (id) => document.querySelector(`[data-testid="${id}"]`);
+  const dialogBtn = (re) => all('[role=dialog] button').find((b) => re.test((b.textContent ?? '').trim()));
+  const budgetCalls = () => fake.calls.filter((c) => c.kind === 'create-budget' || c.kind === 'update-budget');
+  async function choose(el, value) {
+    assert.ok(el, 'select missing');
+    await B.act(async () => { el.value = value; el.dispatchEvent(new w.Event('change', { bubbles: true })); });
+    await flush(10);
+  }
+  async function typeMoney(el, keys) {
+    assert.ok(el, 'amount field missing');
+    await B.act(async () => { el.blur(); el.focus(); });
+    await flush(2);
+    for (const key of keys) {
+      await B.act(async () => {
+        el.setRangeText(key, el.selectionStart, el.selectionEnd, 'end');
+        el.dispatchEvent(new w.Event('input', { bubbles: true }));
+      });
+      await flush(2);
+    }
+  }
+  const categorySelect = () => document.querySelector('[role=dialog] select');
+
+  async function openNewCeiling() {
+    const button = byId('spending-new-ceiling');
+    assert.ok(button, 'no "Novo teto" button on the Gastos screen');
+    await click(button);
+    assert.ok(document.querySelector('[role=dialog]'), 'the dialog did not open');
+  }
+
+  // ---- Novo teto ---------------------------------------------------------------------------------------------------
+  as('SP1 an empty Gastos screen has "Novo teto"; picking the category and typing the amount creates the ceiling of the month', async () => {
+    serve();
+    await mount(B.createElement(B.SpendingPage));
+    assert.ok(byId('spending-categories-empty'), 'the empty state is not on screen');
+    await openNewCeiling();
+    assert.match(document.querySelector('[role=dialog]').textContent, /Novo teto/);
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    await click(byId('ceiling-save'));
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.categoryName, c.payload.month, c.payload.type, c.payload.monthlyLimit]), [
+      ['create-budget', 'FOOD', `${monthKey}-01`, 'EXPENSE', 600],
+    ]);
+    assert.ok(!document.querySelector('[role=dialog]'), 'the dialog stayed open after saving');
+    assert.ok(globalThis.__toasts.some(([kind]) => kind === 'success'), 'no notice that the ceiling was saved');
+  });
+
+  as('SP2 with ceilings on screen "Novo teto" is still there and offers only the categories without a ceiling', async () => {
+    serve({ budgets: [ceilingRow()] });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    const values = [...categorySelect().options].map((o) => o.value);
+    assert.ok(values.includes('FOOD'), 'FOOD is not offered');
+    assert.ok(!values.includes('TRANSPORT'), 'a category that already has a ceiling is offered');
+    assert.ok(values.includes('GENERAL'), 'the general ceiling is not offered');
+  });
+
+  as('SP3 saving without choosing the category says so and sends nothing', async () => {
+    serve();
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await typeMoney(byId('ceiling-field'), '60000');
+    await click(byId('ceiling-save'));
+    await flush(10);
+    assert.equal(budgetCalls().length, 0);
+    assert.match(byId('ceiling-error')?.textContent ?? '', /categoria/i);
+  });
+
+  // ---- teto abaixo do gasto do mês ----------------------------------------------------------------------------------
+  as('SP4 a ceiling below what the month already spent warns, and offers to start next month instead', async () => {
+    serve({ breakdown: [{ name: 'FOOD', income: 0, expense: 750, total: -750 }] });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    const warning = byId('ceiling-below-spent');
+    assert.ok(warning, 'no warning about the ceiling being below the spending');
+    assert.match(warning.textContent, /R\$ 750\.00/);
+    assert.match(warning.textContent, /R\$ 600\.00/);
+    const next = dialogBtn(new RegExp(`Começar em ${nextMonthName}`, 'i'));
+    assert.ok(next, `no "Começar em ${nextMonthName}" button`);
+    await click(next);
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.categoryName, c.payload.month, c.payload.monthlyLimit]), [
+      ['create-budget', 'FOOD', `${nextMonthKey}-01`, 600],
+    ]);
+  });
+
+  as('SP5 the warning does not block: "Salvar neste mês" saves it in the month shown', async () => {
+    serve({ breakdown: [{ name: 'FOOD', income: 0, expense: 750, total: -750 }] });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    await click(byId('ceiling-save'));
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => [c.payload.month, c.payload.monthlyLimit]), [[`${monthKey}-01`, 600]]);
+  });
+
+  as('SP6 a ceiling above the spending has no warning and no "Começar em" button', async () => {
+    serve({ breakdown: [{ name: 'FOOD', income: 0, expense: 750, total: -750 }] });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '90000');
+    assert.equal(byId('ceiling-below-spent'), null);
+    assert.equal(dialogBtn(/Começar em/i), undefined);
+  });
+
+  as('SP7 editing a ceiling below its own spending warns too, and starting next month leaves this month as it is', async () => {
+    serve({ budgets: [ceilingRow({ categoryName: 'FOOD', budgetId: 'b-food', monthlyLimit: 900, spending: 750, measured: 750 })] });
+    await mount(B.createElement(B.SpendingPage));
+    await click(byId('spending-edit-ceiling'));
+    assert.ok(document.querySelector('[role=dialog]'));
+    await typeMoney(byId('ceiling-field'), '60000');
+    assert.ok(byId('ceiling-below-spent'), 'no warning on an edit');
+    await click(dialogBtn(new RegExp(`Começar em ${nextMonthName}`, 'i')));
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.month, c.payload.monthlyLimit]), [['create-budget', `${nextMonthKey}-01`, 600]]);
+  });
+
+  // ---- Reduzir sem média ----------------------------------------------------------------------------------------------
+  const zeroPreview = { categoryName: 'SHOPPING', percent: 10, baselineCents: 0, baselineMonths: [], limitCents: 0, startMonth: monthKey, currentLimitCents: null, higherThanCurrent: false, laterBudgetMonth: null, noBaseline: true, budgetId: null };
+  async function mountReduce(preview) {
+    fake.people = async (method, url) => {
+      if (method === 'GET' && url === '/review/reductions') return { status: 200, body: { success: true, data: preview } };
+      throw Object.assign(new Error(`not found: ${url}`), { status: 404 });
+    };
+    const tx = (key, vars) => B.reviewText(null, key, vars);
+    await mount(B.createElement(B.ReduceCategoryDialog, {
+      target: { suggestion: { kind: 'INCREASE', key: 'SHOPPING@x', categoryName: 'SHOPPING' }, title: 'Compras' },
+      householdId: HOUSE, month: monthKey, tx, money: (cents) => `R$ ${(cents / 100).toFixed(2)}`, onClose: () => {}, onDone: () => {},
+    }));
+  }
+
+  as('RD1 "Reduzir" on a category with no average explains why, instead of "Não foi possível salvar"', async () => {
+    await mountReduce(zeroPreview);
+    const text = document.querySelector('[role=dialog]').textContent;
+    assert.doesNotMatch(text, /Não foi possível/, 'the dialog still says it could not save');
+    assert.match(text, /não há média/i, "no explanation about the missing average");
+    const confirm = dialogBtn(/Criar o orçamento|Trocar o teto|Subir o teto/);
+    assert.ok(confirm, 'no confirm button');
+    assert.equal(confirm.disabled, true, 'the button saves a ceiling with no starting point');
+  });
+
+  as('RD2 "Reduzir" on a category with an average still shows the ceiling it would create', async () => {
+    await mountReduce({ ...zeroPreview, categoryName: 'FOOD', baselineCents: 20000, baselineMonths: ['2026-08', '2026-09', '2026-10'], limitCents: 18000, noBaseline: false });
+    const text = document.querySelector('[role=dialog]').textContent;
+    assert.match(text, /R\$ 180\.00/);
+    assert.equal(dialogBtn(/Criar o orçamento/).disabled, false);
+  });
+}

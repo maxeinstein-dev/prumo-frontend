@@ -212,6 +212,14 @@ import { AccountModal } from ${JSON.stringify(posix(path.join(srcRoot, 'componen
 export { TransactionItem, AccountModal, MobileHome, MobileCreditCards, NetWorthPage, MoneyRoutes, MoneyRoute, useMoneyLocation, SelectedMonthProvider };
 `));
 
+// P39 L1: the Gastos screen (Novo teto, teto abaixo do gasto) and the "Reduzir" dialog (a category with no average).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import SpendingPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Spending.tsx')))};
+import { ReduceCategoryDialog } from ${JSON.stringify(posix(path.join(srcRoot, 'components/review/ReduceCategoryDialog.tsx')))};
+import { reviewText } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/reviewTexts.ts')))};
+export { SpendingPage, ReduceCategoryDialog, reviewText };
+`));
+
 const stubPlugin = {
   name: 'stubs',
   setup(build) {

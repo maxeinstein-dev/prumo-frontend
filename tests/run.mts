@@ -159,6 +159,7 @@ await import('./t141_capture_match.mts');
 await import('./t142_card_ofx_p38.mts');
 await import('./t143_statement_checks.mts');
 await import('./t144_categorias_essenciais.mts');
+await import('./t145_novo_teto.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
