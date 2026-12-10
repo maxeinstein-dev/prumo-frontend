@@ -13,6 +13,8 @@ interface SettlementUndoPanelProps {
   origin: SettlementOrigin | undefined;
   /** The entry's value, already formatted. */
   amountText: string;
+  /** 'loading' while the settlements list is read again on opening; 'failed' when that read failed. */
+  freshness: 'loading' | 'ready' | 'failed';
   busy: boolean;
   label: string;
   onConfirm: (deleteTransaction: boolean) => void;
@@ -24,10 +26,14 @@ interface SettlementUndoPanelProps {
  * the account goes too. An entry the settlement made comes ticked; one that came from the bank comes unticked and
  * warns, once ticked, that importing the statement again brings it back; with no entry there is no option.
  */
-const SettlementUndoPanel = ({ householdId, transactionId, origin, amountText, busy, label, onConfirm, onCancel }: SettlementUndoPanelProps) => {
+const SettlementUndoPanel = ({ householdId, transactionId, origin, amountText, freshness, busy, label, onConfirm, onCancel }: SettlementUndoPanelProps) => {
   const tx = usePeopleTx();
   const choice = undoChoice(origin);
-  const [checked, setChecked] = useState(choice.checkedByDefault);
+  // The user's own choice, if any. Until the origin is read again (and when that read fails) the box is not ticked: an
+  // origin kept from an earlier visit may be stale. It starts over whenever the origin changes.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  useEffect(() => { setChosen(null); }, [origin]);
+  const checked = chosen ?? (freshness === 'ready' && choice.checkedByDefault);
   const entry = useTransaction(choice.offered && transactionId ? transactionId : '');
   const accounts = useAccounts({ householdId: householdId ?? '', includeInactive: true });
   const accountId = (entry.data as { accountId?: string | null } | undefined)?.accountId;
@@ -42,14 +48,14 @@ const SettlementUndoPanel = ({ householdId, transactionId, origin, amountText, b
       <p className="text-sm font-medium text-gray-900 dark:text-white">{label}</p>
       {choice.offered ? (
         <label className="flex items-start gap-2 text-sm text-gray-900 dark:text-white">
-          <input type="checkbox" className={`${CHECKBOX_CLS} mt-0.5`} checked={checked} disabled={busy} onChange={(e) => setChecked(e.target.checked)} />
+          <input type="checkbox" className={`${CHECKBOX_CLS} mt-0.5`} checked={checked} disabled={busy} onChange={(e) => setChosen(e.target.checked)} />
           <span>{accountName ? tx('pplUndoDeleteEntry', { amount: amountText, account: accountName }) : tx('pplUndoDeleteEntryNoAccount', { amount: amountText })}</span>
         </label>
       ) : null}
       {choice.offered && choice.warnsWhenChecked && checked && <p role="status" className={WARN_BOX_CLS}>{tx('pplUndoBankWarning')}</p>}
       {!wantsEntryDeleted && <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetLinkedKept')}</p>}
       <div className="flex gap-3">
-        <button type="button" onClick={() => onConfirm(wantsEntryDeleted)} disabled={busy} className={BTN_PRIMARY}>{tx('pplDetUndo')}</button>
+        <button type="button" onClick={() => onConfirm(wantsEntryDeleted)} disabled={busy || freshness === 'loading'} className={BTN_PRIMARY}>{tx('pplDetUndo')}</button>
         <button type="button" onClick={onCancel} disabled={busy} className={BTN_SECONDARY}>{tx('pplDetCancel')}</button>
       </div>
     </div>

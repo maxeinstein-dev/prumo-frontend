@@ -43,6 +43,16 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const updatePerson = useUpdatePerson();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoId, setUndoId] = useState<string | null>(null);
+  // When the undo confirmation opened: the settlements list (and the origin it carries) must be read after that
+  const [undoOpenedAt, setUndoOpenedAt] = useState(0);
+  const openUndo = (id: string) => {
+    setUndoOpenedAt(Date.now());
+    setUndoId(id);
+    void settlements.refetch();
+  };
+  const undoFreshness: 'loading' | 'ready' | 'failed' = settlements.isFetching ? 'loading'
+    : settlements.isError ? 'failed'
+      : settlements.dataUpdatedAt < undoOpenedAt ? 'loading' : 'ready';
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
@@ -185,6 +195,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
             transactionId={undoEntry.transactionId}
             origin={settlements.data?.find((settlement) => settlement.id === undoEntry.id)?.transactionOrigin}
             amountText={money(Math.abs(reaisToCents(undoEntry.transactionAmount ?? undoEntry.amount)))}
+            freshness={undoFreshness}
             busy={busy}
             label={tx('pplDetUndoSettlementOf', { date: fmtDate(undoEntry.date) })}
             onConfirm={(deleteTransaction) => void handleUndo(undoEntry.id, deleteTransaction)}
@@ -230,7 +241,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                       </td>
                       <td className={`${TD_CLS} whitespace-nowrap text-right`}>
                         {entry.kind === 'settlement' && canEdit && undoId !== entry.id && (
-                          <button type="button" onClick={() => setUndoId(entry.id)} disabled={busy} className={LINK_CLS}
+                          <button type="button" onClick={() => openUndo(entry.id)} disabled={busy} className={LINK_CLS}
                             aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
                         )}
                       </td>
