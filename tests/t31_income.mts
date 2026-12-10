@@ -159,7 +159,19 @@ check('I-i: month totals sum the salary paid in the month and the benefits paid 
   assert.equal(totals.salaryCents, 250050 + 100020);
   assert.equal(totals.benefitsCents, 10);
   assert.equal(totals.totalCents, 350070 + 10);
-  assert.deepEqual(I.monthTotals([], '2026-11'), { salaryCents: 0, benefitsCents: 0, totalCents: 0 });
+  assert.deepEqual(I.monthTotals([], '2026-11'), { salaryCents: 0, benefitsCents: 0, extrasCents: 0, totalCents: 0 });
+});
+
+// P40 L2: when the API sends `months`, the overview reads the labelled parts and the total from it (the one calculation
+// Economias and the calendar also read): the 13th is in the total with its own label, the voucher is a benefit.
+check('I-i2: month totals read the labelled parts of the API months (13th and voucher included, not summed twice)', () => {
+  const a = set({
+    salary: [salaryEv({ paymentDate: '2026-12-05', net: 3100 })],
+    months: [{ month: '2026-12', salary: 2500, benefits: 600, thirteenth: 1500, vacation: 0, birthday: 0, total: 4600, estimated: 4600 }],
+  });
+  const totals = I.monthTotals([a], '2026-12');
+  assert.deepEqual(totals, { salaryCents: 250000, benefitsCents: 60000, extrasCents: 150000, totalCents: 460000 });
+  assert.equal(I.monthTotals([a], '2026-11').totalCents, 0, 'a month the API did not send is empty, not recomputed from the events');
 });
 
 check('I-j: upcoming events are the 13th, vacations, birthday withdrawals and benefits from today, by date', () => {

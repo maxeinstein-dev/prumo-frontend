@@ -136,6 +136,9 @@ export interface SalaryEvent {
   workedDays: number;
   vacationDays: number;
   net: number;
+  /** The net salary without the benefits that come with the payslip, and those benefits (net = liquid + benefit). Absent from an older API. */
+  liquid?: number;
+  benefit?: number;
   estimated: boolean;
   payroll: {
     salary: number;
@@ -235,6 +238,23 @@ export interface BenefitEvent {
   warnings: BenefitWarning[];
 }
 
+/**
+ * The value of one month of an employment, the one calculation the overview, the calendar and Economias share (the API
+ * `months`, in reais, by payment date). `salary` is the net salary WITHOUT the benefits that come with it; `total` is
+ * salary + benefits + 13th + vacation + FGTS birthday withdrawal (a benefit that is not available money is outside it).
+ */
+export interface MonthIncome {
+  month: string;
+  salary: number;
+  benefits: number;
+  thirteenth: number;
+  vacation: number;
+  birthday: number;
+  total: number;
+  /** The part of the total that rests on an estimate. */
+  estimated: number;
+}
+
 /** One employment's forecast (GET /payroll/employments/:id/events, or one entry of GET /payroll/events). */
 export interface PayrollEvents {
   employmentId: string;
@@ -244,6 +264,8 @@ export interface PayrollEvents {
   birthdayWithdrawals: BirthdayForecast[];
   fgts: FgtsForecast;
   benefits: BenefitEvent[];
+  /** The value of each month of the period; absent from an older API (the screens then sum the events). */
+  months?: MonthIncome[];
 }
 
 /** GET /payroll/events: the events of every active CLT employment of the household (or of one person). */
@@ -404,21 +426,37 @@ export function recurrencesInUse(employments: readonly Employment[], exceptEmplo
 export interface MonthTotals {
   salaryCents: number;
   benefitsCents: number;
+  /** 13th, vacation and FGTS birthday withdrawal paid in the month. */
+  extrasCents: number;
   totalCents: number;
 }
 
 /**
- * The expected money of a month: the net salary paid in it and the benefits paid in it (both by payment date). The 13th,
- * the vacation and the birthday withdrawal are not in it; they are listed as upcoming events.
+ * The expected money of a month by payment date, from the API `months` (the one calculation Economias and the calendar
+ * read too): the net salary, the benefits (the vouchers that come with the payslip included, not in the salary) and the
+ * extras (13th, vacation, FGTS withdrawal), with the total. Without `months` (older API) it sums the salary and benefit
+ * events of the month.
  */
 export function monthTotals(sets: readonly PayrollEvents[], month: string): MonthTotals {
   let salaryCents = 0;
   let benefitsCents = 0;
+  let extrasCents = 0;
+  let totalCents = 0;
   for (const set of sets) {
+    if (set.months) {
+      const m = set.months.find((x) => x.month === month);
+      if (!m) continue;
+      salaryCents += toCents(m.salary);
+      benefitsCents += toCents(m.benefits);
+      extrasCents += toCents(m.thirteenth) + toCents(m.vacation) + toCents(m.birthday);
+      totalCents += toCents(m.total);
+      continue;
+    }
     for (const s of set.salary) if (monthOf(s.paymentDate) === month) salaryCents += toCents(s.net);
     for (const b of set.benefits) if (monthOf(b.paymentDate) === month) benefitsCents += toCents(b.amount);
   }
-  return { salaryCents, benefitsCents, totalCents: salaryCents + benefitsCents };
+  if (!sets.some((s) => s.months)) totalCents = salaryCents + benefitsCents;
+  return { salaryCents, benefitsCents, extrasCents, totalCents };
 }
 
 export type UpcomingKind = 'thirteenth' | 'vacation' | 'birthday' | 'benefit';
