@@ -211,12 +211,12 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
         </p>
       )}
       {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="ceiling-error">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className={below ? 'flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end' : 'flex flex-wrap justify-end gap-2'}>
         <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>{px('pplCeCancel')}</button>
+        <button type="button" onClick={() => void save()} disabled={busy} className={below ? BTN_SECONDARY : BTN_PRIMARY} data-testid="ceiling-save">{busy ? px('pplCeSaving') : below ? px('pplCeSaveNow') : px('pplCeSave')}</button>
         {below && (
           <button type="button" onClick={() => void save(startNext)} disabled={busy} className={BTN_PRIMARY} data-testid="ceiling-start-next">{px('pplCeStartNext', { month: monthLabel(startNext) })}</button>
         )}
-        <button type="button" onClick={() => void save()} disabled={busy} className={below ? BTN_SECONDARY : BTN_PRIMARY} data-testid="ceiling-save">{busy ? px('pplCeSaving') : below ? px('pplCeSaveNow') : px('pplCeSave')}</button>
       </div>
     </div>
   );
