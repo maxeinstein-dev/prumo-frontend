@@ -108,6 +108,10 @@ export interface CardOfxProposal {
    * user updates the Prumo amount (tick), creates another purchase (`createInstead`) or leaves it. Absent on an older server.
    */
   difference?: number | null;
+  /** value-differs: why "update the amount" is not offered (split with people, installment or recurrence occurrence); null otherwise. Absent on an older server. */
+  updateBlocked?: { kind: 'split' | 'installment' | 'recurrence'; people: string[] } | null;
+  /** third-party-paid: the group id of the other half of the pair. Absent on an older server. */
+  partnerGroup?: string | null;
   /** create of a partial credit: the purchase it comes from, when there is one clear candidate. Absent on an older server. */
   origin?: CardOfxRefundOrigin | null;
 }
@@ -237,6 +241,8 @@ export interface CardOfxConfirmRequest {
   selectedGroups: string[];
   /** Possible pairs (reason 'value-differs') the user keeps apart: the line is created as a new purchase. Omitted when there is none. */
   createInstead?: string[];
+  /** The preview's `period.end` (the statement's closing date), echoed: the server derives the card's invoice window from it. */
+  periodEnd?: string;
   /** Merchants of the selected create proposals. */
   categoryMap: MaxFinCategoryMapInput[];
   payment: CardOfxPaymentDecision | null;

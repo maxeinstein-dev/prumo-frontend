@@ -317,7 +317,7 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     assert.equal(calls.length, 1, 'one request');
     const { payload, url } = calls[0];
     assert.equal(url, '/transactions/import/card-ofx/confirm');
-    assert.deepEqual(Object.keys(payload).sort(), ['accountId', 'categoryMap', 'lines', 'monthKey', 'payment', 'paymentLineRef', 'selectedGroups']);
+    assert.deepEqual(Object.keys(payload).sort(), ['accountId', 'categoryMap', 'lines', 'monthKey', 'payment', 'paymentLineRef', 'periodEnd', 'selectedGroups']);
     assert.equal(payload.accountId, 'acc-card');
     assert.equal(payload.monthKey, '2026-10');
     assert.deepEqual(payload.selectedGroups, ['g-plan', 'g-sum', 'g-paid', 'g-future', 'g-eletro', 'g-rev']);
@@ -1004,5 +1004,28 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     assert.ok(notice, 'found past the first 64 KB');
     assert.match(notice.textContent, /cadastre o cartão primeiro/);
     assert.equal(notice.querySelectorAll('button').length, 0);
+  });
+
+  cardScenario('K34 possible pair on a row that cannot take the amount: "update" is disabled with the server\'s reason, create another and keep stay', async () => {
+    await mountCard();
+    const card = makePairCard();
+    const build = card.build;
+    card.build = () => {
+      const data = build();
+      data.proposals[0].updateBlocked = { kind: 'split', people: ['Fulana'] };
+      return data;
+    };
+    await toCardPreview(card);
+    assert.equal(radio('g-pair', 'update').disabled, true);
+    assert.equal(radio('g-pair', 'create').disabled, false);
+    assert.equal(radio('g-pair', 'keep').disabled, false);
+    assert.match(document.querySelector('[data-update-blocked]').textContent, /dividido com Fulana; ajuste pelo Extrato/);
+    assert.equal(box('Enriquecer com o OFX: Mercado Beta').disabled, true, 'the checkbox cannot update either');
+    fake.cardConfirm = async () => ({ data: { ...OK, enriched: 0, consumedFutures: 0, created: 2, futureInstallments: 0, payment: null, createdCategories: [] } });
+    await click(radio('g-pair', 'create'));
+    await click(confirmBtn());
+    await flush(20);
+    assert.deepEqual(cardConfirmCalls()[0].payload.createInstead, ['g-pair']);
+    assert.equal(cardConfirmCalls()[0].payload.periodEnd, '2026-10-02');
   });
 }

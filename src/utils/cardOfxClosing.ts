@@ -119,13 +119,15 @@ function recomputable(group: CardOfxGroupView): boolean {
  * the result date (and, for merges and consumed futures, the bank amount) into the target and drops the absorbed
  * rows, an unticked one leaves the rows as they are and counts the difference as `heldMatches`.
  */
-function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: string) => boolean, apart = false): Effect {
+function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: string) => boolean, apart = false, start = ''): Effect {
   const { proposal } = group;
-  // Only the lines inside the card's window count against the card; the ones outside have their own row (outsideWindow).
-  const netIn = group.lines.reduce((sum, line) => sum + (inPeriod(line.date) ? signedCents(line.amount, line.type) : 0), 0);
+  // Same rule as the server: a purchase with an installment marker dated before the window counts inside it (the importer keeps or
+  // creates it on the window's first day). The other lines count inside only by their date; the rest have their own row (outsideWindow).
+  const inside = (line: CardOfxGroupView['lines'][number]) => inPeriod(line.date) || (line.kind === 'purchase' && line.installment !== null && start !== '' && line.date < start);
+  const netIn = group.lines.reduce((sum, line) => sum + (inside(line) ? signedCents(line.amount, line.type) : 0), 0);
   if (group.section === 'new') {
     if (!selected) return { ...NO_EFFECT, uncreated: netIn, leftOut: group.proposal.reason === 'third-party-paid' ? netIn : 0 };
-    const recorded = group.lines.reduce((sum, line) => sum + (inPeriod(line.date) ? signedCents(line.amount, line.type) : 0), 0);
+    const recorded = netIn;
     return { ...NO_EFFECT, recorded };
   }
   if (group.section === 'advance') {
@@ -185,8 +187,8 @@ export function buildClosingView(
   let leftOut = base.leftOutOnPurposeCents;
   const components = { ...base.components };
   for (const group of changed) {
-    const was = effectOf(group, group.proposal.defaultSelected === true, inPeriod);
-    const now = effectOf(group, group.sendable && selection[group.proposal.group] === true, inPeriod, isApart(group));
+    const was = effectOf(group, group.proposal.defaultSelected === true, inPeriod, false, start);
+    const now = effectOf(group, group.sendable && selection[group.proposal.group] === true, inPeriod, isApart(group), start);
     recorded += now.recorded - was.recorded;
     pendingPairs += now.pending - was.pending;
     leftOut += now.leftOut - was.leftOut;

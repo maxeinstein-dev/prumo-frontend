@@ -566,6 +566,9 @@ export function thirdPartyPartner(
   group: CardOfxGroupView,
 ): CardOfxGroupView | null {
   if (!isThirdParty(group) || (group.section !== 'new' && group.section !== 'advance')) return null;
+  // The server names the partner (the same pairing it used to hold both back): use it when it is there.
+  const named = group.proposal.partnerGroup;
+  if (named) return groups.find((other) => other.proposal.group === named) ?? null;
   const want = group.section === 'new' ? 'advance' : 'new';
   const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
   const mine = group.lines[0];
@@ -616,6 +619,20 @@ export type CardOfxApart = Record<string, boolean>;
 export type CardOfxPairChoice = 'update' | 'create' | 'keep';
 
 /** What the user chose for a possible pair: ticked = update the Prumo amount; apart = create another; neither = keep as it is. */
+/** A possible pair whose Prumo row cannot take another amount (split, installment, recurrence): "update" is not offered. */
+export function isUpdateBlocked(proposal: Pick<CardOfxProposal, 'updateBlocked'>): boolean {
+  return !!proposal.updateBlocked;
+}
+
+/** Why the amount cannot be updated, in words ("é dividido com Fulana; ajuste pelo Extrato"); null when it can. */
+export function updateBlockedText(proposal: Pick<CardOfxProposal, 'updateBlocked'>): string | null {
+  const block = proposal.updateBlocked;
+  if (!block) return null;
+  if (block.kind === 'installment') return importTx('impCardOfxPairBlockedInstallment');
+  if (block.kind === 'recurrence') return importTx('impCardOfxPairBlockedRecurrence');
+  return block.people.length > 0 ? importTx('impCardOfxPairBlockedSplitWith', { people: block.people.join(', ') }) : importTx('impCardOfxPairBlockedSplit');
+}
+
 export function groupChoice(
   selection: Readonly<CardOfxSelection>,
   apart: Readonly<CardOfxApart>,
@@ -634,7 +651,7 @@ export function setGroupChoice(
 ): { selection: CardOfxSelection; apart: CardOfxApart } {
   const id = group.proposal.group;
   return {
-    selection: { ...selection, [id]: group.sendable && choice === 'update' },
+    selection: { ...selection, [id]: group.sendable && choice === 'update' && !isUpdateBlocked(group.proposal) },
     apart: { ...apart, [id]: group.sendable && choice === 'create' },
   };
 }
@@ -988,6 +1005,7 @@ export function buildCardOfxConfirm(
     ...(typeof preview.payment?.ref === 'string' && preview.payment.ref !== '' ? { paymentLineRef: preview.payment.ref } : {}),
     selectedGroups: selected.map((group) => group.proposal.group),
     ...(apart.length > 0 ? { createInstead: apart.map((group) => group.proposal.group) } : {}),
+    ...(typeof preview.period?.end === 'string' && preview.period.end !== '' ? { periodEnd: preview.period.end } : {}),
     categoryMap: categoryMapForCreates(
       preview.categoryMap ?? [],
       [...selected.filter((group) => group.section === 'new'), ...apart],

@@ -247,3 +247,54 @@ check('P38-p: the category map of the confirm covers the merchant of a pair kept
   const kept = C.buildCardOfxConfirm(p, base, {}, C.defaultPaymentChoice(null), CTX);
   assert.deepEqual(kept.payload.categoryMap, []);
 });
+
+// ---- Second review of L2 ----
+
+const blockedLine = line('Mercado Gama', 385);
+const blockedPair = (kind: string, people: string[] = []): Any => prop('g-blocked', 'enrich-near', [blockedLine], {
+  defaultSelected: false, reason: 'value-differs', difference: -35, target: target('t-b', 'Mercado Gama', 420), updateBlocked: { kind, people },
+});
+
+check('P38-q: a pair whose row cannot take the amount does not offer "update": the choice falls back to keep, and the reason is the server\'s kind in words', () => {
+  const p = blockedPair('split', ['Fulana']);
+  const s = C.buildCardOfxSections(mkPreview({ lines: [blockedLine], proposals: [p] }));
+  const g = s.groups[0];
+  assert.equal(C.isUpdateBlocked(p), true);
+  assert.equal(C.isUpdateBlocked(pPair), false);
+  assert.match(C.updateBlockedText(p), /dividido com Fulana; ajuste pelo Extrato/);
+  assert.match(C.updateBlockedText(blockedPair('split')), /dividido; ajuste pelo Extrato/);
+  assert.match(C.updateBlockedText(blockedPair('installment')), /parcela; ajuste pelo Extrato/);
+  assert.match(C.updateBlockedText(blockedPair('recurrence')), /recorrência; ajuste pelo Extrato/);
+  assert.equal(C.updateBlockedText(pPair), null);
+  const upd = C.setGroupChoice({}, {}, g, 'update');
+  assert.equal(upd.selection['g-blocked'], false, 'never ticked');
+  assert.equal(C.groupChoice(upd.selection, upd.apart, g), 'keep');
+  assert.equal(C.groupChoice(...Object.values(C.setGroupChoice({}, {}, g, 'create')), g), 'create', 'create another stays available');
+});
+
+check('P38-r: the confirm echoes the statement\'s closing date, and a third-party pair uses the partner the server names', () => {
+  const built = C.buildCardOfxConfirm(preview, defaults, {}, C.defaultPaymentChoice(null), CTX);
+  assert.equal(built.payload.periodEnd, '2026-10-02');
+  const a = prop('g-a', 'create', [line('Loja Gama', 50, { date: '2026-12-01' })], { defaultSelected: false, reason: 'third-party-paid', partnerGroup: 'g-pay' });
+  const b = prop('g-b', 'create', [line('Loja Delta', 50, { date: '2026-12-09' })], { defaultSelected: false, reason: 'third-party-paid', partnerGroup: null });
+  const pay = prop('g-pay', 'advance-payment', [line('Pagamento recebido', 50, { type: 'INCOME', kind: 'payment', date: '2026-12-10' })], { defaultSelected: false, reason: 'third-party-paid', partnerGroup: 'g-a' });
+  // the lines were not passed to the preview here: build the views by hand from the proposals' own lines
+  const groups = [a, b, pay].map((p) => ({ proposal: p, section: p.kind === 'create' ? 'new' : 'advance', lines: [], netCents: 5000, missingRefs: [], sendable: true, hasPayment: false }));
+  const named = C.thirdPartyPartner(groups as Any, groups[2] as Any);
+  assert.equal(named.proposal.group, 'g-a', 'the server says g-a, even though g-b is closer by date');
+});
+
+check('P38-s: live closing counts an installment purchase dated before the window as inside, a credit with NN/TT as outside', () => {
+  const inst = line('Curso Alfa - Parcela 3/10', 100, { date: '2025-12-15', installment: { number: 3, total: 10 } });
+  const credit = line('Estorno Curso Alfa - Parcela 2/10', 50, { date: '2025-12-15', type: 'INCOME', kind: 'refund', installment: { number: 2, total: 10 } });
+  const pInst = prop('g-inst', 'create', [inst]);
+  const pCred = prop('g-cred', 'create', [credit]);
+  const closing = closingOf({ ofxTotal: 50, recordedTotal: 100, delta: -50, pendingPairs: 0, explained: true, components: { outsideWindow: -50, uncreated: 0, heldMatches: 0, residual: 0 } });
+  const p = mkPreview({ lines: [inst, credit], proposals: [pInst, pCred], closing });
+  const s = C.buildCardOfxSections(p);
+  const base = C.reconcileGroupSelection([], {}, s.groups);
+  const live = CL.buildClosingView(closing, s.groups, { ...base, 'g-inst': false, 'g-cred': false });
+  assert.equal(live.components.uncreated, 10000, 'the installment purchase counts inside');
+  assert.equal(live.components.outsideWindow, -5000, 'the credit stays outside');
+  assert.equal(live.components.residual, 0);
+});

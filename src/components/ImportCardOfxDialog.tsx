@@ -33,7 +33,7 @@ import {
   cardOfxMonthSourceLabel, cardOfxResultLines, clearGroups, defaultPaymentChoice, isGroupSelected, isKnownProposalKind,
   ADVANCE_PAYMENT_HEADLINE, advancePaymentEffect, isOtherPersonAssignable, otherPeopleSummary, setOtherPerson, counterpartNote, isPaymentActionable, lineKindLabel, mergeAbsorbedNotice, mergeRowsPhrase, nearChange, nearChangeText, recurrenceAmbiguityNotice, recurrenceChange, recurrenceChangeText, neighbourMonthLabel, newLinesNotice, paymentNeedsSource, paymentSourceAccounts,
   proposalHeadline, proposalReasonChip, reconcileGroupSelection, reconcilePaymentChoice, selectAllGroups, validateCardOfxFile,
-  groupChoice, isValuePair, setGroupSelectedWithPartner, paymentExceedsNotice, setGroupChoice, valuePairText,
+  groupChoice, isUpdateBlocked, updateBlockedText, isValuePair, setGroupSelectedWithPartner, paymentExceedsNotice, setGroupChoice, valuePairText,
 } from '../utils/cardOfx';
 import { buildClosingView, closingBasisLabel, closingHeadline, closingLeftOutNote, closingResidualStatus, closingRows } from '../utils/cardOfxClosing';
 import type { ClosingView } from '../utils/cardOfxClosing';
@@ -456,13 +456,17 @@ const PairChoice = ({ group, choice, disabled, onChoice }: {
   return (
     <fieldset data-pair-choice className="mt-1 space-y-0.5 min-w-0" disabled={disabled}>
       <legend className="sr-only">{tx('impCardOfxPairChoiceLabel', { name })}</legend>
-      {options.map((option) => (
-        <label key={option.value} className="flex items-start gap-2 text-xs text-gray-900 dark:text-gray-100 cursor-pointer">
-          <input type="radio" name={`pair-${group.proposal.group}`} value={option.value} checked={choice === option.value}
-            className="mt-0.5" onChange={() => onChoice(group, option.value)} />
-          <span className="min-w-0">{option.label}</span>
-        </label>
-      ))}
+      {options.map((option) => {
+        const blocked = option.value === 'update' && isUpdateBlocked(group.proposal);
+        return (
+          <label key={option.value} className={`flex items-start gap-2 text-xs ${blocked ? 'text-gray-400 dark:text-gray-500 cursor-not-allowed' : 'text-gray-900 dark:text-gray-100 cursor-pointer'}`}>
+            <input type="radio" name={`pair-${group.proposal.group}`} value={option.value} checked={choice === option.value} disabled={blocked}
+              className="mt-0.5" onChange={() => onChoice(group, option.value)} />
+            <span className="min-w-0">{option.label}</span>
+          </label>
+        );
+      })}
+      {isUpdateBlocked(group.proposal) && <p data-update-blocked className="text-[11px] leading-snug text-orange-700 dark:text-orange-400">{updateBlockedText(group.proposal)}</p>}
     </fieldset>
   );
 };
@@ -485,7 +489,7 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
   return (
     <tr className={checked ? '' : 'bg-gray-50/60 dark:bg-gray-800/20'}>
       <td className="px-3 py-2 align-top">
-        <input type="checkbox" checked={checked} disabled={disabled || !group.sendable} className={CHECKBOX_CLS}
+        <input type="checkbox" checked={checked} disabled={disabled || !group.sendable || isUpdateBlocked(proposal)} className={CHECKBOX_CLS}
           aria-label={groupCheckboxLabel(group)} onChange={(e) => onToggle(group, e.target.checked)} />
       </td>
       <td className={`${TD_CLS} min-w-[280px]`}>
