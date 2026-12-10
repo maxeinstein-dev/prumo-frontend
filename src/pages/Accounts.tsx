@@ -1,5 +1,6 @@
 import { appTx } from '../utils/appTexts';
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { consumeNewFlag } from "../utils/firstUse";
 import { useTransactions } from "../context/TransactionsContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { useI18n } from "../context/I18nContext";
@@ -105,6 +106,14 @@ const Accounts = () => {
   });
   const [adjustAccountId, setAdjustAccountId] = useState<string | null>(null);
   const adjustAccount = adjustAccountId ? allAccounts?.find((a) => a.id === adjustAccountId) : undefined;
+
+  // P41 L2: "Comece por aqui" opens the registration with ?new=1
+  useEffect(() => {
+    if (consumeNewFlag()) {
+      setEditingAccount(null);
+      setIsModalOpen(true);
+    }
+  }, []);
 
 
   // Selecionar a primeira conta se nenhuma estiver selecionada

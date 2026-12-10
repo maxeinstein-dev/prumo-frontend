@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import BillOccurrenceActions from '../recurring/BillOccurrenceActions';
+import FirstUseGuide from './FirstUseGuide';
+import { useFirstUse } from '../../hooks/useFirstUse';
 import { isLoadFailure } from '../../utils/loadFailure';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Circle, Clock, Inbox, Loader2, X } from 'lucide-react';
@@ -130,6 +132,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const captureList = useCaptures({ householdId: householdId ?? undefined, status: 'PENDING' });
   const summary = useHomeSummary({ householdId: householdId ?? undefined, month: monthKey });
   const categories = useCategories({ householdId: householdId ?? undefined });
+  const firstUse = useFirstUse(householdId);
   const data = cashFlow.data;
   const today = data?.period.from;
   const currency = data?.currency ?? baseCurrency;
@@ -454,6 +457,8 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
           <ChevronRight className="h-4 w-4 flex-none text-rc-ink2" aria-hidden="true" />
         </button>
       )}
+
+      {firstUse.steps && <FirstUseGuide steps={firstUse.steps} onNoCard={firstUse.dismissCard} />}
 
       {wide ? <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" data-testid="home-grid">{blocks.map(renderBlock)}</div> : blocks.map(renderBlock)}
 

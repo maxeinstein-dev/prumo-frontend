@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerEmploymentScenarios({ B, w, fake, scenario, flush, click });
 }
 
+// ---- P41 L2: primeiro uso (Comece por aqui no Início, Economias vazia, frase da meta) -------------------------------------
+{
+  const { registerFirstUseScenarios } = await import('./first-use-scenarios.mjs');
+  registerFirstUseScenarios({ B, w, fake, scenario, flush, bodyText, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

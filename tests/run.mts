@@ -163,6 +163,7 @@ await import('./t145_novo_teto.mts');
 await import('./t146_employment_owner.mts');
 await import('./t147_onboarding_salary.mts');
 await import('./t160_celular_nada_fora_da_tela.mts');
+await import('./t149_first_use.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

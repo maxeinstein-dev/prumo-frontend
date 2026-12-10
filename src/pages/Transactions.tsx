@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
+import { consumeNewFlag } from '../utils/firstUse';
 import type React from 'react';
 import { useTransactions as useTransactionsContext } from '../context/TransactionsContext';
 import { useCommandMenu } from '../context/CommandMenuContext';
@@ -80,6 +81,14 @@ const Transactions = () => {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [viewingTransaction, setViewingTransaction] = useState<Transaction | null>(null);
   const [sharingTransaction, setSharingTransaction] = useState<Transaction | null>(null);
+
+  // P41 L2: "Comece por aqui" opens the registration with ?new=1
+  useEffect(() => {
+    if (consumeNewFlag()) {
+      setEditingTransaction(null);
+      setIsModalOpen(true);
+    }
+  }, []);
   const [searchInput, setSearchInput] = useState<string>(''); // Input value (updates immediately)
   const [searchTerm, setSearchTerm] = useState<string>(''); // Debounced value (used in query)
   const [dateRange, setDateRange] = useState<DateRange>({ startDate: null, endDate: null }); // Applied date range (used in query)

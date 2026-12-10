@@ -25,6 +25,7 @@ import {
   type SavingsBlock,
   type SavingsScreenData,
 } from '../utils/savingsScreen';
+import { savingsIsEmpty } from '../utils/firstUse';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
 const MUTED = 'text-sm text-rc-ink2';
@@ -210,5 +211,20 @@ function Blocks({
     );
   };
 
-  return <>{blocks.map(render)}</>;
+  return (
+    <>
+      {/* P41 L2: an Economias with nothing yet says how to start (it is not one of the blocks: it goes away by itself) */}
+      {savingsIsEmpty(data) && (
+        <section className={`${CARD} border-rc-accent`} aria-labelledby="savings-empty-title" data-testid="savings-empty">
+          <h2 id="savings-empty-title" className="text-sm font-semibold text-rc-ink">{hx('savingsEmptyTitle')}</h2>
+          <p className={`${MUTED} mt-1`}>{hx('savingsEmptyText')}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => onOpen('/app/goals?new=1')} className={`${TOUCH} rounded-xl bg-rc-accentSoft px-2 text-sm font-semibold text-rc-accentInk`} data-testid="savings-empty-goal">{hx('savingsEmptyGoal')}</button>
+            <button type="button" onClick={() => onOpen('/app/investments')} className={`${TOUCH} rounded-xl border border-rc-line px-2 text-sm font-medium text-rc-ink`} data-testid="savings-empty-invest">{hx('savingsEmptyInvest')}</button>
+          </div>
+        </section>
+      )}
+      {blocks.map(render)}
+    </>
+  );
 }
