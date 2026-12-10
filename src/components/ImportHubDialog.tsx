@@ -413,7 +413,7 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
               </div>
             )}
 
-            <div className="flex gap-3 justify-end pt-2">
+            <div className="flex flex-wrap gap-3 justify-end pt-2">
               <button type="button" onClick={onClose} className={BTN_SECONDARY}>{tx('impCancel')}</button>
               <button type="button" onClick={handleContinue} disabled={!canContinue} className={BTN_PRIMARY}>Continuar</button>
             </div>

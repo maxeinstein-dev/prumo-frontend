@@ -698,7 +698,7 @@ const ImportTransactionsDialog = ({
                 <FileUp className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
                 <span className="truncate">{file?.name ?? ''}</span>
               </p>
-              <div className="flex gap-3 justify-end pt-2">
+              <div className="flex flex-wrap gap-3 justify-end pt-2">
                 <button type="button" onClick={requestClose}
                   className="px-4 py-2.5 text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity">
                   Cancelar
@@ -765,7 +765,7 @@ const ImportTransactionsDialog = ({
                 </p>
               </div>
 
-              <div className="flex gap-3 justify-end pt-2">
+              <div className="flex flex-wrap gap-3 justify-end pt-2">
                 <button
                   type="button"
                   onClick={requestClose}
@@ -825,7 +825,7 @@ const ImportTransactionsDialog = ({
               {mapChoice.date !== '' && mapChoice.description !== '' && mapChoice.amount !== '' && !mappingValid && (
                 <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tx('impMappingInvalid')}</p>
               )}
-              <div className="flex gap-3 justify-between pt-2">
+              <div className="flex flex-wrap gap-3 justify-between pt-2">
                 {!queue ? (
                   <button type="button" onClick={handleBack} disabled={isPreviewing}
                     className="inline-flex items-center px-4 py-2.5 text-sm font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity disabled:opacity-50">
@@ -891,7 +891,7 @@ const ImportTransactionsDialog = ({
                 </p>
               ) : (
                 <div className="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-md">
-                  <table className="w-full text-sm">
+                  <table className="stack-table w-full text-sm">
                     <thead>
                       <tr className="bg-gray-50 dark:bg-gray-800/50 text-left">
                         <th className="px-2 sm:px-3 py-2 font-medium text-gray-700 dark:text-gray-200">
@@ -923,19 +923,19 @@ const ImportTransactionsDialog = ({
                                 : undefined
                           }
                         >
-                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-900 dark:text-white">
+                          <td data-label={tx('impDate')} className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-900 dark:text-white">
                             {formatDate(parseDateFromAPI(row.date))}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 text-gray-900 dark:text-white max-w-[72px] sm:max-w-[220px] truncate">
+                          <td data-label={tx('impDescription')} className="px-2 sm:px-3 py-2 text-gray-900 dark:text-white max-w-[72px] sm:max-w-[220px] truncate">
                             {row.description}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-right text-gray-900 dark:text-white">
+                          <td data-label={tx('impAmount')} className="px-2 sm:px-3 py-2 whitespace-nowrap text-right text-gray-900 dark:text-white">
                             {formatCurrency(row.amount, baseCurrency)}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400 hidden sm:table-cell">
+                          <td data-label={tx('impCardOfxTypeWord')} className="px-2 sm:px-3 py-2 whitespace-nowrap text-gray-600 dark:text-gray-400 hidden sm:table-cell">
                             {row.type === 'INCOME' ? tx('impIncomeCap') : tx('impExpenseCap')}
                           </td>
-                          <td className="px-2 sm:px-3 py-2 sm:whitespace-nowrap">
+                          <td data-label={tx('impReviewStatusWord')} className="px-2 sm:px-3 py-2 sm:whitespace-nowrap">
                             {row.duplicate ? (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
                                 DUPLICADA
@@ -981,7 +981,7 @@ const ImportTransactionsDialog = ({
                 </div>
               )}
 
-              <div className={`flex gap-3 ${queue ? 'justify-end' : 'justify-between'} pt-2`}>
+              <div className={`flex flex-wrap gap-3 ${queue ? 'justify-end' : 'justify-between'} pt-2`}>
                 {!queue && (
                   <button
                     type="button"

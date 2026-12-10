@@ -178,7 +178,7 @@ const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, on
       )}
     </div>
     )}
-    <div className="flex gap-3 justify-end pt-2">
+    <div className="flex flex-wrap gap-3 justify-end pt-2">
       <button type="button" onClick={onCancel} className={BTN_SECONDARY}>{tx('impCancel')}</button>
       <button type="button" onClick={onPreview} disabled={!canPreview} className={BTN_PRIMARY}>
         {isPreviewing ? tx('impAnalyzing') : tx('impPreview')}
@@ -482,17 +482,18 @@ interface GroupRowProps {
 const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], otherPeople = {}, onOtherPerson, choice, onChoice }: GroupRowProps) => {
   const tx = useImportTx();
   const { proposal, section } = group;
+  const headers = SECTION_HEADERS()[section];
   const twoColumns = section === 'matched' || section === 'futures' || section === 'advance';
   const counterpart = counterpartNote(proposal, (value, type) => signedAmount(value, type, currency), fmtDate);
   // Why the server left it unticked (ambiguous, no shared words, mixed categories, a sheet row left over that it may copy).
   const reasonChip = proposalReasonChip(proposal, (value, type) => signedAmount(value, type, currency), fmtDate);
   return (
     <tr className={checked ? '' : 'bg-gray-50/60 dark:bg-gray-800/20'}>
-      <td className="px-3 py-2 align-top">
+      <td data-stack-skip className="px-3 py-2 align-top">
         <input type="checkbox" checked={checked} disabled={disabled || !group.sendable || isUpdateBlocked(proposal)} className={CHECKBOX_CLS}
           aria-label={groupCheckboxLabel(group)} onChange={(e) => onToggle(group, e.target.checked)} />
       </td>
-      <td className={`${TD_CLS} min-w-[280px]`}>
+      <td data-label={headers[0]} className={`${TD_CLS} min-w-[280px]`}>
         <div className="flex flex-wrap items-center gap-1 mb-1 empty:hidden">
           {section === 'matched' && isKnownProposalKind(proposal.kind) && !isValuePair(proposal) && <Chip tone="blue">{PROPOSAL_KIND_LABEL[proposal.kind]}</Chip>}
           {reasonChip ? (
@@ -520,7 +521,7 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
         {counterpart && <p data-counterpart className={`mt-1 text-xs ${MUTED_CLS}`}>{counterpart}</p>}
       </td>
       {section === 'advance' && (
-        <td className={`${TD_CLS} min-w-[240px]`}>
+        <td data-label={headers[1]} className={`${TD_CLS} min-w-[240px]`}>
           <div className="space-y-0.5 min-w-0">
             <p className="font-medium text-gray-900 dark:text-white">{ADVANCE_PAYMENT_HEADLINE()}</p>
             <p className={`text-xs ${MUTED_CLS}`}>{advancePaymentEffect(group.lines, (value) => formatCurrency(value, currency), fmtDate)}</p>
@@ -529,18 +530,18 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
       )}
       {twoColumns && section !== 'advance' && (
         <>
-          <td className={`${TD_CLS} min-w-[180px]`}>
+          <td data-label={headers[1]} className={`${TD_CLS} min-w-[180px]`}>
             {proposalHeadline(proposal) !== null && proposal.target
               ? <MergeCell proposal={proposal} netCents={group.netCents} currency={currency} />
               : proposal.target ? <TargetCell target={proposal.target} currency={currency} /> : <span className={MUTED_CLS}>—</span>}
           </td>
-          <td className={`${TD_CLS} min-w-[180px]`}>
+          <td data-label={headers[2]} className={`${TD_CLS} min-w-[180px]`}>
             {proposal.result ? <ResultCell result={proposal.result} /> : <span className={MUTED_CLS}>—</span>}
           </td>
         </>
       )}
-      {section === 'reversal' && <td className={`${TD_CLS} whitespace-nowrap`}>{money(group.netCents, currency)}</td>}
-      {section === 'other' && <td className={`${TD_CLS} ${MUTED_CLS}`}>{tx('impCardOfxUnknownKind')}</td>}
+      {section === 'reversal' && <td data-label={headers[1]} className={`${TD_CLS} whitespace-nowrap`}>{money(group.netCents, currency)}</td>}
+      {section === 'other' && <td data-label={headers[1]} className={`${TD_CLS} ${MUTED_CLS}`}>{tx('impCardOfxUnknownKind')}</td>}
     </tr>
   );
 };
@@ -581,7 +582,7 @@ const GroupSection = ({
           {section !== 'other' && <span className={`text-xs ${MUTED_CLS}`}>{countLabel(ticked, 'marcada', 'marcadas')}</span>}
         </div>
         {bulk && (
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button type="button" onClick={() => onSelectAll(groups)} disabled={disabled} className={LINK_CLS}>{bulk.selectAll}</button>
             <button type="button" onClick={() => onClear(groups)} disabled={disabled} className={LINK_CLS}>{bulk.clear}</button>
           </div>
@@ -590,7 +591,7 @@ const GroupSection = ({
       {hint && <p className={`text-xs ${MUTED_CLS}`}>{hint}</p>}
       {children}
       <div className={TABLE_WRAP_CLS}>
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
               <th className={`${TH_CLS} w-8`} aria-label={tx('impIncludeAria')} />
@@ -637,7 +638,7 @@ const CategoryTable = ({ entries, choices, customCategories, disabled, onChange 
     <div>
       <p className="text-xs font-medium text-gray-700 dark:text-gray-200 mb-1">{tx('impCardOfxCategoryByMerchant')}</p>
       <div className={TABLE_WRAP_CLS}>
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
               <th className={TH_CLS}>{tx('impMerchant')}</th>
@@ -655,12 +656,12 @@ const CategoryTable = ({ entries, choices, customCategories, disabled, onChange 
               const isIncome = entry.type === 'INCOME';
               return (
                 <tr key={key}>
-                  <td className={`${TD_CLS} max-w-[240px] truncate`} title={entry.key || undefined}>
+                  <td data-label={tx('impMerchant')} className={`${TD_CLS} max-w-[240px] truncate`} title={entry.key || undefined}>
                     {entry.key || <span className={`italic ${MUTED_CLS}`}>{tx('impCardOfxNoMerchant')}</span>}
                   </td>
-                  <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{isIncome ? tx('impCardOfxCreditWord') : tx('impCardOfxExpenseWord')}</td>
-                  <td className={`${TD_CLS} text-right`}>{entry.count}</td>
-                  <td className={TD_CLS}>
+                  <td data-label={tx('impCardOfxTypeWord')} className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{isIncome ? tx('impCardOfxCreditWord') : tx('impCardOfxExpenseWord')}</td>
+                  <td data-label={tx('impLinesWord')} className={`${TD_CLS} text-right`}>{entry.count}</td>
+                  <td data-label={tx('impCardOfxCategoryInPrumo')} className={TD_CLS}>
                     <select value={value} disabled={disabled} aria-label={tx('impCardOfxCategoryFor', { key: entry.key || tx('impCardOfxNoMerchantWord') })} className={SELECT_SM_CLS}
                       onChange={(e) => onChange(entry, e.target.value)}>
                       <optgroup label={tx('impSystemGroup')}>
@@ -714,7 +715,7 @@ const SheetOnlySection = ({ rows, currency }: { rows: CardOfxSheetOnly[]; curren
       <h4 id="card-ofx-sheet-only-title" className={H4_CLS}>Na planilha, mas não na fatura ({rows.length})</h4>
       <p className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxWarnOnly')}</p>
       <div className={TABLE_WRAP_CLS}>
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead>
             <tr className={THEAD_ROW_CLS}>
               <th className={TH_CLS}>{tx('impDate')}</th>
@@ -725,9 +726,9 @@ const SheetOnlySection = ({ rows, currency }: { rows: CardOfxSheetOnly[]; curren
           <tbody className={TBODY_CLS}>
             {rows.map((row, index) => (
               <tr key={`${index}-${row.transactionId}`}>
-                <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(row.date)}</td>
-                <td className={`${TD_CLS} max-w-[320px] truncate`} title={row.description}>{row.description}</td>
-                <td className={`${TD_CLS} whitespace-nowrap text-right`}>{signedAmount(row.amount, row.type, currency)}</td>
+                <td data-label={tx('impDate')} className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(row.date)}</td>
+                <td data-label={tx('impDescription')} className={`${TD_CLS} max-w-[320px] truncate`} title={row.description}>{row.description}</td>
+                <td data-label={tx('impAmount')} className={`${TD_CLS} whitespace-nowrap text-right`}>{signedAmount(row.amount, row.type, currency)}</td>
               </tr>
             ))}
           </tbody>
@@ -888,7 +889,7 @@ const PreviewFooter = ({
           </p>
           {promise && !stale && <p className={MUTED_CLS}>{promise}</p>}
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {onBack && (
             <button type="button" onClick={onBack} disabled={busy} className={BTN_SECONDARY}>
               <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />

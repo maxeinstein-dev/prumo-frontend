@@ -54,7 +54,7 @@ const SettlementUndoPanel = ({ householdId, transactionId, origin, amountText, f
       ) : null}
       {choice.offered && choice.warnsWhenChecked && checked && <p role="status" className={WARN_BOX_CLS}>{tx('pplUndoBankWarning')}</p>}
       {!wantsEntryDeleted && <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetLinkedKept')}</p>}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <button type="button" onClick={() => onConfirm(wantsEntryDeleted)} disabled={busy || freshness === 'loading'} className={BTN_PRIMARY}>{tx('pplDetUndo')}</button>
         <button type="button" onClick={onCancel} disabled={busy} className={BTN_SECONDARY}>{tx('pplDetCancel')}</button>
       </div>
