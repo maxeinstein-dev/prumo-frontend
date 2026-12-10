@@ -7,7 +7,14 @@ import { investTx } from './investTexts';
 import { isValidIsoDate, reaisToCents } from './adjustBalance';
 import { appLocale, decimalText, parseTypedNumber } from './locale';
 
-export type PositionKind = 'STOCK_EXCHANGE' | 'FIXED_INCOME';
+export type PositionKind = 'STOCK_EXCHANGE' | 'FIXED_INCOME' | 'CRYPTO';
+
+/** P43 L2: a position valued by a quote (the exchange and crypto) as opposed to the estimate of a fixed income. */
+export const hasQuote = (kind: PositionKind): boolean => kind !== 'FIXED_INCOME';
+/** Crypto: the coin code in `ticker`, the quantity with up to 8 decimals, the quote in reais. */
+export const isCrypto = (kind: PositionKind): boolean => kind === 'CRYPTO';
+/** Decimals of the quantity a position takes: 8 for a coin (0,00012345 BTC), 6 for the exchange. */
+export const quantityDecimals = (kind: PositionKind): number => (kind === 'CRYPTO' ? 8 : 6);
 export type Indexer = 'CDI' | 'IPCA' | 'SELIC' | 'PREFIXED';
 export type MovementType = 'OPENING' | 'BUY' | 'SELL' | 'INCOME';
 export type ValueMark = 'MARKET' | 'NO_QUOTE' | 'ANCHOR' | 'ESTIMATED' | 'CLOSED';
@@ -108,10 +115,10 @@ export function investmentsPath(accountId?: string, positionId?: string): string
 
 /* ---------- display ---------- */
 
-/** A quantity with up to 6 decimals, pt-BR, no trailing zeros: 11, 0,333333, 1.234,5. A dash when there is none. */
+/** A quantity with up to 8 decimals, no trailing zeros: 11, 0,333333, 0,00012345, 1.234,5. A dash when there is none. */
 export function formatQuantity(quantity: number | null | undefined): string {
   if (quantity === null || quantity === undefined || !Number.isFinite(quantity)) return '—';
-  return new Intl.NumberFormat(appLocale(), { maximumFractionDigits: 6 }).format(Number(quantity.toFixed(6)));
+  return new Intl.NumberFormat(appLocale(), { maximumFractionDigits: 8 }).format(Number(quantity.toFixed(8)));
 }
 
 const rateNumber = (rate: number): string => decimalText(Math.round(rate * 10000) / 10000);
@@ -149,7 +156,7 @@ const minusDays = (day: string, n: number): string => new Date(Date.parse(`${day
 
 /** True for an open bolsa position whose last close is more than STALE_QUOTE_DAYS before [today] (YYYY-MM-DD). */
 export function quoteIsStale(p: Pick<Position, 'kind' | 'closedAt' | 'valueMark' | 'lastQuote'>, today: string): boolean {
-  if (p.kind !== 'STOCK_EXCHANGE' || isClosed(p) || !p.lastQuote) return false;
+  if (!hasQuote(p.kind) || isClosed(p) || !p.lastQuote) return false;
   return p.lastQuote.date < minusDays(today, STALE_QUOTE_DAYS);
 }
 
@@ -176,7 +183,7 @@ export interface ValueDateInfo {
 /** Which date the value refers to and what it is: the quote day (bolsa), the estimate day or the informed value. */
 export function valueDateInfo(p: Pick<Position, 'kind' | 'closedAt' | 'valueMark' | 'valueDate' | 'lastQuote'>): ValueDateInfo | null {
   if (isClosed(p)) return null;
-  if (p.kind === 'STOCK_EXCHANGE') return p.lastQuote ? { kind: 'quote', date: p.lastQuote.date } : null;
+  if (hasQuote(p.kind)) return p.lastQuote ? { kind: 'quote', date: p.lastQuote.date } : null;
   if (!p.valueDate) return null;
   return { kind: p.valueMark === 'ANCHOR' ? 'anchor' : 'estimate', date: p.valueDate };
 }
@@ -218,7 +225,7 @@ const labelOf = (p: Position): string => p.ticker ?? p.name;
 
 function sortPositions(list: Position[]): Position[] {
   return [...list].sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind === 'STOCK_EXCHANGE' ? -1 : 1;
+    if (a.kind !== b.kind) return a.kind === 'FIXED_INCOME' ? 1 : b.kind === 'FIXED_INCOME' ? -1 : a.kind === 'STOCK_EXCHANGE' ? -1 : 1;
     return byText(labelOf(a), labelOf(b));
   });
 }
@@ -311,6 +318,7 @@ export type FormResult<B, K extends string> = { ok: true; body: B } | { ok: fals
 
 const MAX_NOTES = 255;
 const TICKER_RE = /^[A-Z0-9]{1,12}$/;
+const COIN_RE = /^[A-Z0-9]{2,10}$/;
 
 export interface NewPositionForm {
   kind: PositionKind;
@@ -351,6 +359,7 @@ function dateError(date: string, today: string): FormError | null {
  * default of the form.
  */
 export function assetClassOptions(kind: PositionKind): Array<{ value: string; label: string }> {
+  if (kind === 'CRYPTO') return [{ value: 'CRYPTO', label: investTx('invClassCrypto') }];
   return kind === 'STOCK_EXCHANGE'
     ? [
         { value: 'REAL_ESTATE_FUND', label: investTx('invKindFii') },
@@ -371,6 +380,15 @@ export function positionHasRating(p: { kind: PositionKind; effectiveAssetClass?:
   return p.kind === 'STOCK_EXCHANGE' && !['ETF', 'BDR', 'CRYPTO'].includes(p.effectiveAssetClass ?? '');
 }
 
+/** The kinds the new-position form offers, in order (P43 L2: crypto is the third). */
+export function positionKindOptions(label: (key: 'invKindStock' | 'invKindFixed' | 'invKindCrypto') => string): Array<{ value: PositionKind; label: string }> {
+  return [
+    { value: 'STOCK_EXCHANGE', label: label('invKindStock') },
+    { value: 'FIXED_INCOME', label: label('invKindFixed') },
+    { value: 'CRYPTO', label: label('invKindCrypto') },
+  ];
+}
+
 /** The body of POST /investments/accounts/:id/positions from the form, or what is wrong with it. */
 export function newPositionBody(form: NewPositionForm, today: string): FormResult<Record<string, unknown>, NewPositionField> {
   const errors: FormErrors<NewPositionField> = {};
@@ -378,15 +396,15 @@ export function newPositionBody(form: NewPositionForm, today: string): FormResul
   if (form.assetClass) body.assetClass = form.assetClass;
   if (form.savingsGoalId) body.savingsGoalId = form.savingsGoalId;
 
-  if (form.kind === 'STOCK_EXCHANGE') {
+  if (hasQuote(form.kind)) {
     const ticker = form.ticker.trim().toUpperCase();
-    if (!TICKER_RE.test(ticker)) errors.ticker = 'ticker';
+    if (!(isCrypto(form.kind) ? COIN_RE : TICKER_RE).test(ticker)) errors.ticker = 'ticker';
     body.ticker = ticker;
     body.name = form.name.trim() || ticker;
     const qtyText = form.openingQuantityText.trim();
     const priceText = form.openingPriceText.trim();
     if (qtyText || priceText) {
-      const quantity = parseDecimal(qtyText, 6);
+      const quantity = parseDecimal(qtyText, quantityDecimals(form.kind));
       const unitPrice = parseDecimal(priceText, 6);
       if (quantity === null || quantity <= 0) errors.openingQuantity = 'quantity';
       if (unitPrice === null || unitPrice <= 0) errors.openingPrice = 'price';
@@ -443,8 +461,8 @@ export function movementBody(kind: PositionKind, form: MovementForm, today: stri
   if (dErr) errors.date = dErr;
 
   const hasAmount = form.amountCents !== null && form.amountCents > 0;
-  if (kind === 'STOCK_EXCHANGE' && form.type !== 'INCOME') {
-    const quantity = parseDecimal(form.quantityText, 6);
+  if (hasQuote(kind) && form.type !== 'INCOME') {
+    const quantity = parseDecimal(form.quantityText, quantityDecimals(kind));
     if (quantity === null || quantity <= 0) errors.quantity = 'quantity';
     else body.quantity = quantity;
     const unitPrice = parseDecimal(form.priceText, 6);
@@ -496,7 +514,7 @@ export function quoteAction(
   p: Pick<Position, 'kind' | 'ticker' | 'closedAt' | 'noQuote' | 'valueMark' | 'lastQuote'>,
   today?: string,
 ): 'suggest' | 'stale' | 'offer' | null {
-  if (p.kind !== 'STOCK_EXCHANGE' || !p.ticker || p.closedAt) return null;
+  if (!hasQuote(p.kind) || !p.ticker || p.closedAt) return null;
   if (p.noQuote) return 'suggest';
   return today && quoteIsStale(p, today) ? 'stale' : 'offer';
 }
@@ -509,6 +527,8 @@ export const reopenBody = (): { closed: false } => ({ closed: false });
 /* ---------- movements ---------- */
 
 export function movementTypeOptions(kind: PositionKind): Array<{ value: MovementType; label: string }> {
+  // A coin pays no provento: buy and sell only.
+  if (kind === 'CRYPTO') return [{ value: 'BUY', label: investTx('invBuy') }, { value: 'SELL', label: investTx('invSell') }];
   return kind === 'STOCK_EXCHANGE'
     ? [
         { value: 'BUY', label: investTx('invBuy') },
