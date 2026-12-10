@@ -21,7 +21,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   let originalScroll;
   let originalMatchMedia;
 
-  async function mountTree(buildElement, { recent = {}, householdLate = false } = {}) {
+  async function mountTree(buildElement, { recent = {}, householdLate = false, people = [] } = {}) {
     document.body.innerHTML = '<div id="root"></div>';
     w.localStorage.clear();
     for (const [key, value] of Object.entries(recent)) w.localStorage.setItem(`prumo.addSheet.recent.h1.${key}`, JSON.stringify(value));
@@ -43,7 +43,10 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     globalThis.__household = { id: 'h1', name: 'Pessoal' };
     globalThis.__categoriesPayload = [];
     fake.calls = [];
-    fake.people = async () => ({ status: 200, body: { success: true, data: [] } });
+    // The people of the household (P37 L3); every call to /people... is kept in fake.calls by the stub
+    fake.people = async (method, url) => (method === 'GET' && url === '/people'
+      ? { status: 200, body: { success: true, data: people } }
+      : { status: 200, body: { success: true, data: {} } });
     const qc = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
     const root = B.createRoot(document.getElementById('root'));
     const render = () => root.render(B.createElement(B.QueryClientProvider, { client: qc }, B.createElement(B.TransactionsProvider, null, buildElement())));
@@ -74,7 +77,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     return mountTree(() => B.createElement(B.AddTransactionSheet, {
       // With `unmountOnClose` the screen takes the sheet away when it closes, as the real shell does.
       onClose: () => { counts.closed += 1; if (options?.unmountOnClose) queueMicrotask(() => current?.root.render(null)); },
-      onOpenFullForm: () => { counts.fullForm += 1; },
+      onOpenFullForm: (prefill) => { counts.fullForm += 1; counts.prefill = prefill; },
     }), options);
   };
   const pill = (re) => all('button').find((b) => re.test((b.textContent ?? '').trim()));
@@ -341,6 +344,88 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await submitCreate();
     assert.equal(closes.n, 1);
     assert.equal(confirmShown(), false);
+  });
+
+  // ---- P37 L3: the split chosen in the sheet goes to the full form and is sent with the purchase ----
+  const ANA = { id: 'p-ana', householdId: 'h1', name: 'Ana Teste', aliases: [], userId: null, isActive: true };
+  const HALF = /^Metade com Ana Teste$/;
+  const shareCalls = () => fake.calls.filter((c) => c.kind === 'people' && c.method === 'PUT' && /\/shares$/.test(c.url));
+  const pressedPills = () => all('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => (b.textContent ?? '').trim());
+  const handOverFromSheet = async (choice) => {
+    await mountSheet({ people: [ANA] });
+    await typeInto(document.querySelector('input[aria-label="Valor"]'), '9000');
+    await click(pill(choice));
+    await click(all('button').find((b) => /Repetir|Parcelar/.test(b.textContent ?? '')));
+    const handed = counts.prefill;
+    await unmount();
+    return { ...handed, category: 'GROCERIES' };
+  };
+
+  as('P37-L3-1 "Metade com Ana" chosen in the sheet reaches the full form (chosen there) and is sent with the purchase', async () => {
+    const prefill = await handOverFromSheet(HALF);
+    assert.equal(prefill.amount, 90, 'the amount of the sheet came along');
+    await mountModal({ prefill }, { people: [ANA] });
+    assert.ok(pressedPills().includes('Metade com Ana Teste'), 'the full form opens with the split already chosen');
+    await submitCreate();
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-transaction').length, 1);
+    const puts = shareCalls();
+    assert.equal(puts.length, 1, 'the split is saved');
+    assert.equal(puts[0].url, '/transactions/t-new/shares');
+    assert.deepEqual(puts[0].payload, { direction: 'THEY_OWE_ME', strategy: 'equal', entries: [{ personId: 'p-ana' }] });
+    assert.equal(closes.n, 1);
+  });
+
+  as('P37-L3-2 a purchase opened in the full form with no split is sent with none', async () => {
+    await mountModal({ prefill: { type: 'EXPENSE', amount: 50, description: 'Conta inventada', category: 'GROCERIES', accountId: 'acc-main' } }, { people: [ANA] });
+    assert.ok(pressedPills().includes('Só meu'));
+    await submitCreate();
+    assert.equal(shareCalls().length, 0);
+  });
+
+  as('P37-L3-3 the split can be changed in the full form before sending', async () => {
+    const prefill = await handOverFromSheet(HALF);
+    await mountModal({ prefill }, { people: [ANA] });
+    await click(pill(/^É de Ana Teste$/));
+    await submitCreate();
+    assert.deepEqual(shareCalls()[0].payload, { direction: 'THEY_OWE_ME', strategy: 'percent', entries: [{ personId: 'p-ana', percent: 100 }] });
+  });
+
+  as('P37-L3-4 in 3x the split is sent once, on the first installment, asking the server to repeat it on the three', async () => {
+    const prefill = await handOverFromSheet(HALF);
+    await mountModal({ prefill: { ...prefill, accountId: 'acc-card' } }, { people: [ANA] });
+    await typeInto(document.querySelector('input[name="installments"]'), '3');
+    await submitCreate();
+    const created = fake.calls.filter((c) => c.kind === 'create-installments');
+    assert.equal(created.length, 1);
+    assert.equal(created[0].payload.installments, 3);
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-transaction').length, 0, 'no single purchase');
+    const puts = shareCalls();
+    assert.equal(puts.length, 1, 'one request splits the whole purchase');
+    assert.equal(puts[0].url, '/transactions/ti-1/shares', 'on the first installment');
+    assert.deepEqual(puts[0].payload, { direction: 'THEY_OWE_ME', strategy: 'equal', entries: [{ personId: 'p-ana' }], nextInstallments: true });
+    assert.equal(closes.n, 1);
+  });
+
+  as('P37-L3-5 a split that fails after the purchase exists says so and does not hide the purchase', async () => {
+    const prefill = await handOverFromSheet(HALF);
+    await mountModal({ prefill }, { people: [ANA] });
+    const answer = fake.people;
+    fake.people = async (method, url, payload) => { if (method === 'PUT') throw new Error('falhou'); return answer(method, url, payload); };
+    await submitCreate();
+    assert.ok(globalThis.__toasts.some(([, m]) => /divisão não foi salva/.test(m)), JSON.stringify(globalThis.__toasts));
+    assert.equal(closes.n, 1);
+  });
+
+  as('P37-L3-6 no pills in the full form for a transfer, a recurrence or when the household has no one to split with', async () => {
+    await mountModal({ prefill: { type: 'EXPENSE', amount: 50, category: 'GROCERIES', accountId: 'acc-main' } }, { people: [] });
+    assert.equal(pill(HALF), undefined);
+    assert.equal(pill(/^Só meu$/), undefined);
+    await unmount();
+    await mountModal({ prefill: { type: 'EXPENSE', amount: 50, category: 'GROCERIES', accountId: 'acc-main' } }, { people: [ANA] });
+    assert.ok(pill(/^Só meu$/));
+    await B.act(async () => { document.querySelector('#isRecurring').click(); });
+    await flush(10);
+    assert.equal(pill(/^Só meu$/), undefined, 'a recurrence has its own default split');
   });
 
   // ---- "Nova recorrência" ----

@@ -37,7 +37,15 @@ export function useUpdateTransaction() {
   });
 }
 export const useDeleteTransaction = useIdleMutation;
-export const useCreateInstallmentPurchase = useIdleMutation;
+// P37 L3: the purchase in installments of the real hook (same request): the scenario reads the body and the ids come back.
+export function useCreateInstallmentPurchase() {
+  return useMutation({
+    mutationFn: async (data: unknown) => {
+      const response: any = await apiClient.post('/transactions/installments', data);
+      return response.data;
+    },
+  });
+}
 export const useCreateTransfer = useIdleMutation;
 
 // P36 L4: the Início reads the month overview (same request as the real hook, minus auth); the answer is the fake server's.
