@@ -4513,6 +4513,7 @@
   "appAdjReasonOpening": "Opening balance",
   "appAdjSame": "The account already has this balance; there is nothing to adjust.",
   "appAdjTargetEmpty": "Enter the correct account balance.",
+  "appAuthSignOutFailed": "The session could not be fully ended. You are signed out on this device; if the app reopens signed in, tap Sign out again.",
   "appAuthMaintenance": "The app is under maintenance. Please try again later.",
   "appAuthNoGoogleLocal": "Google sign-in is not available in local authentication mode.",
   "appCapTransferDone": "Transfer recorded.",

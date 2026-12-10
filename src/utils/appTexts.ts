@@ -59,6 +59,7 @@ export const APP_TEXTS_PT = {
   appAdjReasonOpening: 'Saldo inicial',
   appAdjSame: 'A conta já está com esse saldo; não há o que ajustar.',
   appAdjTargetEmpty: 'Informe o saldo correto da conta.',
+  appAuthSignOutFailed: 'Não foi possível encerrar a sessão por completo. Você saiu deste aparelho; se o app reabrir logado, toque em Sair de novo.',
   appAuthMaintenance: 'O aplicativo está em manutenção. Por favor, tente novamente mais tarde.',
   appAuthNoGoogleLocal: 'Login com Google não está disponível no modo de autenticação local.',
   appCapTransferDone: 'Transferência lançada.',

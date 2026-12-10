@@ -10,7 +10,7 @@
     "lint": "eslint . --ext ts,tsx,js --report-unused-disable-directives",
     "lint:tests": "eslint tests scripts --ext mts,mjs,ts,js",
     "test": "tsx tests/run.mts",
-    "test:sim": "node tests/dialog-sim/build.mjs real src && node tests/dialog-sim/scenarios.mjs real",
+    "test:sim": "node tests/dialog-sim/build.mjs real src && node tests/dialog-sim/scenarios.mjs real && node tests/dialog-sim/household-sim.mjs",
     "prepare": "husky",
     "bump-version": "node scripts/bump-version.js",
     "android:sync": "node scripts/android-sync.mjs",

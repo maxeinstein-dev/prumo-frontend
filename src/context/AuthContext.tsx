@@ -4,6 +4,8 @@ import {
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword,
   signOut,
+  setPersistence,
+  inMemoryPersistence,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
@@ -19,7 +21,7 @@ import { queryClient, staleTracker } from '../lib/queryClient';
 import { clearSnapshot } from '../utils/offlineCache';
 import { fetchAuthConfig, getCachedAuthMode, getRegistrationEnabled, type AuthMode } from '../config/authMode';
 import { getLocalToken, setLocalToken } from '../utils/localToken';
-import { LOCAL_USER_KEY, LocalAuthError, localAuthErrorCode, clearSessionIfOtherUser } from '../utils/localSession';
+import { LOCAL_USER_KEY, LocalAuthError, localAuthErrorCode, clearSessionIfOtherUser, rememberLastUser } from '../utils/localSession';
 import { endSession } from '../utils/sessionEnd';
 
 /**
@@ -78,6 +80,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     const { token, id, email: loggedEmail } = json.data;
     // Another account's household and saved data must not outlive its session (P35 L1).
     clearSessionIfOtherUser(localStorage, id);
+    rememberLastUser(localStorage, id);
     setLocalToken(token);
     try {
       localStorage.setItem(LOCAL_USER_KEY, JSON.stringify({ id, email: loggedEmail }));
@@ -186,7 +189,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     // Each step runs on its own (utils/sessionEnd.ts): a failure never stops the others, and the user is always
     // forgotten, so the login page does not bounce back into the app. Only the account's keys leave the storage
     // (utils/sessionKeys.ts); "already seen" marks and preferences stay.
-    await endSession({
+    return endSession({
       storage: localStorage,
       clearQueryCache: () => {
         queryClient.clear();
@@ -204,6 +207,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       },
       // No Firebase session in local mode.
       firebaseSignOut: authModeRef.current !== 'local' ? () => signOut(getFirebaseAuth()) : null,
+      firebaseSwitchToMemory: () => setPersistence(getFirebaseAuth(), inMemoryPersistence),
       forgetUser: () => setCurrentUser(null),
     });
   }, []);

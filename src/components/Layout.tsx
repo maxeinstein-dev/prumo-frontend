@@ -1,4 +1,6 @@
 import { signOutAndLeave } from "../utils/signOutFlow";
+import { appTx } from "../utils/appTexts";
+import { useToastContext } from "../context/ToastContext";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useI18n } from "../context/I18nContext";
@@ -25,6 +27,7 @@ import { useIsMobileShell } from "../hooks/useIsMobileShell";
 
 const Layout = () => {
   const { logout, currentUser } = useAuth();
+  const { warning } = useToastContext();
   const { t } = useI18n();
   const { setDisabled: setCommandMenuDisabled } = useCommandMenu();
   // The captures waiting for a decision: the badge of the "Capturas" item.
@@ -43,8 +46,8 @@ const Layout = () => {
   const [displayName, setDisplayName] = useState<string>("");
 
   const handleLogout = useCallback(async (): Promise<void> => {
-    await signOutAndLeave(logout, () => navigate("/login"));
-  }, [logout, navigate]);
+    await signOutAndLeave(logout, () => navigate("/login"), () => warning(appTx("appAuthSignOutFailed")));
+  }, [logout, navigate, warning]);
 
   const { data: user } = useUser();
 
