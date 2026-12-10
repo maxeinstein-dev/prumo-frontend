@@ -193,6 +193,13 @@ import OccurrenceActionDialog from ${JSON.stringify(posix(path.join(srcRoot, 'co
 export { AddTransactionSheet, RecurringTransactionsPage, OccurrenceActionDialog };
 `));
 
+// P35 L3: the real login page (details of the form, page asked for, expired-session notice).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import LoginPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Login.tsx')))};
+import { Routes as LoginRoutes, Route as LoginRoute, useLocation as useLoginLocation } from 'react-router-dom';
+export { LoginPage, LoginRoutes, LoginRoute, useLoginLocation };
+`));
+
 const stubPlugin = {
   name: 'stubs',
   setup(build) {
