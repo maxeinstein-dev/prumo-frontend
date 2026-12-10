@@ -104,13 +104,33 @@ export function parseAuthConfig(body: unknown): { authMode: AuthMode; registrati
 }
 
 /**
+ * The id of the last user who signed in. Not part of the session list (utils/sessionKeys.ts) on purpose: an expired
+ * session (401) and the logout erase the session but keep this id, so the same user signing in again keeps the
+ * household chosen before (a shared one included), and another user never inherits it. It is an id, not a secret.
+ */
+export const LAST_USER_KEY = 'prumo_last_user';
+
+/** Records the user who just signed in. */
+export function rememberLastUser(storage: { setItem(key: string, value: string): void }, userId: string): void {
+  try {
+    storage.setItem(LAST_USER_KEY, userId);
+  } catch {
+    // Storage unavailable: the next sign-in treats the session as another user's, which is the safe side.
+  }
+}
+
+/**
  * Called when a user signs in: what the previous session left in the storage (household, saved data) is dropped unless
  * it was left by the same user. A leftover household of another account would answer 403 to every request.
  */
 export function clearSessionIfOtherUser(storage: KeyedStorage & { getItem(key: string): string | null }, userId: string): void {
   try {
-    const raw = storage.getItem(LOCAL_USER_KEY);
-    const previous = raw ? (JSON.parse(raw) as { id?: unknown } | null)?.id : undefined;
+    let previous: unknown = storage.getItem(LAST_USER_KEY);
+    if (!previous) {
+      // Older sessions only left the stored user record.
+      const raw = storage.getItem(LOCAL_USER_KEY);
+      previous = raw ? (JSON.parse(raw) as { id?: unknown } | null)?.id : undefined;
+    }
     if (previous === userId) return;
   } catch {
     // A broken record is not the same user.
