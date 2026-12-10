@@ -317,7 +317,7 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     assert.equal(calls.length, 1, 'one request');
     const { payload, url } = calls[0];
     assert.equal(url, '/transactions/import/card-ofx/confirm');
-    assert.deepEqual(Object.keys(payload).sort(), ['accountId', 'categoryMap', 'lines', 'monthKey', 'payment', 'paymentLineRef', 'periodEnd', 'selectedGroups']);
+    assert.deepEqual(Object.keys(payload).sort(), ['accountId', 'categoryMap', 'lines', 'monthKey', 'monthSource', 'payment', 'paymentLineRef', 'periodEnd', 'selectedGroups']);
     assert.equal(payload.accountId, 'acc-card');
     assert.equal(payload.monthKey, '2026-10');
     assert.deepEqual(payload.selectedGroups, ['g-plan', 'g-sum', 'g-paid', 'g-future', 'g-eletro', 'g-rev']);

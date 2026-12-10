@@ -243,6 +243,8 @@ export interface CardOfxConfirmRequest {
   createInstead?: string[];
   /** The preview's `period.end` (the statement's closing date), echoed: the server derives the card's invoice window from it. */
   periodEnd?: string;
+  /** The preview's `monthSource`, echoed: with 'override' the window and the previous invoice follow the month chosen by hand. */
+  monthSource?: 'statement' | 'override';
   /** Merchants of the selected create proposals. */
   categoryMap: MaxFinCategoryMapInput[];
   payment: CardOfxPaymentDecision | null;

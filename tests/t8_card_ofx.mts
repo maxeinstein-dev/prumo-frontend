@@ -209,7 +209,7 @@ check('every line is echoed with the contract fields only (status and group stay
   assert.deepEqual(curso.installment, { number: 4, total: 10 });
   assert.equal(built.payload.accountId, 'acc-card');
   assert.equal(built.payload.monthKey, '2026-10');
-  assert.deepEqual(Object.keys(built.payload).sort(), ['accountId', 'categoryMap', 'lines', 'monthKey', 'payment', 'paymentLineRef', 'periodEnd', 'selectedGroups']);
+  assert.deepEqual(Object.keys(built.payload).sort(), ['accountId', 'categoryMap', 'lines', 'monthKey', 'monthSource', 'payment', 'paymentLineRef', 'periodEnd', 'selectedGroups']);
 });
 
 check('selectedGroups: the ticked groups that can be sent, in the order of the proposals', () => {

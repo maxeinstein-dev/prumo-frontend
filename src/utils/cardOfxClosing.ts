@@ -123,7 +123,7 @@ function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: s
   const { proposal } = group;
   // Same rule as the server: a purchase with an installment marker dated before the window counts inside it (the importer keeps or
   // creates it on the window's first day). The other lines count inside only by their date; the rest have their own row (outsideWindow).
-  const inside = (line: CardOfxGroupView['lines'][number]) => inPeriod(line.date) || (line.kind === 'purchase' && line.installment !== null && start !== '' && line.date < start);
+  const inside = (line: CardOfxGroupView['lines'][number]) => inPeriod(line.date) || (line.kind === 'purchase' && line.installment != null && start !== '' && line.date < start);
   const netIn = group.lines.reduce((sum, line) => sum + (inside(line) ? signedCents(line.amount, line.type) : 0), 0);
   if (group.section === 'new') {
     if (!selected) return { ...NO_EFFECT, uncreated: netIn, leftOut: group.proposal.reason === 'third-party-paid' ? netIn : 0 };

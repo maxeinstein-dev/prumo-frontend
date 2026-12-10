@@ -1005,7 +1005,9 @@ export function buildCardOfxConfirm(
     ...(typeof preview.payment?.ref === 'string' && preview.payment.ref !== '' ? { paymentLineRef: preview.payment.ref } : {}),
     selectedGroups: selected.map((group) => group.proposal.group),
     ...(apart.length > 0 ? { createInstead: apart.map((group) => group.proposal.group) } : {}),
-    ...(typeof preview.period?.end === 'string' && preview.period.end !== '' ? { periodEnd: preview.period.end } : {}),
+    // The closing date only for a month derived from the file; a month chosen by hand follows the month (the server's rule).
+    ...(preview.monthSource === 'override' ? { monthSource: 'override' as const } : { monthSource: 'statement' as const }),
+    ...(preview.monthSource !== 'override' && typeof preview.period?.end === 'string' && preview.period.end !== '' ? { periodEnd: preview.period.end } : {}),
     categoryMap: categoryMapForCreates(
       preview.categoryMap ?? [],
       [...selected.filter((group) => group.section === 'new'), ...apart],

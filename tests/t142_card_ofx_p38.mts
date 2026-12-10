@@ -298,3 +298,24 @@ check('P38-s: live closing counts an installment purchase dated before the windo
   assert.equal(live.components.outsideWindow, -5000, 'the credit stays outside');
   assert.equal(live.components.residual, 0);
 });
+
+// ---- Third review ----
+
+check('P38-t: the confirm echoes the closing date only for a month derived from the file; a month chosen by hand sends monthSource override and no periodEnd', () => {
+  const stmt = C.buildCardOfxConfirm(mkPreview({ monthSource: 'statement' }), defaults, {}, C.defaultPaymentChoice(null), CTX);
+  assert.deepEqual([stmt.payload.periodEnd, stmt.payload.monthSource], ['2026-10-02', 'statement']);
+  const hand = C.buildCardOfxConfirm(mkPreview({ monthSource: 'override' }), defaults, {}, C.defaultPaymentChoice(null), CTX);
+  assert.deepEqual([hand.payload.periodEnd, hand.payload.monthSource], [undefined, 'override']);
+});
+
+check('P38-u: a line from an older server with no installment field is not an installment line (undefined is not null)', () => {
+  const plain = line('Compra antiga', 80, { date: '2025-12-15' });
+  delete plain.installment;
+  const pPlain = prop('g-plain', 'create', [plain]);
+  const closing = closingOf({ ofxTotal: 80, recordedTotal: 0, delta: 80, pendingPairs: 0, explained: true, components: { outsideWindow: 80, uncreated: 0, heldMatches: 0, residual: 0 } });
+  const p = mkPreview({ lines: [plain], proposals: [pPlain], closing });
+  const s = C.buildCardOfxSections(p);
+  const base = C.reconcileGroupSelection([], {}, s.groups);
+  const live = CL.buildClosingView(closing, s.groups, { ...base, 'g-plain': false });
+  assert.equal(live.components.uncreated, 0, 'outside the window, not an installment');
+});
