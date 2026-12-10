@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, useEffect } from "react";
+import { consumeNewFlag } from "../utils/firstUse";
 import { useSearchParams } from "react-router-dom";
 import { useTransactions } from "../context/TransactionsContext";
 import { useI18n } from "../context/I18nContext";
@@ -171,6 +172,14 @@ const CreditCards = () => {
   const [viewingTransaction, setViewingTransaction] =
     useState<Transaction | null>(null);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+
+  // P41 L2: "Comece por aqui" opens the registration with ?new=1
+  useEffect(() => {
+    if (consumeNewFlag()) {
+      setEditingAccount(null);
+      setIsAccountModalOpen(true);
+    }
+  }, []);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState<{
     isOpen: boolean;
     transactionId: string | null;

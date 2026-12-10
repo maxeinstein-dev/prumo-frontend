@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { consumeNewFlag } from '../utils/firstUse';
 import { createPortal } from 'react-dom';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -101,6 +102,14 @@ const SavingsGoals = () => {
   const { registerHandler, unregisterHandler } = useCommandMenu();
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
+
+  // P41 L2: "Comece por aqui" opens the registration with ?new=1
+  useEffect(() => {
+    if (consumeNewFlag()) {
+      setEditingGoal(null);
+      setIsModalOpen(true);
+    }
+  }, []);
   const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean; goalId: string | null }>({
     isOpen: false,
     goalId: null,

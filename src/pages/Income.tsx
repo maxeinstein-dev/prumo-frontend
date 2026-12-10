@@ -1,5 +1,6 @@
 import { appTx } from '../utils/appTexts';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { consumeNewFlag } from '../utils/firstUse';
 import { Link, useNavigate } from 'react-router-dom';
 import { Briefcase, Plus, Users } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
@@ -55,6 +56,13 @@ const Income = () => {
   const myPersonId = findMyPersonId(people.data ?? [], authUser.data?.id);
   const [scope, setScope] = useState<IncomeScope>('couple');
   const [formOpen, setFormOpen] = useState(false);
+
+  // P41 L2: "Comece por aqui" opens the registration with ?new=1
+  useEffect(() => {
+    if (consumeNewFlag()) {
+      setFormOpen(true);
+    }
+  }, []);
 
   // The full list decides whether the switch exists; the scoped one (and the events) is what the screen shows.
   const everyone = useEmployments(householdId);
