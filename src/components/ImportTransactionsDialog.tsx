@@ -110,7 +110,7 @@ const ImportTransactionsDialog = ({
   /** Lines repeated in the file that the user ticked (they come unchecked: the bank sometimes sends two equal purchases for real). */
   const [confirmedRepeats, setConfirmedRepeats] = useState<ReadonlySet<number>>(new Set());
   /** CSV with an unknown header: which column is which, as chosen on screen ('' = not chosen). */
-  const [mapChoice, setMapChoice] = useState<{ date: string; description: string; amount: string }>({ date: '', description: '', amount: '' });
+  const [mapChoice, setMapChoice] = useState<{ date: string; description: string; amount: string; debit: string }>({ date: '', description: '', amount: '', debit: '' });
   /** Balance of a file that is not the account's after the import: kept on screen until the user reads it. */
   const [balanceWarnings, setBalanceWarnings] = useState<Array<{ name: string; text: string }>>([]);
   const [resultShown, setResultShown] = useState(false);
@@ -147,7 +147,7 @@ const ImportTransactionsDialog = ({
   useEffect(() => {
     setConfirmedRepeats(new Set());
     const guess = preview?.needsMapping?.suggested;
-    setMapChoice({ date: guess?.date?.toString() ?? '', description: guess?.description?.toString() ?? '', amount: guess?.amount?.toString() ?? '' });
+    setMapChoice({ date: guess?.date?.toString() ?? '', description: guess?.description?.toString() ?? '', amount: guess?.amount?.toString() ?? '', debit: guess?.debit?.toString() ?? '' });
   }, [preview]);
 
   // Reseta o estado sempre que o dialog abre/fecha.
@@ -429,7 +429,7 @@ const ImportTransactionsDialog = ({
     const headers = preview?.needsMapping?.headers;
     const target = queue ? queueAccountId : accountId;
     if (!headers || !file || !householdId || !target) return;
-    const columns = { date: Number(mapChoice.date), description: Number(mapChoice.description), amount: Number(mapChoice.amount) };
+    const columns = { date: Number(mapChoice.date), description: Number(mapChoice.description), amount: Number(mapChoice.amount), ...(mapChoice.debit === '' ? {} : { debit: Number(mapChoice.debit) }) };
     if (!isValidCsvMapping(columns, headers.length)) return;
     try {
       const result = await previewMutation.mutateAsync({ householdId, accountId: target, file, mapping: { columns, headers } });
@@ -542,7 +542,7 @@ const ImportTransactionsDialog = ({
 
   const mappingValid = preview?.needsMapping
     ? isValidCsvMapping(
-        { date: mapChoice.date === '' ? null : Number(mapChoice.date), description: mapChoice.description === '' ? null : Number(mapChoice.description), amount: mapChoice.amount === '' ? null : Number(mapChoice.amount) },
+        { date: mapChoice.date === '' ? null : Number(mapChoice.date), description: mapChoice.description === '' ? null : Number(mapChoice.description), amount: mapChoice.amount === '' ? null : Number(mapChoice.amount), debit: mapChoice.debit === '' ? null : Number(mapChoice.debit) },
         preview.needsMapping.headers.length,
       )
     : false;
@@ -793,7 +793,7 @@ const ImportTransactionsDialog = ({
               {(['date', 'description', 'amount'] as const).map((column) => (
                 <div key={column}>
                   <label htmlFor={`import-map-${column}`} className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-                    {column === 'date' ? tx('impDate') : column === 'description' ? tx('impDescription') : tx('impAmount')}
+                    {column === 'date' ? tx('impDate') : column === 'description' ? tx('impDescription') : mapChoice.debit !== '' ? tx('impMappingCredit') : tx('impAmount')}
                   </label>
                   <select
                     id={`import-map-${column}`}
@@ -808,6 +808,20 @@ const ImportTransactionsDialog = ({
                   </select>
                 </div>
               ))}
+              <div>
+                <label htmlFor="import-map-debit" className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{tx('impMappingDebit')}</label>
+                <select
+                  id="import-map-debit"
+                  value={mapChoice.debit}
+                  onChange={(e) => setMapChoice((prev) => ({ ...prev, debit: e.target.value }))}
+                  className="w-full px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                >
+                  <option value="">{tx('impMappingNoDebit')}</option>
+                  {preview.needsMapping!.headers.map((header, index) => (
+                    <option key={index} value={String(index)}>{header.trim() || tx('impMappingColumn', { number: index + 1 })}</option>
+                  ))}
+                </select>
+              </div>
               {mapChoice.date !== '' && mapChoice.description !== '' && mapChoice.amount !== '' && !mappingValid && (
                 <p role="alert" className="text-sm text-red-600 dark:text-red-400">{tx('impMappingInvalid')}</p>
               )}

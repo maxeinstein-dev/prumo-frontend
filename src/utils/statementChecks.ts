@@ -67,10 +67,13 @@ export function csvHeaderSignature(headers: readonly string[]): string {
   return headers.map(normalizeHeader).join('|');
 }
 
-export function isValidCsvMapping(mapping: { date: number | null; description: number | null; amount: number | null }, columns: number): mapping is CsvColumnMapping {
-  const chosen = [mapping.date, mapping.description, mapping.amount];
+export function isValidCsvMapping(
+  mapping: { date: number | null; description: number | null; amount: number | null; debit?: number | null },
+  columns: number,
+): mapping is CsvColumnMapping {
+  const chosen = [mapping.date, mapping.description, mapping.amount, ...(mapping.debit === null || mapping.debit === undefined ? [] : [mapping.debit])];
   if (chosen.some((at) => at === null || !Number.isInteger(at) || at < 0 || at >= columns)) return false;
-  return new Set(chosen).size === 3;
+  return new Set(chosen).size === chosen.length;
 }
 
 function readAll(store: MappingStore | null | undefined): Record<string, unknown> {
@@ -86,8 +89,9 @@ function readAll(store: MappingStore | null | undefined): Record<string, unknown
 export function loadCsvMapping(store: MappingStore | null | undefined, headers: readonly string[]): CsvColumnMapping | null {
   const saved = readAll(store)[csvHeaderSignature(headers)] as Partial<CsvColumnMapping> | undefined;
   if (!saved || typeof saved !== 'object') return null;
-  const candidate = { date: saved.date ?? null, description: saved.description ?? null, amount: saved.amount ?? null };
-  return isValidCsvMapping(candidate, headers.length) ? candidate : null;
+  const candidate = { date: saved.date ?? null, description: saved.description ?? null, amount: saved.amount ?? null, debit: saved.debit ?? null };
+  if (!isValidCsvMapping(candidate, headers.length)) return null;
+  return { date: candidate.date, description: candidate.description, amount: candidate.amount, ...(candidate.debit === null ? {} : { debit: candidate.debit }) } as CsvColumnMapping;
 }
 
 /** Remembers the mapping for the next file with this header. A storage that refuses is not an error: the user just chooses again. */

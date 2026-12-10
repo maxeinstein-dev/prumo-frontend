@@ -75,6 +75,7 @@ check('balance warning: both values and the difference when they differ; nothing
   assert.match(warn, /R\$ 75,00/);
   assert.match(warn, /R\$ 70,00/);
   assert.match(warn, /R\$ -5,00|-R\$ 5,00|5,00/);
+  assert.match(warn, /meses anteriores/, 'says the difference may come from months not imported yet');
   assert.equal(SC.statementBalanceWarning({ fileBalance: 70, asOf: '2026-11-30', appBalance: 70, difference: 0, matches: true }, money, day), null);
   assert.equal(SC.statementBalanceWarning(null, money, day), null);
   assert.equal(SC.statementBalanceWarning(undefined, money, day), null);
@@ -113,4 +114,15 @@ check('a mapping is valid only with three different columns of the header', () =
   assert.equal(SC.isValidCsvMapping({ date: 0, description: 0, amount: 1 }, 3), false);
   assert.equal(SC.isValidCsvMapping({ date: 0, description: 1, amount: 3 }, 3), false);
   assert.equal(SC.isValidCsvMapping({ date: 0, description: 1, amount: null }, 3), false);
+});
+
+check('a mapping with a debit column: valid only with four different columns, and it is remembered with the debit', () => {
+  assert.equal(SC.isValidCsvMapping({ date: 0, description: 1, amount: 2, debit: 3 }, 4), true);
+  assert.equal(SC.isValidCsvMapping({ date: 0, description: 1, amount: 2, debit: 2 }, 4), false);
+  assert.equal(SC.isValidCsvMapping({ date: 0, description: 1, amount: 2, debit: 4 }, 4), false);
+  assert.equal(SC.isValidCsvMapping({ date: 0, description: 1, amount: 2, debit: null }, 4), true, 'no debit column is the usual case');
+  const store = memory();
+  const headers = ['Data', 'Histórico', 'Crédito', 'Débito'];
+  SC.saveCsvMapping(store, headers, { date: 0, description: 1, amount: 2, debit: 3 });
+  assert.deepEqual(SC.loadCsvMapping(store, headers), { date: 0, description: 1, amount: 2, debit: 3 });
 });

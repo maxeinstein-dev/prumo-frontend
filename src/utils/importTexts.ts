@@ -742,7 +742,7 @@ export const IMPORT_TEXTS_PT = {
   impGeneratesFuture: 'gera parcelas futuras',
   impNounBill: 'Fatura',
   impNounFile: 'Arquivo',
-  impStatementBalanceDiff: 'O saldo do arquivo em {date} é {file}, mas o saldo no Prumo nessa data é {app} (diferença de {diff}). Confira se falta ou sobra algum lançamento.',
+  impStatementBalanceDiff: 'O saldo do arquivo em {date} é {file}, mas o saldo no Prumo nessa data é {app} (diferença de {diff}). Se os meses anteriores ainda não foram importados, a diferença pode vir daí; senão, confira se falta ou sobra algum lançamento.',
   impStatementBalanceTitle: 'Saldo do arquivo diferente do saldo do Prumo',
   impStatementNeedsMapping: 'O cabeçalho deste CSV não diz quais são as colunas de data, descrição e valor: escolha-as na tela do arquivo.',
   impStatementRepeatedPending: '{count} linhas repetidas no arquivo esperam a sua confirmação.',
@@ -756,6 +756,9 @@ export const IMPORT_TEXTS_PT = {
   impMappingChange: 'Mudar colunas',
   impMappingUsed: 'Colunas lidas pelo mapeamento guardado.',
   impMappingColumn: 'Coluna {number}',
+  impMappingCredit: 'Crédito (entrada)',
+  impMappingDebit: 'Débito (saída), se houver',
+  impMappingNoDebit: 'Sem coluna de débito',
   impMappingInvalid: 'Escolha três colunas diferentes.',
 } as const;
 

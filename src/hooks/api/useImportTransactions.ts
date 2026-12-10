@@ -27,13 +27,16 @@ export interface ImportFileBalance {
 export interface CsvColumnMapping {
   date: number;
   description: number;
+  /** With `debit`, the credit column (what comes in). */
   amount: number;
+  /** Optional separate debit column (what goes out). */
+  debit?: number;
 }
 
 /** A CSV whose header names no known columns: the header cells and the server's guess for each column (null: no guess). */
 export interface CsvMappingRequest {
   headers: string[];
-  suggested: { date: number | null; description: number | null; amount: number | null };
+  suggested: { date: number | null; description: number | null; amount: number | null; debit?: number | null };
 }
 
 /** A line of the file the server could not read: its position (CSV line or OFX entry) and why. */
@@ -138,7 +141,8 @@ export function useImportPreview() {
       const first = await send(mapping?.columns);
       if (mapping) {
         // The user's choice is remembered once the server could read the file with it.
-        if (first.needsMapping === undefined) saveCsvMapping(localStorage, mapping.headers, mapping.columns);
+        // Only a choice that read at least one line is remembered: a wrong one would come back with every file of that header.
+        if (first.needsMapping === undefined && first.rows.length > 0) saveCsvMapping(localStorage, mapping.headers, mapping.columns);
         return first.needsMapping === undefined ? { ...first, mappingUsed: mapping.columns, csvHeaders: mapping.headers } : first;
       }
       if (!first.needsMapping) return first;

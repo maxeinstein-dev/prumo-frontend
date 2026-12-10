@@ -157,7 +157,7 @@ export function registerStatementScenarios({ B, w, fake, scenario, flush, all, b
   // ---- CSV column mapping -----------------------------------------------------------------------------------------
 
   const HEADERS = ['Valor', 'Histórico', 'Dia'];
-  const needsMapping = () => ({ rows: [], total: 0, duplicateCount: 0, newCount: 0, needsMapping: { headers: HEADERS, suggested: { date: null, description: 1, amount: 0 } } });
+  const needsMapping = () => ({ rows: [], total: 0, duplicateCount: 0, newCount: 0, needsMapping: { headers: HEADERS, suggested: { date: null, description: 1, amount: 0, debit: null } } });
   const mappingRows = () => ({ rows: [R(0, 'Ride app', 41.19)] });
   const serveMapped = () => {
     fake.statementPreview = async (_u, body) => ({ data: { data: body.get('mapping') ? { total: 1, duplicateCount: 0, newCount: 1, ...mappingRows() } : needsMapping() } });
@@ -207,5 +207,49 @@ export function registerStatementScenarios({ B, w, fake, scenario, flush, all, b
     await changeSelect(document.getElementById('import-map-date'), '0');
     assert.equal(btn(/^Usar estas colunas$/).disabled, true);
     assert.match(bodyText(), /Escolha três colunas diferentes\./);
+  });
+
+  l3('10 a mapping that reads no valid line is not remembered, and "Mudar colunas" is still there to try again', async () => {
+    await mountStatement();
+    fake.statementPreview = async (_u, body) => ({ data: { data: body.get('mapping')
+      ? { rows: [], total: 0, duplicateCount: 0, newCount: 0, skipped: [{ line: 2, reason: 'invalid-date' }], skippedCount: 1 }
+      : needsMapping() } });
+    await toPreview('banco.csv', 'x');
+    await changeSelect(document.getElementById('import-map-date'), '1');
+    await changeSelect(document.getElementById('import-map-description'), '2');
+    await click(btn(/^Usar estas colunas$/));
+    await flush(30);
+    assert.equal(w.localStorage.getItem('prumo.csvMappings.v1'), null, 'a wrong choice is not kept for the next file');
+    assert.equal(confirmBtn().disabled, true);
+    await click(btn(/^Mudar colunas$/));
+    assert.ok(document.getElementById('import-map-date'), 'the question is open again');
+    assert.equal(document.getElementById('import-map-date').value, '1', 'with the columns in use already chosen');
+  });
+
+  l3('11 a CSV with Crédito and Débito columns: the debit column is offered, suggested, and sent in the mapping', async () => {
+    await mountStatement();
+    const headers = ['Data', 'Histórico', 'Crédito', 'Débito'];
+    fake.statementPreview = async (_u, body) => ({ data: { data: body.get('mapping')
+      ? { total: 1, duplicateCount: 0, newCount: 1, rows: [R(0, 'Ride app', 41.19)] }
+      : { rows: [], total: 0, duplicateCount: 0, newCount: 0, needsMapping: { headers, suggested: { date: 0, description: 1, amount: 2, debit: 3 } } } } });
+    await toPreview('banco.csv', 'x');
+    assert.equal(document.getElementById('import-map-debit').value, '3');
+    assert.equal(document.getElementById('import-map-amount').value, '2');
+    assert.match(bodyText(), /Crédito \(entrada\)/, 'the amount field is called credit while a debit column is chosen');
+    await click(btn(/^Usar estas colunas$/));
+    await flush(30);
+    assert.deepEqual(JSON.parse(previewCalls().at(-1).body.get('mapping')), { date: 0, description: 1, amount: 2, debit: 3 });
+    assert.deepEqual(JSON.parse(w.localStorage.getItem('prumo.csvMappings.v1'))['data|historico|credito|debito'], { date: 0, description: 1, amount: 2, debit: 3 });
+  });
+
+  l3('12 without a debit column the mapping has none (the usual three columns)', async () => {
+    await mountStatement();
+    serveMapped();
+    await toPreview('banco.csv', 'x');
+    await changeSelect(document.getElementById('import-map-date'), '2');
+    assert.equal(document.getElementById('import-map-debit').value, '', 'optional, empty');
+    await click(btn(/^Usar estas colunas$/));
+    await flush(30);
+    assert.equal('debit' in JSON.parse(previewCalls().at(-1).body.get('mapping')), false);
   });
 }
