@@ -1375,6 +1375,13 @@ scenario('RL8 workbook: the month with blocks says so, its card sits in the deta
 const { registerCardScenarios } = await import('./card-scenarios.mjs');
 registerCardScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
 
+// ---- P38 L3: statement checks (repeated lines, file balance, CSV column mapping) --------------------------------------
+// Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
+{
+  const { registerStatementScenarios } = await import('./statement-scenarios.mjs');
+  registerStatementScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
+}
+
 // ---- phase 4: people and shared expenses (Dividir, settlement, person form, ledger, Organizar divisões) -------------
 if (B.PeoplePage) {
   const { registerPeopleScenarios } = await import('./people-scenarios.mjs');
