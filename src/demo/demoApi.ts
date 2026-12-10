@@ -112,7 +112,8 @@ function authMe(w: DemoWorld): AuthMeUser {
 
 function accountsList(w: DemoWorld): AccountsListResponse {
   return {
-    accounts: w.accounts as unknown as AccountsListResponse['accounts'],
+    // "Saldo desde" of the cash accounts (invented): the day their opening balance is from, as the server sends it
+    accounts: w.accounts.map((a) => (DEMO_CASH_ACCOUNT_IDS.includes(String(a.id)) ? { ...a, openingBalanceDate: `${addMonths(w.month, -6)}-01T00:00:00.000Z` } : a)) as unknown as AccountsListResponse['accounts'],
     totals: [{ currency: 'BRL', amount: round2(w.accounts.reduce((s, a) => s + Number(a.balance), 0)) }],
   };
 }
@@ -253,7 +254,8 @@ function demoCardDebt(world: DemoWorld): CardDebtData {
     previousOpenCents: 0,
     installmentInvoices: 0,
     lastMonth: null,
-    cards: [{ accountId: DEMO_CARD_ID, name: String(card?.name ?? ''), totalCents: invoiceCents, currentInvoiceCents: invoiceCents }],
+    invoiceMonths: true,
+    cards: [{ accountId: DEMO_CARD_ID, name: String(card?.name ?? ''), totalCents: invoiceCents, currentInvoiceCents: invoiceCents, currentInvoiceMonth: world.month, dueDate: invoiceWindow(world.month).dueDate, state: 'open' }],
   };
 }
 
@@ -281,7 +283,7 @@ function savingsScreen(world: DemoWorld, key: string): SavingsScreenData {
     savings: savingsOf(world, key),
     accumulated: {
       totalCents: 1820000 + Math.round(DEMO_PORTFOLIO_VALUE * 100) + Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100),
-      goals: { cents: Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100), count: goals.length },
+      goals: { cents: Math.round(goals.reduce((sum, g) => sum + g.currentAmount, 0) * 100), count: goals.length, inInvestmentsCount: 0 },
       investments: { cents: Math.round(DEMO_PORTFOLIO_VALUE * 100), estimated: false },
       otherAssets: { cents: 0, estimated: false },
       debt: { cents: debt.totalCents, totalCents: debt.totalCents, currentInvoiceCents: debt.currentInvoiceCents, installmentInvoices: 0, lastMonth: null },

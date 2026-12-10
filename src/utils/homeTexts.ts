@@ -151,9 +151,17 @@ export const HOME_TEXTS_PT = {
   savingsNote: 'Metas e cofrinhos mais investimentos. Outros bens e débito ficam de fora.',
   savingsDebtLeftOne: 'Falta 1 parcela',
   savingsDebtLeftOther: 'Faltam {count} parcelas',
+  homeCardDebtHouse: 'Faturas atuais {invoice} · dívida total {total}',
+  homeCardDebtInvoice: 'Fatura de {month} {invoice}',
+  homeCardDebtInvoiceDue: 'Fatura de {month} {invoice}, vence {date}',
+  homeCardDebtTotalSuffix: ' · dívida total {total}',
+  savingsDebtToday: 'Hoje',
+  savingsGoalsInInvestmentsOne: '{count} meta está em Investimentos',
+  savingsGoalsInInvestmentsOther: '{count} metas estão em Investimentos',
+  homeNetWorthDebtNote: 'O total do Patrimônio conta só o que já venceu ou está na fatura; as parcelas futuras ficam de fora.',
   homeCardDebtLine: 'Fatura de {month} {invoice} · dívida total {total}',
   homeCardDebtTotal: 'Dívida total {total}',
-  homeCardDebtToday: 'Dívida dos cartões hoje',
+  homeCardDebtToday: 'Dívida total dos cartões (com parcelas futuras)',
   homeInAccounts: 'Total nas contas',
   homeLeftoverSeeMath: 'Ver a conta',
   homeLeftoverHideMath: 'Esconder a conta',
@@ -249,7 +257,7 @@ export const homeTextPt: HomeTx = (key, vars) => homeText(null, key, vars);
 /** Builds the text function of a screen from the translations (`t` of useI18n). */
 export const homeTx = (translations: unknown): HomeTx => (key, vars) => homeText(translations, key, vars);
 
-type CountBase = 'homeLate' | 'homeBillCount' | 'savingsGoals' | 'savingsAssets' | 'homeWatchEntries' | 'homeMoreAccounts' | 'homeCaptures' | 'savingsNoCharge';
+type CountBase = 'savingsGoalsInInvestments' | 'homeLate' | 'homeBillCount' | 'savingsGoals' | 'savingsAssets' | 'homeWatchEntries' | 'homeMoreAccounts' | 'homeCaptures' | 'savingsNoCharge';
 
 /** "1 conta" / "2 contas": picks the `...One` or `...Other` key of a count. */
 export function homeCount(tx: HomeTx, base: CountBase, count: number): string {

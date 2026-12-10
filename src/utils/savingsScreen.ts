@@ -19,7 +19,8 @@ export interface SavingsScreenData {
   savings: HomeSummaryData['savings'];
   accumulated: {
     totalCents: number;
-    goals: { cents: number; count: number };
+    /** `inInvestmentsCount`: goals kept in an investment account (or with a position): they are in the investments, not in `cents`. Absent on a backend that does not tell. */
+    goals: { cents: number; count: number; inInvestmentsCount?: number };
     investments: { cents: number; estimated: boolean };
     otherAssets: { cents: number; estimated: boolean };
     /** Positive; the screen shows it negative. */
@@ -104,7 +105,7 @@ export function accumulatedBlock(
     {
       id: 'goals',
       title: tx('savingsRowGoals'),
-      detail: homeCount(tx, 'savingsGoals', goalsCount),
+      detail: goalsDetail(goalsCount, a.goals.inInvestmentsCount, tx),
       amount: money(a.goals.cents),
       negative: false,
       warning: null,
@@ -142,18 +143,26 @@ export function accumulatedBlock(
   return { total: money(a.totalCents), note: tx('savingsNote'), rows };
 }
 
+/** "3 metas", plus "2 metas estão em Investimentos" for the goals the value leaves out. */
+function goalsDetail(count: number, inInvestments: number | undefined, tx: HomeTx): string {
+  const base = homeCount(tx, 'savingsGoals', count);
+  const other = typeof inInvestments === 'number' && Number.isFinite(inInvestments) ? Math.floor(inInvestments) : 0;
+  return other > 0 ? `${base} · ${homeCount(tx, 'savingsGoalsInInvestments', other)}` : base;
+}
+
 function debtRow(debt: SavingsScreenData['accumulated']['debt'], cardDebt: CardDebtData | null, month: string, money: CentsFormatter, tx: HomeTx): AccumulatedRow {
   const base = { id: 'debt' as const, title: tx('savingsRowDebt'), warning: null, to: '/app/credit-cards' };
   // The household's cardDebt comes first, then the block of the route (totalCents, or the cents of an older backend).
   const figures = debtFigures(cardDebt, debt === null ? null : debt.totalCents ?? debt.cents);
   const invoiceCents = figures && figures.invoiceCents === null && debt && typeof debt.currentInvoiceCents === 'number' ? debt.currentInvoiceCents : figures?.invoiceCents ?? null;
   if (figures === null) return { ...base, detail: tx('savingsUnavailable'), amount: null, negative: false };
-  const shown = { totalCents: figures.totalCents, invoiceCents };
+  const shown = { ...figures, invoiceCents };
   const left = Math.max(0, Math.floor(cardDebt ? cardDebt.installmentInvoices : debt?.installmentInvoices ?? 0));
   const leftText = left === 0 ? null : left === 1 ? tx('savingsDebtLeftOne') : tx('savingsDebtLeftOther', { count: left });
   // Only when the invoice is known the line tells it (and the total); an older backend keeps the old detail.
   const line = invoiceCents === null ? null : cardDebtLine(shown, month, money, tx);
-  const detail = [line, leftText].filter((p): p is string => p !== null).join(' · ') || null;
+  // The debt is always the debt of today, whatever month the screen was opened on: the line says so.
+  const detail = [line === null ? null : tx('savingsDebtToday'), line, leftText].filter((p): p is string => p !== null).join(' · ') || null;
   // A zero debt is a plain zero, not "-R$ 0,00".
   if (figures.totalCents <= 0) return { ...base, detail, amount: money(0), negative: false };
   return { ...base, detail, amount: money(-figures.totalCents), negative: true };

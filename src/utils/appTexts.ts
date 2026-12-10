@@ -34,6 +34,8 @@ export const APP_TEXTS_PT = {
   appAbdUntouched: 'Nenhuma transação ou pagamento que já existe é alterado.',
   appAbdUse: 'Usar {date}',
   appAccUserFallback: 'Usuário',
+  appAccOpeningSince: 'Saldo desde (opcional)',
+  appAccOpeningSinceHint: 'Se este dinheiro já existia antes, informe desde quando, para o Patrimônio dos meses anteriores.',
   appAclCash: 'dinheiro',
   appAclChecking: 'conta',
   appAclCredit: 'cartão',

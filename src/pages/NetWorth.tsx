@@ -152,6 +152,7 @@ const NetWorth = () => {
                 <span className="font-medium">{hx('homeCardDebtToday')}:</span> <span className="tabular-nums">{debtLine}</span>
               </p>
             )}
+            {debtLine && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400" data-testid="nw-debt-note">{hx('homeNetWorthDebtNote')}</p>}
             {estimated.length > 0 && (
               <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                 {tx('netWorthEstimatedNotice', { kinds: estimated.map((k) => tx(KIND_WORDS[k])).join(', ') })}

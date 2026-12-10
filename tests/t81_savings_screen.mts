@@ -101,6 +101,18 @@ check('accumulatedBlock: the debt is negative and says how many installments are
   assert.equal(debt.detail, 'Faltam 13 parcelas');
 });
 
+check('accumulatedBlock: goals kept in an investment are told apart: the count is of the goals in the value, the others get a short note', () => {
+  const one = S.accumulatedBlock(acc({ goals: { cents: 0, count: 1, inInvestmentsCount: 2 } }), money, []).rows[0];
+  assert.equal(one.detail, '1 meta · 2 metas estão em Investimentos');
+  const single = S.accumulatedBlock(acc({ goals: { cents: 100, count: 3, inInvestmentsCount: 1 } }), money, []).rows[0];
+  assert.equal(single.detail, '3 metas · 1 meta está em Investimentos');
+});
+
+check('accumulatedBlock: an answer without inInvestmentsCount (older backend) keeps the goals line as it was', () => {
+  assert.equal(S.accumulatedBlock(acc(), money, []).rows[0].detail, '3 metas');
+  assert.equal(S.accumulatedBlock(acc({ goals: { cents: 0, count: 0, inInvestmentsCount: 0 } }), money, []).rows[0].detail, '0 metas');
+});
+
 check('accumulatedBlock: the Patrimônio row leads to the Patrimônio and has no number of its own', () => {
   const row = S.accumulatedBlock(acc(), money, []).rows[4];
   assert.equal(row.id, 'netWorth');
@@ -114,14 +126,30 @@ check('accumulatedBlock: the Patrimônio row leads to the Patrimônio and has no
 check('accumulatedBlock: the debt row tells the invoice of the month and the total debt, the same as Cartões and Patrimônio', () => {
   const debt = S.accumulatedBlock(acc({ debt: { cents: 150_000, totalCents: 150_000, currentInvoiceCents: 30_000, installmentInvoices: 4, lastMonth: '2027-03' } }), money, [], null, undefined, { month: '2026-12' }).rows[3];
   assert.equal(debt.amount, '-R$ 1500,00');
-  assert.equal(debt.detail, 'Fatura de dezembro R$ 300,00 · dívida total R$ 1500,00 · Faltam 4 parcelas');
+  assert.equal(debt.detail, 'Hoje · Fatura de dezembro R$ 300,00 · dívida total R$ 1500,00 · Faltam 4 parcelas');
 });
 
 check('accumulatedBlock: the household cardDebt of the route wins over the old debt block', () => {
   const cardDebt = { totalCents: 150_000, currentInvoiceCents: 30_000, currentInvoiceAmountCents: 40_000, previousOpenCents: 0, installmentInvoices: 4, lastMonth: '2027-03', cards: [] };
   const debt = S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12', cardDebt }).rows[3];
   assert.equal(debt.amount, '-R$ 1500,00');
-  assert.match(debt.detail, /^Fatura de dezembro R\$ 300,00 · dívida total R\$ 1500,00/);
+  assert.match(debt.detail, /^Hoje · Fatura de dezembro R\$ 300,00 · dívida total R\$ 1500,00/);
+});
+
+check('accumulatedBlock: with the new cardDebt the row says the current bills and the total, with no month name, and says it is today', () => {
+  const cardDebt = {
+    totalCents: 150_000, currentInvoiceCents: 30_000, currentInvoiceAmountCents: 40_000, previousOpenCents: 0, installmentInvoices: 4, lastMonth: '2027-03',
+    cards: [{ accountId: 'a', name: 'A', totalCents: 100_000, currentInvoiceCents: 20_000, currentInvoiceMonth: '2026-12', dueDate: '2026-12-12', state: 'closed' }],
+  };
+  const debt = S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12', cardDebt }).rows[3];
+  assert.equal(debt.amount, '-R$ 1500,00');
+  assert.equal(debt.detail, 'Hoje · Faturas atuais R$ 300,00 · dívida total R$ 1500,00 · Faltam 4 parcelas');
+});
+
+check('accumulatedBlock: the debt line never follows the month of the screen: it is the debt of today', () => {
+  const noMonth = S.accumulatedBlock(acc({ debt: { cents: 150_000, totalCents: 150_000, currentInvoiceCents: 30_000, installmentInvoices: 0, lastMonth: null } }), money, [], null, undefined, { month: '2026-12' }).rows[3];
+  assert.match(noMonth.detail, /^Hoje · /);
+  assert.equal(S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12' }).rows[3].detail, 'Faltam 13 parcelas', 'no invoice known: nothing said about a month');
 });
 
 check('accumulatedBlock: an old backend (no invoice, no cardDebt) keeps the old debt line', () => {

@@ -22,11 +22,16 @@ const debt = (over: Record<string, unknown> = {}) => ({
   installmentInvoices: 4,
   lastMonth: '2027-03',
   cards: [
-    { accountId: 'card-a', name: 'Cartão Alfa', totalCents: 100_000, currentInvoiceCents: 20_000 },
-    { accountId: 'card-b', name: 'Cartão Beta', totalCents: 50_000, currentInvoiceCents: 10_000 },
+    { accountId: 'card-a', name: 'Cartão Alfa', totalCents: 100_000, currentInvoiceCents: 20_000, currentInvoiceMonth: '2026-12', dueDate: '2026-12-12', state: 'closed' },
+    { accountId: 'card-b', name: 'Cartão Beta', totalCents: 50_000, currentInvoiceCents: 10_000, currentInvoiceMonth: '2027-01', dueDate: '2027-01-08', state: 'open' },
   ],
   ...over,
 });
+/** The contract before P36 L1 was reviewed: the cards carry no invoice month. */
+const oldDebt = () => debt({ cards: [
+  { accountId: 'card-a', name: 'Cartão Alfa', totalCents: 100_000, currentInvoiceCents: 20_000 },
+  { accountId: 'card-b', name: 'Cartão Beta', totalCents: 50_000, currentInvoiceCents: 10_000 },
+] });
 
 // ---- dinheiro em conta ------------------------------------------------------------------------------------
 
@@ -54,13 +59,46 @@ check('readCardDebt: a partial answer is completed with zeros and no cards, neve
   assert.equal(d.lastMonth, null);
 });
 
-check('cardDebtLine: "fatura de <mes> R$ X · divida total R$ Y"', () => {
+check('house line (new contract): "Faturas atuais R$ X · dívida total R$ Y", with no month name (the cards can be on different months)', () => {
   const tx = homeTx(null);
-  assert.equal(M.cardDebtLine({ invoiceCents: 30_000, totalCents: 150_000 }, '2026-12', money, tx), 'Fatura de dezembro R$ 300,00 · dívida total R$ 1500,00');
+  const figures = M.debtFigures(M.readCardDebt(debt()), null);
+  assert.equal(M.cardDebtLine(figures, '2026-12', money, tx), 'Faturas atuais R$ 300,00 · dívida total R$ 1500,00');
 });
 
-check('cardDebtLine: a zero invoice is told as zero, the debt stays', () => {
+check('house line (old contract, cards without invoice month): the line it had, with the month of today', () => {
   const tx = homeTx(null);
+  const figures = M.debtFigures(M.readCardDebt(oldDebt()), null);
+  assert.equal(M.cardDebtLine(figures, '2026-12', money, tx), 'Fatura de dezembro R$ 300,00 · dívida total R$ 1500,00');
+});
+
+check('card line (new contract): the invoice of its own month and its due day; two cards, two months', () => {
+  const tx = homeTx(null);
+  const d = M.readCardDebt(debt());
+  assert.equal(M.cardDebtLine(M.cardDebtOf(d, 'card-a'), '2026-12', money, tx), 'Fatura de dezembro R$ 200,00, vence 12/12 · dívida total R$ 1000,00');
+  assert.equal(M.cardDebtLine(M.cardDebtOf(d, 'card-b'), '2026-12', money, tx), 'Fatura de janeiro R$ 100,00, vence 08/01 · dívida total R$ 500,00');
+});
+
+check('card line: when the invoice is the whole debt the total is not said twice; no due day, no "vence"', () => {
+  const tx = homeTx(null);
+  const d = M.readCardDebt(debt({ cards: [{ accountId: 'c', name: 'C', totalCents: 20_000, currentInvoiceCents: 20_000, currentInvoiceMonth: '2026-12', dueDate: null, state: 'open' }] }));
+  assert.equal(M.cardDebtLine(M.cardDebtOf(d, 'c'), '2026-12', money, tx), 'Fatura de dezembro R$ 200,00');
+});
+
+check('card line: a card with no invoice to pay (month null) tells only its debt', () => {
+  const tx = homeTx(null);
+  const d = M.readCardDebt(debt({ cards: [{ accountId: 'c', name: 'C', totalCents: 30_000, currentInvoiceCents: 0, currentInvoiceMonth: null, dueDate: null, state: null }] }));
+  assert.equal(M.cardDebtLine(M.cardDebtOf(d, 'c'), '2026-12', money, tx), 'Dívida total R$ 300,00');
+});
+
+check('card line (old contract): the line it had, with the month of today', () => {
+  const tx = homeTx(null);
+  const d = M.readCardDebt(oldDebt());
+  assert.equal(M.cardDebtLine(M.cardDebtOf(d, 'card-a'), '2026-12', money, tx), 'Fatura de dezembro R$ 200,00 · dívida total R$ 1000,00');
+});
+
+check('cardDebtLine: a figure without scope (the old debt block of a route) keeps "fatura de <mes> ... · dívida total"', () => {
+  const tx = homeTx(null);
+  assert.equal(M.cardDebtLine({ invoiceCents: 30_000, totalCents: 150_000 }, '2026-12', money, tx), 'Fatura de dezembro R$ 300,00 · dívida total R$ 1500,00');
   assert.equal(M.cardDebtLine({ invoiceCents: 0, totalCents: 150_000 }, '2026-12', money, tx), 'Fatura de dezembro R$ 0,00 · dívida total R$ 1500,00');
 });
 
@@ -74,21 +112,36 @@ check('cardDebtLine: nothing known is no line (the screen shows what it showed b
 });
 
 check('debtFigures: cardDebt wins over the old number of the same route', () => {
-  assert.deepEqual(M.debtFigures(M.readCardDebt(debt()), 99_999), { totalCents: 150_000, invoiceCents: 30_000 });
+  const f = M.debtFigures(M.readCardDebt(debt()), 99_999);
+  assert.equal(f.totalCents, 150_000);
+  assert.equal(f.invoiceCents, 30_000);
+  assert.equal(f.scope, 'house');
 });
 
 check('debtFigures: without cardDebt the old number is the total and the invoice is unknown', () => {
-  assert.deepEqual(M.debtFigures(null, 99_999), { totalCents: 99_999, invoiceCents: null });
+  const f = M.debtFigures(null, 99_999);
+  assert.equal(f.totalCents, 99_999);
+  assert.equal(f.invoiceCents, null);
   assert.equal(M.debtFigures(null, null), null);
 });
 
 check('debtFigures: a zero old debt is a zero total, not "unknown"', () => {
-  assert.deepEqual(M.debtFigures(null, 0), { totalCents: 0, invoiceCents: null });
+  assert.equal(M.debtFigures(null, 0).totalCents, 0);
+});
+
+check('readCardDebt keeps the invoice month, due day and state of each card, and says whether the answer has them', () => {
+  const d = M.readCardDebt(debt());
+  assert.deepEqual([d.cards[0].currentInvoiceMonth, d.cards[0].dueDate, d.cards[0].state], ['2026-12', '2026-12-12', 'closed']);
+  assert.equal(d.invoiceMonths, true);
+  assert.equal(M.readCardDebt(oldDebt()).invoiceMonths, false);
+  const junk = M.readCardDebt(debt({ cards: [{ accountId: 'c', name: 'C', totalCents: 1, currentInvoiceCents: 1, currentInvoiceMonth: 'x', dueDate: 5, state: 'weird' }] }));
+  assert.deepEqual([junk.cards[0].currentInvoiceMonth, junk.cards[0].dueDate, junk.cards[0].state], [null, null, null]);
 });
 
 check('cardDebtOf: the figures of one card by its account id; unknown card or no cardDebt is null', () => {
   const d = M.readCardDebt(debt());
-  assert.deepEqual(M.cardDebtOf(d, 'card-b'), { totalCents: 50_000, invoiceCents: 10_000 });
+  const b = M.cardDebtOf(d, 'card-b');
+  assert.deepEqual([b.totalCents, b.invoiceCents, b.scope, b.invoiceMonth, b.dueDate], [50_000, 10_000, 'card', '2027-01', '2027-01-08']);
   assert.equal(M.cardDebtOf(d, 'card-z'), null);
   assert.equal(M.cardDebtOf(null, 'card-a'), null);
 });
@@ -133,8 +186,11 @@ check('leftoverWorking: a negative leftover keeps its sign', () => {
 
 // ---- inglês -----------------------------------------------------------------------------------------------------
 
-check('cardDebtLine in English', () => {
-  const en = homeTx({ homeCardDebtLine: '{month} invoice {invoice} · total debt {total}' });
+check('card and house lines in English', () => {
+  const en = homeTx({ homeCardDebtLine: '{month} invoice {invoice} · total debt {total}', homeCardDebtHouse: 'Current bills {invoice} · total debt {total}', homeCardDebtInvoiceDue: '{month} invoice {invoice}, due {date}', homeCardDebtTotalSuffix: ' · total debt {total}' });
+  const d = M.readCardDebt(debt());
+  assert.equal(M.cardDebtLine(M.debtFigures(d, null), '2026-12', money, en), 'Current bills R$ 300,00 · total debt R$ 1500,00');
+  assert.match(M.cardDebtLine(M.cardDebtOf(d, 'card-a'), '2026-12', money, en), /^.+ invoice R\$ 200,00, due .+ · total debt R\$ 1000,00$/);
   assert.match(M.cardDebtLine({ invoiceCents: 30_000, totalCents: 150_000 }, '2026-12', money, en), /^.+ invoice R\$ 300,00 · total debt R\$ 1500,00$/);
 });
 

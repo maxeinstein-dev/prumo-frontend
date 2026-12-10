@@ -78,7 +78,7 @@ export default function Savings() {
           <p role="status" className={MUTED}>{hx('homeLoading')}</p>
         </section>
       ) : (
-        <Blocks hx={hx} data={query.data} monthName={monthName} money={money} portfolios={portfolios.data ?? []} portfolio={portfolio.data ? { profitCents: portfolio.data.summary.profitCents, positionsCount: portfolio.data.summary.positionsCount } : null} onOpen={navigate} />
+        <Blocks hx={hx} data={query.data} monthKey={monthKey} monthName={monthName} money={money} portfolios={portfolios.data ?? []} portfolio={portfolio.data ? { profitCents: portfolio.data.summary.profitCents, positionsCount: portfolio.data.summary.positionsCount } : null} onOpen={navigate} />
       )}
     </div>
   );
@@ -87,6 +87,7 @@ export default function Savings() {
 function Blocks({
   hx,
   data,
+  monthKey,
   monthName,
   money,
   portfolios,
@@ -95,6 +96,8 @@ function Blocks({
 }: {
   hx: HomeTx;
   data: SavingsScreenData;
+  /** The current month: the debt line is the debt of today, not of the month the saved copy was made on. */
+  monthKey: string;
   monthName: string;
   money: (cents: number) => string;
   portfolios: Parameters<typeof accumulatedBlock>[2];
@@ -126,7 +129,7 @@ function Blocks({
     }
 
     if (block === 'accumulated') {
-      const v = accumulatedBlock(data.accumulated, money, portfolios, portfolio, hx, { month: data.month, cardDebt: data.cardDebt });
+      const v = accumulatedBlock(data.accumulated, money, portfolios, portfolio, hx, { month: monthKey, cardDebt: data.cardDebt });
       return (
         <section key={block} className={CARD} aria-labelledby="savings-acc-title" data-testid="savings-block-accumulated">
           <h2 id="savings-acc-title" className={BLOCK_TITLE}>{hx('savingsAccumulated')}</h2>
