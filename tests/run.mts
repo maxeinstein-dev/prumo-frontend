@@ -157,6 +157,7 @@ await import('./t140_providers_i18n.mts');
 await import('./t139_settlement_undo.mts');
 await import('./t141_capture_match.mts');
 await import('./t142_card_ofx_p38.mts');
+await import('./t143_statement_checks.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();
