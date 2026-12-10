@@ -178,7 +178,7 @@ const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, on
       )}
     </div>
     )}
-    <div className="flex gap-3 justify-end pt-2">
+    <div className="flex flex-wrap gap-3 justify-end pt-2">
       <button type="button" onClick={onCancel} className={BTN_SECONDARY}>{tx('impCancel')}</button>
       <button type="button" onClick={onPreview} disabled={!canPreview} className={BTN_PRIMARY}>
         {isPreviewing ? tx('impAnalyzing') : tx('impPreview')}
@@ -582,7 +582,7 @@ const GroupSection = ({
           {section !== 'other' && <span className={`text-xs ${MUTED_CLS}`}>{countLabel(ticked, 'marcada', 'marcadas')}</span>}
         </div>
         {bulk && (
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button type="button" onClick={() => onSelectAll(groups)} disabled={disabled} className={LINK_CLS}>{bulk.selectAll}</button>
             <button type="button" onClick={() => onClear(groups)} disabled={disabled} className={LINK_CLS}>{bulk.clear}</button>
           </div>
@@ -889,7 +889,7 @@ const PreviewFooter = ({
           </p>
           {promise && !stale && <p className={MUTED_CLS}>{promise}</p>}
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {onBack && (
             <button type="button" onClick={onBack} disabled={busy} className={BTN_SECONDARY}>
               <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />

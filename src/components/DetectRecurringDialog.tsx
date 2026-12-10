@@ -259,7 +259,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
       ) : candidates === null ? (
         <div className="space-y-4 min-w-0">
           <p role="alert" className={ERROR_CLS}>{detectError ?? tx('impDetectCouldNot')}</p>
-          <div className="flex gap-3 justify-end">
+          <div className="flex flex-wrap gap-3 justify-end">
             <button type="button" onClick={onClose} className={BTN_SECONDARY}>{tx('impClose')}</button>
             <button type="button" onClick={() => void runDetect()} disabled={!householdId} className={BTN_PRIMARY}>{tx('impTryAgain')}</button>
           </div>
@@ -273,7 +273,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
               <ul className={`mt-1 text-sm list-disc list-inside space-y-1 ${MUTED_CLS}`}>{reasons.map((line) => <li key={line}>{line}</li>)}</ul>
             </div>
           )}
-          <div className="flex gap-3 justify-end">
+          <div className="flex flex-wrap gap-3 justify-end">
             <button type="button" onClick={onClose} className={BTN_SECONDARY}>{tx('impClose')}</button>
             <button type="button" onClick={() => void runDetect()} disabled={detecting || !householdId} className={BTN_SECONDARY}>
               {detecting ? tx('impDetecting') : tx('impDetectAgain')}
@@ -356,7 +356,7 @@ const DetectRecurringDialog = ({ open, onClose, householdId, canWrite }: DetectR
                     : tx('impDetectSummary', { count: totals.count === 1 ? tx('impDetectRecurringOne') : tx('impDetectRecurringMany', { count: totals.count }), stable: totals.stableCount, stableWord: totals.stableCount === 1 ? tx('impDetectStableWord') : tx('impDetectStablePlural'), bills: totals.billCount, billWord: totals.billCount === 1 ? tx('impDetectBillWord') : tx('impDetectBillPlural'), monthly: money(totals.monthlyCents), follow: totals.followCount, followWord: totals.followCount === 1 ? tx('impDetectFollowsOne') : tx('impDetectFollowsMany') })}
                 </p>
               ) : <span />}
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
                 <button type="button" onClick={() => void runDetect()} disabled={busy || !householdId} className={BTN_SECONDARY}>
                   <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
                   Detectar de novo

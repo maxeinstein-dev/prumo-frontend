@@ -153,7 +153,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
         <div role="alertdialog" aria-label={tx('pplDetConfirmDelete')} className={BOX_CLS}>
           <p className="text-sm text-gray-900 dark:text-white">{tx('pplDetDeleteQuestion', { name: person.name })}</p>
           <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetDeleteHint')}</p>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button type="button" onClick={() => void handleDelete()} disabled={busy} className={BTN_DANGER}>{busy ? tx('pplDetDeleting') : tx('pplDetDelete')}</button>
             <button type="button" onClick={() => setConfirmingDelete(false)} disabled={busy} className={BTN_SECONDARY}>{tx('pplDetCancel')}</button>
           </div>
