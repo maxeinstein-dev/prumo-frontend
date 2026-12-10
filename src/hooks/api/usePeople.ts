@@ -3,6 +3,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { apiClient, axiosInstance } from '../../utils/api';
 import type { ApiResponse } from '../../utils/api';
 import { mergeSavedSettlementAccount, parseSavedSettlementAccount } from '../../utils/people';
+import { settlementDeletePath } from '../../utils/settlementScreens';
+import type { SettlementOrigin } from '../../utils/settlementScreens';
 
 // ============================================================================
 // Types mirrored from the HTTP contract of phase 4 (people and shared expenses). Names follow the contract so
@@ -112,6 +114,11 @@ export interface Settlement {
   amount: number;
   date: string;
   transactionId: string | null;
+  /**
+   * Where the entry came from (P37 L2): 'settlement' = made by the settlement itself, 'bank' = it came from outside (import,
+   * capture) or was linked later, null = no entry. Absent on a server that predates it.
+   */
+  transactionOrigin?: SettlementOrigin;
   note: string | null;
 }
 
@@ -464,15 +471,23 @@ export function saveSettlementAccount(householdId: string | null | undefined, ac
   }
 }
 
-/** 204. The linked transaction is NOT deleted. */
+export interface DeleteSettlementInput {
+  settlementId: string;
+  householdId?: string;
+  /** Also deletes the entry linked to the settlement (the server does both in one database transaction). */
+  deleteTransaction?: boolean;
+}
+
+/** 204. The linked transaction is kept, unless `deleteTransaction` asks the server to delete it too. */
 export function useDeleteSettlement() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (settlementId: string): Promise<void> => {
-      await apiClient.delete(`/settlements/${settlementId}`);
+    mutationFn: async ({ settlementId, householdId, deleteTransaction = false }: DeleteSettlementInput): Promise<void> => {
+      await apiClient.delete(settlementDeletePath(settlementId, householdId, deleteTransaction));
     },
-    onSettled: () => {
-      invalidatePeopleData(queryClient, { money: false });
+    // On error too: a failed request may have gone through. With the entry deleted, accounts and the dashboard move.
+    onSettled: (_data, _error, variables) => {
+      invalidatePeopleData(queryClient, { money: variables?.deleteTransaction === true });
     },
   });
 }

@@ -46,9 +46,12 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     globalThis.__categoriesPayload = [];
     fake.calls = [];
     // The people of the household (P37 L3); every call to /people... is kept in fake.calls by the stub
-    fake.people = async (method, url) => (method === 'GET' && url === '/people'
-      ? { status: 200, body: { success: true, data: people } }
-      : { status: 200, body: { success: true, data: {} } });
+    fake.people = async (method, url) => {
+      if (method === 'GET' && url === '/people') return { status: 200, body: { success: true, data: people } };
+      // P37 L2: the "Dividir" dialog opened after an edit reads the stored shares of the purchase
+      if (method === 'GET' && /\/transactions\/[^/]+\/shares$/.test(url)) return { status: 200, body: { success: true, data: globalThis.__sharesOfEdited ?? { transactionId: 'tx-1', transactionAmount: 140, shares: [], myPart: 140 } } };
+      return { status: 200, body: { success: true, data: {} } };
+    };
     const qc = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
     const root = B.createRoot(document.getElementById('root'));
     const render = () => root.render(B.createElement(B.QueryClientProvider, { client: qc }, B.createElement(B.TransactionsProvider, null, buildElement())));
@@ -64,6 +67,9 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await flush(30); // the history pops of the closed layers land now, not in the next scenario
     document.body.innerHTML = '';
     delete globalThis.__translations;
+    delete globalThis.__updateAnswer;
+    delete globalThis.__updateError;
+    delete globalThis.__sharesOfEdited;
     delete globalThis.__households;
     delete globalThis.__householdMembers;
     w.Element.prototype.scrollIntoView = originalScroll;
@@ -568,6 +574,70 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await click(btn(/^Cancelar$/));
     assert.equal(closes.n, 0);
     assert.ok(confirmShown(), 'a changed amount asks');
+  });
+
+  // ---- P37 L2: editing the amount of a split purchase ----
+  const SPLIT_STORED = { ...STORED, amount: 120, isSplit: false };
+  const editAmountAndSave = async () => {
+    await typeInto(amountInput(), '14000');
+    await B.act(async () => { btn(/^Atualizar$/).click(); }); await flush(60);
+  };
+  const toastTexts = () => (globalThis.__toasts ?? []).map((t) => `${t[0]}: ${t[1]}`);
+  const divideDialog = () => document.querySelector('#divide-dialog-title');
+
+  as('P37-L2-E1 the server recalculated the parts: the user is told the part of Ana, and the form closes', async () => {
+    globalThis.__updateAnswer = { sharesRecalculated: { amount: 140, myPart: 70, shares: [{ personId: 'p-ana', amount: 70 }] } };
+    await mountModal({ transaction: SPLIT_STORED }, { people: [ANA] });
+    await editAmountAndSave();
+    assert.equal(updated().length, 1);
+    assert.ok(toastTexts().includes('success: A parte de Ana Teste passou para R$ 70.00.'), toastTexts().join(' | '));
+    assert.equal(divideDialog(), null, 'nothing to adjust');
+    assert.equal(closes.n, 1);
+  });
+
+  as('P37-L2-E2 the parts did not follow: a warning says so and the division of that purchase opens; closing it closes the form', async () => {
+    globalThis.__updateAnswer = { sharesOutOfSync: { amount: 140, theirTotal: 45, myPart: 95 } };
+    globalThis.__sharesOfEdited = { transactionId: 'tx-1', transactionAmount: 140, shares: [{ id: 'sh-1', transactionId: 'tx-1', personId: 'p-ana', personName: 'Ana Teste', direction: 'THEY_OWE_ME', amount: 45, note: null, source: 'manual' }], myPart: 95 };
+    await mountModal({ transaction: SPLIT_STORED }, { people: [ANA] });
+    await editAmountAndSave();
+    const warning = toastTexts().find((t) => t.startsWith('warning: '));
+    assert.ok(warning, toastTexts().join(' | '));
+    assert.match(warning, /não acompanhou/);
+    assert.ok(divideDialog(), 'the division of the purchase is open');
+    assert.equal(closes.n, 0, 'the form waits for the division');
+    assert.ok(fake.calls.some((c) => c.kind === 'people' && c.method === 'GET' && c.url === '/transactions/tx-1/shares'), 'it reads the shares of the edited purchase');
+    await click(btn(/^Cancelar$/));
+    assert.equal(closes.n, 1, 'after the division the form closes');
+  });
+
+  as('P37-L2-E3 a mixed answer gives both: the recalculation notice and the division to adjust', async () => {
+    globalThis.__updateAnswer = {
+      sharesRecalculated: { amount: 140, myPart: 70, shares: [{ personId: 'p-ana', amount: 70 }] },
+      sharesOutOfSync: { amount: 140, theirTotal: 70, myPart: 70 },
+    };
+    await mountModal({ transaction: SPLIT_STORED }, { people: [ANA] });
+    await editAmountAndSave();
+    assert.ok(toastTexts().some((t) => t.startsWith('success: A parte de Ana Teste')));
+    assert.ok(toastTexts().some((t) => t.startsWith('warning: ')));
+    assert.ok(divideDialog());
+  });
+
+  as('P37-L2-E4 the server refuses the new amount (400): its message is shown and the form stays open, no division', async () => {
+    globalThis.__updateError = Object.assign(new Error('As partes não cabem no novo valor'), { status: 400 });
+    await mountModal({ transaction: SPLIT_STORED }, { people: [ANA] });
+    await editAmountAndSave();
+    assert.ok(toastTexts().includes('error: As partes não cabem no novo valor'), toastTexts().join(' | '));
+    assert.equal(closes.n, 0);
+    assert.equal(divideDialog(), null);
+    assert.ok(amountInput(), 'the form is still there to fix the amount');
+  });
+
+  as('P37-L2-E5 an edit with no shares in the answer says nothing about divisions', async () => {
+    await mountModal({ transaction: SPLIT_STORED }, { people: [ANA] });
+    await editAmountAndSave();
+    assert.deepEqual(toastTexts(), ['success: Transação atualizada com sucesso!']);
+    assert.equal(divideDialog(), null);
+    assert.equal(closes.n, 1);
   });
 
   as('P33-H3 only "É estorno" ticked asks before closing', async () => {

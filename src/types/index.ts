@@ -222,7 +222,7 @@ export interface TransactionsContextType {
   /** Undo of that link (PATCH with recurringTransactionId null). */
   unlinkRecurrence: (recurringId: string, transactionId: string) => Promise<void>;
   /** Resolves with the notice of the recurrence the server updated (phase 5), when it did. */
-  updateTransaction: (id: string, transaction: Partial<Transaction>) => Promise<{ recurringUpdated?: { id: string; amount: number } } | void>;
+  updateTransaction: (id: string, transaction: Partial<Transaction>) => Promise<TransactionUpdateOutcome | void>;
   deleteTransaction: (id: string) => Promise<void>;
   addCategory: (category: Omit<Category, 'id' | 'userId'>) => Promise<void>;
   updateCategory: (id: string, category: Partial<Category>) => Promise<void>;
@@ -280,3 +280,11 @@ export interface DashboardPreferences {
   updatedAt?: Date;
 }
 
+/** What an edit of a transaction tells beyond the saved row: the recurrence that took the new amount, and what became of the split (P37 L2). */
+export interface TransactionUpdateOutcome {
+  recurringUpdated?: { id: string; amount: number };
+  /** The parts with people followed the new amount. */
+  sharesRecalculated?: { amount: number; myPart: number; shares: Array<{ personId: string; amount: number }> };
+  /** The parts did not follow (exact values, or an older split): the user adjusts the division. */
+  sharesOutOfSync?: { amount: number; theirTotal: number; myPart: number };
+}

@@ -50,7 +50,8 @@ import {
   RecurringTransaction,
   Account,
   SavingsGoal,
-  TransactionsContextType 
+  TransactionsContextType,
+  TransactionUpdateOutcome,
 } from '../types';
 import { startOfMonth, isSameMonth } from 'date-fns';
 import { analyticsHelpers } from '../utils/analytics';
@@ -594,7 +595,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     ]);
   }, [unlinkOccurrence, queryClient]);
 
-  const updateTransactionFn = useCallback(async (id: string, transaction: Partial<Transaction>): Promise<{ recurringUpdated?: { id: string; amount: number } }> => {
+  const updateTransactionFn = useCallback(async (id: string, transaction: Partial<Transaction>): Promise<TransactionUpdateOutcome> => {
     const updateData: Record<string, unknown> = {};
     
     if (transaction.description !== undefined) updateData.description = transaction.description;
@@ -635,7 +636,11 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     if (transaction.type) {
       analyticsHelpers.logTransactionUpdated(transaction.type);
     }
-    return updated?.recurringUpdated ? { recurringUpdated: updated.recurringUpdated } : {};
+    return {
+      ...(updated?.recurringUpdated ? { recurringUpdated: updated.recurringUpdated } : {}),
+      ...(updated?.sharesRecalculated ? { sharesRecalculated: updated.sharesRecalculated } : {}),
+      ...(updated?.sharesOutOfSync ? { sharesOutOfSync: updated.sharesOutOfSync } : {}),
+    };
   }, [updateTransaction, t, custom]);
 
   const deleteTransactionFn = useCallback(async (id: string): Promise<void> => {

@@ -15,6 +15,18 @@ export function useTransactions(params: { householdId?: string; type?: string; s
   });
 }
 
+// P37 L2: the transaction of a settlement (its account is named in the undo confirmation); same request as the real hook.
+export function useTransaction(transactionId: string) {
+  return useQuery({
+    queryKey: ['transactions', transactionId],
+    enabled: !!transactionId,
+    queryFn: async () => {
+      const response: any = await apiClient.get(`/transactions/${transactionId}`);
+      return response.data;
+    },
+  });
+}
+
 // P33: the add-transaction mutation of the real hook (same request), so a scenario can read the body the context built.
 export function useCreateTransaction() {
   return useMutation({
@@ -32,7 +44,10 @@ export function useUpdateTransaction() {
   return useMutation({
     mutationFn: async (data: unknown) => {
       (globalThis as any).__fake.calls.push({ kind: 'update-transaction', payload: data });
-      return {};
+      // P37 L2: a scenario programs the server answer of the edit (the shares notices) or its failure (a 400)
+      const g = globalThis as any;
+      if (g.__updateError) throw g.__updateError;
+      return g.__updateAnswer ?? {};
     },
   });
 }

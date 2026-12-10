@@ -24,6 +24,8 @@ import DiscardConfirm from './DiscardConfirm';
 import { scrollToFirstError } from '../utils/scrollToError';
 import InstallmentPreviewNote from './transactions/InstallmentPreviewNote';
 import { amountChanged, followLastHint, recurrenceUpdatedMessage } from '../utils/recurringFollow';
+import { splitEditNotices } from '../utils/settlementScreens';
+import DivideTransactionDialog from './people/DivideTransactionDialog';
 import { competenceToSend, defaultReferenceMonth, isMonthKey, offsetToSend } from '../utils/referenceMonth';
 import { categoryMustBeCleared, initialFormType, refundToSend, shouldAutoAdjustType } from '../utils/refund';
 import { transferCategoryToSend } from '../utils/investmentContribution';
@@ -117,6 +119,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   // P37 L3: the split with a person ("Metade com Ana"), as in the quick sheet; it comes from the sheet through the prefill
   const { data: people = [] } = usePeople(householdId ?? undefined);
   const putShares = usePutTransactionShares();
+  // P37 L2: the edit changed the amount of a split purchase and the parts did not follow: the division opens to adjust them
+  const [adjustingSplit, setAdjustingSplit] = useState<{ id: string; description: string; amount: number } | null>(null);
   const [quickSplit, setQuickSplit] = useState<QuickSplit>(prefill?.split?.choice ?? 'mine');
   const [chosenPersonId, setChosenPersonId] = useState<string | null>(prefill?.split?.personId ?? null);
   const splitPerson = people.find((p) => p.id === chosenPersonId && p.isActive) ?? quickSplitPerson(people, readLastSplitPerson());
@@ -824,6 +828,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           // Phase 5: the server moved the amount of the recurrence this occurrence belongs to.
           const recurrenceMessage = recurrenceUpdatedMessage(outcome?.recurringUpdated, (value) => formatCurrency(value, baseCurrency));
           if (recurrenceMessage) success(recurrenceMessage);
+          // P37 L2: the amount of a split purchase changed: say what happened to the parts of the people
+          const notices = splitEditNotices(outcome ?? undefined, (personId) => people.find((p) => p.id === personId)?.name, (value) => formatCurrency(value, baseCurrency));
+          if (notices.recalculated) success(notices.recalculated);
+          if (notices.outOfSync && outcome?.sharesOutOfSync) {
+            showWarning(notices.outOfSync);
+            setAdjustingSplit({ id: transaction.id, description: transactionData.description, amount: outcome.sharesOutOfSync.amount });
+            return;
+          }
         }
         if (!shouldCreateNew) {
           onClose();
@@ -975,6 +987,18 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       showError(errorMessage);
     }
   };
+
+  // The parts did not follow the new amount: only the division is on screen; closing it closes the form too.
+  if (adjustingSplit) {
+    return (
+      <DivideTransactionDialog
+        open
+        onClose={() => { setAdjustingSplit(null); onClose(); }}
+        householdId={householdId ?? undefined}
+        transaction={adjustingSplit}
+      />
+    );
+  }
 
   return createPortal(
     <div className="fixed inset-0 z-[60] overflow-y-auto">

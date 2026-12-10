@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { Pencil, Trash2, HandCoins, UserCheck } from 'lucide-react';
-import { useDeletePerson, useDeleteSettlement, usePersonLedger, useUpdatePerson } from '../../hooks/api/usePeople';
+import { useDeletePerson, useDeleteSettlement, usePersonLedger, usePersonSettlements, useUpdatePerson } from '../../hooks/api/usePeople';
 import type { LedgerEntry, Person, PersonBalance } from '../../hooks/api/usePeople';
 import { useToastContext } from '../../context/ToastContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
 import { describeInstallment } from '../../utils/installmentScreens';
+import SettlementUndoPanel from './SettlementUndoPanel';
 import { usePeopleTx } from '../../utils/peopleTexts';
 import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
 import {
@@ -37,13 +38,26 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const ledger = usePersonLedger(householdId, person.id);
   const deletePerson = useDeletePerson();
   const deleteSettlement = useDeleteSettlement();
+  // Where the entry of each settlement came from (the ledger does not say): decides what the undo offers
+  const settlements = usePersonSettlements(householdId, person.id);
   const updatePerson = useUpdatePerson();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoId, setUndoId] = useState<string | null>(null);
+  // When the undo confirmation opened: the settlements list (and the origin it carries) must be read after that
+  const [undoOpenedAt, setUndoOpenedAt] = useState(0);
+  const openUndo = (id: string) => {
+    setUndoOpenedAt(Date.now());
+    setUndoId(id);
+    void settlements.refetch();
+  };
+  const undoFreshness: 'loading' | 'ready' | 'failed' = settlements.isFetching ? 'loading'
+    : settlements.isError ? 'failed'
+      : settlements.dataUpdatedAt < undoOpenedAt ? 'loading' : 'ready';
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
   const entries = useMemo<LedgerEntry[]>(() => ledger.data?.pages.flatMap((page) => page.data) ?? [], [ledger.data]);
+  const undoEntry = canEdit && undoId ? entries.find((entry) => entry.kind === 'settlement' && entry.id === undoId) : undefined;
   const total = ledger.data?.pages[ledger.data.pages.length - 1]?.pagination.total;
   const balanceValue = balance?.balance ?? 0;
   const status = balanceStatus(balanceValue);
@@ -86,14 +100,14 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
     }
   };
 
-  const handleUndo = async (id: string) => {
+  const handleUndo = async (id: string, deleteTransaction: boolean) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      await deleteSettlement.mutateAsync(id);
+      await deleteSettlement.mutateAsync({ settlementId: id, householdId, deleteTransaction });
       setUndoId(null);
-      success(tx('pplDetUndone'));
+      success(tx(deleteTransaction ? 'pplDetUndoneWithEntry' : 'pplDetUndone'));
     } catch (err: unknown) {
       showError(getErrorMessage(err, tx('pplDetErrUndo')));
     } finally {
@@ -174,6 +188,20 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
         {!ledger.isLoading && !ledger.isError && entries.length === 0 && (
           <p className={`text-sm ${MUTED_CLS}`}>{tx('pplDetEmpty')}</p>
         )}
+        {undoEntry && (
+          <SettlementUndoPanel
+            key={undoEntry.id}
+            householdId={householdId}
+            transactionId={undoEntry.transactionId}
+            origin={settlements.data?.find((settlement) => settlement.id === undoEntry.id)?.transactionOrigin}
+            amountText={money(Math.abs(reaisToCents(undoEntry.transactionAmount ?? undoEntry.amount)))}
+            freshness={undoFreshness}
+            busy={busy}
+            label={tx('pplDetUndoSettlementOf', { date: fmtDate(undoEntry.date) })}
+            onConfirm={(deleteTransaction) => void handleUndo(undoEntry.id, deleteTransaction)}
+            onCancel={() => setUndoId(null)}
+          />
+        )}
         {entries.length > 0 && (
           <div className={TABLE_WRAP_CLS}>
             <table className="w-full text-sm">
@@ -212,19 +240,9 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                         <span className={BALANCE_TONE[after.kind]}>{signedMoneyText(reaisToCents(entry.balanceAfter))}</span>
                       </td>
                       <td className={`${TD_CLS} whitespace-nowrap text-right`}>
-                        {entry.kind === 'settlement' && canEdit && (
-                          undoId === entry.id ? (
-                            <span className="inline-flex flex-col items-end gap-1">
-                              <span className={`text-xs ${MUTED_CLS}`}>{tx('pplDetLinkedKept')}</span>
-                              <span className="inline-flex gap-2">
-                                <button type="button" onClick={() => void handleUndo(entry.id)} disabled={busy} className={LINK_CLS}>{tx('pplDetUndo')}</button>
-                                <button type="button" onClick={() => setUndoId(null)} disabled={busy} className={LINK_CLS}>{tx('pplDetCancel')}</button>
-                              </span>
-                            </span>
-                          ) : (
-                            <button type="button" onClick={() => setUndoId(entry.id)} disabled={busy} className={LINK_CLS}
-                              aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
-                          )
+                        {entry.kind === 'settlement' && canEdit && undoId !== entry.id && (
+                          <button type="button" onClick={() => openUndo(entry.id)} disabled={busy} className={LINK_CLS}
+                            aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
                         )}
                       </td>
                     </tr>
