@@ -130,6 +130,12 @@ import LiveUpdateAbout from ${JSON.stringify(posix(path.join(srcRoot, 'component
 export { LiveUpdateAbout };
 `));
 
+// P40 L1 (the job form: owner "you", salary recurrence and the similar-recurrence offer): own block.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import EmploymentFormDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/income/EmploymentFormDialog.tsx')))};
+export { EmploymentFormDialog };
+`));
+
 // Economias offline (the real tab, the background prefetch, the app's QueryClient and the saved copy): own block.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import SavingsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Savings.tsx')))};
