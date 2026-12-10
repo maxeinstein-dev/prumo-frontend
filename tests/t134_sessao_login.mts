@@ -149,13 +149,13 @@ function writtenStorageKeys(): { keys: Set<string>; prefixes: Set<string>; unres
   const root = frontSrc('');
   const files = sourceFiles(root).map((f) => readFileSync(f, 'utf8'));
   const consts = new Map<string, string>();
-  for (const src of files) for (const m of src.matchAll(/const\s+([A-Z][A-Z0-9_]*)\s*(?::\s*[\w<>\[\]]+\s*)?=\s*(['"])([^'"]+)\2/g)) consts.set(m[1], m[3]);
+  for (const src of files) for (const m of src.matchAll(/const\s+([A-Z][A-Z0-9_]*)\s*(?::\s*[\w<>[\]]+\s*)?=\s*(['"])([^'"]+)\2/g)) consts.set(m[1], m[3]);
   const keys = new Set<string>(); const prefixes = new Set<string>(); const unresolved: string[] = [];
   for (const src of files) {
     for (const m of src.matchAll(/\.setItem\(\s*([^,)]+?)\s*,/g)) {
       const arg = m[1];
       if (/^key\s*:/.test(arg)) continue; // a type declaration, not a call
-      let lit = /^(['"])(.*)\1$/.exec(arg);
+      const lit = /^(['"])(.*)\1$/.exec(arg);
       if (lit) { keys.add(lit[2]); continue; }
       if (consts.has(arg)) { keys.add(consts.get(arg) as string); continue; }
       const tpl = /^`([^$`]*)/.exec(arg);
