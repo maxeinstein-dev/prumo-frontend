@@ -21,9 +21,9 @@ const CLASS_HEX: Record<AssetClass, string> = {
   REAL_ESTATE_FUND: '#00b894',
   STOCK: '#6a4ce2',
   OTHER: '#8a8f98',
-  ETF: '#0e8fa8',
-  BDR: '#c4388c',
-  CRYPTO: '#b7791f',
+  ETF: '#3fb8e0',
+  BDR: '#b02a7e',
+  CRYPTO: '#9a6a00',
 };
 
 /**

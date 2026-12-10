@@ -387,7 +387,8 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
 
 /** L17: "Onde está por setor". Null when the server does not send the sectors yet (the screen keeps "por tipo"). */
 export function sectorWhere(p: PortfolioData, money: CentsFormatter) {
-  if (!p.bySector) return null;
+  // P43 L3: a portfolio of only ETF, BDR and crypto has no sector to show.
+  if (!p.bySector || p.bySector.length === 0) return null;
   const rows = p.bySector.map((s, i) => ({
     key: s.fixedIncome ? '#fixed' : s.sector === null ? '#none' : `s${i}`,
     label: s.sector ?? investTx('invNoSector'),
@@ -850,7 +851,7 @@ export function returnsSheet(b: BenchmarksData) {
   const byClass = byClassWindows
     .filter((x) => x.w !== null)
     .map((x) => compareRow(x.c.assetClass, x.young ? investTx('invSinceLabel', { label: CLASS_LABEL[x.c.assetClass] }) : CLASS_LABEL[x.c.assetClass], x.w!, bar));
-  const notes: string[] = [investTx('invCompareNote')];
+  const notes: string[] = [investTx('invCompareNote'), investTx('invCompareNewClassesNote')];
   if (!b.ifixAvailable && b.byClass.some((c) => c.assetClass === 'REAL_ESTATE_FUND')) {
     notes.push(investTx('invFiiVsCdiNote'));
   }
