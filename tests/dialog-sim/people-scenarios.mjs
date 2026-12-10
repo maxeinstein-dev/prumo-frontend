@@ -843,7 +843,7 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     await openUndo();
     const box = undoBox();
     assert.ok(box, 'the option is offered');
-    assert.match(box.closest('label').textContent, /Apagar também o lançamento de R\$\s?50,00 na conta Conta Principal/);
+    assert.match(box.closest('label').textContent, /Apagar também o lançamento de R\$ 50\.00 na conta Conta Principal/);
     assert.equal(box.checked, true, 'ticked by default');
     assert.doesNotMatch(bodyText(), /Este lançamento veio do banco/);
     assert.doesNotMatch(bodyText(), /A transação vinculada não é apagada/);

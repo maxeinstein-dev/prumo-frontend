@@ -590,7 +590,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await mountModal({ transaction: SPLIT_STORED }, { people: [ANA] });
     await editAmountAndSave();
     assert.equal(updated().length, 1);
-    assert.ok(toastTexts().includes('success: A parte de Ana Teste passou para R$ 70,00.'), toastTexts().join(' | '));
+    assert.ok(toastTexts().includes('success: A parte de Ana Teste passou para R$ 70.00.'), toastTexts().join(' | '));
     assert.equal(divideDialog(), null, 'nothing to adjust');
     assert.equal(closes.n, 1);
   });

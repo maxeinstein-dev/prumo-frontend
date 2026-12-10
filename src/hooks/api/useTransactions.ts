@@ -7,6 +7,7 @@ import { CategoryType, CategoryName } from '../../lib/enums';
 import { formatDateForAPI } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
 import type { InvoiceForecastDto } from '../../utils/invoiceStatement';
+import type { TransactionUpdateOutcome } from '../../types';
 
 export interface TransactionSplit {
   id: string;
@@ -539,12 +540,14 @@ export function useUpdateTransaction() {
 
   return useMutation({
     mutationFn: async ({ id, ...data }: { id: string } & Partial<Transaction>) => {
-      const response = await apiClient.patch<Transaction & { recurringUpdated?: { id: string; amount: number } }>(`/transactions/${id}`, data);
+      const response = await apiClient.patch<Transaction & TransactionUpdateOutcome>(`/transactions/${id}`, data);
       return response.data!;
     },
     onSuccess: (data, variables) => {
       // Phase 5: the server also changed the amount of the recurrence the transaction belongs to.
       if (data?.recurringUpdated) queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] });
+      // The parts of the people moved with the amount (or are now out of step with it): balances and ledgers read again
+      if (data?.sharesRecalculated || data?.sharesOutOfSync) queryClient.invalidateQueries({ queryKey: ['people'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transactions', variables.id] });
       queryClient.invalidateQueries({ queryKey: ['transactions', 'summary'] });

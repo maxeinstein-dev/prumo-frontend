@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { Pencil, Trash2, HandCoins, UserCheck } from 'lucide-react';
-import { useDeletePerson, useDeleteSettlement, usePersonLedger, useUpdatePerson } from '../../hooks/api/usePeople';
+import { useDeletePerson, useDeleteSettlement, usePersonLedger, usePersonSettlements, useUpdatePerson } from '../../hooks/api/usePeople';
 import type { LedgerEntry, Person, PersonBalance } from '../../hooks/api/usePeople';
 import { useToastContext } from '../../context/ToastContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
 import { describeInstallment } from '../../utils/installmentScreens';
+import SettlementUndoPanel from './SettlementUndoPanel';
 import { usePeopleTx } from '../../utils/peopleTexts';
 import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
 import {
@@ -37,6 +38,8 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const ledger = usePersonLedger(householdId, person.id);
   const deletePerson = useDeletePerson();
   const deleteSettlement = useDeleteSettlement();
+  // Where the entry of each settlement came from (the ledger does not say): decides what the undo offers
+  const settlements = usePersonSettlements(householdId, person.id);
   const updatePerson = useUpdatePerson();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoId, setUndoId] = useState<string | null>(null);
@@ -86,14 +89,14 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
     }
   };
 
-  const handleUndo = async (id: string) => {
+  const handleUndo = async (id: string, deleteTransaction: boolean) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
-      await deleteSettlement.mutateAsync(id);
+      await deleteSettlement.mutateAsync({ settlementId: id, householdId, deleteTransaction });
       setUndoId(null);
-      success(tx('pplDetUndone'));
+      success(tx(deleteTransaction ? 'pplDetUndoneWithEntry' : 'pplDetUndone'));
     } catch (err: unknown) {
       showError(getErrorMessage(err, tx('pplDetErrUndo')));
     } finally {
@@ -192,7 +195,8 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                   const signedCents = reaisToCents(entry.signed);
                   const after = balanceStatus(entry.balanceAfter);
                   return (
-                    <tr key={`${entry.kind}-${entry.id}`} data-entry={entry.id}>
+                    <Fragment key={`${entry.kind}-${entry.id}`}>
+                    <tr data-entry={entry.id}>
                       <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(entry.date)}</td>
                       <td className={`${TD_CLS} max-w-[280px]`}>
                         <p className="truncate" title={describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}>{describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}</p>
@@ -212,22 +216,29 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                         <span className={BALANCE_TONE[after.kind]}>{signedMoneyText(reaisToCents(entry.balanceAfter))}</span>
                       </td>
                       <td className={`${TD_CLS} whitespace-nowrap text-right`}>
-                        {entry.kind === 'settlement' && canEdit && (
-                          undoId === entry.id ? (
-                            <span className="inline-flex flex-col items-end gap-1">
-                              <span className={`text-xs ${MUTED_CLS}`}>{tx('pplDetLinkedKept')}</span>
-                              <span className="inline-flex gap-2">
-                                <button type="button" onClick={() => void handleUndo(entry.id)} disabled={busy} className={LINK_CLS}>{tx('pplDetUndo')}</button>
-                                <button type="button" onClick={() => setUndoId(null)} disabled={busy} className={LINK_CLS}>{tx('pplDetCancel')}</button>
-                              </span>
-                            </span>
-                          ) : (
-                            <button type="button" onClick={() => setUndoId(entry.id)} disabled={busy} className={LINK_CLS}
-                              aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
-                          )
+                        {entry.kind === 'settlement' && canEdit && undoId !== entry.id && (
+                          <button type="button" onClick={() => setUndoId(entry.id)} disabled={busy} className={LINK_CLS}
+                            aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
                         )}
                       </td>
                     </tr>
+                    {entry.kind === 'settlement' && canEdit && undoId === entry.id && (
+                      <tr data-undo={entry.id}>
+                        <td colSpan={6} className={TD_CLS}>
+                          <SettlementUndoPanel
+                            householdId={householdId}
+                            transactionId={entry.transactionId}
+                            origin={settlements.data?.find((settlement) => settlement.id === entry.id)?.transactionOrigin}
+                            amountText={money(Math.abs(reaisToCents(entry.transactionAmount ?? entry.amount)))}
+                            busy={busy}
+                            label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}
+                            onConfirm={(deleteTransaction) => void handleUndo(entry.id, deleteTransaction)}
+                            onCancel={() => setUndoId(null)}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>
