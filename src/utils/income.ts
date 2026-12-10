@@ -136,6 +136,9 @@ export interface SalaryEvent {
   workedDays: number;
   vacationDays: number;
   net: number;
+  /** The net salary without the benefits that come with the payslip, and those benefits (net = liquid + benefit). Absent from an older API. */
+  liquid?: number;
+  benefit?: number;
   estimated: boolean;
   payroll: {
     salary: number;

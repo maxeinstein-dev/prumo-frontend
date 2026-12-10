@@ -235,7 +235,9 @@ function EntryRow({ entry, money, tx, locale, line }: { entry: CalendarEntry; mo
           ? tx('incomeCalendarVacation', { start: shortDay(entry.periodStart), end: shortDay(entry.periodEnd), days: entry.periodDays ?? 0 })
           : entry.kind === 'birthday'
             ? tx('incomeEventBirthday')
-            : tx('incomeEventBenefit', { name: entry.name ?? '', days: entry.days ?? 0 });
+            : entry.days === undefined
+              ? tx('incomeMonthBenefits')
+              : tx('incomeEventBenefit', { name: entry.name ?? '', days: entry.days });
   return (
     <li className="flex items-start justify-between gap-3 py-2">
       <div className="min-w-0 flex-1">

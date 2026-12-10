@@ -302,6 +302,20 @@ check('S-l2: the month total of the calendar is the API month total when it come
   assert.deepEqual(dec.entries.map((e: { kind: string }) => e.kind), ['salary', 'vacation']);
 });
 
+check('S-l3: the entries of a month add up to the month total: the voucher of the payslip is its own entry, not inside the salary', () => {
+  const sets = [
+    set({
+      salary: [{ competence: '2026-11', paymentDate: '2026-12-05', gross: 3000, net: 3100, liquid: 2500, benefit: 600, estimated: false }],
+      thirteenth: [{ year: 2026, installment: 2, date: '2026-12-20', net: 1500, estimated: false }],
+    }),
+  ];
+  sets[0].months = [{ month: '2026-12', salary: 2500, benefits: 600, thirteenth: 1500, vacation: 0, birthday: 0, total: 4600, estimated: 0 }];
+  const dec = C.buildCalendarYear(sets, 2026, TODAY).months[11];
+  assert.deepEqual(dec.entries.map((e: { kind: string; amountCents: number }) => [e.kind, e.amountCents]), [['salary', 250000], ['benefit', 60000], ['thirteenth', 150000]]);
+  const sum = dec.entries.filter((e: { availableCash: boolean }) => e.availableCash).reduce((n: number, e: { amountCents: number }) => n + e.amountCents, 0);
+  assert.equal(sum, dec.totalCents);
+});
+
 check('S-m: a payment in the next year is not in this year (the 2027 benefit stays out of 2026)', () => {
   const year = C.buildCalendarYear(yearSet(), 2026, TODAY);
   assert.equal(year.months.flatMap((m: { entries: unknown[] }) => m.entries).length, 6);

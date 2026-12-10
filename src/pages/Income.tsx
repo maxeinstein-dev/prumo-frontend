@@ -203,7 +203,7 @@ const Income = () => {
                           <StatusChip status={status} tx={tx} />
                         </span>
                         {own ? (
-                          <span className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                          <span className={`mt-2 grid gap-2 text-sm ${own.extrasCents > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
                             <span className="min-w-0">
                               <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthSalary')}</span>
                               <span className="block text-gray-900 dark:text-white">{money(own.salaryCents)}</span>
@@ -212,6 +212,12 @@ const Income = () => {
                               <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthBenefits')}</span>
                               <span className="block text-gray-900 dark:text-white">{money(own.benefitsCents)}</span>
                             </span>
+                            {own.extrasCents > 0 && (
+                              <span className="min-w-0">
+                                <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthExtras')}</span>
+                                <span className="block text-gray-900 dark:text-white">{money(own.extrasCents)}</span>
+                              </span>
+                            )}
                             <span className="min-w-0">
                               <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthTotalLabel')}</span>
                               <span className="block font-medium text-emerald-600 dark:text-emerald-400">{money(own.totalCents)}</span>

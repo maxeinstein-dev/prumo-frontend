@@ -68,7 +68,10 @@ export function calendarEntries(sets: readonly PayrollEvents[]): CalendarEntry[]
   for (const set of sets) {
     const id = set.employmentId;
     for (const s of set.salary) {
-      out.push({ key: `sal:${id}:${s.competence}`, kind: 'salary', date: s.paymentDate, employmentId: id, amountCents: toCents(s.net), estimated: s.estimated, availableCash: true, competence: s.competence });
+      const benefitCents = toCents(s.benefit ?? 0);
+      out.push({ key: `sal:${id}:${s.competence}`, kind: 'salary', date: s.paymentDate, employmentId: id, amountCents: toCents(s.net) - benefitCents, estimated: s.estimated, availableCash: true, competence: s.competence });
+      // The fixed benefits of the payslip (a voucher) are their own entry: the salary above is the net salary only
+      if (benefitCents > 0) out.push({ key: `salben:${id}:${s.competence}`, kind: 'benefit', date: s.paymentDate, employmentId: id, amountCents: benefitCents, estimated: s.estimated, availableCash: true });
     }
     for (const t of set.thirteenth) {
       out.push({ key: `13:${id}:${t.year}:${t.installment}`, kind: 'thirteenth', date: t.date, employmentId: id, amountCents: toCents(t.net), estimated: t.estimated, availableCash: true, installment: t.installment });
