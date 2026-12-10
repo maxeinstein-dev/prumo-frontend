@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAccounts } from '../../hooks/api/useAccounts';
 import { useTransaction } from '../../hooks/api/useTransactions';
 import { usePeopleTx } from '../../utils/peopleTexts';
@@ -33,9 +33,13 @@ const SettlementUndoPanel = ({ householdId, transactionId, origin, amountText, b
   const accountId = (entry.data as { accountId?: string | null } | undefined)?.accountId;
   const accountName = accountId ? accounts.data?.accounts?.find((account) => account.id === accountId)?.name : undefined;
   const wantsEntryDeleted = choice.offered && checked;
+  // Opened from a row of a long ledger: bring the question into view
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { rootRef.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
 
   return (
-    <div role="alertdialog" aria-label={label} className={BOX_CLS}>
+    <div ref={rootRef} role="alertdialog" aria-label={label} className={BOX_CLS}>
+      <p className="text-sm font-medium text-gray-900 dark:text-white">{label}</p>
       {choice.offered ? (
         <label className="flex items-start gap-2 text-sm text-gray-900 dark:text-white">
           <input type="checkbox" className={`${CHECKBOX_CLS} mt-0.5`} checked={checked} disabled={busy} onChange={(e) => setChecked(e.target.checked)} />

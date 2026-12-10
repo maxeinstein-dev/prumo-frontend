@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pencil, Trash2, HandCoins, UserCheck } from 'lucide-react';
 import { useDeletePerson, useDeleteSettlement, usePersonLedger, usePersonSettlements, useUpdatePerson } from '../../hooks/api/usePeople';
 import type { LedgerEntry, Person, PersonBalance } from '../../hooks/api/usePeople';
@@ -47,6 +47,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const busyRef = useRef(false);
 
   const entries = useMemo<LedgerEntry[]>(() => ledger.data?.pages.flatMap((page) => page.data) ?? [], [ledger.data]);
+  const undoEntry = canEdit && undoId ? entries.find((entry) => entry.kind === 'settlement' && entry.id === undoId) : undefined;
   const total = ledger.data?.pages[ledger.data.pages.length - 1]?.pagination.total;
   const balanceValue = balance?.balance ?? 0;
   const status = balanceStatus(balanceValue);
@@ -177,6 +178,19 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
         {!ledger.isLoading && !ledger.isError && entries.length === 0 && (
           <p className={`text-sm ${MUTED_CLS}`}>{tx('pplDetEmpty')}</p>
         )}
+        {undoEntry && (
+          <SettlementUndoPanel
+            key={undoEntry.id}
+            householdId={householdId}
+            transactionId={undoEntry.transactionId}
+            origin={settlements.data?.find((settlement) => settlement.id === undoEntry.id)?.transactionOrigin}
+            amountText={money(Math.abs(reaisToCents(undoEntry.transactionAmount ?? undoEntry.amount)))}
+            busy={busy}
+            label={tx('pplDetUndoSettlementOf', { date: fmtDate(undoEntry.date) })}
+            onConfirm={(deleteTransaction) => void handleUndo(undoEntry.id, deleteTransaction)}
+            onCancel={() => setUndoId(null)}
+          />
+        )}
         {entries.length > 0 && (
           <div className={TABLE_WRAP_CLS}>
             <table className="w-full text-sm">
@@ -195,8 +209,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                   const signedCents = reaisToCents(entry.signed);
                   const after = balanceStatus(entry.balanceAfter);
                   return (
-                    <Fragment key={`${entry.kind}-${entry.id}`}>
-                    <tr data-entry={entry.id}>
+                    <tr key={`${entry.kind}-${entry.id}`} data-entry={entry.id}>
                       <td className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(entry.date)}</td>
                       <td className={`${TD_CLS} max-w-[280px]`}>
                         <p className="truncate" title={describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}>{describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}</p>
@@ -222,23 +235,6 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                         )}
                       </td>
                     </tr>
-                    {entry.kind === 'settlement' && canEdit && undoId === entry.id && (
-                      <tr data-undo={entry.id}>
-                        <td colSpan={6} className={TD_CLS}>
-                          <SettlementUndoPanel
-                            householdId={householdId}
-                            transactionId={entry.transactionId}
-                            origin={settlements.data?.find((settlement) => settlement.id === entry.id)?.transactionOrigin}
-                            amountText={money(Math.abs(reaisToCents(entry.transactionAmount ?? entry.amount)))}
-                            busy={busy}
-                            label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}
-                            onConfirm={(deleteTransaction) => void handleUndo(entry.id, deleteTransaction)}
-                            onCancel={() => setUndoId(null)}
-                          />
-                        </td>
-                      </tr>
-                    )}
-                    </Fragment>
                   );
                 })}
               </tbody>
