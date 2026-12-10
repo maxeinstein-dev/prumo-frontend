@@ -1,4 +1,5 @@
 import { appText } from '../utils/appTexts';
+import { PASSWORD_MIN_LENGTH } from '../utils/loginFlow';
 import { z } from 'zod';
 import { sanitizeString, sanitizeNumber } from '../utils/sanitize';
 import { Translations } from '../context/I18nContext';
@@ -164,7 +165,7 @@ export const createSchemas = (t: Translations) => {
   // Login Schema
   const loginSchema = z.object({
     email: z.string().email(t.invalidEmail),
-    password: z.string().min(6, t.invalidPassword),
+    password: z.string().min(PASSWORD_MIN_LENGTH, t.invalidPassword),
   });
 
   // Onboarding Schemas

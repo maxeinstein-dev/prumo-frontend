@@ -359,7 +359,7 @@
   "installmentsCreated": "تم إنشاء الأقساط بنجاح!",
   "required": "مطلوب",
   "invalidEmail": "بريد إلكتروني غير صالح",
-  "invalidPassword": "يجب أن تكون كلمة المرور 6 أحرف على الأقل",
+  "invalidPassword": "يجب أن تكون كلمة المرور 8 أحرف على الأقل",
   "error": "خطأ",
   "confirmDelete": "هل أنت متأكد أنك تريد الحذف؟",
   "confirmDeleteAccount": "هل أنت متأكد أنك تريد حذف هذا الحساب؟",

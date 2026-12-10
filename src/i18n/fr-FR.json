@@ -395,7 +395,7 @@
   "installmentsCreated": "versements créés avec succès !",
   "required": "obligatoire",
   "invalidEmail": "Email invalide",
-  "invalidPassword": "Le mot de passe doit contenir au moins 6 caractères",
+  "invalidPassword": "Le mot de passe doit contenir au moins 8 caractères",
   "error": "Erreur",
   "confirmDelete": "Êtes-vous sûr de vouloir supprimer ?",
   "confirmDeleteAccount": "Êtes-vous sûr de vouloir supprimer ce compte ?",

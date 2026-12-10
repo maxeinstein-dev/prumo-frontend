@@ -494,7 +494,7 @@
   "installmentsCreated": "parcelas criadas com sucesso!",
   "required": "obrigatório",
   "invalidEmail": "Email inválido",
-  "invalidPassword": "A senha deve ter pelo menos 6 caracteres",
+  "invalidPassword": "A senha deve ter pelo menos 8 caracteres",
   "error": "Erro",
   "confirmDelete": "Tem certeza que deseja excluir?",
   "confirmDeleteAccount": "Tem certeza que deseja excluir esta conta bancária?",

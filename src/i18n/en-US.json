@@ -470,7 +470,7 @@
   "installmentsCreated": "installments created successfully!",
   "required": "required",
   "invalidEmail": "Invalid email",
-  "invalidPassword": "Password must be at least 6 characters",
+  "invalidPassword": "Password must be at least 8 characters",
   "error": "Error",
   "confirmDelete": "Are you sure you want to delete?",
   "confirmDeleteAccount": "Are you sure you want to delete this bank account?",
