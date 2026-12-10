@@ -5,7 +5,7 @@
 export const MONTH_CLOSE_TEXTS_PT = {
   monthCloseNavLabel: 'Fechamento',
   monthCloseTitle: 'Fechamento do mês',
-  monthCloseDescription: 'Confira cada conta e cartão com o extrato e veja o que ainda falta. Aqui nada é alterado: cada pendência leva à tela onde se resolve.',
+  monthCloseDescription: 'Confira cada conta e cartão com o extrato e veja o que ainda falta. Registrar a conferência guarda o resultado; o mês não trava e nenhum lançamento muda. Cada pendência leva à tela onde se resolve.',
   monthClosePrevious: 'Mês anterior',
   monthCloseNext: 'Próximo mês',
   monthCloseLoading: 'Conferindo o mês…',
@@ -46,6 +46,8 @@ export const MONTH_CLOSE_TEXTS_PT = {
   monthCloseHasBlockers: 'Com pendências',
   monthCloseBlockPending: '{count} lançamento(s) não pago(s) no mês ({amount})',
   monthCloseBlockInvoiceOpen: 'A fatura ainda não fechou',
+  monthCloseBlockInvoiceOverdue: 'Fatura vencida em {date} e não paga ({amount})',
+  monthCloseBlockStatementDifference: 'O extrato informado tem {amount} {direction} que o sistema',
   monthCloseBlockReviewQueue: '{count} compra(s) da planilha sem linha no extrato',
   monthCloseBlockUncategorized: '{count} lançamento(s) sem categoria',
   monthCloseBlockCaptures: '{count} notificação(ões) do banco aguardando decisão',

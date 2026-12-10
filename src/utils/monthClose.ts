@@ -6,12 +6,15 @@
 
 import { parseMoneyInput } from './locale';
 
-export type MonthCloseBlockerCode = 'pending_entries' | 'invoice_open' | 'review_queue' | 'uncategorized' | 'pending_captures';
+export type MonthCloseBlockerCode = 'pending_entries' | 'invoice_open' | 'invoice_overdue' | 'statement_difference' | 'review_queue' | 'uncategorized' | 'pending_captures';
 
 export interface MonthCloseBlocker {
   code: MonthCloseBlockerCode;
   count: number;
+  /** invoice_overdue: what is still owed; statement_difference: informed - system (negative when the statement is lower). */
   amount?: number;
+  /** invoice_overdue: 'YYYY-MM-DD'. */
+  dueDate?: string;
 }
 
 export interface MonthCloseConference {
@@ -62,9 +65,13 @@ export function shiftMonth(month: string, n: number): string {
   return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}`;
 }
 
-/** The month the page opens on: the last complete one before `today` ('YYYY-MM-DD'). */
+/** Until this day of the month the page still opens on the month before: the statements of the past month are arriving. */
+const CLOSE_GRACE_DAY = 10;
+
+/** The month the page opens on ('YYYY-MM-DD' today): the previous month up to the 10th, the current one after. */
 export function defaultCloseMonth(today: string): string {
-  return shiftMonth(today.slice(0, 7), -1);
+  const month = today.slice(0, 7);
+  return Number(today.slice(8, 10)) <= CLOSE_GRACE_DAY ? shiftMonth(month, -1) : month;
 }
 
 /** First and last day of 'YYYY-MM' as 'YYYY-MM-DD'. */
@@ -103,6 +110,10 @@ export function blockerTextKey(code: MonthCloseBlockerCode) {
       return 'monthCloseBlockPending' as const;
     case 'invoice_open':
       return 'monthCloseBlockInvoiceOpen' as const;
+    case 'invoice_overdue':
+      return 'monthCloseBlockInvoiceOverdue' as const;
+    case 'statement_difference':
+      return 'monthCloseBlockStatementDifference' as const;
     case 'review_queue':
       return 'monthCloseBlockReviewQueue' as const;
     case 'uncategorized':
@@ -116,7 +127,7 @@ export function blockerTextKey(code: MonthCloseBlockerCode) {
  * Where a pending item is solved (an existing screen; this page never changes anything by itself). Null when the item
  * needs an account and none was given.
  */
-export function blockerHref(code: MonthCloseBlockerCode, ctx: { month: string; accountId?: string }): string | null {
+export function blockerHref(code: MonthCloseBlockerCode, ctx: { month: string; accountId?: string; kind?: 'account' | 'card' }): string | null {
   const { start, end } = monthRange(ctx.month);
   switch (code) {
     case 'pending_entries':
@@ -127,7 +138,12 @@ export function blockerHref(code: MonthCloseBlockerCode, ctx: { month: string; a
       return '/app/captures';
     case 'review_queue':
     case 'invoice_open':
+    case 'invoice_overdue':
       return ctx.accountId ? `/app/credit-cards?card=${ctx.accountId}&month=${ctx.month}` : null;
+    case 'statement_difference':
+      // A card is settled in its own screen; a cash account in Contas, where the balance is adjusted and the statement checked.
+      if (!ctx.accountId) return null;
+      return ctx.kind === 'card' ? `/app/credit-cards?card=${ctx.accountId}&month=${ctx.month}` : `/app/accounts?account=${ctx.accountId}`;
   }
 }
 
