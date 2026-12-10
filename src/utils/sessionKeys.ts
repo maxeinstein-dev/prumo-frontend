@@ -4,7 +4,7 @@
  * Logout and an expired session remove exactly these keys. Everything else stays: the "already seen" marks
  * (recurringTransactionsHelpSeen, accountsHelpSeen, monthlyRecapLastShown), the preferences (theme, language, demo blur,
  * auth mode) and the over-the-air state (`prumo.liveUpdate.*`). A new key that holds account data (a token, a name, an
- * amount, an id of a household) must be added here; tests/t133_sessao_login.mts keeps the list from rotting.
+ * amount, an id of a household) must be added here; tests/t134_sessao_login.mts keeps the list from rotting.
  */
 export const SESSION_STORAGE_KEYS = [
   'prumo_token',
