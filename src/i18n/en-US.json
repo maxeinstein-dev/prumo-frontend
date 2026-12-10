@@ -4603,7 +4603,7 @@
   "appCcmMatchOther": "Different one",
   "appCcmMatchLinking": "Linking…",
   "appCcmMatchLinked": "Linked to the transaction that was already there.",
-  "appCcmRememberCard": "Remember the card ending {last4} for this card",
+  "appCcmRememberCard": "Remember the ending {last4} for this card",
   "appCcmRememberFail": "Transaction saved, but the card ending could not be remembered.",
   "appCcmSaveError": "Error saving the card",
   "appCcmSelectPerson": "Select the person",
