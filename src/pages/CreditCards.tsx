@@ -941,7 +941,9 @@ const CreditCards = () => {
 
       {/* Seletor de Cartões */}
       <div className="flex overflow-x-auto pb-2 gap-4 scrollbar-hide">
-        {creditCards.map((card) => (
+        {creditCards.map((card) => {
+          const tileDebt = card.id ? cardDebtOf(cardDebt, card.id) : null;
+          return (
           <button
             key={card.id}
             onClick={() => setSelectedAccountId(card.id || null)}
@@ -966,19 +968,23 @@ const CreditCards = () => {
               </div>
               <div className="text-xs font-light text-gray-500 dark:text-gray-400">
                 {formatCurrency(
-                  // The selected card uses the same payload as the statement panel; the others a client estimate.
-                  card.id === selectedAccountId && statementView
-                    ? statementView.debtTotal
-                    : creditCardsInvoices[card.id || ""] || 0,
+                  // P36: the debt of the card as the server defines it (the same as the lines above and in Economias);
+                  // without it (older backend) the statement panel's payload for the selected card, a client estimate for the others.
+                  tileDebt
+                    ? tileDebt.totalCents / 100
+                    : card.id === selectedAccountId && statementView
+                      ? statementView.debtTotal
+                      : creditCardsInvoices[card.id || ""] || 0,
                   baseCurrency
                 )}
               </div>
               <div className="text-[10px] font-light text-gray-400 dark:text-gray-500 mt-0.5">
-                {t.cardStmtDebtTile || "Total debt"} {format(selectedMonth, "MMM", { locale: currentLocale })}
+                {t.cardStmtDebtTile || "Total debt"}{tileDebt ? "" : ` ${format(selectedMonth, "MMM", { locale: currentLocale })}`}
               </div>
             </div>
           </button>
-        ))}
+          );
+        })}
 
         {/* Botão para Adicionar Novo Cartão */}
         <button

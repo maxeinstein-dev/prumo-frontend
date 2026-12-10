@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -135,4 +136,14 @@ check('leftoverWorking: a negative leftover keeps its sign', () => {
 check('cardDebtLine in English', () => {
   const en = homeTx({ homeCardDebtLine: '{month} invoice {invoice} · total debt {total}' });
   assert.match(M.cardDebtLine({ invoiceCents: 30_000, totalCents: 150_000 }, '2026-12', money, en), /^.+ invoice R\$ 300,00 · total debt R\$ 1500,00$/);
+});
+
+// ---- Cartões no computador ---------------------------------------------------------------------------------------
+
+check('Cartões (computador): the tile of each card and the lines above read cardDebt, and the old estimate stays as the reserve', () => {
+  const src = readFileSync(frontSrc('pages/CreditCards.tsx'), 'utf8');
+  assert.match(src, /useAccountsSummary\(householdId/);
+  assert.match(src, /cardDebtOf\(cardDebt, card\.id\)/);
+  assert.match(src, /tileDebt\s*\?\s*tileDebt\.totalCents \/ 100/);
+  assert.match(src, /creditCardsInvoices\[card\.id/);
 });
