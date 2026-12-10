@@ -152,9 +152,7 @@ const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, on
   return (
   <div className="space-y-4 min-w-0">
     <p className={`text-sm ${MUTED_CLS}`}>
-      Envie a fatura do cartão <strong className="font-medium text-gray-900 dark:text-white">{cardName}</strong> exportada como .ofx. As
-      compras são conciliadas com as transações do mês (as linhas da planilha ficam, com a data e a descrição do banco); nada é gravado
-      antes de confirmar.
+      {tx('impCardOfxIntroBefore')}<strong className="font-medium text-gray-900 dark:text-white">{cardName}</strong>{tx('impCardOfxIntroAfter')}
     </p>
     {queued ? (
       file && (
@@ -320,7 +318,7 @@ const PreviewHeader = ({
         {isRefreshing && (
           <span className={`inline-flex items-center gap-1 text-xs ${MUTED_CLS}`} role="status">
             <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            Atualizando…
+            {tx('impUpdating')}
           </span>
         )}
       </div>
@@ -893,7 +891,7 @@ const PreviewFooter = ({
           {onBack && (
             <button type="button" onClick={onBack} disabled={busy} className={BTN_SECONDARY}>
               <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
-              Voltar
+              {tx('impBack')}
             </button>
           )}
           <button type="button" onClick={onConfirm} disabled={busy || blocker !== null} title={blocker?.message}
@@ -1579,19 +1577,19 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
                       {paymentSourceAccounts(accounts).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
                     </select>
                     <p className={`mt-1 text-xs ${MUTED_CLS}`}>
-                      De onde sai o pagamento da fatura anterior quando ele ainda não está registrado. Vale para a fila toda.
+                      {tx('impCardOfxPayerHint')}
                     </p>
                   </div>
                   {queueControls?.note && <p role="note" data-queue-note className="text-sm text-gray-900 dark:text-white">{queueControls.note}</p>}
                   <div className="flex flex-wrap gap-2">
                     {queueControls?.canContinue && (
                       <button type="button" onClick={handleContinueReconciled} className="inline-flex items-center font-light tracking-tight rounded-md transition-opacity px-3 py-1.5 text-xs text-white bg-primary-600 dark:bg-primary-500 border border-primary-600 dark:border-primary-500 hover:opacity-80">
-                        Continuar para a próxima
+                        {tx('impCardOfxContinueNextInvoice')}
                       </button>
                     )}
                     <button type="button" onClick={handleSkip} disabled={queueBusy} className={BTN_SECONDARY_SM}>
                       <SkipForward className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
-                      Pular esta fatura
+                      {tx('impCardOfxSkipInvoice')}
                     </button>
                     {followingCount(queue) > 0 && (
                       <button type="button"

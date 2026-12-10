@@ -3,7 +3,7 @@ import { consumeNewFlag } from "../utils/firstUse";
 import { useSearchParams } from "react-router-dom";
 import { useTransactions } from "../context/TransactionsContext";
 import { useI18n } from "../context/I18nContext";
-import { appLocale } from "../utils/locale";
+import { appLocale, percentLabel } from "../utils/locale";
 import { makeCardsTx } from "../utils/cardsTexts";
 import { useCurrency } from "../context/CurrencyContext";
 import { PageHeader } from "../components/PageHeader";
@@ -261,12 +261,17 @@ const CreditCards = () => {
   const earlier1 = useCreditCardInvoice({ accountId: selectedAccountId, month: earlierKey1, householdId, limit: 1 });
   const earlier2 = useCreditCardInvoice({ accountId: selectedAccountId, month: earlierKey2, householdId, limit: 1 });
   const earlierReady = !earlier1.isPending && !earlier2.isPending;
+  // The invoice the server says is due first (the one the Início shows): P41 L3, the same month on every screen. The
+  // card waits for the summary to answer (or fail: an older server sends no month and the rule decides).
+  const summaryReady = !accountsSummary.isPending || !householdId;
+  const serverMonth = selectedAccountId ? cardDebt?.cards.find((c) => c.accountId === selectedAccountId)?.currentInvoiceMonth ?? null : null;
   const decision =
-    selectedAccountId && openKey && (urlMonthForCard || earlierReady)
+    selectedAccountId && openKey && (urlMonthForCard || (summaryReady && (serverMonth || earlierReady)))
       ? openingInvoiceMonth({
           today: todayIso,
           closingDay: effectiveClosing ?? null,
           urlMonth: urlMonthForCard,
+          serverMonth,
           statusOf: (key) =>
             key === earlierKey1
               ? invoiceMemo(earlier1.data?.data)
@@ -1051,7 +1056,7 @@ const CreditCards = () => {
                       {t.usedLimit}
                     </span>
                     <span className="font-light text-gray-900 dark:text-white">
-                      {cardDetails.usagePercent.toFixed(1)}%
+                      {percentLabel(cardDetails.usagePercent)}
                       {cardDetails.overLimit && <span className="ml-2 text-red-600 dark:text-red-400">{ax('appOverLimit')}</span>}
                     </span>
                   </div>

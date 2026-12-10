@@ -49,6 +49,7 @@ import { goalProgress, goalUpdateData, goalValueNotes, isFromPositions, takesMan
 import { shortDate, investmentsPath } from '../utils/investments';
 import { invText } from '../utils/investmentsTexts';
 import { homeText } from '../utils/homeTexts';
+import { percentLabel } from '../utils/locale';
 
 const PLAN_ERROR_KEY: Record<PlanError, GoalsTextKey> = {
   account: 'goalsErrAccountRequired',
@@ -521,7 +522,7 @@ const SavingsGoals = () => {
                     />
                   </div>
                   <div className="mt-2 text-sm font-light text-gray-500 dark:text-gray-400">
-                    {progress.toFixed(1)}% {t.completed}
+                    {percentLabel(progress)} {t.completed}
                   </div>
                   {fromPositions && (
                     <div className="mt-3 space-y-2 rounded-md bg-gray-50 p-3 text-xs font-light text-gray-600 dark:bg-gray-800/60 dark:text-gray-300" data-testid="goal-from-positions">

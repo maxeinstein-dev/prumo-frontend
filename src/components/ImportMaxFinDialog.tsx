@@ -246,7 +246,7 @@ const PreviewHeader = ({
       {isRefreshing && (
         <span className={`inline-flex items-center gap-1 text-xs ${MUTED_CLS}`} role="status">
           <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          Atualizando…
+          {ix('impUpdating')}
         </span>
       )}
     </div>
@@ -689,7 +689,7 @@ const PreviewFooter = ({ built, blocker, armed, busy, isConfirming, confirmError
         <div className="flex gap-3">
           <button type="button" onClick={onBack} disabled={busy} className={BTN_SECONDARY}>
             <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
-            Voltar
+            {ix('impBack')}
           </button>
           <button type="button" onClick={onConfirm} disabled={busy || blocker !== null} title={blocker?.message}
             aria-describedby={blocker ? 'maxfin-confirm-blocker' : undefined} className={armed ? BTN_WARN : BTN_PRIMARY}>
@@ -699,7 +699,7 @@ const PreviewFooter = ({ built, blocker, armed, busy, isConfirming, confirmError
       </div>
       {armed && !isConfirming && (
         <p role="alert" className="text-sm text-orange-700 dark:text-orange-300">
-          Atenção: dados que já estão registrados serão substituídos. Clique de novo para confirmar.
+          {ix('impOverwriteWarning')}
         </p>
       )}
       {blocker && (
@@ -815,7 +815,7 @@ const WorkbookOptionsBar = ({ workbook, options, isRefreshing, disabled, onChang
       {isRefreshing && (
         <span className={`inline-flex items-center gap-1 text-xs ${MUTED_CLS}`} role="status">
           <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          Atualizando…
+          {ix('impUpdating')}
         </span>
       )}
     </div>
@@ -1041,7 +1041,7 @@ const WorkbookFooter = ({
         <div className="flex gap-3">
           <button type="button" onClick={onBack} disabled={busy} className={BTN_SECONDARY}>
             <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />
-            Voltar
+            {ix('impBack')}
           </button>
           <button type="button" onClick={onConfirm} disabled={busy || blocker !== null} title={blocker?.message}
             aria-describedby={blocker ? 'maxfin-confirm-blocker' : undefined} className={armed ? BTN_WARN : BTN_PRIMARY}>
@@ -1052,7 +1052,7 @@ const WorkbookFooter = ({
       {progress && <p role="status" className="text-sm text-gray-900 dark:text-white">{progress}</p>}
       {armed && !running && (
         <p role="alert" className="text-sm text-orange-700 dark:text-orange-300">
-          Atenção: dados que já estão registrados serão substituídos. Clique de novo para confirmar.
+          {ix('impOverwriteWarning')}
         </p>
       )}
       {blocker && (

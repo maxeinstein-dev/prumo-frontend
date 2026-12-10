@@ -92,6 +92,21 @@ export function groupByDay<T extends DayRow>(rows: readonly T[]): DayGroup<T>[] 
   return [...byDay.values()].sort((a, b) => (a.dayKey < b.dayKey ? 1 : a.dayKey > b.dayKey ? -1 : 0));
 }
 
+/** The rows of one account; 'all' keeps every row. A row with no account only shows under 'all'. */
+export function filterByAccount<T extends { accountId?: string | null }>(rows: readonly T[], accountId: string): T[] {
+  return accountId === 'all' ? [...rows] : rows.filter((row) => row.accountId === accountId);
+}
+
+/**
+ * The total of a filtered list and how many rows it has: income adds, expense takes away, transfers and allocations
+ * count as 0 (the day totals use the same rule). Summed in cents, so 0.1 + 0.2 does not leave a stray digit.
+ */
+export function listTotal(rows: readonly { type: string; amount: number }[]): { total: number; count: number } {
+  let cents = 0;
+  for (const row of rows) cents += Math.round(signedAmount(row.type, row.amount) * 100);
+  return { total: cents / 100, count: rows.length };
+}
+
 /** Whether a row passes a pill. Despesas and Receitas read the sign of the type; No cartão reads the account. */
 export function matchesShortFilter(row: { type: string; onCard: boolean }, filter: ShortFilter): boolean {
   switch (filter) {

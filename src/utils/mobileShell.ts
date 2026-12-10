@@ -145,9 +145,14 @@ export function usesMonthSelector(screen: ScreenId | null): boolean {
   return screen !== null && MONTH_SELECTOR_SCREENS.has(screen);
 }
 
-/** The header title of a tab route: the tab's own label, so the header and the tab always say the same word. Null off the tabs. */
+/**
+ * The header title of a tab route: the tab's own label, so the header and the tab always say the same word. Null off
+ * the tabs, and null on a screen that lives under a tab without being it (Patrimônio, Metas, Investimentos and Renda
+ * under Economias): the header then takes the screen's own title.
+ */
 export function headerTitleFor(pathname: string, tx: ShellTx = shellTextPt): string | null {
   const tab = tabForPath(pathname);
+  if (tab !== null && screenForPath(pathname) !== tab) return null;
   const found = tab === null ? undefined : SHELL_TABS.find((t) => t.id === tab);
   return found ? tx(found.labelKey) : null;
 }

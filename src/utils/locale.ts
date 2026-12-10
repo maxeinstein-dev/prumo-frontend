@@ -83,6 +83,16 @@ export function decimalText(value: number, locale: AppLocale = appLocale()): str
 }
 
 /**
+ * A percentage as text with the decimal mark of the language, one decimal by default: '118,8%' in Portuguese, '118.8%'
+ * in English. Not a finite number reads as zero. Screens use this, never `toFixed(1)` followed by '%' (which prints
+ * the dot in Portuguese; tests/t148 guards it).
+ */
+export function percentLabel(value: number, locale: AppLocale = appLocale(), decimals = 1): string {
+  const fixed = (Number.isFinite(value) ? value : 0).toFixed(decimals);
+  return `${locale === 'en-US' ? fixed : fixed.replace('.', ',')}%`;
+}
+
+/**
  * A number typed by the user, read in the language in effect: '1.000,50' in Portuguese, '1,000.50' in English.
  * Accepts 'R$', spaces and a leading minus. With both separators, the last one is the decimal (so '1.000,50' also
  * reads in English). With one kind: repeated, it groups thousands; once, it is the language's decimal mark, or the

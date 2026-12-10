@@ -7,7 +7,7 @@ import { useAccounts } from '../hooks/api/useAccounts';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { MAXFIN_SECTION_LABELS, loadSavedAccountIds } from '../hooks/api/useImportMaxFin';
 import type { MaxFinAccountsInput } from '../hooks/api/useImportMaxFin';
-import { MAXFIN_SECTION_ORDER, countLabel } from '../utils/maxfinPayload';
+import { MAXFIN_SECTION_ORDER } from '../utils/maxfinPayload';
 import {
   IMPORT_ACCEPT, IMPORT_KIND_LABEL, SNIFF_BYTES, cardAccounts, checkHubSelection, decodeSniffBytes, defaultDestination, defaultSheetAccounts,
   classifyFile, destinationProblem, fileProblem, sniffPlan, importExtension, kindsForExtension, orderByPeriod, periodStartOf, statementAccounts,
@@ -284,8 +284,7 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
 
           <div className="space-y-4 min-w-0">
             <p className={`text-sm ${MUTED_CLS}`}>
-              Envie extratos (.ofx, .csv), faturas de cartão (.ofx), a planilha mensal (.csv) ou a pasta de trabalho (.xlsx). O tipo de cada
-              arquivo é reconhecido sozinho; você pode corrigir. Nada é gravado antes da pré-visualização e da confirmação.
+              {tx('impHubIntro')}
             </p>
 
             <div
@@ -302,9 +301,9 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
             >
               <FileUp className="mx-auto h-6 w-6 text-gray-400 dark:text-gray-500 mb-2" aria-hidden="true" />
               <p className={MUTED_CLS}>{tx('impHubDrop')}</p>
-              <label htmlFor="import-hub-file" className={`${BTN_SECONDARY} mt-2 cursor-pointer`}>Escolher arquivos</label>
+              <label htmlFor="import-hub-file" className={`${BTN_SECONDARY} mt-2 cursor-pointer`}>{tx('impHubChooseFiles')}</label>
               <input ref={inputRef} id="import-hub-file" type="file" multiple accept={IMPORT_ACCEPT} className="sr-only"
-                aria-label="Arquivos (.csv, .ofx, .xlsx)"
+                aria-label={tx('impHubFileInputLabel')}
                 onChange={(e) => {
                   void addFiles(Array.from(e.target.files ?? []));
                   e.target.value = '';
@@ -312,10 +311,10 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
             </div>
 
             {notice && <p role="note" className="text-sm text-yellow-800 dark:text-yellow-300">{notice}</p>}
-            {reading > 0 && <p role="status" className={`text-sm ${MUTED_CLS}`}>Lendo os arquivos…</p>}
+            {reading > 0 && <p role="status" className={`text-sm ${MUTED_CLS}`}>{tx('impHubReading')}</p>}
 
             {ordered.length > 0 && (
-              <ul aria-label="Arquivos selecionados" className="divide-y divide-gray-200 dark:divide-gray-800 border border-gray-200 dark:border-gray-800 rounded-md">
+              <ul aria-label={tx('impHubSelectedFiles')} className="divide-y divide-gray-200 dark:divide-gray-800 border border-gray-200 dark:border-gray-800 rounded-md">
                 {ordered.map(({ entry, kind: rowKind, problem }, index) => {
                   const options = kindsForExtension(importExtension(entry.file.name));
                   return (
@@ -335,15 +334,15 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
                           {tx('impHubDetected')} <strong className="font-medium text-gray-900 dark:text-white">{entry.detected ? IMPORT_KIND_LABEL[entry.detected] : tx('impHubUnreadableShort')}</strong>
                         </span>
                         <label className="inline-flex items-center gap-1">
-                          <span className={MUTED_CLS}>Tipo</span>
+                          <span className={MUTED_CLS}>{tx('impHubTypeWord')}</span>
                           <select value={rowKind ?? ''} aria-label={tx('impHubTypeOf', { name: entry.file.name })} disabled={options.length < 2 && rowKind !== null} className={SELECT_SM_CLS}
                             onChange={(e) => setOverride(entry.id, e.target.value as ImportKind)}>
-                            {rowKind === null && <option value="">Escolha o tipo</option>}
+                            {rowKind === null && <option value="">{tx('impHubChooseType')}</option>}
                             {options.map((option) => <option key={option} value={option}>{IMPORT_KIND_LABEL[option]}</option>)}
                           </select>
                         </label>
                         {entry.periodStart && entry.periodSource && (
-                          <span className={MUTED_CLS}>Período desde {fmtIso(entry.periodStart)} ({PERIOD_SOURCE_TEXT[entry.periodSource]})</span>
+                          <span className={MUTED_CLS}>{tx('impHubPeriodSince', { date: fmtIso(entry.periodStart), source: PERIOD_SOURCE_TEXT[entry.periodSource] })}</span>
                         )}
                         {(rowKind === 'card' || rowKind === 'statement') && !entry.periodStart && (
                           <span className={MUTED_CLS}>{tx('impHubNoDate')}</span>
@@ -371,8 +370,7 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
                 </select>
                 {ordered.length > 1 && (
                   <p className={`mt-1 text-xs ${MUTED_CLS}`}>
-                    {countLabel(ordered.length, 'fatura', 'faturas')} em ordem de período, da mais antiga para a mais nova: cada uma só é
-                    analisada depois que a anterior for confirmada ou pulada.
+                    {tx('impHubCardOrder', { count: ordered.length })}
                   </p>
                 )}
                 {!isLoadingAccounts && cards.length === 0 && (
@@ -390,7 +388,7 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
                   {statements.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
                 </select>
                 <p className={`mt-1 text-xs ${MUTED_CLS}`}>
-                  Extrato de conta corrente, poupança ou carteira. Para a fatura de um cartão, o tipo é “Fatura do cartão (OFX)”.
+                  {tx('impHubStatementHint')}
                 </p>
               </div>
             )}
@@ -415,7 +413,7 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
 
             <div className="flex flex-wrap gap-3 justify-end pt-2">
               <button type="button" onClick={onClose} className={BTN_SECONDARY}>{tx('impCancel')}</button>
-              <button type="button" onClick={handleContinue} disabled={!canContinue} className={BTN_PRIMARY}>Continuar</button>
+              <button type="button" onClick={handleContinue} disabled={!canContinue} className={BTN_PRIMARY}>{tx('impHubContinue')}</button>
             </div>
           </div>
         </div>

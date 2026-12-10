@@ -11,6 +11,7 @@ import { ptBR, enUS, es, ja, ru, zhCN, fr, ar, type Locale as DateFnsLocale } fr
 import { getCategoryDisplayName } from '../../lib/enums';
 import { useCategories } from '../../hooks/api/useCategories';
 import { analyticsHelpers } from '../../utils/analytics';
+import { percentLabel } from '../../utils/locale';
 
 interface MonthlyRecapModalProps {
   isOpen: boolean;
@@ -292,7 +293,7 @@ export function MonthlyRecapModal({ isOpen, onClose, householdId, month }: Month
                     <TrendingDown className="text-red-400" size={20} />
                   )}
                   <span className={`text-xl font-bold ${recap.comparison.incomeChange >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {recap.comparison.incomeChange >= 0 ? '+' : ''}{recap.comparison.incomeChange.toFixed(1)}%
+                    {recap.comparison.incomeChange >= 0 ? '+' : ''}{percentLabel(recap.comparison.incomeChange)}
                   </span>
                 </div>
               </div>
@@ -305,7 +306,7 @@ export function MonthlyRecapModal({ isOpen, onClose, householdId, month }: Month
                     <TrendingUp className="text-red-400" size={20} />
                   )}
                   <span className={`text-xl font-bold ${recap.comparison.expenseChange <= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {recap.comparison.expenseChange >= 0 ? '+' : ''}{recap.comparison.expenseChange.toFixed(1)}%
+                    {recap.comparison.expenseChange >= 0 ? '+' : ''}{percentLabel(recap.comparison.expenseChange)}
                   </span>
                 </div>
               </div>

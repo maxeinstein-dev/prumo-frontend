@@ -50,6 +50,12 @@ export interface MobileExtratoProps {
   onLoadMore: () => void;
   onOpen: (transaction: Transaction) => void;
   onExport: () => void;
+  /** The accounts the account filter offers (empty or one: no filter is drawn) and the one chosen ('all' for every one). */
+  accountOptions: Array<{ id: string; name: string }>;
+  accountId: string;
+  onAccountChange: (accountId: string) => void;
+  /** The line over the list: how many rows pass the filters and their total, already formatted. */
+  summaryText: string | null;
   filters: Omit<TransactionFiltersProps, 'searchInput' | 'onSearchChange' | 'inSheet'>;
 }
 
@@ -73,6 +79,10 @@ const MobileExtrato = ({
   onLoadMore,
   onOpen,
   onExport,
+  accountOptions,
+  accountId,
+  onAccountChange,
+  summaryText,
   filters,
 }: MobileExtratoProps) => {
   const { t } = useI18n();
@@ -135,6 +145,23 @@ const MobileExtrato = ({
         </button>
       </div>
 
+      {accountOptions.length > 1 && (
+        <label className="mt-2.5 flex min-h-[44px] items-center gap-2 rounded-2xl border border-rc-line bg-rc-card px-3 text-sm text-rc-ink2">
+          <span className="flex-none">{tx('statementAccountFilter')}</span>
+          <select
+            value={accountId}
+            onChange={(e) => onAccountChange(e.target.value)}
+            data-testid="extrato-account-filter"
+            className={`${TOUCH} min-w-0 flex-1 border-0 bg-transparent text-base text-rc-ink focus:outline-none`}
+          >
+            <option value="all">{tx('statementAllAccounts')}</option>
+            {accountOptions.map((option) => (
+              <option key={option.id} value={option.id}>{option.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {moreOpen && (
         <div id="extrato-mais-filtros" className="mt-3 space-y-3 rounded-2xl border border-rc-line bg-rc-card p-3">
           <div className="[&_button]:min-h-[44px] [&_input]:min-h-[44px]">
@@ -154,6 +181,10 @@ const MobileExtrato = ({
         {!loading && failed && onRetry && <LoadFailureNotice onRetry={onRetry} />}
         {empty && <p className="py-8 text-center text-sm text-rc-ink2">{tx('statementEmptyFilter')}</p>}
       </div>
+
+      {!loading && summaryText && days.length > 0 && (
+        <p className="mt-3 px-0.5 text-[13px] tabular-nums text-rc-ink2" data-testid="extrato-total">{summaryText}</p>
+      )}
 
       {!loading &&
         days.map((day) => (
