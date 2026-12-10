@@ -16,6 +16,7 @@ import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useAvailableAccounts } from '../hooks/api/useAccounts';
 import { useCategories } from '../hooks/api/useCategories';
 import {
+  fetchPossibleMatches,
   useCaptures,
   useCapturesCount,
   useConfirmCapture,
@@ -26,6 +27,7 @@ import {
 import { getCategoryDisplayName } from '../lib/enums';
 import { canWritePeople } from '../utils/people';
 import { oneTapConfirmBody } from '../utils/captureReading';
+import { hasPossibleMatch, matchQueryOfBody } from '../utils/captureMatches';
 import {
   captureBadgeText,
   localDayKey,
@@ -140,6 +142,11 @@ const Captures = () => {
       return;
     }
     try {
+      // P38 L1: a transaction that looks like this one is already in the books: the form shows it ("É o mesmo (ligar)")
+      if (await hasPossibleMatch((query) => fetchPossibleMatches(householdId, query), matchQueryOfBody(result.body))) {
+        setEditing(item);
+        return;
+      }
       await confirm.mutateAsync({ id: item.id, householdId, body: result.body });
       success(tx('captureConfirmedToast'));
     } catch (error) {

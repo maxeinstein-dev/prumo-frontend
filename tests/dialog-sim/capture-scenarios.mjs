@@ -20,6 +20,8 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     },
   });
 
+  let nextMatches = null; // what the next open() makes GET /captures/possible-matches answer
+
   // Opens the real dialog; returns what the scenario needs and a cleanup that always runs.
   async function open(item) {
     document.body.innerHTML = '<div id="root"></div>';
@@ -27,6 +29,10 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     globalThis.__accountsPayload = { accounts: ACCOUNTS, totals: [] };
     globalThis.__toasts = [];
     fake.calls = [];
+    fake.possibleMatches = nextMatches;
+    nextMatches = null;
+    fake.linkFails = 0;
+    fake.rememberFails = false;
     fake.people = async () => ({ status: 200, body: { success: true, data: [] } });
     fake.confirm = async () => ({ data: { capture: { id: item.id, status: 'CONFIRMED', transactionId: 't-1' }, transaction: { id: 't-1' } } });
     const qc = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
@@ -110,6 +116,193 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
       await click(confirmBtn());
       await flush(20);
       assert.equal(confirmedBodies()[0].installments, 2);
+    } finally { await view.cleanup(); }
+  });
+
+  // ---- P38 L1: "parece com ..." and "lembrar o final do cartão". Invented data only. ----
+  const PIZZA = { id: 'tx-pizza', description: 'Pizzaria Teste', date: '2026-12-06', amount: 300, type: 'EXPENSE', accountId: 'acc-card', categoryName: 'FOOD' };
+  const asksFor = () => fake.calls.filter((c) => c.kind === 'possible-matches');
+  const links = () => fake.calls.filter((c) => c.kind === 'link');
+  const remembered = () => fake.calls.filter((c) => c.kind === 'remember-card');
+  const hint = () => document.querySelector('[data-testid="capture-possible-match"]');
+  const remember = () => document.querySelector('[data-testid="capture-remember-card"]');
+  // The accounts load, then the search of P38 L1 runs and answers: wait for the hint (up to 4 s), never a fixed time
+  const settled = async () => { for (let i = 0; i < 200 && !hint(); i += 1) await flush(20); };
+  const withMatch = (matches = [PIZZA]) => { nextMatches = async () => ({ success: true, data: matches }); };
+
+  scenario('P38-M1 a capture that looks like a transaction in the books: "Parece com Pizzaria Teste de 06/12", and the search asked for what the form will write', async () => {
+    withMatch();
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      assert.ok(hint(), 'the hint shows');
+      assert.match(hint().textContent ?? '', /Parece com Pizzaria Teste de 06\/12/);
+      assert.ok(btn(/^É o mesmo \(ligar\)$/) && btn(/^É outro$/), 'both choices are there');
+      assert.deepEqual(asksFor()[0].payload, { householdId: 'h1', accountId: 'acc-card', amount: 300, date: '2026-12-07', type: 'EXPENSE' });
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M2 "É o mesmo (ligar)" links the capture to the existing transaction and creates no second one', async () => {
+    withMatch();
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      await click(btn(/^É o mesmo \(ligar\)$/));
+      await flush(20);
+      assert.equal(links().length, 1);
+      assert.equal(links()[0].url, '/captures/cap-p31/link');
+      assert.deepEqual(links()[0].payload, { transactionId: 'tx-pizza' });
+      assert.equal(confirmedBodies().length, 0, 'no new transaction');
+      assert.equal(view.done.count, 1);
+      assert.ok(globalThis.__toasts.some(([kind, text]) => kind === 'success' && /Ligado ao lançamento que já existia/.test(text)));
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M3 "É outro" hides the hint and the confirm goes on as always (the hint never blocks)', async () => {
+    withMatch();
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      await click(btn(/^É outro$/));
+      assert.equal(hint(), null, 'the hint is gone');
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(links().length, 0);
+      assert.equal(confirmedBodies().length, 1);
+      assert.equal(confirmedBodies()[0].amount, 300);
+      assert.equal(view.done.count, 1);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M4 the hint is never in the way: confirming without answering it still creates the transaction', async () => {
+    withMatch();
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      assert.ok(hint());
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 1);
+      assert.equal(links().length, 0);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M5 no account yet: nothing is searched until the user chooses one, then the hint shows', async () => {
+    withMatch();
+    const view = await open(capture({ read: null, accountId: null }));
+    try {
+      assert.equal(asksFor().length, 0, 'no search without an account');
+      assert.equal(hint(), null);
+      await choose(accountSelect(), 'acc-card');
+      await flush(400);
+      assert.equal(asksFor().length, 1);
+      assert.equal(asksFor()[0].payload.accountId, 'acc-card');
+      assert.ok(hint(), 'the hint shows after the account is chosen');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M6 nothing found: no hint; a search that fails: no hint either and the confirm still works', async () => {
+    withMatch([]);
+    let view = await open(capture({ read: null }));
+    await flush(400);
+    try {
+      assert.equal(hint(), null);
+      assert.equal(asksFor().length, 1);
+    } finally { await view.cleanup(); }
+    view = await open(capture({ read: null }));
+    try {
+      fake.possibleMatches = async () => { throw new Error('offline'); };
+      await choose(accountSelect(), 'acc-main');
+      await flush(400);
+      assert.equal(hint(), null);
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 1);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M7 a purchase in installments is not compared (its amount is the total, the books hold the parts)', async () => {
+    withMatch();
+    const view = await open(capture({ read: 3 }));
+    try {
+      assert.equal(asksFor().length, 0);
+      assert.equal(hint(), null);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M8 the capture was changed elsewhere while linking (409): the user is told and the list refreshes', async () => {
+    withMatch();
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      fake.linkFails = 409;
+      await click(btn(/^É o mesmo \(ligar\)$/));
+      await flush(20);
+      assert.equal(links().length, 1);
+      assert.equal(view.done.count, 1);
+      assert.ok(globalThis.__toasts.some(([kind]) => kind === 'error'));
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M9 card chosen by hand: "Lembrar o final 1234 neste cartão" is offered, off by default; ticked, the rule is saved after the confirm', async () => {
+    const view = await open(capture({ read: null, accountId: null }));
+    try {
+      assert.equal(remember(), null, 'no account chosen yet: nothing to remember');
+      await choose(accountSelect(), 'acc-card');
+      assert.ok(remember(), 'offered after the card is chosen');
+      assert.equal(remember().checked, false, 'off by default');
+      assert.match(document.body.textContent ?? '', /Lembrar o final 1234 neste cartão/);
+      await click(remember());
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 1);
+      assert.equal(remembered().length, 1);
+      assert.deepEqual(remembered()[0].payload, { package: 'com.nu.production', cardLast4: '1234', accountId: 'acc-card' });
+      assert.equal(view.done.count, 1);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M10 not ticked: no rule is saved; the account the server already suggested: nothing is offered', async () => {
+    let view = await open(capture({ read: null, accountId: null }));
+    try {
+      await choose(accountSelect(), 'acc-card');
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 1);
+      assert.equal(remembered().length, 0);
+    } finally { await view.cleanup(); }
+    view = await open(capture({ read: null }));
+    try {
+      assert.equal(remember(), null, 'the suggestion already has the card');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M11 the rule could not be saved: the transaction is still created and the user is told', async () => {
+    const view = await open(capture({ read: null, accountId: null }));
+    try {
+      await choose(accountSelect(), 'acc-card');
+      await click(remember());
+      fake.rememberFails = true;
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 1);
+      assert.equal(view.done.count, 1);
+      assert.ok(globalThis.__toasts.some(([kind, text]) => kind === 'error' && /não foi possível lembrar o final do cartão/.test(text)));
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P38-M12 ticked and then "É o mesmo (ligar)": the rule is saved too', async () => {
+    withMatch();
+    const view = await open(capture({ read: null, accountId: null }));
+    try {
+      await choose(accountSelect(), 'acc-card');
+      await flush(400);
+      await click(remember());
+      await click(btn(/^É o mesmo \(ligar\)$/));
+      await flush(20);
+      assert.equal(links().length, 1);
+      assert.equal(confirmedBodies().length, 0);
+      assert.equal(remembered().length, 1);
     } finally { await view.cleanup(); }
   });
 }

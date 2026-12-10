@@ -684,6 +684,7 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/captures/:p/payment-options': NO_DEVICE,
   '/captures/account-rules': NO_DEVICE,
   '/captures/card-rules': NO_DEVICE,
+  '/captures/possible-matches': NO_DEVICE,
   '/captures/study': NO_DEVICE,
   '/categories/:p': EDIT,
   '/categories/:p/stats': OUTSIDE_TABS,

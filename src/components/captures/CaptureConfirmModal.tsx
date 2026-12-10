@@ -5,7 +5,7 @@ import { useToastContext } from '../../context/ToastContext';
 import { useCurrencyMask } from '../../hooks/useCurrencyMask';
 import MoneyInput from '../MoneyInput';
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
-import { useCapturePaymentOptions, useConfirmCapture, useConfirmCapturePayment } from '../../hooks/api/useCaptures';
+import { useCapturePaymentOptions, useConfirmCapture, useConfirmCapturePayment, useLinkCapture, usePossibleMatches, useRememberCardRule } from '../../hooks/api/useCaptures';
 import { TransactionType, getCategoriesByType, CategoryType } from '../../lib/enums';
 import { formatDateForAPI } from '../../utils/format';
 import {
@@ -22,6 +22,8 @@ import {
 } from '../../utils/captureInbox';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
 import { readingOf, warningText } from '../../utils/captureReading';
+import { cardToRemember, matchQueryOfDraft, matchSearchKey, matchTitle, type MatchQuery, type PossibleMatch } from '../../utils/captureMatches';
+import { dayMonth } from '../../utils/locale';
 import SelectCombobox from '../SelectCombobox';
 import CategoryCombobox from '../CategoryCombobox';
 import { DatePicker } from '../DatePicker';
@@ -74,6 +76,8 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const { error: showError, success } = useToastContext();
   const confirm = useConfirmCapture();
   const confirmPayment = useConfirmCapturePayment();
+  const linkCapture = useLinkCapture();
+  const rememberCard = useRememberCardRule(householdId);
   // "É pagamento de contas": the server says whether the capture may pay bills and which ones add up to its value
   const { data: paymentOptions } = useCapturePaymentOptions(item.id, householdId, item.status === 'PENDING');
   const [billsOn, setBillsOn] = useState(false);
@@ -96,7 +100,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   );
   const currency = useCurrencyMask(item.suggestion.amount ?? '');
   const [problem, setProblem] = useState<string | null>(null);
-  const saving = confirm.isPending || confirmPayment.isPending;
+  const saving = confirm.isPending || confirmPayment.isPending || linkCapture.isPending;
   // P19: one-tap split with the last person used
   const { data: people = [] } = usePeople(householdId);
   const [split, setSplit] = useState<QuickSplit>('mine');
@@ -108,6 +112,10 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   // P31 L2: opens with the number the notification read ("em 3x"); the user can change it before confirming.
   const [installments, setInstallments] = useState(() => openingInstallments(readingOf(item).installments));
   const partCurrency = useCurrencyMask('');
+  // P38 L1: "lembrar o final 4321 neste cartão" (off until the user ticks it: it writes a rule that outlives this capture)
+  const [remember, setRemember] = useState(false);
+  // P38 L1: the answer to "parece com ..." is for one question (account, amount, day, type); a new question asks again
+  const [dismissedKey, setDismissedKey] = useState('');
 
   const set = <K extends keyof CaptureDraft>(field: K, value: CaptureDraft[K]) =>
     setDraft((current) => ({ ...current, [field]: value }));
@@ -137,6 +145,49 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const installmentCount = canSplit ? Number(installments) : 1;
   const partValue = partCurrency.numericValue > 0 ? partCurrency.numericValue : null;
   const hint = installmentHint(amountValue, installmentCount, partValue);
+
+  // P38 L1: a transaction already in the books with the same account, amount and a close day. Typing an amount asks again once
+  // it settles (300 ms); a purchase in installments is not compared (its amount is the total, the books hold the parts).
+  // (and not before the accounts are known: whether it is a card, hence in installments, depends on them)
+  const rawMatchQuery = !availableAccounts || installmentCount > 1 ? null : matchQueryOfDraft(draft, amountValue);
+  const [matchQuery, setMatchQuery] = useState<MatchQuery | null>(rawMatchQuery);
+  const rawMatchKey = matchSearchKey(rawMatchQuery);
+  useEffect(() => {
+    if (rawMatchKey === matchSearchKey(matchQuery)) return;
+    // Only a question that replaces another one waits (digits being typed); the first question runs at once
+    const timer = setTimeout(() => setMatchQuery(rawMatchQuery), matchQuery && rawMatchQuery ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [rawMatchKey, rawMatchQuery, matchQuery]);
+  const possible = usePossibleMatches(householdId, asBills || item.status !== 'PENDING' ? null : matchQuery);
+  const matches: PossibleMatch[] = matchSearchKey(matchQuery) === dismissedKey || matchSearchKey(matchQuery) !== rawMatchKey ? [] : (possible.data ?? []);
+  const toRemember = asBills ? null : cardToRemember(item, draft);
+  // The rule is saved after the capture is settled, never before: a failure only costs the rule, and says so.
+  const rememberIfAsked = async () => {
+    if (!remember || !toRemember) return;
+    try {
+      await rememberCard.mutateAsync(toRemember);
+    } catch {
+      showError(ax('appCcmRememberFail'));
+    }
+  };
+
+  const linkTo = async (match: PossibleMatch) => {
+    if (saving) return;
+    setProblem(null);
+    try {
+      await linkCapture.mutateAsync({ id: item.id, householdId, transactionId: match.id });
+      await rememberIfAsked();
+      success(ax('appCcmMatchLinked'));
+      onDone();
+    } catch (error) {
+      if ((error as { status?: number }).status === 409) {
+        showError(tx('captureChangedElsewhere'));
+        onDone();
+        return;
+      }
+      setProblem(tx('captureActionFailed'));
+    }
+  };
 
   const submitBillPayment = async () => {
     const cardIds = (availableAccounts?.accounts ?? []).filter((a) => a.type === 'CREDIT').map((a) => a.id ?? '');
@@ -186,6 +237,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     try {
       await confirm.mutateAsync({ id: item.id, householdId, body: { ...parts.body, ...extras } });
       if ((extras.shares || extras.settlement) && splitPerson) writeLastSplitPerson(splitPerson.id);
+      await rememberIfAsked();
       success(tx('captureConfirmedToast'));
       onDone();
     } catch (error) {
@@ -311,6 +363,43 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           />
           {noAccounts && <p className={`mt-1 ${ERROR_CLS}`}>{tx('captureFormNoAccounts')}</p>}
         </div>
+
+        {toRemember && (
+          <label className="flex items-center gap-2 text-sm font-light text-gray-900 dark:text-white">
+            <input
+              type="checkbox"
+              checked={remember}
+              disabled={saving}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 dark:border-gray-600"
+              data-testid="capture-remember-card"
+            />
+            {ax('appCcmRememberCard', { last4: toRemember.cardLast4 })}
+          </label>
+        )}
+
+        {matches.length > 0 && (
+          <div role="status" data-testid="capture-possible-match" className="space-y-2 rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-2">
+            {matches.map((match) => {
+              const title = matchTitle(match);
+              const date = dayMonth(match.date);
+              return (
+                <div key={match.id} className="space-y-2">
+                  <p className="text-sm font-light text-amber-900 dark:text-amber-100 break-words">
+                    {title ? ax('appCcmMatchLike', { title, date }) : ax('appCcmMatchLikeNoTitle', { date })}
+                  </p>
+                  <button type="button" disabled={saving} onClick={() => void linkTo(match)} className={`${BTN_PRIMARY} ${TOUCH} w-full`}>
+                    {linkCapture.isPending && linkCapture.variables?.transactionId === match.id ? ax('appCcmMatchLinking') : ax('appCcmMatchSame')}
+                  </button>
+                </div>
+              );
+            })}
+            <p className="text-xs font-light text-amber-800 dark:text-amber-200">{ax('appCcmMatchHelp')}</p>
+            <button type="button" disabled={saving} onClick={() => setDismissedKey(matchSearchKey(matchQuery))} className={`${BTN_SECONDARY} ${TOUCH} w-full`}>
+              {ax('appCcmMatchOther')}
+            </button>
+          </div>
+        )}
 
         {canSplit && !asBills && (
           <div className="space-y-2">
