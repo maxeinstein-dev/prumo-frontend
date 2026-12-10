@@ -5,6 +5,9 @@ import { decimalText } from '../../utils/locale';
 /**
  * Colors of the asset classes (P29). One hue per class, fixed whatever the filter; checked for color blindness against
  * the card surface in both themes (dataviz validator: lightness, chroma, CVD and contrast all pass).
+ * P43 L3: ETF, BDR and crypto went through the same validator with the 4 above in the order of the screen: all checks
+ * pass in light; in dark the one WARN is ETF/BDR under deutan (7,7, in the 6-8 band that asks for labels, which the
+ * legend and the rows have). tests/t163 holds the neighbours apart (normal >= 15, protan/deutan >= 6).
  */
 export const CLASS_FILL: Record<AssetClass, string> = {
   TREASURY: 'bg-[#257de0] dark:bg-[#338ced]',
@@ -12,9 +15,9 @@ export const CLASS_FILL: Record<AssetClass, string> = {
   REAL_ESTATE_FUND: 'bg-[#00b894] dark:bg-[#00a888]',
   STOCK: 'bg-[#6a4ce2] dark:bg-[#9887ef]',
   OTHER: 'bg-rc-ink3',
-  ETF: 'bg-[#0e8fa8] dark:bg-[#2fb4cc]',
-  BDR: 'bg-[#c4388c] dark:bg-[#e070b2]',
-  CRYPTO: 'bg-[#b7791f] dark:bg-[#e0a63a]',
+  ETF: 'bg-[#14a0a0] dark:bg-[#1f9bb8]',
+  BDR: 'bg-[#b02a7e] dark:bg-[#e060a0]',
+  CRYPTO: 'bg-[#b7791f] dark:bg-[#c98f1f]',
 };
 const CLASS_STROKE: Record<AssetClass, string> = {
   TREASURY: 'stroke-[#257de0] dark:stroke-[#338ced]',
@@ -22,9 +25,9 @@ const CLASS_STROKE: Record<AssetClass, string> = {
   REAL_ESTATE_FUND: 'stroke-[#00b894] dark:stroke-[#00a888]',
   STOCK: 'stroke-[#6a4ce2] dark:stroke-[#9887ef]',
   OTHER: 'stroke-rc-ink3',
-  ETF: 'stroke-[#0e8fa8] dark:stroke-[#2fb4cc]',
-  BDR: 'stroke-[#c4388c] dark:stroke-[#e070b2]',
-  CRYPTO: 'stroke-[#b7791f] dark:stroke-[#e0a63a]',
+  ETF: 'stroke-[#14a0a0] dark:stroke-[#1f9bb8]',
+  BDR: 'stroke-[#b02a7e] dark:stroke-[#e060a0]',
+  CRYPTO: 'stroke-[#b7791f] dark:stroke-[#c98f1f]',
 };
 /** Assets inside one class: the class hue, lighter for each next asset (the order is the screen's). */
 export const SHADE_OPACITY = [1, 0.7, 0.45, 0.28] as const;
