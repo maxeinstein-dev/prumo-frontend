@@ -170,7 +170,8 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
       return { status: 200, body: { success: true, data: slice, pagination: { nextCursor: hasMore ? `c${offset + limit}` : null, hasMore, total: all.length } } };
     }
     if ((m = /^\/people\/([^/]+)\/settlements$/.exec(url)) && method === 'GET') {
-      return { status: 200, body: { success: true, data: clone(state.settlements.filter((s) => s.personId === m[1]).map((s) => ({ ...s, amount: reais(s.amount) }))) } };
+      // Like the server (P37 L2): each settlement says where its entry came from: 'settlement', 'bank' or null (no entry)
+      return { status: 200, body: { success: true, data: clone(state.settlements.filter((s) => s.personId === m[1]).map((s) => ({ ...s, amount: reais(s.amount), transactionOrigin: s.transactionId ? (s.origin ?? 'bank') : null }))) } };
     }
     if ((m = /^\/people\/([^/]+)\/settlements$/.exec(url)) && method === 'POST') {
       const person = personById(m[1]);
@@ -194,11 +195,19 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
       state.settlements.push(settlement);
       return { status: 201, body: { success: true, data: { ...settlement, amount: payload.amount } } };
     }
-    if ((m = /^\/settlements\/([^/]+)$/.exec(url)) && method === 'DELETE') {
-      const before = state.settlements.length;
+    if ((m = /^\/settlements\/([^/?]+)(?:\?(.*))?$/.exec(url)) && method === 'DELETE') {
+      const query = new URLSearchParams(m[2] ?? '');
+      const found = state.settlements.find((s) => s.id === m[1]);
+      if (!found) throw new HttpError(404, 'Acerto não encontrado');
       state.settlements = state.settlements.filter((s) => s.id !== m[1]);
-      if (state.settlements.length === before) throw new HttpError(404, 'Acerto não encontrado');
+      // ?deleteTransaction=true deletes the linked entry too (P37 L2); without it the entry stays
+      if (query.get('deleteTransaction') === 'true' && found.transactionId) state.transactions = state.transactions.filter((t) => t.id !== found.transactionId);
       return { status: 204, body: undefined };
+    }
+    if ((m = /^\/transactions\/([^/]+)$/.exec(url)) && method === 'GET') {
+      const tx = txById(m[1]);
+      if (!tx) throw new HttpError(404, 'Transação não encontrada');
+      return { status: 200, body: { success: true, data: clone(tx) } };
     }
     if ((m = /^\/transactions\/([^/]+)\/shares$/.exec(url))) {
       const tx = txById(m[1]);
@@ -268,6 +277,13 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
     },
     addSettlement(personId, amountReais, date, direction = 'RECEIVED') {
       state.settlements.push({ id: nextId('st-'), seq: state.seq, personId, direction, amount: cents(amountReais), date, transactionId: null, note: null });
+    },
+    /** A settlement with its entry on an account; `origin` is 'settlement' (made by the settlement) or 'bank' (came from outside). */
+    addSettlementWithEntry(personId, amountReais, date, origin, accountId = 'acc-main', direction = 'RECEIVED') {
+      const tx = { id: nextId('tx-entry-'), description: 'Acerto inventado', amount: amountReais, type: direction === 'RECEIVED' ? 'INCOME' : 'EXPENSE', date, accountId };
+      state.transactions.push(tx);
+      state.settlements.push({ id: nextId('st-'), seq: state.seq, personId, direction, amount: cents(amountReais), date, transactionId: tx.id, origin, note: null });
+      return tx;
     },
     balanceOf: (id) => balanceOf(personById(id)),
     sharesOf: (txId) => sharesResponse(txById(txId)),

@@ -825,6 +825,122 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.deepEqual(toasts().at(-1), ['success', 'Acerto desfeito. A transação vinculada continua nas contas.']);
   });
 
+  // ---- P37 L2: undo a settlement and, when the user wants, the entry it left on the account ----
+  const undoBox = () => all('input[type="checkbox"]').find((c) => /^Apagar também o lançamento/.test(c.closest('label')?.textContent?.trim() ?? ''));
+  const deleteCalls = () => calls('DELETE', /^\/settlements\//);
+  const openUndo = () => click(labelled(/^Desfazer acerto de 10\/10\/2026$/));
+  const spyInvalidations = () => {
+    const keys = [];
+    const original = current.qc.invalidateQueries.bind(current.qc);
+    current.qc.invalidateQueries = (filters, ...rest) => { keys.push(JSON.stringify(filters?.queryKey)); return original(filters, ...rest); };
+    return keys;
+  };
+
+  ps('P37-L2-1 an entry made by the settlement: the option names value and account, comes ticked and the undo deletes the entry too', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    await openUndo();
+    const box = undoBox();
+    assert.ok(box, 'the option is offered');
+    assert.match(box.closest('label').textContent, /Apagar também o lançamento de R\$\s?50,00 na conta Conta Principal/);
+    assert.equal(box.checked, true, 'ticked by default');
+    assert.doesNotMatch(bodyText(), /Este lançamento veio do banco/);
+    assert.doesNotMatch(bodyText(), /A transação vinculada não é apagada/);
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(deleteCalls().length, 1);
+    assert.equal(deleteCalls()[0].url, '/settlements/st-2?householdId=h1&deleteTransaction=true');
+    assert.equal(server.state.transactions.some((t) => t.description === 'Acerto inventado'), false, 'the entry is gone');
+    assert.deepEqual(toasts().at(-1), ['success', 'Acerto desfeito e lançamento apagado.']);
+  });
+
+  ps('P37-L2-2 unticking the option undoes only the settlement: no deleteTransaction is sent and the entry stays', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    await openUndo();
+    await toggle(undoBox());
+    assert.equal(undoBox().checked, false);
+    assert.match(bodyText(), /A transação vinculada não é apagada\./, 'the user is told the entry stays');
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(deleteCalls()[0].url, '/settlements/st-2', 'no query');
+    assert.equal(server.state.transactions.some((t) => t.description === 'Acerto inventado'), true);
+    assert.deepEqual(toasts().at(-1), ['success', 'Acerto desfeito. A transação vinculada continua nas contas.']);
+  });
+
+  ps('P37-L2-3 an entry that came from the bank: unticked; ticking it warns that a new import brings it back', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'bank');
+    await mountDetail(server);
+    await openUndo();
+    assert.equal(undoBox().checked, false, 'unticked by default');
+    assert.doesNotMatch(bodyText(), /Este lançamento veio do banco/, 'no warning while unticked');
+    await toggle(undoBox());
+    assert.match(bodyText(), /Este lançamento veio do banco\. Se você importar de novo o extrato deste período, ele volta a aparecer\./);
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(deleteCalls()[0].url, '/settlements/st-2?householdId=h1&deleteTransaction=true');
+  });
+
+  ps('P37-L2-4 an entry from the bank left unticked is kept: plain delete', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'bank');
+    await mountDetail(server);
+    await openUndo();
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(deleteCalls()[0].url, '/settlements/st-2');
+    assert.equal(server.state.transactions.some((t) => t.description === 'Acerto inventado'), true);
+  });
+
+  ps('P37-L2-5 a settlement with no entry: the option is not offered and the undo is the plain one', async () => {
+    const server = newServer();
+    server.addSettlement('p-ana', 10, '2026-10-10', 'RECEIVED');
+    await mountDetail(server);
+    await openUndo();
+    assert.equal(undoBox(), undefined);
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(deleteCalls()[0].url, '/settlements/st-1');
+  });
+
+  ps('P37-L2-6 undoing with the entry also refreshes accounts, transactions, the person and the dashboard', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    const keys = spyInvalidations();
+    await openUndo();
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    for (const key of ['["people"]', '["transactions"]', '["accounts"]', '["dashboard"]']) assert.ok(keys.includes(key), `${key} invalidated (got ${keys.join(' ')})`);
+  });
+
+  ps('P37-L2-7 cancelling the confirmation sends nothing and the option comes back ticked the next time', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    await openUndo();
+    await toggle(undoBox());
+    await click(btn(/^Cancelar$/));
+    assert.equal(deleteCalls().length, 0);
+    await openUndo();
+    assert.equal(undoBox().checked, true);
+  });
+
+  ps('P37-L2-8 a failed undo keeps the confirmation and says so', async () => {
+    const server = newServer();
+    server.addSettlementWithEntry('p-ana', 50, '2026-10-10', 'settlement');
+    await mountDetail(server);
+    server.failNext((method, url) => method === 'DELETE' && /^\/settlements\//.test(url), Object.assign(new Error('Acerto não encontrado'), { status: 404 }));
+    await openUndo();
+    await click(btn(/^Desfazer$/));
+    await flush(30);
+    assert.equal(toasts().at(-1)[0], 'error');
+    assert.ok(undoBox(), 'the confirmation is still there');
+  });
+
   ps('P-L4 delete: a person without data is gone (204); one with data is only deactivated (200)', async () => {
     const server = newServer();
     server.addShare('t-super', 'p-bia', 20);
