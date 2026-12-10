@@ -8,6 +8,7 @@ import type { CaptureItem, CaptureStatus, ConfirmBody } from '../../utils/captur
 import type { AccountRule, RulesDraft } from '../../utils/captureRules';
 import { buildRulesBody } from '../../utils/captureRules';
 import { buildCardRulesBody, type CardRule, type ReparseResult } from '../../utils/captureReading';
+import { matchSearchKey, type MatchQuery, type PossibleMatch } from '../../utils/captureMatches';
 
 /** Rows per page of the inbox. */
 export const CAPTURE_PAGE_SIZE = 20;
@@ -248,6 +249,56 @@ export function useSaveCaptureCardRules(householdId: string | undefined) {
     onSuccess: (rules) => {
       queryClient.setQueryData(['captures', 'card-rules', householdId ?? null], rules);
       // The suggested account of the pending captures may change with the rules.
+      void queryClient.invalidateQueries({ queryKey: ['captures', 'list'] });
+    },
+  });
+}
+
+/** GET /captures/possible-matches: the transactions a capture may repeat (read-only; a failure is the caller's to ignore). */
+export async function fetchPossibleMatches(householdId: string, query: MatchQuery): Promise<PossibleMatch[]> {
+  const response = await apiClient.get<PossibleMatch[]>('/captures/possible-matches', { householdId, ...query });
+  return bodyOf<PossibleMatch[]>(response).data ?? [];
+}
+
+/** P38 L1: "parece com ..." for the form being filled. Off while the question is incomplete (no account yet). */
+export function usePossibleMatches(householdId: string | undefined, query: MatchQuery | null) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['captures', 'possible-matches', householdId ?? null, matchSearchKey(query)],
+    enabled: !!currentUser && !!householdId && !!query,
+    queryFn: () => fetchPossibleMatches(householdId as string, query as MatchQuery),
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * P38 L1, POST /captures/:id/link ("É o mesmo (ligar)"): the capture is linked to a transaction already in the books and
+ * no second one is written. Repeating it answers the same pair.
+ */
+export function useLinkCapture() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; householdId?: string; transactionId: string }) => {
+      const response = await apiClient.post<ConfirmCaptureResult>(withHousehold(`/captures/${input.id}/link`, input.householdId), { transactionId: input.transactionId });
+      return bodyOf<ConfirmCaptureResult>(response).data;
+    },
+    onSettled: () => invalidateCaptureChange(queryClient),
+  });
+}
+
+/** P38 L1, POST /captures/card-rules (EDITOR): remembers one card ending without sending the whole list. */
+export function useRememberCardRule(householdId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (rule: CardRule) => {
+      const response = await apiClient.post<CardRule[]>(withHousehold('/captures/card-rules', householdId), rule);
+      return bodyOf<CardRule[]>(response).data ?? [];
+    },
+    onSuccess: (rules) => {
+      queryClient.setQueryData(['captures', 'card-rules', householdId ?? null], rules);
+      // The suggested account of the pending captures of that card changes with the rule.
       void queryClient.invalidateQueries({ queryKey: ['captures', 'list'] });
     },
   });

@@ -7,7 +7,8 @@ import { hiddenPairSides, transferPairOf, type TransferBody } from '../../utils/
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
-import { useCaptures, useCapturesCount, useConfirmCapture, useConfirmTransferPair, useDismissCapture } from '../../hooks/api/useCaptures';
+import { fetchPossibleMatches, useCaptures, useCapturesCount, useConfirmCapture, useConfirmTransferPair, useDismissCapture } from '../../hooks/api/useCaptures';
+import { hasPossibleMatch, matchQueryOfBody } from '../../utils/captureMatches';
 import { appLabel, formatCaptureDateTime, localDayKey, type CaptureItem } from '../../utils/captureInbox';
 import { oneTapConfirmBody, readingOf, warningText } from '../../utils/captureReading';
 import { needsBillCheck } from '../../utils/captureBillPayment';
@@ -140,6 +141,11 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
     }
     await guarded([item.id], async () => {
       try {
+        // P38 L1: a transaction that looks like this one is already in the books: the form shows it ("É o mesmo (ligar)")
+        if (await hasPossibleMatch((query) => fetchPossibleMatches(householdId, query), matchQueryOfBody(result.body))) {
+          setEditing(item);
+          return;
+        }
         await confirm.mutateAsync({ id: item.id, householdId, body: result.body });
         success(tx('captureConfirmedToast'));
       } catch (error) {

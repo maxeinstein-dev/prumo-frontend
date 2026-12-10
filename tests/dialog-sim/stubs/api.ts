@@ -45,6 +45,11 @@ export const axiosInstance = {
 };
 export const apiClient = {
   get: async (url: string, params?: unknown) => {
+    // P38 L1: GET /captures/possible-matches; the scenario programs `fake.possibleMatches(params)` ({ data: [...] })
+    if (url === '/captures/possible-matches') {
+      g.__fake.calls.push({ kind: 'possible-matches', url, payload: params });
+      return g.__fake.possibleMatches ? g.__fake.possibleMatches(params) : { success: true, data: [] };
+    }
     if (url.startsWith('/transactions/import/card-ofx/review-queue')) {
       g.__fake.calls.push({ kind: 'review', method: 'GET', url, payload: params });
       return g.__fake.review('GET', url, params);
@@ -62,6 +67,17 @@ export const apiClient = {
     if (/^\/accounts\/[^/]+\/adjust-balance$/.test(url)) {
       g.__fake.calls.push({ kind: 'adjust', url, payload });
       return g.__fake.adjust(url, payload);
+    }
+    // P38 L1: "É o mesmo (ligar)" and "lembrar o final do cartão"
+    if (/^\/captures\/[^/]+\/link$/.test(url)) {
+      g.__fake.calls.push({ kind: 'link', url, payload });
+      if (g.__fake.linkFails) throw Object.assign(new Error('conflict'), { status: g.__fake.linkFails });
+      return { data: { created: false, capture: { id: url.split('/')[2], status: 'CONFIRMED', transactionId: (payload as { transactionId: string }).transactionId }, transaction: { id: (payload as { transactionId: string }).transactionId } } };
+    }
+    if (url === '/captures/card-rules') {
+      g.__fake.calls.push({ kind: 'remember-card', url, payload });
+      if (g.__fake.rememberFails) throw new Error('offline');
+      return { data: [payload] };
     }
     // P33: POST /transactions (the add-transaction hook); the scenario reads the body the context sent.
     if (url === '/transactions') {

@@ -44,3 +44,42 @@ export function useCapturesCount(householdId: string | undefined, _status = 'PEN
     queryFn: async () => 0,
   });
 }
+
+// P38 L1: the same requests as the real hooks. The scenarios program `fake.possibleMatches`, and read the calls.
+export async function fetchPossibleMatches(householdId: string, query: Record<string, unknown>) {
+  const response: any = await apiClient.get('/captures/possible-matches', { householdId, ...query });
+  return response?.data ?? [];
+}
+
+export function usePossibleMatches(householdId: string | undefined, query: { accountId: string; amount: number; date: string; type: string } | null) {
+  const key = query ? `${query.accountId}|${query.type}|${Math.round(query.amount * 100)}|${query.date}` : '';
+  return useQuery({
+    queryKey: ['captures', 'possible-matches', householdId ?? null, key],
+    enabled: !!householdId && !!query,
+    queryFn: () => fetchPossibleMatches(householdId as string, query as Record<string, unknown>),
+    retry: false,
+  });
+}
+
+export function useLinkCapture() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; householdId?: string; transactionId: string }) => {
+      const response: any = await apiClient.post(`/captures/${input.id}/link`, { transactionId: input.transactionId });
+      return response?.data;
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['captures'] });
+      void queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
+
+export function useRememberCardRule(_householdId: string | undefined) {
+  return useMutation({
+    mutationFn: async (rule: { package: string; cardLast4: string; accountId: string }) => {
+      const response: any = await apiClient.post('/captures/card-rules', rule);
+      return response?.data ?? [];
+    },
+  });
+}
