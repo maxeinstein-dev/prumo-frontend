@@ -41,7 +41,7 @@ import { useIsMobileShell } from '../hooks/useIsMobileShell';
 import { BalanceNoticeStrip } from '../components/BankNoticeStrip';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
 import { statementText } from '../utils/statementTexts';
-import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, type ShortFilter } from '../utils/extratoMobile';
+import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, filterByAccount, listTotal, type ShortFilter } from '../utils/extratoMobile';
 import MobileCaptureBox from '../components/transactions/MobileCaptureBox';
 import MobileExtrato, { type ExtratoDayView } from '../components/transactions/MobileExtrato';
 import { AccountType } from '../lib/enums';
@@ -99,6 +99,8 @@ const Transactions = () => {
   const isMobileShell = useIsMobileShell();
   const { monthKey } = useSelectedMonth();
   const [cardOnly, setCardOnly] = useState<boolean>(false);
+  // P41 L3: the account filter of the mobile Extrato ('all' = every account).
+  const [accountFilter, setAccountFilter] = useState<string>('all');
   // The row whose actions sheet is open (mobile only).
   const [rowMenu, setRowMenu] = useState<Transaction | null>(null);
   
@@ -853,9 +855,19 @@ const Transactions = () => {
     };
     const totalText = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatCurrency(Math.abs(n), baseCurrency)}`;
     const todayKey = dayKeyOf(new Date());
-    const rows = (filteredTransactions as unknown as Array<Transaction | null>).filter(
-      (tx): tx is Transaction => tx !== null && matchesShortFilter({ type: tx.type, onCard: isCard(tx) }, cardOnly ? 'cartao' : 'todos'),
+    const accountOptions = accounts.flatMap((a) => (a.id ? [{ id: a.id, name: a.name }] : []));
+    // A chosen account that is gone (or inactive) filters nothing, instead of leaving an empty list.
+    const activeAccountFilter = accountOptions.some((a) => a.id === accountFilter) ? accountFilter : 'all';
+    const rows = filterByAccount(
+      (filteredTransactions as unknown as Array<Transaction | null>).filter(
+        (tx): tx is Transaction => tx !== null && matchesShortFilter({ type: tx.type, onCard: isCard(tx) }, cardOnly ? 'cartao' : 'todos'),
+      ),
+      activeAccountFilter,
     );
+    const listSummary = listTotal(rows);
+    const summaryText =
+      statementText(t, listSummary.count === 1 ? 'statementListTotalOne' : 'statementListTotalMany', { count: listSummary.count, total: totalText(listSummary.total) }) +
+      (transactionsData?.pagination?.hasMore ? statementText(t, 'statementListTotalPartial') : '');
     const days: ExtratoDayView[] = groupByDay(
       rows.map((tx) => ({ id: tx.id ?? '', dayKey: dayKeyOf(tx.date), amount: signedAmount(tx.type, tx.amount), tx })),
     ).map((group) => ({
@@ -938,6 +950,10 @@ const Transactions = () => {
           onLoadMore={handleLoadMore}
           onOpen={setRowMenu}
           onExport={exportToCSV}
+          accountOptions={accountOptions}
+          accountId={activeAccountFilter}
+          onAccountChange={setAccountFilter}
+          summaryText={summaryText}
           filters={sharedFilterProps}
         />
         {dialogs}
