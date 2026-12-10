@@ -111,3 +111,24 @@ check('a frase da meta sem orçamento não promete que o teto "vira a meta" (por
   assert.doesNotMatch(EN.homeSavingsNoGoal, /becomes the month/);
   assert.match(v.line, /^Sem meta/);
 });
+
+// ---- o /demo (dados inventados) não mostra "Comece por aqui" -------------------------------------------------------------------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const D: any = await import(pathToFileURL(frontSrc('demo/demoApi.ts')).href);
+const demoGet = (url: string, params: Record<string, unknown>) => {
+  const r = D.handleDemoRequest({ method: 'get', url, params }, new Date('2026-12-08T15:00:00Z'), 'pt-BR');
+  assert.equal(r.status, 200, `${url} respondeu ${r.status}`);
+  return r.body.data;
+};
+
+check('demo: a casa de exemplo tem conta, cartão, renda (recorrência de receita) e gasto, então o bloco não aparece', () => {
+  const q = { householdId: D.DEMO_HOUSEHOLD_ID };
+  const accounts = demoGet('/accounts', q).accounts;
+  assert.ok(accounts.some((a: { type: string }) => a.type !== 'CREDIT'), 'o demo não tem conta');
+  assert.ok(accounts.some((a: { type: string }) => a.type === 'CREDIT'), 'o demo não tem cartão');
+  const income = demoGet('/recurring-transactions', { ...q, isActive: true, type: 'INCOME' });
+  assert.ok(income.length > 0, 'o demo não tem recorrência de receita');
+  assert.equal(income.every((r: { categoryName: string }) => ['SALARY', 'FREELANCE'].includes(r.categoryName)), true, 'o filtro type=INCOME deixou passar despesa');
+  assert.ok(demoGet('/transactions', { ...q, type: 'EXPENSE', limit: 1 }).length === 1, 'o demo não tem gasto');
+});

@@ -160,7 +160,7 @@ export function registerFirstUseScenarios({ B, w, fake, scenario, flush, bodyTex
       serve();
       have();
       await mount(B.createElement(B.MobileHome));
-      await click(step(id).querySelector('button'));
+      await click([...step(id).querySelectorAll('button')].pop()); // the last one is the action (the card step has "Não uso cartão" before it)
       assert.equal(where(), to, `step ${id} went to ${where()}`);
       await unmount();
     }
