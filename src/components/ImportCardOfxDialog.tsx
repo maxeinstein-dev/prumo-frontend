@@ -33,9 +33,11 @@ import {
   cardOfxMonthSourceLabel, cardOfxResultLines, clearGroups, defaultPaymentChoice, isGroupSelected, isKnownProposalKind,
   ADVANCE_PAYMENT_HEADLINE, advancePaymentEffect, isOtherPersonAssignable, otherPeopleSummary, setOtherPerson, counterpartNote, isPaymentActionable, lineKindLabel, mergeAbsorbedNotice, mergeRowsPhrase, nearChange, nearChangeText, recurrenceAmbiguityNotice, recurrenceChange, recurrenceChangeText, neighbourMonthLabel, newLinesNotice, paymentNeedsSource, paymentSourceAccounts,
   proposalHeadline, proposalReasonChip, reconcileGroupSelection, reconcilePaymentChoice, selectAllGroups, setGroupSelected, validateCardOfxFile,
+  groupChoice, isValuePair, paymentExceedsNotice, setGroupChoice, valuePairText,
 } from '../utils/cardOfx';
-import { buildClosingView, closingBasisLabel, closingHeadline, closingResidualStatus, closingRows } from '../utils/cardOfxClosing';
+import { buildClosingView, closingBasisLabel, closingHeadline, closingLeftOutNote, closingResidualStatus, closingRows } from '../utils/cardOfxClosing';
 import type { ClosingView } from '../utils/cardOfxClosing';
+import type { CardOfxApart, CardOfxPairChoice } from '../utils/cardOfx';
 import CardOfxReviewDialog from './CardOfxReviewDialog';
 import type {
   CardOfxBlocker, CardOfxBuiltConfirm, CardOfxGroupSection, CardOfxGroupView, CardOfxNewLinesNotice, CardOfxPaymentChoice, CardOfxSelection,
@@ -252,6 +254,9 @@ const ClosingPanel = ({ view, currency }: { view: ClosingView; currency: Currenc
           <Chip tone={residual.tone}>{residual.chip}</Chip>
           <span className={MUTED_CLS}>{residual.verdict}</span>
         </p>
+        {closingLeftOutNote(view, (cents) => money(cents, currency)) && (
+          <p data-closing-left-out className={`mt-1 text-xs ${MUTED_CLS}`}>{closingLeftOutNote(view, (cents) => money(cents, currency))}</p>
+        )}
         {view.sheetOnlyOutsideCents !== 0 && (
           <p className={`mt-1 text-xs ${MUTED_CLS}`}>
             Informativo: {money(Math.abs(view.sheetOnlyOutsideCents), currency)} de linhas da planilha sem par, datadas fora do período, contam numa fatura vizinha.
@@ -373,7 +378,9 @@ const MergeCell = ({ proposal, netCents, currency }: { proposal: CardOfxGroupVie
   return (
     <div className="space-y-1 min-w-0">
       <p className="font-medium text-gray-900 dark:text-white">{proposalHeadline(proposal)}</p>
-      {near && <p data-near-change className="text-xs text-gray-900 dark:text-white">{nearChangeText(near, (cents) => money(cents, currency))}</p>}
+      {near && (isValuePair(proposal)
+        ? <p data-value-pair className="text-xs text-gray-900 dark:text-white">{valuePairText(near, (cents) => money(cents, currency))}</p>
+        : <p data-near-change className="text-xs text-gray-900 dark:text-white">{nearChangeText(near, (cents) => money(cents, currency))}</p>)}
       {recurrence && <p data-recurrence-change className="text-xs text-gray-900 dark:text-white">{recurrenceChangeText(recurrence, (cents) => money(cents, currency))}</p>}
       {ambiguity && <p data-recurrence-ambiguity className="text-[11px] leading-snug text-orange-700 dark:text-orange-400">{ambiguity}</p>}
       {month && <p className={`text-xs ${MUTED_CLS}`}>Linha da planilha de {month}.</p>}
@@ -435,13 +442,40 @@ const OtherPersonSelect = ({ group, people, value, disabled, onChange }: {
   );
 };
 
+/** A possible pair (same day, similar name, another amount): update the Prumo amount (recommended), create another purchase, or leave it. */
+const PairChoice = ({ group, choice, disabled, onChoice }: {
+  group: CardOfxGroupView; choice: CardOfxPairChoice; disabled: boolean; onChoice: (group: CardOfxGroupView, choice: CardOfxPairChoice) => void;
+}) => {
+  const tx = useImportTx();
+  const name = group.proposal.target?.description || group.lines[0]?.memo || group.proposal.group;
+  const options: Array<{ value: CardOfxPairChoice; label: string }> = [
+    { value: 'update', label: tx('impCardOfxPairUpdate') },
+    { value: 'create', label: tx('impCardOfxPairCreate') },
+    { value: 'keep', label: tx('impCardOfxPairKeep') },
+  ];
+  return (
+    <fieldset data-pair-choice className="mt-1 space-y-0.5 min-w-0" disabled={disabled}>
+      <legend className="sr-only">{tx('impCardOfxPairChoiceLabel', { name })}</legend>
+      {options.map((option) => (
+        <label key={option.value} className="flex items-start gap-2 text-xs text-gray-900 dark:text-gray-100 cursor-pointer">
+          <input type="radio" name={`pair-${group.proposal.group}`} value={option.value} checked={choice === option.value}
+            className="mt-0.5" onChange={() => onChoice(group, option.value)} />
+          <span className="min-w-0">{option.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+};
+
 interface GroupRowProps {
   group: CardOfxGroupView; checked: boolean; disabled: boolean; currency: CurrencyCode;
   onToggle: (group: CardOfxGroupView, checked: boolean) => void;
   people?: readonly Person[]; otherPeople?: Readonly<Record<string, string>>; onOtherPerson?: (group: string, personId: string) => void;
+  /** Possible pairs only: the choice (update, create another, keep) and what to do when it changes. */
+  choice?: CardOfxPairChoice; onChoice?: (group: CardOfxGroupView, choice: CardOfxPairChoice) => void;
 }
 
-const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], otherPeople = {}, onOtherPerson }: GroupRowProps) => {
+const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], otherPeople = {}, onOtherPerson, choice, onChoice }: GroupRowProps) => {
   const tx = useImportTx();
   const { proposal, section } = group;
   const twoColumns = section === 'matched' || section === 'futures' || section === 'advance';
@@ -456,7 +490,7 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
       </td>
       <td className={`${TD_CLS} min-w-[280px]`}>
         <div className="flex flex-wrap items-center gap-1 mb-1 empty:hidden">
-          {section === 'matched' && isKnownProposalKind(proposal.kind) && <Chip tone="blue">{PROPOSAL_KIND_LABEL[proposal.kind]}</Chip>}
+          {section === 'matched' && isKnownProposalKind(proposal.kind) && !isValuePair(proposal) && <Chip tone="blue">{PROPOSAL_KIND_LABEL[proposal.kind]}</Chip>}
           {reasonChip ? (
             <Chip tone={reasonChip.tone} title={reasonChip.title}>{reasonChip.text}</Chip>
           ) : (
@@ -475,6 +509,7 @@ const GroupRow = ({ group, checked, disabled, currency, onToggle, people = [], o
           )}
         </div>
         <LineList lines={group.lines} currency={currency} />
+        {onChoice && choice && isValuePair(proposal) && <PairChoice group={group} choice={choice} disabled={disabled || !group.sendable} onChoice={onChoice} />}
         {onOtherPerson && people.length > 0 && isOtherPersonAssignable(group) && (
           <OtherPersonSelect group={group} people={people} value={otherPeople[proposal.group] ?? ''} disabled={disabled || !checked} onChange={onOtherPerson} />
         )}
@@ -523,11 +558,12 @@ interface GroupSectionProps {
   onToggle: (group: CardOfxGroupView, checked: boolean) => void; onSelectAll: (groups: CardOfxGroupView[]) => void;
   onClear: (groups: CardOfxGroupView[]) => void;
   people?: readonly Person[]; otherPeople?: Readonly<Record<string, string>>; onOtherPerson?: (group: string, personId: string) => void;
+  apart?: Readonly<CardOfxApart>; onChoice?: (group: CardOfxGroupView, choice: CardOfxPairChoice) => void;
 }
 
 /** One section of proposals: a checkbox per group (a group goes in with all of its OFX lines). */
 const GroupSection = ({
-  id, title, groups, selection, disabled, currency, hint, bulk, children, onToggle, onSelectAll, onClear, people, otherPeople, onOtherPerson,
+  id, title, groups, selection, disabled, currency, hint, bulk, children, onToggle, onSelectAll, onClear, people, otherPeople, onOtherPerson, apart, onChoice,
 }: GroupSectionProps) => {
   const tx = useImportTx();
   if (groups.length === 0) return null;
@@ -560,7 +596,8 @@ const GroupSection = ({
           <tbody className={TBODY_CLS}>
             {groups.map((group, index) => (
               <GroupRow key={`${index}-${group.proposal.group}`} group={group} checked={isGroupSelected(selection, group)} disabled={disabled}
-                currency={currency} onToggle={onToggle} people={people} otherPeople={otherPeople} onOtherPerson={onOtherPerson} />
+                currency={currency} onToggle={onToggle} people={people} otherPeople={otherPeople} onOtherPerson={onOtherPerson}
+                choice={apart ? groupChoice(selection, apart, group) : undefined} onChoice={onChoice} />
             ))}
           </tbody>
         </table>
@@ -722,6 +759,9 @@ const PaymentBlock = ({ payment, choice, accounts, problem, disabled, currency, 
         </p>
       )}
       {payment.proposal === 'ok' && <p className={`text-sm ${MUTED_CLS}`}>Mesmo valor e data: nada a fazer.</p>}
+      {paymentExceedsNotice(payment, (value) => formatCurrency(value, currency)) && (
+        <p data-payment-exceeds role="note" className="text-sm text-orange-700 dark:text-orange-300">{paymentExceedsNotice(payment, (value) => formatCurrency(value, currency))}</p>
+      )}
       {actionable && (
         <>
           {payment.proposal === 'create' && !recorded && <p className={`text-sm ${MUTED_CLS}`}>{tx('impCardOfxNoPaymentRecorded')}</p>}
@@ -1010,6 +1050,8 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   const [monthOverride, setMonthOverride] = useState<MaxFinMonth | null>(null);
   const [monthInput, setMonthInput] = useState('');
   const [selection, setSelection] = useState<CardOfxSelection>({});
+  /** Possible pairs the user keeps apart ("create another"). */
+  const [apart, setApart] = useState<CardOfxApart>({});
   const [paymentChoice, setPaymentChoice] = useState<CardOfxPaymentChoice>(() => defaultPaymentChoice(null));
   const [categoryChoices, setCategoryChoices] = useState<Record<string, MaxFinCategoryTargetInput>>({});
   // Group -> person of the lines that belong to someone else (cleared with the preview).
@@ -1096,6 +1138,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     setMonthOverride(null);
     setMonthInput('');
     setSelection({});
+    setApart({});
     setPaymentChoice(defaultPaymentChoice(null));
     setCategoryChoices({});
     setFormError(handedOver);
@@ -1153,14 +1196,14 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   );
   // One source for the numbers on screen and the request.
   const built = useMemo(
-    () => (preview ? buildCardOfxConfirm(preview, selection, effectiveChoices, paymentChoice, { accounts, customIdsByType, otherPeople }) : null),
-    [preview, selection, effectiveChoices, paymentChoice, accounts, customIdsByType, otherPeople],
+    () => (preview ? buildCardOfxConfirm(preview, selection, effectiveChoices, paymentChoice, { accounts, customIdsByType, otherPeople, apart }) : null),
+    [preview, selection, effectiveChoices, paymentChoice, accounts, customIdsByType, otherPeople, apart],
   );
 
   // The statement closing for the selection on screen (the server's numbers for its default, recomputed otherwise).
   const closing = useMemo(
-    () => (preview && built ? buildClosingView(preview.closing, built.sections.groups, selection) : null),
-    [preview, built, selection],
+    () => (preview && built ? buildClosingView(preview.closing, built.sections.groups, selection, apart) : null),
+    [preview, built, selection, apart],
   );
 
   if (!open) return null;
@@ -1201,6 +1244,8 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     setPreview(data);
     setConfirmError(null);
     setSelection((current) => reconcileGroupSelection(prev?.proposals ?? [], current, groups));
+    // A choice to create apart survives only for a pair that is still there.
+    setApart((current) => Object.fromEntries(groups.filter((g) => g.sendable && isValuePair(g.proposal) && current[g.proposal.group] === true).map((g) => [g.proposal.group, true])));
     setPaymentChoice((current) => withQueueSource(reconcilePaymentChoice(prev?.payment ?? null, current, data.payment)));
     setCategoryChoices((current) =>
       resolveCategoryChoices(data.categoryMap ?? [], current, loadSavedCategoryChoices(data.householdId || householdId), customIdsRef.current));
@@ -1237,6 +1282,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     setMonthOverride(null);
     setMonthInput('');
     setSelection({});
+    setApart({});
     setPaymentChoice(defaultPaymentChoice(null));
     setCategoryChoices({});
     setFormError(problem);
@@ -1254,6 +1300,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     setFile(null);
     setPreview(null);
     setSelection({});
+    setApart({});
     setPaymentChoice(defaultPaymentChoice(null));
     setMonthOverride(null);
     setMonthInput('');
@@ -1384,6 +1431,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     setFile(problem ? null : selectedFile);
     setPreview(null);
     setSelection({});
+    setApart({});
     setPaymentChoice(defaultPaymentChoice(null));
     setMonthOverride(null);
     setMonthInput('');
@@ -1414,7 +1462,16 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     if (outcome === 'ok') setQueue((current) => (current ? retryCurrent(current) : current));
   };
 
-  const handleToggleGroup = (group: CardOfxGroupView, checked: boolean) => setSelection((prev) => setGroupSelected(prev, group, checked));
+  const handleToggleGroup = (group: CardOfxGroupView, checked: boolean) => {
+    setSelection((prev) => setGroupSelected(prev, group, checked));
+    // Ticking a possible pair is "update the amount": it cannot also be created apart.
+    if (checked && isValuePair(group.proposal)) setApart((prev) => ({ ...prev, [group.proposal.group]: false }));
+  };
+  const handlePairChoice = (group: CardOfxGroupView, choice: CardOfxPairChoice) => {
+    const next = setGroupChoice(selection, apart, group, choice);
+    setSelection(next.selection);
+    setApart(next.apart);
+  };
   const handleSelectAll = (groups: CardOfxGroupView[]) => setSelection((prev) => selectAllGroups(prev, groups));
   const handleClear = (groups: CardOfxGroupView[]) => setSelection((prev) => clearGroups(prev, groups));
   const handlePaymentChange = (patch: Partial<CardOfxPaymentChoice>) => {
@@ -1483,7 +1540,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
 
   const groupSectionProps = {
     selection, disabled: busy, currency: baseCurrency, onToggle: handleToggleGroup, onSelectAll: handleSelectAll, onClear: handleClear,
-    people, otherPeople, onOtherPerson: handleOtherPerson,
+    people, otherPeople, onOtherPerson: handleOtherPerson, apart, onChoice: handlePairChoice,
   };
 
   return createPortal(

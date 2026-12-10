@@ -8,7 +8,7 @@ import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useToastContext } from '../context/ToastContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency, formatDate, parseDateFromAPI } from '../utils/format';
-import { isCardOfxHandoff } from '../utils/cardOfx';
+import { creditCardChoices, isCardOfxHandoff, isCardOfxText, isOfxFileName } from '../utils/cardOfx';
 import ImportCardOfxDialog from './ImportCardOfxDialog';
 import { QueueHeader, QueueProgressList } from './ImportQueuePanel';
 import {
@@ -43,6 +43,25 @@ interface ImportTransactionsDialogProps {
    * after the other, each one previewed only after the previous one was confirmed (or skipped). Read when the dialog opens.
    */
   initialFiles?: File[];
+}
+
+/** The first bytes of the .ofx hold the statement block; the tag is ASCII, so any single-byte reading finds it. False when the file cannot be read. */
+async function fileHoldsCardInvoice(file: File): Promise<boolean> {
+  try {
+    const slice = file.slice(0, 64 * 1024);
+    const buffer: ArrayBuffer =
+      typeof slice.arrayBuffer === 'function'
+        ? await slice.arrayBuffer()
+        : await new Promise<ArrayBuffer>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as ArrayBuffer);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsArrayBuffer(slice);
+          });
+    return isCardOfxText(new TextDecoder('latin1').decode(buffer));
+  } catch {
+    return false;
+  }
 }
 
 const ACCEPTED_EXTENSIONS = ['.csv', '.ofx'];
@@ -81,6 +100,8 @@ const ImportTransactionsDialog = ({
   const [formError, setFormError] = useState<string | null>(null);
   // Fatura de cartão em .ofx: o fluxo de conciliação (ImportCardOfxDialog) assume a conta e o arquivo.
   const [cardOfx, setCardOfx] = useState<{ accountId: string; file: File } | null>(null);
+  /** The chosen .ofx is a card invoice sent to an account that is not a card: nothing was read, the user is pointed to the invoice import. */
+  const [cardInvoiceFile, setCardInvoiceFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fila de extratos (prop `initialFiles`): um arquivo por vez, o próximo só depois de confirmar ou pular o anterior.
@@ -119,6 +140,7 @@ const ImportTransactionsDialog = ({
       setPreview(null);
       setFormError(null);
       setCardOfx(null);
+      setCardInvoiceFile(null);
       setConfirmError(null);
       setQueueStop(null);
       setQueueImported(0);
@@ -193,6 +215,11 @@ const ImportTransactionsDialog = ({
       setFormError(!householdId ? tx('impNoHousehold') : tx('impSelectTargetAccount'));
       return false;
     }
+    // Fatura de cartão num extrato de conta: nenhuma linha vai para a prévia; a tela diz o porquê e leva para a fatura.
+    if (isOfxFileName(target.name) && (await fileHoldsCardInvoice(target))) {
+      if (mountedRef.current && run === seqRef.current) setCardInvoiceFile(target);
+      return false;
+    }
     try {
       const result = await previewMutation.mutateAsync({ householdId, accountId: queueAccountId, file: target });
       if (!mountedRef.current || run !== seqRef.current) return false;
@@ -213,6 +240,7 @@ const ImportTransactionsDialog = ({
     setFile(target ?? null);
     setPreview(adopt ?? null);
     setFormError(null);
+    setCardInvoiceFile(null);
     setConfirmError(null);
     if (target && !adopt && autoPreview) void runQueuePreview(target);
   };
@@ -317,6 +345,7 @@ const ImportTransactionsDialog = ({
 
   const handleFileChange = (selected: File | null) => {
     setFormError(null);
+    setCardInvoiceFile(null);
     if (!selected) {
       setFile(null);
       return;
@@ -349,6 +378,11 @@ const ImportTransactionsDialog = ({
     const account = accounts.find((a) => a.id === accountId);
     if (account && isCardOfxHandoff(account.type, file.name)) {
       setCardOfx({ accountId, file });
+      return;
+    }
+    // Fatura de cartão num extrato de conta: o servidor recusa, e a tela já diz o porquê e leva para a fatura, sem pôr linha na prévia.
+    if (isOfxFileName(file.name) && (await fileHoldsCardInvoice(file))) {
+      setCardInvoiceFile(file);
       return;
     }
     try {
@@ -522,6 +556,20 @@ const ImportTransactionsDialog = ({
             <p role="alert" className="mb-4 text-sm text-red-600 dark:text-red-400">
               {formError}
             </p>
+          )}
+
+          {cardInvoiceFile && (
+            <div role="alert" data-card-invoice-notice className="mb-4 space-y-2 rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-200">
+              <p>{tx('impTxCardInvoiceNotice')}</p>
+              <div className="flex flex-wrap gap-2">
+                {creditCardChoices(accounts).map((card) => (
+                  <button key={card.id} type="button" onClick={() => setCardOfx({ accountId: card.id, file: cardInvoiceFile })}
+                    className="px-3 py-1.5 text-sm font-medium rounded-md border border-orange-300 dark:border-orange-800 text-orange-900 dark:text-orange-100 hover:bg-orange-100 dark:hover:bg-orange-900/40">
+                    {tx('impTxCardInvoiceGo', { card: card.name })}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
 
           {queue && queueFinished ? (

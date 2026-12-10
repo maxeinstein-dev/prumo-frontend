@@ -158,10 +158,10 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     try { await fn(); } finally { await unmountCard(); }
   });
 
-  async function setFileOn(id, name) {
+  async function setFileOn(id, name, content = 'OFXHEADER:100\n<OFX></OFX>') {
     const input = document.getElementById(id);
     assert.ok(input, `file input #${id} missing`);
-    const file = new w.File(['OFXHEADER:100\n<OFX></OFX>'], name, { type: 'application/x-ofx' });
+    const file = new w.File([content], name, { type: 'application/x-ofx' });
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     await B.act(async () => { input.dispatchEvent(new w.Event('change', { bubbles: true })); });
     return file;
@@ -851,5 +851,144 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     await click(confirmBtn());
     await flush(20);
     assert.deepEqual(cardConfirmCalls()[0].payload.selectedGroups, ['g-rec-amb']);
+  });
+
+  // ---- P38 L2: possible pairs, the closing that waits for a choice, a payment above the invoice, a card OFX in the statement import ----
+
+  function makePairCard({ payment = null } = {}) {
+    const L = (n, memo, amount, date, o = {}) => ({
+      ref: `ofx:V${n}:${String(n).padStart(8, '0')}`, fitid: `V${n}`, date, amount, type: 'EXPENSE', kind: 'purchase', memo, merchant: memo,
+      installment: null, status: 'proposed', group: null, ...o,
+    });
+    const mercado = L(1, 'Mercado Beta', 385, '2026-09-12');
+    const livraria = L(2, 'Livraria Nova', 40, '2026-09-20');
+    mercado.group = 'g-pair';
+    livraria.group = 'g-new';
+    const proposals = [
+      {
+        group: 'g-pair', kind: 'enrich-near', refs: [mercado.ref], defaultSelected: false, ambiguous: false, reason: 'value-differs', difference: -35,
+        target: { transactionId: 't-mercado', description: 'Mercado Beta', amount: 420, type: 'EXPENSE', date: '2026-09-12', sourceRef: null },
+        result: { date: '2026-09-12', description: 'Mercado Beta', notesAppend: 'Antes: Mercado Beta 420,00' }, futureInstallments: 0,
+      },
+      { group: 'g-new', kind: 'create', refs: [livraria.ref], defaultSelected: true, ambiguous: false, reason: null, target: null, result: null, futureInstallments: 0 },
+    ];
+    return {
+      applied: new Set(),
+      build() {
+        return clone({
+          accountId: 'acc-card', householdId: 'h1', month: { year: 2026, month: 10 }, monthKey: '2026-10', monthSource: 'statement',
+          period: { start: '2026-09-02', end: '2026-10-02' }, ofxTotal: 425, lines: [mercado, livraria], proposals, sheetOnly: [], payment,
+          closing: {
+            periodStart: '2026-09-02', periodEnd: '2026-10-02', endInclusive: false, ofxTotal: 425, recordedTotal: 460, delta: -35,
+            components: { outsideWindow: 0, uncreated: 0, heldMatches: -35, sheetOnlyInPeriod: 0, foreignInPeriod: 0, advancePayments: 0, residual: 0 },
+            sheetOnlyOutsidePeriod: 0, pendingPairs: 1, leftOutOnPurpose: 0, explained: false,
+          },
+          categoryMap: [{ key: 'Livraria Nova', type: 'EXPENSE', count: 1, sections: ['credit'], suggestion: { kind: 'default', label: 'Padrão' } }],
+          totals: { lines: 2, reconciled: 0, proposals: 2, create: 1, sheetOnly: 0 }, warnings: [],
+        });
+      },
+    };
+  }
+  const radio = (group, value) => all(`input[type=radio][name="pair-${group}"]`).find((r) => r.value === value);
+  const closingChip = () => sectionTitled(/^Fechamento da fatura$/)?.textContent ?? '';
+
+  cardScenario('K27 possible pair: shown with the difference, three choices (update is recommended), nothing ticked by default, the closing waits for the choice', async () => {
+    await mountCard();
+    await toCardPreview(makePairCard());
+    const row = all('tr').find((tr) => tr.querySelector('[data-pair-choice]'));
+    assert.ok(row, 'the pair has its choice');
+    assert.match(row.textContent, /No Prumo R\$ 420\.00, no banco R\$ 385\.00 \(diferença −R\$ 35\.00\)/);
+    assert.ok(chipsIn(row).includes('possível par, valor diferente'));
+    assert.match(row.textContent, /Atualizar o valor do Prumo para o do banco \(recomendado\)/);
+    assert.match(row.textContent, /Criar outra compra/);
+    assert.match(row.textContent, /Deixar como está/);
+    assert.equal(radio('g-pair', 'keep').checked, true, 'nothing is decided for the user');
+    assert.match(closingChip(), /aguardando a sua escolha/);
+    assert.doesNotMatch(closingChip(), /Diferença explicada pelos itens acima/);
+  });
+
+  cardScenario('K28 possible pair: "update" ticks the group, "create another" goes in createInstead, "keep" sends nothing; the closing is explained once decided', async () => {
+    await mountCard();
+    await toCardPreview(makePairCard());
+    fake.cardConfirm = async () => ({ data: { ...OK, enriched: 1, consumedFutures: 0, created: 1, futureInstallments: 0, payment: null, createdCategories: [] } });
+    await click(radio('g-pair', 'update'));
+    assert.equal(box('Enriquecer com o OFX: Mercado Beta').checked, true, 'the checkbox follows the radio');
+    assert.doesNotMatch(closingChip(), /aguardando a sua escolha/);
+    await click(radio('g-pair', 'create'));
+    assert.equal(box('Enriquecer com o OFX: Mercado Beta').checked, false);
+    assert.doesNotMatch(closingChip(), /aguardando a sua escolha/);
+    await click(confirmBtn());
+    await flush(20);
+    const [call] = cardConfirmCalls();
+    assert.deepEqual(call.payload.selectedGroups, ['g-new']);
+    assert.deepEqual(call.payload.createInstead, ['g-pair']);
+  });
+
+  cardScenario('K29 possible pair: "update" is sent as a selected group and no createInstead; "Marcar todas" leaves the pair alone', async () => {
+    await mountCard();
+    await toCardPreview(makePairCard());
+    await click(btn(/^Marcar todas$/) ?? all('button').find((b) => /Marcar todas/.test(b.textContent)));
+    assert.equal(radio('g-pair', 'keep').checked, true, 'select-all does not decide a pair');
+    await click(radio('g-pair', 'update'));
+    fake.cardConfirm = async () => ({ data: { ...OK, enriched: 1, consumedFutures: 0, created: 1, futureInstallments: 0, payment: null, createdCategories: [] } });
+    await click(confirmBtn());
+    await flush(20);
+    const [call] = cardConfirmCalls();
+    assert.deepEqual([...call.payload.selectedGroups].sort(), ['g-new', 'g-pair']);
+    assert.equal('createInstead' in call.payload, false);
+  });
+
+  cardScenario('K30 payment above the invoice: a notice with both amounts, the payment comes unticked and goes with apply false', async () => {
+    const payment = {
+      ref: 'ofx:V9:00000009', amount: 2224.9, date: '2026-09-09', invoiceMonthKey: '2026-09', proposal: 'create', recorded: null,
+      invoiceAmount: 729.9, exceedsInvoice: true, defaultApply: false,
+    };
+    await mountCard();
+    await toCardPreview(makePairCard({ payment }));
+    const section = sectionTitled(/^Pagamento da fatura de setembro\/2026$/);
+    const note = section.querySelector('[data-payment-exceeds]');
+    assert.ok(note, 'the notice is there');
+    assert.match(note.textContent, /R\$ 2224\.90.*R\$ 729\.90/);
+    assert.equal(document.getElementById('card-ofx-payment').checked, false, 'not ticked');
+  });
+
+  cardScenario('K31 statement import: a card OFX on a checking account is not previewed; the notice offers the card invoice import', async () => {
+    await mountStatement();
+    const card = makeCard();
+    serveCard(card);
+    fake.statementPreview = async () => ({ data: { data: { rows: [], total: 0, duplicateCount: 0, newCount: 0 } } });
+    await changeSelect(document.getElementById('import-account'), 'acc-main');
+    const file = await setFileOn('import-file', 'fatura.ofx', 'OFXHEADER:100\n<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>');
+    await click(btn(/^Pré-visualizar$/));
+    await flush(30);
+    assert.equal(fake.calls.filter((c) => c.kind === 'statement-preview').length, 0, 'no line reaches the statement preview');
+    const notice = document.querySelector('[data-card-invoice-notice]');
+    assert.ok(notice, 'the notice is shown');
+    assert.match(notice.textContent, /fatura de um cartão de crédito, não um extrato de conta/);
+    const go = [...notice.querySelectorAll('button')].find((b) => /Importar como fatura de Nubank/.test(b.textContent));
+    assert.ok(go, 'a button per credit card');
+    await click(go);
+    await flush(30);
+    assert.equal(cardPreviewCalls().length, 1, 'the card invoice preview starts');
+    assert.equal(cardPreviewCalls()[0].body.get('accountId'), 'acc-card');
+    assert.equal(cardPreviewCalls()[0].body.get('file'), file);
+  });
+
+  cardScenario('K32 statement queue (the hub path): a card OFX on a checking account is never previewed; the notice names the file and offers the card invoice import', async () => {
+    const file = new w.File(['OFXHEADER:100\n<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS></CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1></OFX>'], 'fatura.ofx', { type: 'application/x-ofx' });
+    fake.statementPreview = async () => ({ data: { data: { rows: [], total: 0, duplicateCount: 0, newCount: 0 } } });
+    const card = makeCard();
+    await mountWith((onClose) => B.createElement(B.StatementDialog, { open: true, onClose, householdId: 'h1', defaultAccountId: 'acc-main', initialFiles: [file] }));
+    serveCard(card);
+    await flush(40);
+    assert.equal(fake.calls.filter((c) => c.kind === 'statement-preview').length, 0, 'no line reaches the statement preview');
+    const notice = document.querySelector('[data-card-invoice-notice]');
+    assert.ok(notice, 'the notice is shown for the file on screen');
+    const go = [...notice.querySelectorAll('button')].find((b) => /Importar como fatura de Outro Cartão/.test(b.textContent));
+    assert.ok(go, 'one button per credit card');
+    await click(go);
+    await flush(30);
+    assert.equal(cardPreviewCalls().length, 1);
+    assert.equal(cardPreviewCalls()[0].body.get('accountId'), 'acc-card2');
   });
 }
