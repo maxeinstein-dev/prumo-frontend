@@ -13,8 +13,8 @@
  * a match with no target) the server value is shown and labelled "com a seleção padrão".
  */
 import { importTx } from './importTexts';
-import { signedCents } from './cardOfx';
-import type { CardOfxGroupView, CardOfxSelection } from './cardOfx';
+import { isGroupSelected, isValuePair, signedCents } from './cardOfx';
+import type { CardOfxApart, CardOfxGroupView, CardOfxSelection } from './cardOfx';
 import { countLabel, toSignedCents } from './maxfinPayload';
 import type { CardOfxClosing } from '../hooks/api/useImportCardOfx';
 
@@ -22,6 +22,8 @@ import type { CardOfxClosing } from '../hooks/api/useImportCardOfx';
 export const CLOSING_TOLERANCE_CENTS = 5;
 
 export interface ClosingComponentsCents {
+  /** OFX lines dated outside the card's invoice window: they count in a neighbouring invoice (a fixed part of the difference). */
+  outsideWindow: number;
   uncreated: number;
   heldMatches: number;
   sheetOnlyInPeriod: number;
@@ -46,8 +48,12 @@ export interface ClosingView {
   deltaCents: number;
   components: ClosingComponentsCents;
   sheetOnlyOutsideCents: number;
-  /** |residual| within the tolerance. */
+  /** |residual| within the tolerance and no possible pair waiting for the user. */
   explained: boolean;
+  /** Possible pairs (value-differs) neither updated nor created apart. */
+  pendingPairs: number;
+  /** Part of `uncreated` that is a third person's purchase left out on purpose, in cents. */
+  leftOutOnPurposeCents: number;
   basis: ClosingBasis;
   /** Proposals whose tick differs from the server default. */
   changedGroups: number;
@@ -56,6 +62,7 @@ export interface ClosingView {
 const toCentsView = (closing: CardOfxClosing): Omit<ClosingView, 'basis' | 'changedGroups'> => {
   const c = closing.components ?? ({} as CardOfxClosing['components']);
   const residual = toSignedCents(c.residual ?? 0);
+  const pendingPairs = Math.max(0, Math.round(closing.pendingPairs ?? 0));
   return {
     periodStart: closing.periodStart,
     periodEnd: closing.periodEnd,
@@ -64,6 +71,7 @@ const toCentsView = (closing: CardOfxClosing): Omit<ClosingView, 'basis' | 'chan
     recordedCents: toSignedCents(closing.recordedTotal),
     deltaCents: toSignedCents(closing.delta),
     components: {
+      outsideWindow: toSignedCents(c.outsideWindow ?? 0),
       uncreated: toSignedCents(c.uncreated ?? 0),
       heldMatches: toSignedCents(c.heldMatches ?? 0),
       sheetOnlyInPeriod: toSignedCents(c.sheetOnlyInPeriod ?? 0),
@@ -72,7 +80,9 @@ const toCentsView = (closing: CardOfxClosing): Omit<ClosingView, 'basis' | 'chan
       residual,
     },
     sheetOnlyOutsideCents: toSignedCents(closing.sheetOnlyOutsidePeriod ?? 0),
-    explained: Math.abs(residual) <= CLOSING_TOLERANCE_CENTS,
+    explained: Math.abs(residual) <= CLOSING_TOLERANCE_CENTS && pendingPairs === 0,
+    pendingPairs,
+    leftOutOnPurposeCents: toSignedCents(closing.leftOutOnPurpose ?? 0),
   };
 };
 
@@ -86,9 +96,13 @@ interface Effect {
   uncreated: number;
   held: number;
   advance: number;
+  /** Card rows left with no bank line (a possible pair whose line is created apart leaves the old row alone). */
+  sheetOnly: number;
+  /** The possible pair is still waiting for the user. */
+  pending: number;
 }
 
-const NO_EFFECT: Effect = { recorded: 0, uncreated: 0, held: 0, advance: 0 };
+const NO_EFFECT: Effect = { recorded: 0, uncreated: 0, held: 0, advance: 0, sheetOnly: 0, pending: 0 };
 
 /** The proposal can be recomputed exactly: known kind, every ref among the lines, and a target when it is a match. */
 function recomputable(group: CardOfxGroupView): boolean {
@@ -103,10 +117,12 @@ function recomputable(group: CardOfxGroupView): boolean {
  * the result date (and, for merges and consumed futures, the bank amount) into the target and drops the absorbed
  * rows, an unticked one leaves the rows as they are and counts the difference as `heldMatches`.
  */
-function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: string) => boolean): Effect {
+function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: string) => boolean, apart = false): Effect {
   const { proposal } = group;
+  // Only the lines inside the card's window count against the card; the ones outside have their own row (outsideWindow).
+  const netIn = group.lines.reduce((sum, line) => sum + (inPeriod(line.date) ? signedCents(line.amount, line.type) : 0), 0);
   if (group.section === 'new') {
-    if (!selected) return { ...NO_EFFECT, uncreated: group.netCents };
+    if (!selected) return { ...NO_EFFECT, uncreated: netIn };
     const recorded = group.lines.reduce((sum, line) => sum + (inPeriod(line.date) ? signedCents(line.amount, line.type) : 0), 0);
     return { ...NO_EFFECT, recorded };
   }
@@ -118,7 +134,7 @@ function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: s
     const cents = line && inPeriod(line.date) ? signedCents(line.amount, line.type) : 0;
     return { ...NO_EFFECT, recorded: cents, advance: cents };
   }
-  if (group.section === 'reversal') return selected ? NO_EFFECT : { ...NO_EFFECT, uncreated: group.netCents };
+  if (group.section === 'reversal') return selected ? NO_EFFECT : { ...NO_EFFECT, uncreated: netIn };
   const target = proposal.target;
   if (!target) return NO_EFFECT;
   if (selected) {
@@ -132,7 +148,9 @@ function effectOf(group: CardOfxGroupView, selected: boolean, inPeriod: (date: s
   const standing = [target, ...(proposal.absorbed ?? [])]
     .filter((row) => inPeriod(row.date))
     .reduce((sum, row) => sum + signedCents(row.amount, row.type), 0);
-  return { ...NO_EFFECT, recorded: standing, held: group.netCents - standing };
+  // A possible pair kept apart: the line becomes a new purchase and the old row is left with no bank line.
+  if (apart) return { ...NO_EFFECT, recorded: standing + netIn, sheetOnly: standing };
+  return { ...NO_EFFECT, recorded: standing, held: netIn - standing, pending: isValuePair(proposal) ? 1 : 0 };
 }
 
 /**
@@ -144,11 +162,14 @@ export function buildClosingView(
   closing: CardOfxClosing | null | undefined,
   groups: ReadonlyArray<CardOfxGroupView>,
   selection: Readonly<CardOfxSelection>,
+  apart: Readonly<CardOfxApart> = {},
 ): ClosingView | null {
   if (!closing) return null;
+  // A possible pair kept apart ("create another") is a change from the server default even though its tick is off.
+  const isApart = (group: CardOfxGroupView) => group.sendable && isValuePair(group.proposal) && apart[group.proposal.group] === true && !isGroupSelected(selection, group);
   const changed = groups.filter((group) => {
     const current = group.sendable && selection[group.proposal.group] === true;
-    return current !== (group.proposal.defaultSelected === true);
+    return current !== (group.proposal.defaultSelected === true) || isApart(group);
   });
   if (changed.length === 0) return serverClosingView(closing, 'default', 0);
   if (!changed.every(recomputable)) return serverClosingView(closing, 'server-default', changed.length);
@@ -158,23 +179,27 @@ export function buildClosingView(
   const end = closing.periodEnd;
   const inPeriod = (date: string) => date >= start && (closing.endInclusive ? date <= end : date < end);
   let recorded = base.recordedCents;
+  let pendingPairs = base.pendingPairs;
   const components = { ...base.components };
   for (const group of changed) {
     const was = effectOf(group, group.proposal.defaultSelected === true, inPeriod);
-    const now = effectOf(group, group.sendable && selection[group.proposal.group] === true, inPeriod);
+    const now = effectOf(group, group.sendable && selection[group.proposal.group] === true, inPeriod, isApart(group));
     recorded += now.recorded - was.recorded;
+    pendingPairs += now.pending - was.pending;
+    components.sheetOnlyInPeriod += now.sheetOnly - was.sheetOnly;
     components.uncreated += now.uncreated - was.uncreated;
     components.heldMatches += now.held - was.held;
     components.advancePayments += now.advance - was.advance;
   }
   const deltaCents = base.ofxCents - recorded;
-  components.residual = deltaCents - (components.uncreated + components.heldMatches - components.sheetOnlyInPeriod - components.foreignInPeriod - components.advancePayments);
+  components.residual = deltaCents - (components.outsideWindow + components.uncreated + components.heldMatches - components.sheetOnlyInPeriod - components.foreignInPeriod - components.advancePayments);
   return {
     ...base,
     recordedCents: recorded,
     deltaCents,
     components,
-    explained: Math.abs(components.residual) <= CLOSING_TOLERANCE_CENTS,
+    pendingPairs: Math.max(0, pendingPairs),
+    explained: Math.abs(components.residual) <= CLOSING_TOLERANCE_CENTS && pendingPairs <= 0,
     basis: 'live',
     changedGroups: changed.length,
   };
@@ -193,6 +218,11 @@ export interface ClosingRow {
 }
 
 const ROW_TEXT: Record<ClosingRowKey, { label: string; hint: string; sign: 1 | -1 }> = {
+  outsideWindow: {
+    get label() { return importTx('impClosingOutsideLabel'); },
+    get hint() { return importTx('impClosingOutsideHint'); },
+    sign: 1,
+  },
   uncreated: {
     get label() { return importTx('impClosingNotImportedLabel'); },
     get hint() { return importTx('impClosingNotImportedHint'); },
@@ -227,7 +257,7 @@ const ROW_TEXT: Record<ClosingRowKey, { label: string; hint: string; sign: 1 | -
 
 /** The rows that explain the delta: the ones with a value, and always the residual (the last line of the account). */
 export function closingRows(view: Pick<ClosingView, 'components'>): ClosingRow[] {
-  const order: ClosingRowKey[] = ['uncreated', 'heldMatches', 'sheetOnlyInPeriod', 'foreignInPeriod', 'advancePayments', 'residual'];
+  const order: ClosingRowKey[] = ['outsideWindow', 'uncreated', 'heldMatches', 'sheetOnlyInPeriod', 'foreignInPeriod', 'advancePayments', 'residual'];
   return order
     .filter((key) => key === 'residual' || view.components[key] !== 0)
     .map((key) => ({ key, label: ROW_TEXT[key].label, hint: ROW_TEXT[key].hint, cents: ROW_TEXT[key].sign * view.components[key] }));
@@ -268,10 +298,12 @@ export interface ClosingResidualStatus {
  * never reads as fully accounted for.
  */
 export function closingResidualStatus(
-  view: Pick<ClosingView, 'explained' | 'components'>,
+  view: Pick<ClosingView, 'explained' | 'components'> & { pendingPairs?: number },
   formatCents: (cents: number) => string,
 ): ClosingResidualStatus {
   const left = Math.abs(view.components.residual);
+  // A possible pair waiting for the user is neither explained nor unexplained: it is a decision.
+  if ((view.pendingPairs ?? 0) > 0) return { tone: 'yellow', chip: importTx('impClosingChipPending'), verdict: importTx('impClosingVerdictPending') };
   if (left === 0 && view.explained) return { tone: 'green', chip: importTx('impClosingChipExplained'), verdict: importTx('impClosingVerdictExplained') };
   if (view.explained) {
     return {
@@ -285,4 +317,10 @@ export function closingResidualStatus(
     chip: importTx('impClosingChipUnexplained', { left: formatCents(left) }),
     verdict: importTx('impClosingVerdictUnexplained'),
   };
+}
+
+/** The part of the difference left out on purpose (a third person's purchase paid in advance), as a sentence; null when there is none. */
+export function closingLeftOutNote(view: Pick<ClosingView, 'leftOutOnPurposeCents'>, formatCents: (cents: number) => string): string | null {
+  if (view.leftOutOnPurposeCents === 0) return null;
+  return importTx('impClosingLeftOutNote', { amount: formatCents(Math.abs(view.leftOutOnPurposeCents)) });
 }

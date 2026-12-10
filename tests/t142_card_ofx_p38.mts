@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { check, frontSrc } from './harness.mts';
+
+// P38 L2 (frontend): a card invoice OFX sent to the statement import, possible pairs with another value ("update the
+// app value" / "create another" / "keep"), the closing that does not call a pending pair explained, the lines outside the
+// card's window, a third person's purchase left out on purpose, and a payment above the invoice. Invented values only.
+const load = async (env: string | undefined, rel: string) => import(pathToFileURL(env || frontSrc(rel)).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const C: Any = await load(process.env.CARD_OFX_MODULE, 'utils/cardOfx.ts');
+const CL: Any = await load(process.env.CARD_CLOSING_MODULE, 'utils/cardOfxClosing.ts');
+
+let n = 0;
+const line = (memo: string, amount: number, o: Record<string, Any> = {}): Any => {
+  n += 1;
+  return {
+    ref: `ofx:Q${n}:0000000${n % 10}`, fitid: `Q${n}`, date: '2026-09-12', amount, type: 'EXPENSE', kind: 'purchase', memo,
+    merchant: memo, installment: null, status: 'proposed', group: null, ...o,
+  };
+};
+const target = (id: string, description: string, amount: number, date = '2026-09-12'): Any => ({
+  transactionId: id, description, amount, type: 'EXPENSE', date, sourceRef: null,
+});
+const prop = (group: string, kind: string, lines: Any[], o: Record<string, Any> = {}): Any => {
+  for (const l of lines) l.group = group;
+  return { group, kind, refs: lines.map((l) => l.ref), defaultSelected: true, ambiguous: false, target: null, result: null, futureInstallments: 0, ...o };
+};
+
+const PERIOD = { start: '2026-09-02', end: '2026-10-02' };
+const mercadoBank = line('Mercado Beta', 385);
+const pPair = prop('g-pair', 'enrich-near', [mercadoBank], {
+  defaultSelected: false, reason: 'value-differs', difference: -35, target: target('t-mercado', 'Mercado Beta', 420),
+  result: { date: '2026-09-12', description: 'Mercado Beta', notesAppend: 'Antes: Mercado Beta 420,00' },
+});
+const livraria = line('Livraria Nova', 40, { date: '2026-09-20' });
+const pLivraria = prop('g-livraria', 'create', [livraria]);
+
+const closingOf = (o: Record<string, Any> = {}): Any => ({
+  periodStart: PERIOD.start, periodEnd: PERIOD.end, endInclusive: false, ofxTotal: 425, recordedTotal: 460, delta: -35,
+  components: { outsideWindow: 0, uncreated: 0, heldMatches: -35, sheetOnlyInPeriod: 0, foreignInPeriod: 0, advancePayments: 0, residual: 0, ...(o.components ?? {}) },
+  sheetOnlyOutsidePeriod: 0, pendingPairs: 1, leftOutOnPurpose: 0, explained: false, ...o,
+});
+const mkPreview = (o: Record<string, Any> = {}): Any => ({
+  accountId: 'acc-card', householdId: 'h1', month: { year: 2026, month: 10 }, monthKey: '2026-10', monthSource: 'statement', period: PERIOD,
+  ofxTotal: 425, lines: [mercadoBank, livraria], proposals: [pPair, pLivraria], sheetOnly: [], payment: null, closing: closingOf(), categoryMap: [],
+  totals: { lines: 2, reconciled: 0, proposals: 2, create: 1, sheetOnly: 0 }, warnings: [], ...o,
+});
+const CTX = { accounts: [], customIdsByType: { INCOME: new Set<string>(), EXPENSE: new Set<string>() } };
+const preview = mkPreview();
+const sections = C.buildCardOfxSections(preview);
+const defaults = C.reconcileGroupSelection([], {}, sections.groups);
+const fmt = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace('.', ',')}`;
+const pairGroup = () => sections.groups.find((g: Any) => g.proposal.group === 'g-pair');
+
+console.log('\n[P38-L2] OFX de cartão, pares possíveis, fechamento e pagamento');
+
+check('P38-a: a card OFX is recognised by its block (CCSTMTRS / CREDITCARDMSGSRSV1), a bank statement is not', () => {
+  assert.equal(C.isCardOfxText('<OFX><CREDITCARDMSGSRSV1><CCSTMTTRNRS><CCSTMTRS>'), true);
+  assert.equal(C.isCardOfxText('<ofx><creditcardmsgsrsv1>'), true);
+  assert.equal(C.isCardOfxText('<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS>'), false);
+  assert.equal(C.isCardOfxText(''), false);
+});
+
+check('P38-b: a household\'s credit cards are what the statement import offers as the way to the invoice import', () => {
+  const accounts = [{ id: 'a1', type: 'CHECKING', name: 'Conta' }, { id: 'a2', type: 'CREDIT', name: 'Cartão A' }, { id: 'a3', type: 'CREDIT', name: 'Cartão B' }];
+  assert.deepEqual(C.creditCardChoices(accounts).map((a: Any) => a.id), ['a2', 'a3']);
+  assert.deepEqual(C.creditCardChoices([accounts[0]]), []);
+});
+
+check('P38-c: a possible pair is a matched group, unticked, with its own reason chip and "difference X" text', () => {
+  const g = pairGroup();
+  assert.equal(g.section, 'matched');
+  assert.equal(C.isValuePair(g.proposal), true);
+  assert.equal(C.isValuePair(pLivraria), false);
+  assert.equal(defaults['g-pair'], false, 'never ticked by default');
+  const chip = C.proposalReasonChip(g.proposal, (v: number) => `R$ ${v}`, (d: string) => d);
+  assert.equal(chip.reason, 'value-differs');
+  assert.match(chip.text, /possível par/i);
+  const change = C.nearChange(g.proposal, g.netCents);
+  assert.deepEqual(change, { oldCents: 42000, newCents: 38500, diffCents: -3500 });
+  assert.match(C.valuePairText(change, fmt), /R\$ 420,00.*R\$ 385,00.*R\$ 35,00/);
+});
+
+check('P38-d: the choice of a pair is one of update (ticked), create another (apart) or keep; never two at once', () => {
+  const g = pairGroup();
+  assert.equal(C.groupChoice(defaults, {}, g), 'keep');
+  const upd = C.setGroupChoice(defaults, {}, g, 'update');
+  assert.deepEqual([upd.selection['g-pair'], upd.apart['g-pair'] === true], [true, false]);
+  assert.equal(C.groupChoice(upd.selection, upd.apart, g), 'update');
+  const crt = C.setGroupChoice(upd.selection, upd.apart, g, 'create');
+  assert.deepEqual([crt.selection['g-pair'], crt.apart['g-pair'] === true], [false, true]);
+  assert.equal(C.groupChoice(crt.selection, crt.apart, g), 'create');
+  const keep = C.setGroupChoice(crt.selection, crt.apart, g, 'keep');
+  assert.deepEqual([keep.selection['g-pair'], keep.apart['g-pair'] === true], [false, false]);
+});
+
+check('P38-e: "create another" goes in createInstead (not in selectedGroups); "update" goes in selectedGroups; keep goes nowhere', () => {
+  const build = (selection: Any, apart: Any) => C.buildCardOfxConfirm(preview, selection, {}, C.defaultPaymentChoice(null), { ...CTX, apart });
+  const keep = build(defaults, {});
+  assert.deepEqual([keep.payload.selectedGroups.includes('g-pair'), keep.payload.createInstead], [false, undefined]);
+  const upd = build({ ...defaults, 'g-pair': true }, {});
+  assert.equal(upd.payload.selectedGroups.includes('g-pair'), true);
+  assert.equal(upd.payload.createInstead, undefined);
+  const crt = build(defaults, { 'g-pair': true });
+  assert.deepEqual([crt.payload.selectedGroups.includes('g-pair'), crt.payload.createInstead], [false, ['g-pair']]);
+  // The estimate: update leaves one row at 385; create another keeps the 420 and adds the 385.
+  assert.equal(upd.totals.prumoCents - keep.totals.prumoCents, 38500 - 42000);
+  assert.equal(crt.totals.prumoCents - keep.totals.prumoCents, 38500);
+  assert.equal(crt.totals.created.groups - keep.totals.created.groups, 1);
+  // An apart choice for a group that is also ticked or is not a pair is not sent.
+  const odd = build({ ...defaults, 'g-pair': true }, { 'g-pair': true, 'g-livraria': true });
+  assert.equal(odd.payload.createInstead, undefined);
+});
+
+check('P38-f: the closing is not "explained" while a possible pair is pending, however the numbers add up', () => {
+  const v = CL.buildClosingView(preview.closing, sections.groups, defaults);
+  assert.equal(v.explained, false);
+  assert.equal(v.pendingPairs, 1);
+  assert.equal(Math.abs(v.components.residual), 0);
+  const status = CL.closingResidualStatus(v, fmt);
+  assert.notEqual(status.tone, 'green', 'a pending decision is not a green explanation');
+  assert.match(status.chip, /decis|escolh|par/i);
+});
+
+check('P38-g: ticking the pair (update) or keeping both (create another) resolves it and the closing closes by itself', () => {
+  const upd = CL.buildClosingView(preview.closing, sections.groups, { ...defaults, 'g-pair': true }, {});
+  assert.equal(upd.pendingPairs, 0);
+  assert.equal(upd.explained, true);
+  assert.equal(upd.recordedCents, 42000 + 4000 - 3500, 'the row now holds 385 and the new purchase is counted');
+  assert.equal(upd.deltaCents, 0);
+  const crt = CL.buildClosingView(preview.closing, sections.groups, defaults, { 'g-pair': true });
+  assert.equal(crt.pendingPairs, 0);
+  assert.equal(crt.explained, true);
+  assert.equal(crt.recordedCents, 42000 + 4000 + 38500);
+  assert.equal(crt.deltaCents, 42500 - (42000 + 4000 + 38500));
+});
+
+check('P38-h: lines outside the card\'s window are a row of their own and an unticked purchase counts only the part inside', () => {
+  const outside = line('Padaria Delta', 210, { date: '2026-10-02' });
+  const pOut = prop('g-out', 'create', [outside]);
+  const closing = closingOf({
+    ofxTotal: 250, recordedTotal: 40, delta: 210, pendingPairs: 0, explained: true,
+    components: { outsideWindow: 210, uncreated: 0, heldMatches: 0, residual: 0 },
+  });
+  const p = mkPreview({ lines: [livraria, outside], proposals: [pLivraria, pOut], closing });
+  const s = C.buildCardOfxSections(p);
+  const base = C.reconcileGroupSelection([], {}, s.groups);
+  const rows = CL.closingRows({ components: CL.serverClosingView(closing).components });
+  assert.ok(rows.some((r: Any) => r.key === 'outsideWindow' && r.cents === 21000), 'outsideWindow row, positive');
+  // Unticking the purchase inside the window: uncreated 40; the one outside stays in its own row, not in uncreated.
+  const live = CL.buildClosingView(closing, s.groups, { ...base, 'g-out': false, 'g-livraria': false });
+  assert.equal(live.components.uncreated, 4000);
+  assert.equal(live.components.outsideWindow, 21000);
+  assert.equal(live.components.residual, 0);
+});
+
+check('P38-i: the part of the difference left out on purpose (a third person\'s purchase) is named, so it is not "unexplained"', () => {
+  const closing = closingOf({
+    ofxTotal: 120, recordedTotal: 30, delta: 90, pendingPairs: 0, explained: true, leftOutOnPurpose: 90,
+    components: { uncreated: 90, heldMatches: 0, residual: 0 },
+  });
+  const view = CL.serverClosingView(closing);
+  assert.equal(view.leftOutOnPurposeCents, 9000);
+  assert.equal(view.explained, true);
+  assert.match(CL.closingLeftOutNote(view, fmt), /R\$ 90,00/);
+  assert.equal(CL.closingLeftOutNote(CL.serverClosingView(closingOf()), fmt), null);
+  assert.equal(CL.closingResidualStatus(view, fmt).tone, 'green');
+});
+
+check('P38-j: third-party-paid proposals have a reason chip that says what the default does', () => {
+  const create = prop('g-third', 'create', [line('Loja Gama', 90)], { defaultSelected: false, reason: 'third-party-paid' });
+  const chip = C.proposalReasonChip(create, (v: number) => `R$ ${v}`, (d: string) => d);
+  assert.equal(chip.reason, 'third-party-paid');
+  assert.match(chip.text, /terceiro/i);
+});
+
+check('P38-k: the payment is not ticked when the server says it exceeds the invoice or is already right; the notice names both amounts', () => {
+  const exceeds = { ref: 'r', amount: 2224.9, date: '2026-09-09', invoiceMonthKey: '2026-09', recorded: null, proposal: 'create', invoiceAmount: 729.9, exceedsInvoice: true, defaultApply: false };
+  assert.equal(C.defaultPaymentChoice(exceeds).apply, false);
+  assert.equal(C.defaultPaymentChoice({ ...exceeds, exceedsInvoice: false, defaultApply: true }).apply, true);
+  assert.equal(C.defaultPaymentChoice({ ...exceeds, defaultApply: undefined }).apply, true, 'an older server: as before');
+  const text = C.paymentExceedsNotice(exceeds, (v: number) => `R$ ${v}`);
+  assert.match(text, /2224\.9.*729\.9/);
+  assert.equal(C.paymentExceedsNotice({ ...exceeds, exceedsInvoice: false }, (v: number) => `R$ ${v}`), null);
+  // The choice survives a refresh only when the payment is the same one; a payment that now exceeds loses its tick.
+  const kept = C.reconcilePaymentChoice({ ref: 'r', proposal: 'create' }, { apply: true, sourceAccountId: 'acc' }, exceeds);
+  assert.equal(kept.apply, true, 'same payment, the user kept it ticked');
+  const fresh = C.reconcilePaymentChoice(null, { apply: true, sourceAccountId: 'acc' }, exceeds);
+  assert.equal(fresh.apply, false);
+});
+
+check('P38-l: "Marcar todas" never ticks a possible pair (the amount changes only by choice), "Desmarcar" still clears it', () => {
+  const all = C.selectAllGroups(defaults, sections.groups);
+  assert.equal(all['g-pair'], false);
+  assert.equal(all['g-livraria'], true);
+  assert.equal(C.clearGroups({ ...all, 'g-pair': true }, sections.groups)['g-pair'], false);
+});
