@@ -2160,6 +2160,7 @@
   "statementAddPost": "Lançar",
   "statementAddPostedSplitFailed": "Lançado, mas a divisão não foi salva. Divida pelo Extrato.",
   "statementAddPostedWithMessage": "Lançado. {message}",
+  "statementSplitNotApplied": "A divisão com {name} não foi aplicada: o lançamento já tem outra divisão ou é recorrente. Divida pelo Extrato.",
   "statementSimCloseSimulator": "Fechar o simulador",
   "statementSimClose": "Fechar",
   "statementSimTitle": "Simular compra",

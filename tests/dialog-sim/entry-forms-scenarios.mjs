@@ -21,7 +21,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   let originalScroll;
   let originalMatchMedia;
 
-  async function mountTree(buildElement, { recent = {}, householdLate = false, people = [] } = {}) {
+  async function mountTree(buildElement, { recent = {}, householdLate = false, people = [], shared = false } = {}) {
     document.body.innerHTML = '<div id="root"></div>';
     w.localStorage.clear();
     for (const [key, value] of Object.entries(recent)) w.localStorage.setItem(`prumo.addSheet.recent.h1.${key}`, JSON.stringify(value));
@@ -38,6 +38,8 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     globalThis.__translations = ptBR;
     globalThis.__accountsPayload = { accounts: ACCOUNTS, totals: [] };
     globalThis.__toasts = [];
+    globalThis.__households = shared ? [{ id: 'hp', name: 'Pessoal', role: 'OWNER', createdAt: '2025-01-01T00:00:00.000Z' }, { id: 'h1', name: 'Casa', role: 'OWNER', createdAt: '2026-01-01T00:00:00.000Z' }] : undefined;
+    globalThis.__householdMembers = shared ? [{ id: 'm1', userId: 'u1', role: 'OWNER', user: { id: 'u1', email: 'a@teste.test' } }, { id: 'm2', userId: 'u2', role: 'EDITOR', user: { id: 'u2', email: 'b@teste.test' } }] : undefined;
     globalThis.__currentUser = { uid: 'u1' };
     globalThis.__defaultHousehold = householdLate ? undefined : 'h1'; // householdLate: the household arrives after the sheet opened
     globalThis.__household = { id: 'h1', name: 'Pessoal' };
@@ -62,6 +64,8 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await flush(30); // the history pops of the closed layers land now, not in the next scenario
     document.body.innerHTML = '';
     delete globalThis.__translations;
+    delete globalThis.__households;
+    delete globalThis.__householdMembers;
     w.Element.prototype.scrollIntoView = originalScroll;
     w.matchMedia = originalMatchMedia;
     restoreDom?.();
@@ -412,8 +416,35 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     const answer = fake.people;
     fake.people = async (method, url, payload) => { if (method === 'PUT') throw new Error('falhou'); return answer(method, url, payload); };
     await submitCreate();
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-transaction').length, 1, 'the purchase was created once, not retried');
     assert.ok(globalThis.__toasts.some(([, m]) => /divisão não foi salva/.test(m)), JSON.stringify(globalThis.__toasts));
     assert.equal(closes.n, 1);
+  });
+
+  as('P37-L3-7 splitting among the household members drops the split with a person: one split only, and the user is told', async () => {
+    const prefill = await handOverFromSheet(HALF);
+    await mountModal({ prefill }, { people: [ANA], shared: true });
+    assert.ok(pressedPills().includes('Metade com Ana Teste'), 'chosen before the members split is turned on');
+    const toggle = document.querySelector('input[type="checkbox"][id*="split" i]') ?? [...document.querySelectorAll('input[type="checkbox"]')].find((el) => /dividir|split/i.test(el.closest('div')?.textContent ?? ''));
+    assert.ok(toggle, 'the members split switch is drawn');
+    await B.act(async () => { toggle.click(); });
+    await flush(20);
+    assert.equal(pill(HALF), undefined, 'the pills hide while the members split is on');
+    await submitCreate();
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-transaction').length, 1);
+    assert.equal(shareCalls().length, 0, 'no PUT /shares on top of the members split');
+    assert.ok(globalThis.__toasts.some(([, m]) => /divisão com Ana Teste não foi aplicada/.test(m)), JSON.stringify(globalThis.__toasts));
+  });
+
+  as('P37-L3-8 a recurrence drops the split with a person too, and says so', async () => {
+    const prefill = await handOverFromSheet(HALF);
+    await mountModal({ prefill }, { people: [ANA] });
+    await B.act(async () => { document.querySelector('#isRecurring').click(); });
+    await flush(10);
+    await submitCreate();
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-recurring').length, 1);
+    assert.equal(shareCalls().length, 0);
+    assert.ok(globalThis.__toasts.some(([, m]) => /divisão com Ana Teste não foi aplicada/.test(m)), JSON.stringify(globalThis.__toasts));
   });
 
   as('P37-L3-6 no pills in the full form for a transfer, a recurrence or when the household has no one to split with', async () => {

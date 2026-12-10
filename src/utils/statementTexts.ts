@@ -103,6 +103,7 @@ export const STATEMENT_TEXTS_PT = {
   statementAddPost: 'Lançar',
   statementAddPostedSplitFailed: 'Lançado, mas a divisão não foi salva. Divida pelo Extrato.',
   statementAddPostedWithMessage: 'Lançado. {message}',
+  statementSplitNotApplied: 'A divisão com {name} não foi aplicada: o lançamento já tem outra divisão ou é recorrente. Divida pelo Extrato.',
 } as const;
 
 export type StatementTextKey = keyof typeof STATEMENT_TEXTS_PT;

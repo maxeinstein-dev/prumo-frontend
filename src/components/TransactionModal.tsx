@@ -80,7 +80,7 @@ interface TransactionModalProps {
 
 const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill }: TransactionModalProps) => {
   const { addTransactionLinked, unlinkRecurrence, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
-  const { success, successWithAction, error: showError } = useToastContext();
+  const { success, successWithAction, warning: showWarning, error: showError } = useToastContext();
   const ax = useAppTx();
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
@@ -649,9 +649,17 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
    * the first installment and the server repeats it on the others. The purchase already exists when this runs: a failure
    * is told apart and closes the form (staying open would invite creating the purchase twice); false = it failed.
    */
+  /** The person chosen in the pills will not be applied (members split or recurrence): says so; true = go on. */
+  const warnSplitDropped = (): boolean => {
+    if (quickSplit !== 'mine' && splitPerson) showWarning(st('statementSplitNotApplied', { name: splitPerson.name }));
+    return true;
+  };
+
   const saveSplitOf = async (transactionId: string | undefined, installments: number): Promise<boolean> => {
     const shares = quickSplitBody(quickSplit, splitPerson, transactionType);
     if (!shares || !splitPerson) return true;
+    // One split only: with the split among the household members the person's split is not applied (and says so)
+    if (isSplit) return warnSplitDropped();
     try {
       if (!transactionId) throw new Error('no id');
       await putShares.mutateAsync({ transactionId, input: sharesInputForPurchase(shares, installments) });
@@ -827,7 +835,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           showError(earlyDiscountText(t, discountCheck.key));
           return;
         }
-        // Criar transação recorrente
+        // Criar transação recorrente (the recurrence has its own default split: the person chosen here is not applied)
         await addRecurringTransaction({
           ...(discountFields(discountCheck, 'create') as Partial<RecurringTransaction>),
           ...transactionData,
@@ -840,6 +848,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           competenceOffsetMonths: offsetToSend(recurringCompetenceOffset),
         });
         success(t.transactionCreated);
+        warnSplitDropped();
         if (!shouldCreateNew) {
           onClose();
         } else {

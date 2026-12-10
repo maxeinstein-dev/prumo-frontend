@@ -2528,6 +2528,7 @@
   "statementAddPost": "Post",
   "statementAddPostedSplitFailed": "Posted, but the split was not saved. Split it from the Statement.",
   "statementAddPostedWithMessage": "Posted. {message}",
+  "statementSplitNotApplied": "The split with {name} was not applied: the entry already has another split or is recurring. Split it from the Statement.",
   "statementSimCloseSimulator": "Close the simulator",
   "statementSimClose": "Close",
   "statementSimTitle": "Simulate purchase",

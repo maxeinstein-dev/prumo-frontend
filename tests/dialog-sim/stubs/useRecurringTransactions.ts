@@ -4,7 +4,10 @@ export function useRecurringTransactions(_params?: unknown) {
   return useQuery({ queryKey: ['stub-recurring'], queryFn: async () => [], enabled: false });
 }
 const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
-export const useCreateRecurringTransaction = useIdleMutation;
+// P37 L3: the creation records the body; the scenario reads it
+export const useCreateRecurringTransaction = () => useMutation({
+  mutationFn: async (vars: any) => { (globalThis as any).__fake.calls.push({ kind: 'create-recurring', payload: vars }); return { id: 'rec-1' }; },
+});
 export const useUpdateRecurringTransaction = useIdleMutation;
 export const useDeleteRecurringTransaction = useIdleMutation;
 export const useExecuteRecurringTransaction = useIdleMutation;
