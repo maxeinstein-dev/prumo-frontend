@@ -85,10 +85,12 @@ import HubDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/Impo
 import * as HubLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/importHub.ts')))};
 import * as QueueLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/importQueue.ts')))};
 import { OnboardingStep5Accounts as OnboardingStep5 } from ${JSON.stringify(posix(path.join(srcRoot, 'components/onboarding/steps/OnboardingStep5Accounts.tsx')))};
+import { OnboardingStep6Recurring as OnboardingStep6 } from ${JSON.stringify(posix(path.join(srcRoot, 'components/onboarding/steps/OnboardingStep6Recurring.tsx')))};
+import * as OnboardingSalary from ${JSON.stringify(posix(path.join(srcRoot, 'utils/onboardingSalary.ts')))};
 import { createSchemas } from ${JSON.stringify(posix(path.join(srcRoot, 'schemas/index.ts')))};
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-export { HubDialog, HubLogic, QueueLogic, OnboardingStep5, createSchemas, useForm, zodResolver };
+export { HubDialog, HubLogic, QueueLogic, OnboardingStep5, OnboardingStep6, OnboardingSalary, createSchemas, useForm, zodResolver };
 `));
 
 

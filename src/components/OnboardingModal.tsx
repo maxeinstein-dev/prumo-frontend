@@ -12,12 +12,13 @@ import { useI18n } from '../context/I18nContext';
 import { useConfetti } from '../context/ConfettiContext';
 import { analyticsHelpers } from '../utils/analytics';
 import { useUser, useUpdateUserPreferences } from '../hooks/api/useUsers';
-import { addMonths, isSameMonth } from 'date-fns';
+import { isSameMonth } from 'date-fns';
 import { ChevronRight, ChevronLeft, Sun, Moon } from 'lucide-react';
 import SelectCombobox from './SelectCombobox';
 import { useTheme } from '../context/ThemeContext';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { countryOptions } from '../utils/onboardingData';
+import { defaultPayDay, salaryDates } from '../utils/onboardingSalary';
 import { getCategoriesByType, getCategoryDisplayName, CategoryType } from '../lib/enums';
 import { createSchemas, NameFormData, CountryCurrencyFormData, OnboardingAccountFormData, OnboardingRecurringFormData, OnboardingBudgetFormData } from '../schemas';
 import { getAccountTypeLabel as getAccountTypeLabelHelper } from '../constants/accountTypes';
@@ -131,7 +132,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
   
   const recurringForm = useForm<OnboardingRecurringFormData>({
     resolver: zodResolver(onboardingRecurringSchema),
-    defaultValues: { description: t.salary, amount: 0 },
+    defaultValues: { description: t.salary, amount: 0, payDay: defaultPayDay(new Date()) },
   });
   const recurringCurrencyMask = useCurrencyMask();
   const [recurringAccountId, setRecurringAccountId] = useState<string>('');
@@ -197,6 +198,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           recurringForm.reset({
             description: t.salary,
             amount: 0,
+            payDay: defaultPayDay(new Date()),
             accountId: undefined,
           });
           budgetForm.reset({
@@ -300,6 +302,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         recurringForm.reset({
           description: t.salary,
           amount: 0,
+          payDay: defaultPayDay(new Date()),
           accountId: undefined,
         });
         recurringCurrencyMask.setValue('');
@@ -471,9 +474,9 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           return;
         }
         
-        const today = new Date();
-        const nextMonth = addMonths(today, 1);
-        
+        // P40 L3: the salary lands this month when its pay day has not passed yet, next month otherwise.
+        const { startDate, nextDueDate } = salaryDates(new Date(), data.payDay ?? defaultPayDay(new Date()));
+
         try {
         await addRecurringTransaction({
           description: data.description,
@@ -481,8 +484,8 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           type: TransactionType.INCOME,
           category: t.salary,
           frequency: 'monthly',
-          startDate: today,
-          nextDueDate: nextMonth,
+          startDate,
+          nextDueDate,
           accountId: resolvedAccountId,
           isActive: true,
         });
@@ -494,6 +497,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           recurringForm.reset({
             description: t.salary,
             amount: 0,
+            payDay: defaultPayDay(new Date()),
             accountId: undefined,
           });
           recurringCurrencyMask.setValue('');

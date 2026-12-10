@@ -665,6 +665,9 @@ export interface Translations {
   onboardingStep5Description: string;
   onboardingStep6Title: string;
   onboardingStep6Description: string;
+  /** Pay day field of the salary step (P40 L3); other locales fall back to Portuguese. */
+  onboardingPayDayLabel?: string;
+  onboardingPayDayHint?: string;
   onboardingStep7Title: string;
   onboardingStep7Description: string;
   displayName: string;

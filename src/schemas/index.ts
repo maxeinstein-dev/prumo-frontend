@@ -219,6 +219,8 @@ export const createSchemas = (t: Translations) => {
     description: z.string().max(500, t.descriptionTooLong).optional().or(z.literal('')),
     amount: z.number().min(0).optional(),
     accountId: z.string().optional(),
+    // Pay day of the salary (P40 L3): a day of the month; empty counts as not informed (the step then uses today).
+    payDay: z.preprocess(emptyToUndefined, z.number().int().min(1, t.dueDayMin).max(31, t.dueDayMax).optional()),
   });
 
   const onboardingBudgetSchema = z.object({

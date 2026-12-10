@@ -1157,6 +1157,56 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
     assert.deepEqual([second[0].dueDay, second[0].closingDay], [9, 2], 'the derived value is submitted');
   });
 
+  // P40 L3: the salary step asks for the pay day (1 to 31, today by default) and sends it with the form.
+  async function mountSalaryStep() {
+    globalThis.__translations = loadTranslations();
+    const submitted = [];
+    const Harness = () => {
+      const schemas = B.createSchemas(globalThis.__translations);
+      const form = B.useForm({
+        resolver: B.zodResolver(schemas.onboardingRecurringSchema),
+        defaultValues: { description: 'Salário', amount: 3000, payDay: B.OnboardingSalary.defaultPayDay(new Date()) },
+      });
+      return B.createElement(B.OnboardingStep6, {
+        recurringForm: form, recurringCurrencyMask: maskStub, bankAccountsForRecurring: [], baseCurrency: 'BRL', isTransitioning: false,
+        stepHeadingRef: { current: null }, onSubmit: (data) => submitted.push(data), recurringAccountId: '', onRecurringAccountIdChange: () => undefined,
+        hasExistingRecurring: false, recurringTransactions: [], getFrequencyLabel: (f) => f,
+      });
+    };
+    await mountWith(() => B.createElement(Harness));
+    return submitted;
+  }
+
+  hubScenario('O9 the salary step has the pay day field (1 to 31, today by default) with its label and hint', async () => {
+    await mountSalaryStep();
+    const input = sel('payDay');
+    assert.ok(input, 'pay day input');
+    assert.equal(input.type, 'number');
+    assert.equal(input.min, '1');
+    assert.equal(input.max, '31');
+    assert.equal(input.value, String(new Date().getDate()), 'today by default');
+    assert.equal(document.querySelector('label[for="payDay"]').textContent, 'Dia do pagamento');
+    assert.ok(sel('payDayHint').textContent.length > 10, 'a short help line');
+    assert.equal(input.getAttribute('aria-describedby'), 'payDayHint');
+  });
+
+  hubScenario('O10 the pay day typed in the salary step reaches the submit as a number', async () => {
+    const submitted = await mountSalaryStep();
+    await typeInto(sel('payDay'), '5');
+    await submitForm();
+    assert.equal(submitted.length, 1, 'alerts: ' + alertText());
+    assert.equal(submitted[0].payDay, 5);
+    assert.equal(submitted[0].amount, 3000);
+  });
+
+  hubScenario('O11 a pay day outside 1 to 31 does not submit and shows an error', async () => {
+    const submitted = await mountSalaryStep();
+    await typeInto(sel('payDay'), '40');
+    await submitForm();
+    assert.equal(submitted.length, 0);
+    assert.ok(alertText().length > 0, 'an error is shown');
+  });
+
   hubScenario('O2 other account types have no closing day field', async () => {
     await mountOnboarding('CHECKING');
     assert.equal(sel('closingDay'), null);
