@@ -3435,7 +3435,7 @@
   "invSectorMany": "sectors",
   "invAssetNoSectorOne": "asset with no sector",
   "invAssetNoSectorMany": "assets with no sector",
-  "invSectorNote": "Only stocks, REITs (FIIs), fixed income and Treasury are here: ETFs, BDRs and crypto are left out, and the percentages cover only these classes. Fixed income and Treasury count as one sector. Each asset's sector is yours: choose it in the asset's details.",
+  "invSectorNote": "Only stocks, REITs (FIIs) and fixed income are here; ETFs, BDRs and crypto are left out, and the percentages cover only these classes. Fixed income and Treasury are one sector. Each asset's sector is yours.",
   "invVariation": "Change",
   "invVarShort": "Chg.",
   "invReturnShort": "Ret.",

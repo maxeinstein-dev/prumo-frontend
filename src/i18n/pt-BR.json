@@ -3053,7 +3053,7 @@
   "invSectorMany": "setores",
   "invAssetNoSectorOne": "ativo sem setor",
   "invAssetNoSectorMany": "ativos sem setor",
-  "invSectorNote": "Só ações, FIIs, Renda fixa e Tesouro entram aqui: ETF, BDR e cripto ficam de fora, e os percentuais são só dessas classes. Renda fixa e Tesouro entram como um setor só. O setor de cada ativo é seu: escolha no detalhe do ativo.",
+  "invSectorNote": "Só ações, FIIs e renda fixa entram aqui; ETF, BDR e cripto ficam de fora, e os percentuais são só dessas classes. Renda fixa e Tesouro são um setor só. O setor de cada ativo é seu.",
   "invVariation": "Variação",
   "invVarShort": "Var.",
   "invReturnShort": "Rentab.",
