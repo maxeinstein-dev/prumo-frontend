@@ -9,6 +9,7 @@ import { ownSharePercentage } from '../../utils/budgetOwnShare';
 import { TransactionType } from '../../lib/enums';
 import type { BudgetStatusName } from '../../utils/budgetStatus';
 import { BudgetReferenceNote } from '../review/BudgetReferenceNote';
+import { percentLabel } from '../../utils/locale';
 
 interface BudgetItemProps {
   budget: Budget & {
@@ -82,7 +83,7 @@ export const BudgetItem = ({
             {budget.ownSpent !== undefined && (
               <p className="text-xs font-light text-gray-500 dark:text-gray-400">
                 {t.budgetOwnShare}: <span className="text-gray-900 dark:text-white">{formatCurrency(budget.ownSpent, baseCurrency)}</span>
-                {budget.amount !== null && budget.amount > 0 && <> ({ownSharePercentage(budget.ownSpent, budget.amount).toFixed(1)}% {t.budgetOwnShareOfLimit})</>}
+                {budget.amount !== null && budget.amount > 0 && <> ({percentLabel(ownSharePercentage(budget.ownSpent, budget.amount))} {t.budgetOwnShareOfLimit})</>}
               </p>
             )}
             {!budget.pending && !budget.noLimit && (
@@ -108,7 +109,7 @@ export const BudgetItem = ({
                 />
               </div>
               <div className="text-xs font-light text-gray-400 dark:text-gray-500">
-                {budget.percentage.toFixed(1)}% {t.used}
+                {percentLabel(budget.percentage)} {t.used}
               </div>
             </div>
             )}

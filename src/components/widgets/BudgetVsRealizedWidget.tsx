@@ -12,6 +12,7 @@ import { budgetRealized, summaryMonthOf, summaryRowsByBudget } from '../../utils
 import { budgetsInForce } from '../../utils/budgetPeriod';
 import { budgetBarWidth } from '../../utils/refund';
 import type { BudgetStatusName } from '../../utils/budgetStatus';
+import { percentLabel } from '../../utils/locale';
 
 interface BudgetVsRealizedWidgetProps {
   selectedMonth: Date;
@@ -166,7 +167,7 @@ export const BudgetVsRealizedWidget = ({ selectedMonth, blurNumbers = false }: B
                   </span>
                 </div>
                 <span className={`text-sm font-light tracking-tight ${colors.text} ${blurNumbers ? 'demo-blur' : ''}`}>
-                  {blurNumbers ? '•••' : budget.pending ? '—' : budget.rawPercentage > 1000 ? '1000%+' : `${budget.percentage.toFixed(1)}%`}
+                  {blurNumbers ? '•••' : budget.pending ? '—' : budget.rawPercentage > 1000 ? '1000%+' : percentLabel(budget.percentage)}
                 </span>
               </div>
               

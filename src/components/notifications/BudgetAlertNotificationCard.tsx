@@ -1,5 +1,6 @@
 import { AlertCircle, TrendingUp } from 'lucide-react';
 import type { Notification } from '../../hooks/api/useNotifications';
+import { percentLabel } from '../../utils/locale';
 
 interface BudgetAlertNotificationCardProps {
   notification: Notification;
@@ -55,7 +56,7 @@ export const BudgetAlertNotificationCard = ({
                     ? 'text-orange-600 dark:text-orange-400'
                     : 'text-gray-600 dark:text-gray-400'
                 }`}>
-                  {percentage.toFixed(1)}%
+                  {percentLabel(percentage)}
                 </span>
               </div>
               <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">

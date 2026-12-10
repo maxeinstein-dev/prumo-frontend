@@ -7,6 +7,7 @@
  */
 
 import type { StatementState } from './invoiceStatement';
+import { percentLabel } from './locale';
 import { cardsTextPt, type CardsTextFn } from './cardsTexts';
 
 export interface CardSituationInput {
@@ -129,8 +130,7 @@ export function shortAmount(value: number): string {
 
 /** A percentage with one decimal and a comma, the pt-BR way: 49 -> "49,0%". */
 export function percentPt(value: number, locale: string = 'pt-BR'): string {
-  const safe = Number.isFinite(value) ? value : 0;
-  return `${locale === 'pt-BR' ? safe.toFixed(1).replace('.', ',') : safe.toFixed(1)}%`;
+  return percentLabel(value, locale === 'pt-BR' ? 'pt-BR' : 'en-US');
 }
 
 // ---- cor do cartão -------------------------------------------------------------------------------------
@@ -271,20 +271,28 @@ export interface OpeningInvoiceInput {
   statusOf: (monthKey: string) => InvoiceMemo;
   /** The `month` of the URL (?month=), when the link brought one. It wins over the rule. */
   urlMonth?: string | null;
+  /**
+   * The invoice month the server says is the next to pay for this card (`cardDebt.cards[].currentInvoiceMonth`, the one
+   * the Início shows). It wins over the rule below so every screen opens on the same invoice; absent or not a month
+   * (older server, a card with nothing to pay): the rule decides.
+   */
+  serverMonth?: string | null;
 }
 
 export interface OpeningInvoice {
   monthKey: string;
   /** 'url': the link chose it; 'closed-unpaid': an earlier closed invoice still owes; 'open': the invoice that receives purchases. */
-  reason: 'url' | 'open' | 'closed-unpaid';
+  reason: 'url' | 'server' | 'open' | 'closed-unpaid';
 }
 
 /**
- * Which invoice the Cartões screen opens: the URL's month if there is one; else the oldest of the two closed invoices
+ * Which invoice the Cartões screen opens: the URL's month if there is one; else the month the server names (the invoice
+ * that is due first, as the Início shows it); else the rule: the oldest of the two closed invoices
  * before the open one that is not paid; else the open invoice. Closed and paid invoices are not reopened.
  */
 export function openingInvoiceMonth(input: OpeningInvoiceInput): OpeningInvoice {
   if (input.urlMonth && MONTH_KEY_RE.test(input.urlMonth)) return { monthKey: input.urlMonth, reason: 'url' };
+  if (input.serverMonth && MONTH_KEY_RE.test(input.serverMonth)) return { monthKey: input.serverMonth, reason: 'server' };
   const open = openInvoiceMonthKey(input.today, input.closingDay);
   for (const key of [addMonthKey(open, -2), addMonthKey(open, -1)]) {
     if (input.statusOf(key) === 'unpaid') return { monthKey: key, reason: 'closed-unpaid' };
