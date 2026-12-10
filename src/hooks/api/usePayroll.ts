@@ -117,6 +117,10 @@ function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>): Promi
     queryClient.invalidateQueries({ queryKey: payrollKeys.all }),
     queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
     queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+    // A job can create the salary recurrence, the "this is me" person and move the receiving account (P40 L1)
+    queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] }),
+    queryClient.invalidateQueries({ queryKey: ['people'] }),
+    queryClient.invalidateQueries({ queryKey: ['accounts'] }),
   ]);
 }
 

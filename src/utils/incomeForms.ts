@@ -52,8 +52,14 @@ export function parseDayText(text: string): string | null {
 
 // ---- Employment ----------------------------------------------------------------------------------------------------
 
+/** Value of the recurrence select that means "create the salary recurrence with the job" (P40 L1). */
+export const NEW_SALARY_RECURRENCE = '__new_salary_recurrence__';
+
 export interface EmploymentForm {
+  /** Empty on a new job = "you": the server uses the person marked "this is me" and creates it when there is none. */
   personId: string;
+  /** Current gross salary of a new job (money text); it becomes the first salary entry. */
+  grossSalary: string;
   employer: string;
   admissionDate: string;
   endDate: string;
@@ -76,6 +82,7 @@ export type EmploymentField = keyof EmploymentForm;
 export function emptyEmploymentForm(personId = ''): EmploymentForm {
   return {
     personId,
+    grossSalary: '',
     employer: '',
     admissionDate: '',
     endDate: '',
@@ -102,6 +109,8 @@ export interface EmploymentContext {
   freeIncomeRecurrenceIds: ReadonlySet<string>;
   /** The recurrence this employment already holds: it stays selectable while editing. */
   currentRecurrenceId?: string | null;
+  /** A new job may leave the owner empty ("you"). */
+  ownerOptional?: boolean;
 }
 
 const dayNum = (text: string, min: number, max: number): number | null => {
@@ -112,7 +121,7 @@ const dayNum = (text: string, min: number, max: number): number | null => {
 /** Field errors of the employment form (create and edit use the same rules). */
 export function validateEmployment(form: EmploymentForm, ctx: EmploymentContext): FieldErrors<EmploymentField> {
   const errors: FieldErrors<EmploymentField> = {};
-  if (!form.personId || !ctx.peopleIds.has(form.personId)) errors.personId = 'incomeErrPerson';
+  if (form.personId ? !ctx.peopleIds.has(form.personId) : !ctx.ownerOptional) errors.personId = 'incomeErrPerson';
   const employer = form.employer.trim();
   if (employer.length < 1 || employer.length > MAX_EMPLOYER) errors.employer = 'incomeErrEmployer';
   const admission = parseDayText(form.admissionDate);
@@ -130,7 +139,16 @@ export function validateEmployment(form: EmploymentForm, ctx: EmploymentContext)
   if (dependents === null || dependents < 0 || dependents > 20) errors.dependents = 'incomeErrDependents';
   if (dayNum(form.payDay, 1, 31) === null) errors.payDay = 'incomeErrDay';
   if (form.accountId && !ctx.moneyAccountIds.has(form.accountId)) errors.accountId = 'incomeErrAccountCredit';
-  if (form.recurringTransactionId) {
+  const creating = form.recurringTransactionId === NEW_SALARY_RECURRENCE;
+  if (creating && !form.accountId) errors.accountId = 'incomeErrAccountRequired';
+  // The gross salary is a field of the new job only; an edit creates the recurrence from the salary entries it already has
+  if (form.grossSalary.trim() || (creating && ctx.ownerOptional)) {
+    const gross = parseMoneyText(form.grossSalary);
+    if (!form.grossSalary.trim()) errors.grossSalary = 'incomeErrGrossRequired';
+    else if (gross === null) errors.grossSalary = 'incomeErrAmount';
+    else if (gross <= 0 || gross > INCOME_MAX_AMOUNT) errors.grossSalary = 'incomeErrAmountPositive';
+  }
+  if (form.recurringTransactionId && !creating) {
     const free = ctx.freeIncomeRecurrenceIds.has(form.recurringTransactionId) || form.recurringTransactionId === ctx.currentRecurrenceId;
     if (!free) errors.recurringTransactionId = 'incomeErrRecurrenceUsed';
   }
@@ -154,8 +172,8 @@ export function validateEmployment(form: EmploymentForm, ctx: EmploymentContext)
  */
 export function employmentBody(form: EmploymentForm, mode: 'create' | 'edit', householdId?: string): Record<string, unknown> {
   const uf = form.uf.trim().toUpperCase();
-  const common = {
-    personId: form.personId,
+  const creating = form.recurringTransactionId === NEW_SALARY_RECURRENCE;
+  const common: Record<string, unknown> = {
     employer: form.employer.trim(),
     admissionDate: form.admissionDate,
     endDate: form.endDate.trim() ? form.endDate : null,
@@ -165,13 +183,51 @@ export function employmentBody(form: EmploymentForm, mode: 'create' | 'edit', ho
     dependents: Number(form.dependents),
     payDay: Number(form.payDay),
     accountId: form.accountId || null,
-    recurringTransactionId: form.recurringTransactionId || null,
     thirteenthFirstMonth: Number(form.thirteenthFirstMonth),
     thirteenthFirstDay: Number(form.thirteenthFirstDay),
     thirteenthSecondMonth: Number(form.thirteenthSecondMonth),
     thirteenthSecondDay: Number(form.thirteenthSecondDay),
   };
-  return mode === 'create' ? { householdId, regime: 'CLT', isActive: true, ...common } : common;
+  // An empty owner (a new job for "you") is left out: the server resolves it
+  if (form.personId) common.personId = form.personId;
+  if (creating) {
+    common.createSalaryRecurrence = true;
+    if (mode === 'create') common.recurringTransactionId = null;
+  } else {
+    common.recurringTransactionId = form.recurringTransactionId || null;
+  }
+  if (mode === 'create') {
+    const gross = parseMoneyText(form.grossSalary);
+    if (gross !== null && form.grossSalary.trim()) common.grossSalary = gross;
+    return { householdId, regime: 'CLT', isActive: true, ...common };
+  }
+  return common;
+}
+
+/** A free income recurrence that looks like the salary being registered, to offer linking to it instead of making another. */
+export interface SalaryRecurrenceCandidate {
+  id: string;
+  description: string | null;
+  amount: number;
+}
+
+const plain = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * The first free recurrence whose description carries the employer's name (or is the usual "salary <employer>"), else the
+ * first whose amount is within 5% of the net salary (when it is known). Recurrences that already feed something never match.
+ */
+export function findSimilarSalaryRecurrence(
+  recurrences: readonly SalaryRecurrenceCandidate[],
+  freeIds: ReadonlySet<string>,
+  target: { employer: string; netAmount: number },
+): SalaryRecurrenceCandidate | null {
+  const free = recurrences.filter((r) => freeIds.has(r.id));
+  const employer = plain(target.employer);
+  const byName = employer.length >= 3 ? free.find((r) => plain(r.description ?? '').includes(employer)) : undefined;
+  if (byName) return byName;
+  if (!(target.netAmount > 0)) return null;
+  return free.find((r) => Math.abs(r.amount - target.netAmount) <= target.netAmount * 0.05) ?? null;
 }
 
 // ---- Salary --------------------------------------------------------------------------------------------------------

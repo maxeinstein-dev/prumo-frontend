@@ -1,7 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 // P33: stand-in for hooks/api/useRecurringTransactions, only so the transactions context can be bundled.
-export function useRecurringTransactions(_params?: unknown) {
-  return useQuery({ queryKey: ['stub-recurring'], queryFn: async () => [], enabled: false });
+// P40 L1: a scenario may set `__recurringPayload` (the list the income form offers); the query params are kept in fake.calls.
+export function useRecurringTransactions(params?: unknown) {
+  const g40 = globalThis as any;
+  return useQuery({
+    queryKey: ['stub-recurring', params],
+    queryFn: async () => { g40.__fake.calls.push({ kind: 'recurring-list', params }); return JSON.parse(JSON.stringify(g40.__recurringPayload ?? [])); },
+    enabled: g40.__recurringPayload !== undefined,
+  });
 }
 const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
 // P37 L3: the creation records the body; the scenario reads it
