@@ -269,8 +269,8 @@ function App() {
       <Router>
         <AuthProvider>
           <ThemeProvider>
-            <ToastProvider>
-              <I18nProvider>
+            <I18nProvider>
+              <ToastProvider>
                 <CurrencyProvider>
                   <DemoBlurProvider>
                     <CommandMenuProvider>
@@ -280,8 +280,8 @@ function App() {
                     </CommandMenuProvider>
                   </DemoBlurProvider>
                 </CurrencyProvider>
-              </I18nProvider>
-            </ToastProvider>
+              </ToastProvider>
+            </I18nProvider>
           </ThemeProvider>
         </AuthProvider>
       </Router>
