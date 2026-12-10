@@ -291,6 +291,17 @@ check('S-l: each event sits in the month of its PAYMENT date (salary of October 
   assert.equal(dec.entries[1].periodDays, 30);
 });
 
+check('S-l2: the month total of the calendar is the API month total when it comes (one value for the month)', () => {
+  const sets = yearSet();
+  sets[0].months = [{ month: '2026-12', salary: 2000, benefits: 600, thirteenth: 1500, vacation: 0, birthday: 0, total: 4100, estimated: 1500 }];
+  const dec = C.buildCalendarYear(sets, 2026, TODAY).months[11];
+  assert.equal(dec.totalCents, 410000);
+  assert.equal(dec.estimatedCents, 150000);
+  assert.equal(dec.firmCents, 260000);
+  // the entries are still listed
+  assert.deepEqual(dec.entries.map((e: { kind: string }) => e.kind), ['salary', 'vacation']);
+});
+
 check('S-m: a payment in the next year is not in this year (the 2027 benefit stays out of 2026)', () => {
   const year = C.buildCalendarYear(yearSet(), 2026, TODAY);
   assert.equal(year.months.flatMap((m: { entries: unknown[] }) => m.entries).length, 6);

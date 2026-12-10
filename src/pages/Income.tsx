@@ -135,7 +135,7 @@ const Income = () => {
         {/* Month forecast */}
         <section aria-label={tx('incomeMonthTotalLabel')} className={CARD_CLS}>
           <p className={`text-xs ${MUTED}`}>{monthLabel}</p>
-          <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <dl className={`mt-2 grid grid-cols-1 gap-3 ${totals.extrasCents > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
             <div>
               <dt className={`text-xs ${MUTED}`}>{tx('incomeMonthSalary')}</dt>
               <dd className="text-base font-medium text-gray-900 dark:text-white">{money(totals.salaryCents)}</dd>
@@ -144,6 +144,12 @@ const Income = () => {
               <dt className={`text-xs ${MUTED}`}>{tx('incomeMonthBenefits')}</dt>
               <dd className="text-base font-medium text-gray-900 dark:text-white">{money(totals.benefitsCents)}</dd>
             </div>
+            {totals.extrasCents > 0 && (
+              <div>
+                <dt className={`text-xs ${MUTED}`}>{tx('incomeMonthExtras')}</dt>
+                <dd className="text-base font-medium text-gray-900 dark:text-white">{money(totals.extrasCents)}</dd>
+              </div>
+            )}
             <div>
               <dt className={`text-xs ${MUTED}`}>{tx('incomeMonthTotalLabel')}</dt>
               <dd className="text-xl font-medium text-emerald-600 dark:text-emerald-400">{money(totals.totalCents)}</dd>

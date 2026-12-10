@@ -125,8 +125,21 @@ export function buildCalendarYear(sets: readonly PayrollEvents[], year: number, 
   for (let n = 1; n <= 12; n++) {
     const month = `${year}-${pad(n)}`;
     const mine = entries.filter((e) => monthOf(e.date) === month).sort(compareEntries);
-    const totalCents = mine.reduce((sum, e) => sum + e.amountCents, 0);
-    const estimatedCents = mine.reduce((sum, e) => (e.estimated ? sum + e.amountCents : sum), 0);
+    // One value for the month: the API `months` (the same the overview and Economias read); an employment without them is summed from its entries
+    let totalCents = 0;
+    let estimatedCents = 0;
+    for (const set of sets) {
+      const m = set.months?.find((x) => x.month === month);
+      if (set.months) {
+        totalCents += m ? toCents(m.total) : 0;
+        estimatedCents += m ? toCents(m.estimated) : 0;
+        continue;
+      }
+      for (const e of mine.filter((x) => x.employmentId === set.employmentId)) {
+        totalCents += e.amountCents;
+        if (e.estimated) estimatedCents += e.amountCents;
+      }
+    }
     months.push({ month, entries: mine, totalCents, estimatedCents, firmCents: totalCents - estimatedCents, past: month < current, current: month === current });
   }
   const totalCents = months.reduce((sum, m) => sum + m.totalCents, 0);
