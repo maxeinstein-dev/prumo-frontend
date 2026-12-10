@@ -57,6 +57,25 @@ check('spentInMonth: usa o medido do teto da categoria; sem teto, o gasto do res
   assert.equal(S.spentInMonth('TRANSPORT', rows, undefined), null);
 });
 
+check('spentInMonth: um teto de parte própria sem teto na categoria compara com a parte própria do mês, não com o gasto inteiro', () => {
+  const breakdown = [{ name: 'TRANSPORT', income: 0, expense: 150, ownExpense: 90, total: -150 }];
+  assert.equal(S.spentInMonth('TRANSPORT', [], breakdown, 'OWN_SHARE'), 90);
+  assert.equal(S.spentInMonth('TRANSPORT', [], breakdown, 'WHOLE'), 150);
+  assert.equal(S.spentInMonth('TRANSPORT', [], breakdown), 150, 'sem a medida, o gasto inteiro');
+  // API antiga, sem a parte própria: o gasto inteiro, nunca nada
+  assert.equal(S.spentInMonth('TRANSPORT', [], [{ name: 'TRANSPORT', income: 0, expense: 150, total: -150 }], 'OWN_SHARE'), 150);
+  // um teto que já existe traz o medido na medida dele
+  assert.equal(S.spentInMonth('FOOD', [{ budgetId: 'b', categoryName: 'FOOD', measured: 70, spending: 100 }], breakdown, 'WHOLE'), 70);
+});
+
+check('newCeilingMeasure: o teto novo usa a medida dos outros; o que já existe mantém a sua; sem nada, WHOLE', () => {
+  assert.equal(S.newCeilingMeasure(null, 'OWN_SHARE'), 'OWN_SHARE');
+  assert.equal(S.newCeilingMeasure(null, undefined), 'WHOLE');
+  assert.equal(S.newCeilingMeasure({ measure: 'WHOLE' }, 'OWN_SHARE'), 'WHOLE', 'editar um teto herdado não troca a medida dele');
+  assert.equal(S.newCeilingMeasure({ measure: 'OWN_SHARE' }, 'WHOLE'), 'OWN_SHARE');
+  assert.equal(S.newCeilingMeasure({}, 'OWN_SHARE'), 'OWN_SHARE', 'linha sem medida (API antiga): a usual');
+});
+
 check('ceilingBelowSpent: só avisa quando o teto novo é menor que o gasto do mês', () => {
   assert.equal(S.ceilingBelowSpent(600, 750), true);
   assert.equal(S.ceilingBelowSpent(750, 750), false, 'teto igual ao gasto não está abaixo');

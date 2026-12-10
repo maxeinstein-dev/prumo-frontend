@@ -15,6 +15,7 @@ import {
   ceilingBelowSpent,
   ceilingSavePlan,
   equivalentText,
+  newCeilingMeasure,
   nextMonthKey,
   parseDecimal,
   percentText,
@@ -57,6 +58,7 @@ export function CeilingDialog({
   householdId,
   money,
   spentOf,
+  usualMeasure,
   onClose,
   onSaved,
 }: {
@@ -67,6 +69,8 @@ export function CeilingDialog({
   money: (cents: number) => string;
   /** What the category already spent in the month shown (reais); null when unknown. A ceiling below it is warned about. */
   spentOf?: (categoryName: string) => number | null;
+  /** How a new ceiling is measured (the measure of the other budgets of the month). */
+  usualMeasure?: 'WHOLE' | 'OWN_SHARE';
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -77,19 +81,20 @@ export function CeilingDialog({
       icon={<Target className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {target && (
         <CeilingForm key={`${target.categoryName}:${target.row?.budgetId ?? 'new'}`} target={target} viewMonth={viewMonth} baseReais={baseReais}
-          householdId={householdId} money={money} spentOf={spentOf} onClose={onClose} onSaved={onSaved} />
+          householdId={householdId} money={money} spentOf={spentOf} usualMeasure={usualMeasure} onClose={onClose} onSaved={onSaved} />
       )}
     </DialogShell>
   );
 }
 
-function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf, onClose, onSaved }: {
+function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf, usualMeasure, onClose, onSaved }: {
   target: CeilingTarget;
   viewMonth: string;
   baseReais: number | null;
   householdId: string | undefined;
   money: (cents: number) => string;
   spentOf?: (categoryName: string) => number | null;
+  usualMeasure?: 'WHOLE' | 'OWN_SHARE';
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
@@ -141,6 +146,7 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
           categoryName: category as never,
           month: plan.month,
           type: CategoryType.EXPENSE,
+          measure: newCeilingMeasure(target.row, usualMeasure),
           ...check.body,
         });
       }

@@ -471,7 +471,8 @@ export default function Spending() {
       {blocks.filter((b) => reviewBlocksReady || (b !== 'watch' && b !== 'cut')).map(renderBlock)}
 
       <CeilingDialog target={ceilingTarget} viewMonth={monthKey} baseReais={baseReais} householdId={householdId ?? undefined} money={money}
-        spentOf={(name) => spentInMonth(name, summaryRows, overview.data?.categoryBreakdown)}
+        spentOf={(name) => spentInMonth(name, summaryRows, overview.data?.categoryBreakdown, summary.data?.usualMeasure)}
+        usualMeasure={summary.data?.usualMeasure}
         onClose={() => setCeilingTarget(null)} onSaved={(message) => { setCeilingTarget(null); setSaved(message); }} />
       <IncomeBaseDialog open={baseOpen} view={incomeBase.data} month={monthKey} householdId={householdId ?? undefined} money={money}
         onClose={() => setBaseOpen(false)} onSaved={(message) => { setBaseOpen(false); setSaved(message); }} />

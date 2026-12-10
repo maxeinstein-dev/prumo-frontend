@@ -22,9 +22,9 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   const overview = (breakdown = []) => ({ summary: { totalIncome: 0, totalExpense: 0 }, categoryBreakdown: breakdown, monthlyComparison: [] });
   const ceilingRow = (over = {}) => ({ budgetId: 'b-old', categoryName: 'TRANSPORT', type: 'EXPENSE', monthlyLimit: 300, spending: 100, measured: 100, remaining: 200, percentage: 33, isOverBudget: false, limitForm: 'fixed', incomeSharePercent: null, month: monthKey, ...over });
 
-  const serve = ({ budgets = [], breakdown = [], routes = {} } = {}) => {
+  const serve = ({ budgets = [], breakdown = [], usualMeasure, routes = {} } = {}) => {
     const answers = {
-      '/budgets/summary': { budgets, totalLimit: 0, totalSpending: 0 },
+      '/budgets/summary': { budgets, totalLimit: 0, totalSpending: 0, ...(usualMeasure ? { usualMeasure } : {}) },
       '/budgets/income-base': INCOME_BASE,
       '/dashboard/home': HOME,
       '/review': REVIEW,
@@ -189,6 +189,52 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     await click(dialogBtn(new RegExp(`Começar em ${nextMonthName}`, 'i')));
     await flush(20);
     assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.month, c.payload.monthlyLimit]), [['create-budget', `${nextMonthKey}-01`, 600]]);
+  });
+
+
+  // ---- a medida do teto novo (P39 L1): a dos outros orçamentos ---------------------------------------------------------
+  as('SP8 "Novo teto" is measured like the other budgets of the month (own share), WHOLE when the server says nothing', async () => {
+    serve({ usualMeasure: 'OWN_SHARE' });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    await click(byId('ceiling-save'));
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => [c.payload.categoryName, c.payload.measure]), [['FOOD', 'OWN_SHARE']]);
+    fake.calls.length = 0;
+    await unmount();
+    serve();
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    await click(byId('ceiling-save'));
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => c.payload.measure), ['WHOLE']);
+  });
+
+  as('SP9 the warning of a ceiling measured by own share compares with the own share, not with the whole spending', async () => {
+    serve({ usualMeasure: 'OWN_SHARE', breakdown: [{ name: 'FOOD', income: 0, expense: 750, ownExpense: 400, total: -750 }] });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    assert.equal(byId('ceiling-below-spent'), null, '600 is above the own share (400): no warning');
+    await typeMoney(byId('ceiling-field'), '30000');
+    const warning = byId('ceiling-below-spent');
+    assert.ok(warning, 'no warning below the own share');
+    assert.match(warning.textContent, /R\$ 400\.00/);
+  });
+
+  as('SP10 editing a ceiling that comes from an earlier month keeps its measure in the new one', async () => {
+    serve({ usualMeasure: 'WHOLE', budgets: [ceilingRow({ categoryName: 'FOOD', budgetId: 'b-food', monthlyLimit: 900, month: '2020-01', measure: 'OWN_SHARE' })] });
+    await mount(B.createElement(B.SpendingPage));
+    await click(byId('spending-edit-ceiling'));
+    await typeMoney(byId('ceiling-field'), '80000');
+    await click(byId('ceiling-save'));
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.measure]), [['create-budget', 'OWN_SHARE']]);
   });
 
   // ---- Reduzir sem média ----------------------------------------------------------------------------------------------

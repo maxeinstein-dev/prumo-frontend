@@ -1020,6 +1020,8 @@ export interface CategoryBreakdown {
   name: string;
   income: number;
   expense: number;
+  /** The part that is the user's own (without what others owe); absent on an older backend. */
+  ownExpense?: number;
   total: number;
 }
 
