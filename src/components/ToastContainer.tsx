@@ -60,9 +60,11 @@ export const ToastContainer = ({ toasts, onRemove }: ToastContainerProps) => {
   if (toasts.length === 0) return null;
 
   return (
-    // Below the phone's status bar inside the Android app (env() is 0 in the browser, so the desktop keeps top-4).
+    // Desktop: top right, below the phone's status bar inside the Android app (env() is 0 in the browser, so it keeps top-4).
+    // Below 768 px (P41 L1): at the bottom, above the tab bar (58 px) and the "+" button (12 px + 56 px), plus 8 px of air;
+    // at the top it covered the header and the month selector. !top-auto beats the inline top.
     <div
-      className="fixed right-4 z-[110] w-[calc(100%-2rem)] max-w-sm space-y-2"
+      className="fixed right-4 z-[110] w-[calc(100%-2rem)] max-w-sm space-y-2 max-md:!top-auto max-md:bottom-[calc(58px+env(safe-area-inset-bottom,0px)+12px+56px+8px)]"
       style={{ top: 'calc(env(safe-area-inset-top, 0px) + 16px)' }}
     >
       {toasts.map((toast) => (
