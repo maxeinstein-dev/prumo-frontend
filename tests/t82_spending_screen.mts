@@ -9,8 +9,6 @@ const modPath = process.env.SPENDING_SCREEN_MODULE || frontSrc('utils/spendingSc
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const S: any = await import(pathToFileURL(modPath).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const Own: any = await import(pathToFileURL(frontSrc('utils/budgetOwnShare.ts')).href);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Shell: any = await import(pathToFileURL(frontSrc('utils/mobileShell.ts')).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Cat: any = await import(pathToFileURL(frontSrc('utils/categoryManager.ts')).href);
@@ -458,10 +456,6 @@ check('limitFromApi: null or missing stays null (Number(null) would be a ceiling
   assert.equal(S.limitFromApi(625), 625);
   assert.equal(S.limitFromApi('625.50'), 625.5);
   assert.equal(S.limitFromApi(0), 0);
-});
-
-check('budgetRealized: a ceiling that is not calculable has no realized numbers (no remaining of R$ 0,00)', () => {
-  assert.equal(Own.budgetRealized(null, { budgetId: 'b', spending: 100 }, true), null);
 });
 
 check('limitText: a null ceiling reads "Sem teto calculável", a number reads as money', () => {

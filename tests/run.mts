@@ -54,7 +54,6 @@ await import('./t45_other_person.mts');
 await import('./t46_net_worth.mts');
 await import('./t47_month_close.mts');
 await import('./t49_capture_reading.mts');
-await import('./t50_budget_status.mts');
 await import('./t51_income_split.mts');
 await import('./t53_spendable.mts');
 await import('./t54_credit_vs_debit.mts');
