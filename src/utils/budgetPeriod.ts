@@ -3,12 +3,10 @@
  * until its end month. The server decides which budgets are in force in a month (GET /budgets/summary?month= answers
  * only those); the screens never filter by month themselves.
  *
- * This module only says what the screen does with a budget it shows in a month that is not the budget's own month:
- * editing it means "a new amount from this month on" (a new budget for this month; past months keep theirs), and
- * removing it means "end it before this month" (past months keep showing it). In its own month, edit and delete act on
- * the budget itself.
+ * This module only says what removing a budget does when the screen shows it in a month that is not the budget's own
+ * month: it ends the budget before the month shown (past months keep showing it). In its own month, removing deletes it.
  *
- * No React: tools/fe-tests/t41_budget_period.mts runs it under tsx. Months are 'YYYY-MM' strings.
+ * No React: tests/t41_budget_period.mts runs it under tsx. Months are 'YYYY-MM' strings.
  */
 
 /** 'YYYY-MM' of a local date. */
@@ -26,20 +24,6 @@ export function previousMonthKey(monthKey: string): string {
 /** Whether a budget shown in `selectedKey` comes from an earlier month (it repeats into the month shown). */
 export function isInherited(budgetMonthKey: string | undefined, selectedKey: string): boolean {
   return !!budgetMonthKey && budgetMonthKey < selectedKey;
-}
-
-/** The budgets the server says are in force in the month, in the order of `budgets`. */
-export function budgetsInForce<T extends { id?: string }>(budgets: readonly T[], inForceIds: ReadonlySet<string>): T[] {
-  return budgets.filter((b) => !!b.id && inForceIds.has(b.id));
-}
-
-/**
- * What editing a budget shown in `selectedKey` edits: the budget itself in its own month; otherwise a NEW budget for the
- * month shown, prefilled with the inherited values (no id, month = the month shown).
- */
-export function editTarget<T extends { id?: string; month: Date }>(budget: T, budgetMonthKey: string | undefined, selectedMonth: Date): T {
-  if (!isInherited(budgetMonthKey, monthKeyOfDate(selectedMonth))) return budget;
-  return { ...budget, id: undefined, month: new Date(selectedMonth.getFullYear(), selectedMonth.getMonth(), 1) };
 }
 
 export type BudgetRemoval = { kind: 'delete' } | { kind: 'end'; endMonth: string };

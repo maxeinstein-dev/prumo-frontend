@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as fsSync from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -161,18 +160,3 @@ check('a bill due today is not overdue, one due yesterday is; "today" is the day
     assert.ok(!/buildBills\([^)]*(new Date|localDayKey)/.test(src), `${file}: buildBills does not take the device day`);
   }
 });
-
-check('no screen projects recurrences by itself: utils/calculations.ts (which does) is not imported by any screen', () => {
-  const { readdirSync, statSync } = fsSync;
-  const offenders: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = dir + '/' + name;
-      if (statSync(full).isDirectory()) walk(full);
-      else if (/\.(ts|tsx)$/.test(name) && !full.endsWith('utils/calculations.ts') && /from '[./]+\/(utils\/)?calculations'/.test(readFileSync(full, 'utf8'))) offenders.push(full);
-    }
-  };
-  walk(frontSrc(''));
-  assert.deepEqual(offenders, []);
-});
-

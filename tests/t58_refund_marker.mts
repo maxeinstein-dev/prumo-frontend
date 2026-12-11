@@ -4,53 +4,19 @@ import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
 // Estorno: receita marcada isRefund que cancela uma despesa. Contas do lado do cliente, barra do orçamento e o campo
-// "É estorno" do lançamento. Só dados inventados. REFUND_MODULE / CALCULATIONS_MODULE apontam para cópias mutadas.
+// "É estorno" do lançamento. Só dados inventados. REFUND_MODULE aponta para cópia mutada.
 const refundPath = process.env.REFUND_MODULE || frontSrc('utils/refund.ts');
-const calcPath = process.env.CALCULATIONS_MODULE || frontSrc('utils/calculations.ts');
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const R: any = await import(pathToFileURL(refundPath).href);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const C: any = await import(pathToFileURL(calcPath).href);
 const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf8');
 
-console.log('\n[refund marker] utils/refund.ts, utils/calculations.ts');
-
-const tx = (over: Record<string, unknown>) => ({ id: 'x', amount: 10, type: 'EXPENSE', category: 'Mercado', date: new Date(2026, 9, 5), ...over });
-const month = [
-  tx({ amount: 100 }),
-  tx({ type: 'INCOME', amount: 30, isRefund: true }),
-  tx({ type: 'INCOME', amount: 1000, category: 'Salário' }),
-];
+console.log('\n[refund marker] utils/refund.ts');
 
 check('isRefundTx: só receita marcada é estorno', () => {
   assert.equal(R.isRefundTx({ type: 'INCOME', isRefund: true }), true);
   assert.equal(R.isRefundTx({ type: 'INCOME', isRefund: false }), false);
   assert.equal(R.isRefundTx({ type: 'INCOME' }), false);
   assert.equal(R.isRefundTx({ type: 'EXPENSE', isRefund: true }), false);
-});
-
-check('compra de 100 e estorno de 30: despesa 70, receita só o salário', () => {
-  assert.equal(C.getTotalExpense(month), 70);
-  assert.equal(C.getTotalIncome(month), 1000);
-  assert.equal(C.getBalance(month), 930);
-});
-
-check('estorno sozinho no mês: despesa negativa, receita zero', () => {
-  const only = [tx({ type: 'INCOME', amount: 30, isRefund: true })];
-  assert.equal(C.getTotalExpense(only), -30);
-  assert.equal(C.getTotalIncome(only), 0);
-});
-
-check('por categoria: o estorno abate a despesa da categoria dele e não vira receita', () => {
-  const rows = C.getTransactionsByCategory([...month, tx({ amount: 50, category: 'Lazer' }), tx({ type: 'INCOME', amount: 20, isRefund: true, category: 'Lazer' })]);
-  const by = (n: string) => rows.find((r: { name: string }) => r.name === n);
-  assert.deepEqual([by('Mercado').receita, by('Mercado').despesa], [0, 70]);
-  assert.deepEqual([by('Lazer').receita, by('Lazer').despesa], [0, 30]);
-  assert.deepEqual([by('Salário').receita, by('Salário').despesa], [1000, 0]);
-});
-
-check('receita comum numa categoria de despesa continua receita (sem marcador)', () => {
-  assert.equal(C.getTotalIncome([tx({ type: 'INCOME', amount: 40 })]), 40);
 });
 
 check('budgetBarWidth: a barra para no zero e no cem, gasto negativo não passa do começo', () => {

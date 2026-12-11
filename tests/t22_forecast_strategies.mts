@@ -11,15 +11,12 @@ import { check, frontSrc } from './harness.mts';
 const bdPath = process.env.BUSINESS_DAYS_MODULE || frontSrc('utils/businessDays.ts');
 const fsPath = process.env.FORECAST_MODULE || frontSrc('utils/forecastStrategy.ts');
 const crPath = process.env.CONFIRM_RECEIPT_MODULE || frontSrc('utils/confirmReceipt.ts');
-const calcPath = process.env.CALCULATIONS_MODULE || frontSrc('utils/calculations.ts');
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const BD: any = await import(pathToFileURL(bdPath).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const F: any = await import(pathToFileURL(fsPath).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const C: any = await import(pathToFileURL(crPath).href);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const K: any = await import(pathToFileURL(calcPath).href);
 
 console.log('\n[calendar] utils/businessDays.ts');
 
@@ -380,34 +377,4 @@ check('the explanation of an occurrence: how it was calculated and the data the 
   const noRate = F.confirmExplanation({ amount: 700, forecastStrategy: 'PER_BUSINESS_DAY' }, 'INCOME', '2026-11');
   assert.equal(noRate.perDay, null);
   assert.equal(noRate.todayCents, 70000);
-});
-
-console.log('\n[month views] projected occurrences carry the strategy amount (utils/calculations.ts)');
-
-const monthly = (over: Record<string, unknown>) => ({
-  id: 'r1', description: 'Vale', amount: 100, type: 'INCOME', category: 'Salário', frequency: 'monthly', isActive: true,
-  startDate: new Date(2026, 0, 5), nextDueDate: new Date(2026, 10, 5), accountId: 'a', ...over,
-});
-
-check('a per-day recurrence projects 36,00 x the business days of the month, not the registered 100 (nov 684, dec 792)', () => {
-  const r = monthly({ forecastStrategy: 'PER_BUSINESS_DAY', dailyRate: 36 });
-  assert.deepEqual(K.getRecurringTransactionsForMonth([r], new Date(2026, 10, 15)).map((t: { amount: number }) => t.amount), [684]);
-  assert.deepEqual(K.getRecurringTransactionsForMonth([r], new Date(2026, 11, 15)).map((t: { amount: number }) => t.amount), [792]);
-});
-
-check('the reference month is the month of the occurrence plus the offset (a voucher dated in november that counts for december: 22 days)', () => {
-  const r = monthly({ forecastStrategy: 'PER_BUSINESS_DAY', dailyRate: 36, competenceOffsetMonths: 1 });
-  assert.deepEqual(K.getRecurringTransactionsForMonth([r], new Date(2026, 10, 15)).map((t: { amount: number }) => t.amount), [792]);
-});
-
-check('last value and fixed project their amount; an older recurrence without a strategy is the last value', () => {
-  assert.deepEqual(K.getRecurringTransactionsForMonth([monthly({})], new Date(2026, 10, 15)).map((t: { amount: number }) => t.amount), [100]);
-  assert.deepEqual(K.getRecurringTransactionsForMonth([monthly({ forecastStrategy: 'FIXED', amount: 250 })], new Date(2026, 10, 15)).map((t: { amount: number }) => t.amount), [250]);
-});
-
-check('conservative: the server forecast for its own reference month, the registered amount (an approximation) for any other month', () => {
-  const r = monthly({ forecastStrategy: 'CONSERVATIVE', amount: 500, forecast: { strategy: 'CONSERVATIVE', amount: 650, referenceMonth: '2026-11' } });
-  assert.deepEqual(K.getRecurringTransactionsForMonth([r], new Date(2026, 10, 15)).map((t: { amount: number }) => t.amount), [650]);
-  assert.deepEqual(K.getRecurringTransactionsForMonth([r], new Date(2026, 11, 15)).map((t: { amount: number }) => t.amount), [500]);
-  assert.equal(F.projectedOccurrenceAmount({ amount: 500, forecastStrategy: 'CONSERVATIVE' }, 'INCOME', '2026-11-05', null), 500, 'no server forecast: the amount');
 });

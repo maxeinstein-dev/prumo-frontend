@@ -14,13 +14,12 @@ const only = process.argv[2] ? new RegExp(process.argv[2], 'i') : null;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bite-forecast-'));
 const copy = path.join(tmp, 'src');
 fs.cpSync(path.join(FRONT, 'src'), copy, { recursive: true });
-// utils/calculations.ts needs date-fns: the scratch copy sees the checkout's node_modules through a junction (removed with unlink, never recursively)
+// src modules import date-fns: the scratch copy sees the checkout's node_modules through a junction (removed with unlink, never recursively)
 fs.symlinkSync(path.join(FRONT, 'node_modules'), path.join(tmp, 'node_modules'), 'junction');
 
 const BD = 'utils/businessDays.ts';
 const FS = 'utils/forecastStrategy.ts';
 const CR = 'utils/confirmReceipt.ts';
-const CALC = 'utils/calculations.ts';
 const FIELD = 'components/transactions/ForecastStrategyField.tsx';
 const DIALOG = 'components/ConfirmReceiptDialog.tsx';
 
@@ -58,7 +57,6 @@ const MUTANTS = [
   { kind: 'pure', name: 'explanation-conservative-guesses-today', file: FS, from: "todayCents: detail.strategy === 'CONSERVATIVE' ? null : reaisToCents(detail.amount)", to: 'todayCents: reaisToCents(detail.amount)', expect: /the explanation of an occurrence/ },
   { kind: 'pure', name: 'explanation-last-explained', file: FS, from: "normalizeStrategy(recurrence.forecastStrategy) === 'LAST') return null;", to: "normalizeStrategy(recurrence.forecastStrategy) === 'NONE') return null;", expect: /the explanation of an occurrence/ },
   // month views
-  { kind: 'pure', name: 'calc-projects-registered-amount', file: CALC, all: true, from: "amount: projectedOccurrenceAmount(recurring, recurring.type === TransactionType.INCOME ? 'INCOME' : 'EXPENSE', currentDate, recurring.competenceOffsetMonths),", to: 'amount: recurring.amount,', expect: /per-day recurrence projects|reference month is the month|conservative: the server/ },
   { kind: 'pure', name: 'projected-ignores-offset', file: FS, from: 'const referenceMonth = nextReferenceMonth(occurrenceDate, offsetMonths);', to: 'const referenceMonth = nextReferenceMonth(occurrenceDate, 0);', expect: /reference month is the month of the occurrence/ },
   { kind: 'pure', name: 'projected-conservative-any-month', file: FS, from: "server.referenceMonth === referenceMonth ? server.amount : recurrence.amount", to: "server ? server.amount : recurrence.amount", expect: /conservative: the server forecast/ },
   // the field and the dialog (jsdom)
