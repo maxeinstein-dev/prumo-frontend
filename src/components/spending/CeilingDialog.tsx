@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, Target } from 'lucide-react';
-import { BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
+import { BTN_BASE, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
 import { useCreateBudget, useDeleteBudget, useUpdateBudget } from '../../hooks/api/useBudgets';
 import { removalFor } from '../../utils/budgetPeriod';
 import { CategoryType } from '../../lib/enums';
@@ -324,7 +324,7 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
       {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="ceiling-error">{error}</p>}
       <div className={below ? 'flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end' : 'flex flex-wrap justify-end gap-2'}>
         {target.row && !picking && !createdId && removal && (
-          <button type="button" onClick={() => { setError(null); setConfirmingDelete(true); }} disabled={busy} className={`${BTN_SECONDARY} text-red-600 dark:text-red-400 sm:mr-auto`} data-testid="ceiling-delete">
+          <button type="button" onClick={() => { setError(null); setConfirmingDelete(true); }} disabled={busy} className={`${BTN_BASE} px-4 py-2.5 text-sm text-red-600 dark:text-red-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:opacity-70 sm:mr-auto`} data-testid="ceiling-delete">
             {removal.kind === 'end' ? px('pplCeEnd') : px('pplCeDelete')}
           </button>
         )}
