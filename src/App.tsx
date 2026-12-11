@@ -30,7 +30,6 @@ const Login = lazy(() => import('./pages/Login'));
 const Apresentacao = lazy(() => import('./pages/Apresentacao'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
-const Budgets = lazy(() => import('./pages/Budgets'));
 const RecurringTransactions = lazy(() => import('./pages/RecurringTransactions'));
 const Accounts = lazy(() => import('./pages/Accounts'));
 const SavingsGoals = lazy(() => import('./pages/SavingsGoals'));
@@ -213,7 +212,7 @@ function AppRoutes() {
           <Route path="/support" element={<LegacyRouteRedirect to="/" />} />
           {/* Legacy route redirects - redirect old routes to new /app/* routes (preserves query strings) */}
           <Route path="/transactions" element={<LegacyRouteRedirect to="/app/transactions" />} />
-          <Route path="/budgets" element={<LegacyRouteRedirect to="/app/budgets" />} />
+          <Route path="/budgets" element={<LegacyRouteRedirect to="/app/spending" />} />
           <Route path="/recurring" element={<LegacyRouteRedirect to="/app/recurring" />} />
           <Route path="/accounts" element={<LegacyRouteRedirect to="/app/accounts" />} />
           <Route path="/goals" element={<LegacyRouteRedirect to="/app/goals" />} />
@@ -232,7 +231,7 @@ function AppRoutes() {
             <Route index element={<Dashboard />} />
             <Route path="transactions" element={<Transactions />} />
             <Route path="captures" element={<Captures />} />
-            <Route path="budgets" element={<Budgets />} />
+            <Route path="budgets" element={<LegacyRouteRedirect to="/app/spending" />} />
             <Route path="recurring" element={<RecurringTransactions />} />
             <Route path="accounts" element={<Accounts />} />
             <Route path="cash-flow" element={<CashFlow />} />

@@ -18,7 +18,6 @@ export type ScreenId =
   | 'people'
   | 'recurring'
   | 'goals'
-  | 'budgets'
   | 'settings'
   | 'monthClose'
   | 'savings'
@@ -77,7 +76,6 @@ export const MORE_OTHER_ITEMS: readonly MoreItem[] = [];
 const ROUTE_SCREENS: readonly { prefix: string; screen: ScreenId }[] = [
   { prefix: '/app/transactions', screen: 'transactions' },
   { prefix: '/app/captures', screen: 'captures' },
-  { prefix: '/app/budgets', screen: 'budgets' },
   { prefix: '/app/recurring', screen: 'recurring' },
   { prefix: '/app/accounts', screen: 'accounts' },
   { prefix: '/app/cash-flow', screen: 'cashFlow' },
@@ -117,10 +115,10 @@ export function tabForPath(pathname: string): TabId | null {
 }
 
 /**
- * The screens that belong to the Gastos item of the Mais (P27 L6): the review, the budgets and the reports keep their
- * routes (nothing is deleted), but the shell shows Gastos as the open item.
+ * The screens that belong to the Gastos item of the Mais (P27 L6): only Gastos itself is left (the review, the reports
+ * and the budgets screens became blocks and dialogs of it), and the shell shows it as the open item.
  */
-const SPENDING_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['spending', 'budgets']);
+const SPENDING_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['spending']);
 
 /**
  * The screens that belong to the Ajustes item of the Mais (P27 L7): accounts, recurring and captures keep their routes

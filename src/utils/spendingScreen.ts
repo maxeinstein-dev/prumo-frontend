@@ -18,19 +18,18 @@ import { peopleTx } from './peopleTexts';
 import { homeTextPt, type HomeTx } from './homeTexts';
 
 export const SPENDING_PATH = '/app/spending';
-export const BUDGETS_PATH = '/app/budgets';
 
 /** The ceiling of specs/redesign-enxuto.md, rule 1: no screen has more than five blocks. */
 export const SPENDING_MAX_BLOCKS = 5;
 
-export type SpendingBlock = 'categories' | 'watch' | 'cut' | 'comparison' | 'more';
+export type SpendingBlock = 'categories' | 'watch' | 'cut' | 'comparison';
 
 /** The blocks to draw, in order. "Para olhar" and "Onde cortar" are drawn only when they have something to say. */
 export function spendingBlocks(input: { hasWatch: boolean; hasCut: boolean }): SpendingBlock[] {
   const blocks: SpendingBlock[] = ['categories'];
   if (input.hasWatch) blocks.push('watch');
   if (input.hasCut) blocks.push('cut');
-  blocks.push('comparison', 'more');
+  blocks.push('comparison');
   return blocks.slice(0, SPENDING_MAX_BLOCKS);
 }
 
@@ -74,6 +73,10 @@ export interface SummaryRow {
   incomeSharePercent?: number | null;
   /** First month in force ('YYYY-MM'). */
   month?: string;
+  /** P26 L4: the average a reduced ceiling started from (reais); null for one set by hand. */
+  referenceAmount?: number | null;
+  /** Last month in force ('YYYY-MM'); null or absent = no end. */
+  endMonth?: string | null;
   /** How the budget is measured (absent on an older API: the whole spending). */
   measure?: 'WHOLE' | 'OWN_SHARE';
 }
@@ -350,6 +353,35 @@ export function spentInMonth(
  */
 export function newCeilingMeasure(row: Pick<SummaryRow, 'measure'> | null, usual: 'WHOLE' | 'OWN_SHARE' | undefined): 'WHOLE' | 'OWN_SHARE' {
   return row?.measure ?? usual ?? 'WHOLE';
+}
+
+/** P32 L5: how many months the "last month" list offers, counted from the month the ceiling starts. */
+const END_MONTHS_OFFERED = 24;
+
+/**
+ * P32 L5: the months the "last month in force" field offers: the month the ceiling starts and the next ones. An end that is
+ * already saved stays choosable even beyond the list; one before the start is dropped (it would be refused).
+ */
+export function ceilingEndOptions(startMonth: string, existingEnd?: string | null, count: number = END_MONTHS_OFFERED): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i += 1) out.push(shiftMonthKey(startMonth, i));
+  if (existingEnd && existingEnd >= startMonth && !out.includes(existingEnd)) out.push(existingEnd);
+  return out;
+}
+
+/**
+ * P32 L5: what to send about the end of a ceiling: nothing when it did not change, `null` to take a saved end away, the
+ * first day of the month otherwise (the server reads any day of the month).
+ */
+export function ceilingEndBody(chosen: string, previous: string | null | undefined): { endMonth?: string | null } {
+  const before = previous ?? '';
+  if (chosen === before) return {};
+  return chosen === '' ? { endMonth: null } : { endMonth: `${chosen}-01` };
+}
+
+/** P32 L5: a last month before the month the ceiling starts is refused by the server; refuse it before sending. */
+export function endBeforeStart(endKey: string, startKey: string): boolean {
+  return endKey !== '' && endKey < startKey;
 }
 
 /** P39 L1: the ceiling about to be saved is below what the month already spent: it would be born over. */

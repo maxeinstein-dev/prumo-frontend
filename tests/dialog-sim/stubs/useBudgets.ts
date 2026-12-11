@@ -5,7 +5,6 @@ export function useBudgets(_params?: unknown) {
   return useQuery({ queryKey: ['stub-budgets'], queryFn: async () => [], enabled: false });
 }
 const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
-export const useDeleteBudget = useIdleMutation;
 export const useSetIncomeBase = useIdleMutation;
 export const useRevertIncomeBase = useIdleMutation;
 
@@ -43,6 +42,18 @@ export function useUpdateBudget() {
       const g = globalThis as any;
       g.__fake.calls.push({ kind: 'update-budget', url: `/budgets/${data.id}`, payload: data });
       return data;
+    },
+  });
+}
+
+// P32 L5: deleting a ceiling from the Gastos dialog is recorded like the other writes.
+export function useDeleteBudget() {
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const g = globalThis as any;
+      g.__fake.calls.push({ kind: 'delete-budget', url: `/budgets/${id}`, payload: { id } });
+      if (g.__fake.deleteBudgetFails) throw new Error('server refused');
+      return { id };
     },
   });
 }

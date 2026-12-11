@@ -68,14 +68,6 @@ check('refundToSend: só receita manda o marcador (desmarcar limpa); despesa nã
   assert.equal(R.refundToSend('TRANSFER', true), undefined);
 });
 
-check('telas: as barras do orçamento usam budgetBarWidth', () => {
-  for (const f of ['components/budgets/BudgetItem.tsx', 'components/widgets/BudgetVsRealizedWidget.tsx']) {
-    const src = read(f);
-    assert.ok(src.includes('budgetBarWidth('), f);
-    assert.ok(!/width: `\$\{Math\.min\(budget\.percentage, 100\)\}%`/.test(src), `${f} ainda usa Math.min cru`);
-  }
-});
-
 check('lançamento: o modal tem "É estorno" só para receita, e o envia', () => {
   const modal = read('components/TransactionModal.tsx');
   assert.ok(modal.includes('RefundField'), 'campo no modal');

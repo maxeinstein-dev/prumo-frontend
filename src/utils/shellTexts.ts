@@ -19,7 +19,6 @@ export const SHELL_TEXTS_PT = {
   shellScreenAccounts: 'Contas',
   shellScreenRecurring: 'Recorrências',
   shellScreenGoals: 'Metas',
-  shellScreenBudgets: 'Orçamentos',
   shellScreenNetWorth: 'Patrimônio',
   shellScreenInvestments: 'Investimentos',
   shellAppName: 'Prumo',

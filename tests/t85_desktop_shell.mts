@@ -50,8 +50,7 @@ check('desktopNav: the screens that became children mark the parent destination 
     ];
   };
   for (const p of ['/app/net-worth', '/app/investments', '/app/investments/acc-1', '/app/income', '/app/income/simulator', '/app/goals']) assert.deepEqual(open(p), ['savings'], p);
-  assert.deepEqual(open('/app/budgets'), ['spending'], '/app/budgets');
-  for (const p of ['/app/review', '/app/reports', '/app/reports/classic']) assert.deepEqual(open(p), [], p);
+  for (const p of ['/app/review', '/app/reports', '/app/reports/classic', '/app/budgets']) assert.deepEqual(open(p), [], p);
   for (const p of ['/app/accounts', '/app/recurring', '/app/captures']) assert.deepEqual(open(p), ['settings'], p);
   assert.deepEqual(open('/app'), ['home']);
   assert.deepEqual(open('/app/transactions'), ['transactions']);
@@ -62,7 +61,7 @@ check('desktopNav: every route of App.tsx opens exactly one item of the menu (no
   const app = read('App.tsx');
   const children = [...app.matchAll(/<Route\s+path="([a-z][a-z-]*(?:\/[a-z][a-z-]*)?)[^"]*"/g)].map((m) => m[1]);
   const routes = ['/app', ...new Set(children.map((c) => `/app/${c}`))].filter((r) => S.screenForPath(r) !== null);
-  assert.ok(routes.includes('/app/budgets') && routes.includes('/app/spending'), routes.join(' '));
+  assert.ok(!routes.includes('/app/budgets') && routes.includes('/app/spending'), routes.join(' '));
   for (const p of routes) {
     const nav = D.desktopNav(p, 0);
     const n = nav.tabs.filter((t: { active: boolean }) => t.active).length + nav.more.filter((m: { active: boolean }) => m.active).length;

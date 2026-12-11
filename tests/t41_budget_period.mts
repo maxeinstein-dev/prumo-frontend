@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc, summary } from './harness.mts';
 
@@ -34,14 +33,6 @@ check('BP-d: removing in its own month deletes; inherited, it ends in the month 
   assert.deepEqual(P.removalFor('2026-12', '2026-12'), { kind: 'delete' });
   assert.deepEqual(P.removalFor('2026-11', '2027-01'), { kind: 'end', endMonth: '2026-12-01' });
   assert.deepEqual(P.removalFor(undefined, '2027-01'), { kind: 'delete' });
-});
-
-check('BP-e: guard: the budgets page and the dashboard widget do not filter budgets by month themselves', () => {
-  for (const file of ['pages/Budgets.tsx', 'components/widgets/BudgetVsRealizedWidget.tsx']) {
-    const src = readFileSync(frontSrc(file), 'utf8');
-    assert.ok(src.includes('budgetsInForce('), `${file} must list the budgets in force from the server`);
-    assert.ok(!/startOfMonth\(b(udget)?\.month\)/.test(src), `${file} must not compare the budget month with the month shown`);
-  }
 });
 
 summary();

@@ -1,18 +1,23 @@
 import { useState } from 'react';
-import { Target } from 'lucide-react';
-import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
-import { useCreateBudget, useUpdateBudget } from '../../hooks/api/useBudgets';
+import { ChevronDown, Target } from 'lucide-react';
+import { BTN_BASE, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, DialogShell, INPUT_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
+import { useCreateBudget, useDeleteBudget, useUpdateBudget } from '../../hooks/api/useBudgets';
+import { removalFor } from '../../utils/budgetPeriod';
 import { CategoryType } from '../../lib/enums';
 import MoneyInput from '../MoneyInput';
 import { moneyFieldText } from '../../utils/moneyField';
 import { monthLabel } from '../../utils/mobileShell';
 import { usePeopleTx } from '../../utils/peopleTexts';
+import { BudgetReferenceNote } from '../review/BudgetReferenceNote';
 import {
   ceilingFromForm,
   ceilingNow,
   ceilingPreview,
   ceilingReais,
   ceilingBelowSpent,
+  ceilingEndBody,
+  ceilingEndOptions,
+  endBeforeStart,
   ceilingSavePlan,
   equivalentText,
   newCeilingMeasure,
@@ -20,6 +25,7 @@ import {
   parseDecimal,
   percentText,
   type CategoryChoice,
+  type SavePlan,
   type LimitForm,
   type SummaryRow,
 } from '../../utils/spendingScreen';
@@ -108,7 +114,15 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
   const categoryLabel = picking ? (target.choices?.find((c) => c.value === category)?.label ?? '') : target.name;
   const create = useCreateBudget();
   const update = useUpdateBudget();
-  const busy = create.isPending || update.isPending;
+  const remove = useDeleteBudget();
+  const busy = create.isPending || update.isPending || remove.isPending;
+  // P32 L5 "Mais opções": the measure and the last month in force (closed by default), and the delete confirmation
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [measure, setMeasure] = useState<'WHOLE' | 'OWN_SHARE'>(newCeilingMeasure(target.row, usualMeasure));
+  const [endKey, setEndKey] = useState(target.row?.endMonth ?? '');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // A ceiling created here whose last month could not be set: saving again edits it instead of creating a second one
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const preview = ceilingPreview({ form, text }, baseReais, money);
   const percentTooHigh = form === 'share' && (parseDecimal(text) ?? 0) > 100;
   // P39 L1: a ceiling below what the month already spent is born over; say so and offer to start next month
@@ -136,23 +150,66 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
       return;
     }
     setError(null);
-    const plan = ceilingSavePlan(target.row, month);
+    const plan: SavePlan = createdId ? { kind: 'update', budgetId: createdId } : ceilingSavePlan(target.row, month);
+    const startKey = plan.kind === 'update' ? (createdId ? month : (target.row?.month ?? month)) : plan.month.slice(0, 7);
+    if (endBeforeStart(endKey, startKey)) {
+      setError(px('pplCeErrEndBefore', { month: monthLabel(startKey) }));
+      return;
+    }
     try {
       if (plan.kind === 'update') {
-        await update.mutateAsync({ id: plan.budgetId, ...check.body });
+        // The measure travels only when it changed; the end only when it changed (null takes it away)
+        const measureChanged = measure !== (createdId ? 'WHOLE' : (target.row?.measure ?? 'WHOLE'));
+        await update.mutateAsync({
+          id: plan.budgetId,
+          ...check.body,
+          ...(measureChanged || createdId ? { measure } : {}),
+          ...ceilingEndBody(endKey, createdId ? null : target.row?.endMonth),
+        });
       } else {
-        await create.mutateAsync({
+        const created = await create.mutateAsync({
           ...(householdId ? { householdId } : {}),
           categoryName: category as never,
           month: plan.month,
           type: CategoryType.EXPENSE,
-          measure: newCeilingMeasure(target.row, usualMeasure),
+          measure,
           ...check.body,
         });
+        // The server takes the last month only on an edit: a second request, on the ceiling just created
+        const end = ceilingEndBody(endKey, null);
+        if (end.endMonth) {
+          try {
+            await update.mutateAsync({ id: created.id, ...end });
+          } catch {
+            setCreatedId(created.id);
+            setError(px('pplCeErrEndSave'));
+            return;
+          }
+        }
       }
       onSaved(px('pplCeSaved', { name: categoryLabel, month: monthLabel(month) }));
     } catch (err) {
       setError(getErrorMessage(err, px('pplCeErrSave')));
+    }
+  };
+
+  // P32 L5: a ceiling that starts in the month shown is deleted; one inherited from an earlier month is ended in the month
+  // before (the past keeps it), as the old Orçamentos screen did.
+  const removal = target.row ? removalFor(target.row.month, viewMonth) : null;
+  const doRemove = async () => {
+    if (!target.row || !removal) return;
+    setError(null);
+    try {
+      if (removal.kind === 'end') {
+        await update.mutateAsync({ id: target.row.budgetId, endMonth: removal.endMonth });
+        onSaved(px('pplCeEnded', { name: categoryLabel, month: monthLabel(viewMonth) }));
+      } else {
+        await remove.mutateAsync(target.row.budgetId);
+        onSaved(px('pplCeDeleted', { name: categoryLabel }));
+      }
+    } catch (err) {
+      setConfirmingDelete(false);
+      setError(getErrorMessage(err, px('pplCeErrDelete')));
     }
   };
 
@@ -163,6 +220,21 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
       <div className="space-y-4">
         <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-no-choices">{px('pplCeNoChoices')}</p>
         <div className="flex justify-end"><button type="button" onClick={onClose} className={BTN_SECONDARY}>{px('pplCeCancel')}</button></div>
+      </div>
+    );
+  }
+  if (confirmingDelete && removal) {
+    const ending = removal.kind === 'end';
+    return (
+      <div className="space-y-4" data-testid="ceiling-delete-ask">
+        <p className="text-sm text-gray-900 dark:text-white">
+          {ending ? px('pplCeEndAsk', { name: categoryLabel, month: monthLabel(viewMonth) }) : px('pplCeDeleteAsk', { name: categoryLabel, month: monthLabel(viewMonth) })}
+        </p>
+        {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="ceiling-error">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => setConfirmingDelete(false)} disabled={busy} className={BTN_SECONDARY} data-testid="ceiling-delete-back">{px('pplCeBack')}</button>
+          <button type="button" onClick={() => void doRemove()} disabled={busy} className={BTN_DANGER} data-testid="ceiling-delete-confirm">{ending ? px('pplCeEndConfirm') : px('pplCeDeleteConfirm')}</button>
+        </div>
       </div>
     );
   }
@@ -177,7 +249,10 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
           </select>
         </div>
       ) : (
-        <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-now">{ceilingNow(target.row, baseReais, money)}</p>
+        <div>
+          <p className={`text-sm ${MUTED_CLS}`} data-testid="ceiling-now">{ceilingNow(target.row, baseReais, money)}</p>
+          {target.row && typeof target.row.monthlyLimit === 'number' && <BudgetReferenceNote limit={target.row.monthlyLimit} referenceAmount={target.row.referenceAmount} className="mt-1" />}
+        </div>
       )}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-gray-900 dark:text-white">{px('pplCeFormLegend')}</legend>
@@ -216,8 +291,43 @@ function CeilingForm({ target, viewMonth, baseReais, householdId, money, spentOf
           {px('pplCeBelowSpent', { spent: money(Math.round(spent * 100)), name: categoryLabel, month: monthLabel(viewMonth), limit: money(Math.round(typedReais * 100)) })}
         </p>
       )}
+      <div>
+        <button type="button" onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} aria-controls="spending-ceiling-more" disabled={busy}
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-1 text-sm font-medium text-gray-700 dark:text-gray-200" data-testid="ceiling-more">
+          {px('pplCeMore')}
+          <ChevronDown className={`h-4 w-4 transition-transform ${moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        {moreOpen && (
+          <div id="spending-ceiling-more" className="space-y-4 border-t border-gray-100 pt-3 dark:border-gray-800" data-testid="ceiling-more-panel">
+            <fieldset>
+              <legend className="mb-1 text-sm font-medium text-gray-700 dark:text-gray-200">{px('pplCeMeasureLegend')}</legend>
+              {(['WHOLE', 'OWN_SHARE'] as const).map((option) => (
+                <label key={option} htmlFor={`spending-ceiling-measure-${option}`} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-gray-900 dark:text-white">
+                  <input id={`spending-ceiling-measure-${option}`} type="radio" name="spending-ceiling-measure" value={option} checked={measure === option} disabled={busy}
+                    onChange={() => { setMeasure(option); setError(null); }} className="h-4 w-4" data-testid={`ceiling-measure-${option}`} />
+                  {option === 'WHOLE' ? px('pplCeMeasureWhole') : px('pplCeMeasureOwn')}
+                </label>
+              ))}
+              <p className={`text-xs ${MUTED_CLS}`}>{px('pplCeMeasureHint')}</p>
+            </fieldset>
+            <div>
+              <label htmlFor="spending-ceiling-end" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{px('pplCeEndLabel')}</label>
+              <select id="spending-ceiling-end" value={endKey} disabled={busy} onChange={(e) => { setEndKey(e.target.value); setError(null); }} className={INPUT_CLS} data-testid="ceiling-end">
+                <option value="">{px('pplCeEndNone')}</option>
+                {ceilingEndOptions(viewMonth, target.row?.endMonth).map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+              </select>
+              <p className={`mt-1 text-xs ${MUTED_CLS}`}>{px('pplCeEndHint')}</p>
+            </div>
+          </div>
+        )}
+      </div>
       {error && <p role="alert" className="text-sm font-light text-red-600 dark:text-red-400" data-testid="ceiling-error">{error}</p>}
       <div className={below ? 'flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end' : 'flex flex-wrap justify-end gap-2'}>
+        {target.row && !picking && !createdId && removal && (
+          <button type="button" onClick={() => { setError(null); setConfirmingDelete(true); }} disabled={busy} className={`${BTN_BASE} px-4 py-2.5 text-sm text-red-600 dark:text-red-400 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 hover:opacity-70 sm:mr-auto`} data-testid="ceiling-delete">
+            {removal.kind === 'end' ? px('pplCeEnd') : px('pplCeDelete')}
+          </button>
+        )}
         <button type="button" onClick={onClose} disabled={busy} className={BTN_SECONDARY}>{px('pplCeCancel')}</button>
         <button type="button" onClick={() => void save()} disabled={busy} className={below ? BTN_SECONDARY : BTN_PRIMARY} data-testid="ceiling-save">{busy ? px('pplCeSaving') : below ? px('pplCeSaveNow') : px('pplCeSave')}</button>
         {below && (

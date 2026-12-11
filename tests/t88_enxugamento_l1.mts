@@ -64,12 +64,12 @@ check('no link, menu, shell or analytics name points to a removed route (App.tsx
 
 // ---- Gastos e Fechamento -------------------------------------------------------------------------------------------
 
-check('Gastos: no "Mais relatórios", no link to the old panel or to the reports; the budgets link stays until L5', () => {
+check('Gastos: no "Mais relatórios", no link to the old panel or to the reports (the budgets link left in L5)', () => {
   const spending = read('pages/Spending.tsx');
   for (const gone of ['Mais relatórios', 'Painel clássico', 'REPORTS_PATH', 'CLASSIC_DASHBOARD_PATH', 'spending-more-reports', 'spending-classic-panel']) {
     assert.ok(!spending.includes(gone), `Spending.tsx still has ${gone}`);
   }
-  assert.ok(spending.includes('spending-all-budgets'), 'the budgets link must stay');
+  assert.ok(!spending.includes('spending-all-budgets'), 'the budgets link left with the screen (P32 L5)');
 });
 
 check('Gastos: "Onde cortar" has the anchor the Fechamento link points to, reads the month of the link and scrolls to it', () => {
