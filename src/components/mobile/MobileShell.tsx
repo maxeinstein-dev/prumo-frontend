@@ -75,8 +75,6 @@ export function screenLabel(t: unknown, screen: ScreenId): string {
       return dict.recurring ?? shellText(t, 'shellScreenRecurring');
     case 'goals':
       return dict.goals ?? shellText(t, 'shellScreenGoals');
-    case 'budgets':
-      return dict.budgets ?? shellText(t, 'shellScreenBudgets');
     case 'settings':
       return shellText(t, 'shellMoreSettings');
     case 'monthClose':

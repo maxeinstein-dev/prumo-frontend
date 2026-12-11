@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc, summary } from './harness.mts';
 
@@ -107,16 +106,6 @@ check('O-m: the form value of the mode: an income budget is always sent as WHOLE
   assert.equal(O.measureForSave('OWN_SHARE', false), 'WHOLE');
   assert.equal(O.measureForSave(undefined, true), 'WHOLE');
   assert.equal(O.measureForSave('anything', true), 'WHOLE');
-});
-
-check('O-j: guard: the budgets page and the dashboard widget do not sum transactions themselves', () => {
-  for (const file of ['pages/Budgets.tsx', 'components/widgets/BudgetVsRealizedWidget.tsx']) {
-    const src = readFileSync(frontSrc(file), 'utf8');
-    for (const banned of ['getTotalExpense', 'getTotalIncome', 'getTransactionsByCategory', 'getTransactionsByMonth', 'transactions']) {
-      assert.ok(!new RegExp(`\\b${banned}\\b`).test(src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), `${file} must not use ${banned}`);
-    }
-    assert.ok(src.includes('budgetRealized('), `${file} must take its numbers from budgetRealized`);
-  }
 });
 
 summary();

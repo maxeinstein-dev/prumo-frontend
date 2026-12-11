@@ -135,8 +135,8 @@ const CommandMenu = ({
 
   const handleNewBudget = () => {
     const currentPath = window.location.pathname;
-    if (currentPath !== '/budgets') {
-      navigate('/app/budgets');
+    if (currentPath !== '/app/spending') {
+      navigate('/app/spending');
       setTimeout(() => {
         onNewBudget();
       }, 200);

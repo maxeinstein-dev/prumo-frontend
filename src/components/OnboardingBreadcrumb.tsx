@@ -77,7 +77,7 @@ const OnboardingBreadcrumb = () => {
         title: '',
         icon: <Target className="h-4 w-4" />,
         completed: hasBudget,
-        action: () => handleAction('/app/budgets', 'newBudget'),
+        action: () => handleAction('/app/spending', 'newBudget'),
       },
       {
         id: 'income',

@@ -42,36 +42,6 @@ export const TransactionsSkeleton = () => (
   </div>
 );
 
-export const BudgetsSkeleton = () => (
-  <div className="px-4 sm:px-6 lg:px-8">
-    <div className="mb-6 animate-pulse">
-      <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-1/4 mb-2"></div>
-      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/3"></div>
-    </div>
-
-    {/* Lista de orçamentos skeleton */}
-    <div className="bg-white dark:bg-gray-800 shadow overflow-hidden sm:rounded-md">
-      <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-        {[1, 2, 3].map((i) => (
-          <li key={i} className="px-4 sm:px-6 py-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="flex-1">
-                <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-1/3 mb-2"></div>
-                <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mb-2"></div>
-                <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full w-full"></div>
-              </div>
-              <div className="flex gap-2">
-                <div className="h-5 w-5 bg-gray-200 dark:bg-gray-700 rounded"></div>
-                <div className="h-5 w-5 bg-gray-200 dark:bg-gray-700 rounded"></div>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  </div>
-);
-
 export const AccountsSkeleton = () => (
   <div className="px-4 sm:px-6 lg:px-8 space-y-6 animate-pulse">
     {/* Header skeleton */}

@@ -42,14 +42,14 @@ const quietHome = { elapsedPercent: 40, watch: { items: [], categories: [] as un
 
 // ---- os blocos -------------------------------------------------------------------------------------------
 
-check('spendingBlocks: categories, para olhar, onde cortar, comparativo and the budgets block (more), in this order', () => {
-  assert.deepEqual(S.spendingBlocks({ hasWatch: true, hasCut: true }), ['categories', 'watch', 'cut', 'comparison', 'more']);
+check('spendingBlocks: categories, para olhar, onde cortar, comparativo, in this order (P32 L5: the budgets link left)', () => {
+  assert.deepEqual(S.spendingBlocks({ hasWatch: true, hasCut: true }), ['categories', 'watch', 'cut', 'comparison']);
 });
 
 check('spendingBlocks: para olhar and onde cortar are drawn only when there is something', () => {
-  assert.deepEqual(S.spendingBlocks({ hasWatch: false, hasCut: false }), ['categories', 'comparison', 'more']);
-  assert.deepEqual(S.spendingBlocks({ hasWatch: true, hasCut: false }), ['categories', 'watch', 'comparison', 'more']);
-  assert.deepEqual(S.spendingBlocks({ hasWatch: false, hasCut: true }), ['categories', 'cut', 'comparison', 'more']);
+  assert.deepEqual(S.spendingBlocks({ hasWatch: false, hasCut: false }), ['categories', 'comparison']);
+  assert.deepEqual(S.spendingBlocks({ hasWatch: true, hasCut: false }), ['categories', 'watch', 'comparison']);
+  assert.deepEqual(S.spendingBlocks({ hasWatch: false, hasCut: true }), ['categories', 'cut', 'comparison']);
 });
 
 check('spendingBlocks: never more than five blocks (specs/redesign-enxuto.md, rule 1)', () => {
@@ -415,22 +415,21 @@ check('comparisonView: an empty history is not a chart of zeros', () => {
 
 // ---- destinos e casca ------------------------------------------------------------------------------------
 
-check('destinations: Gastos on /app/spending and the old budgets list one tap away (the reports left the app, P32 L1)', () => {
+check('destinations: Gastos on /app/spending; the reports (P32 L1) and the budgets list (P32 L5) left the app', () => {
   assert.equal(S.SPENDING_PATH, '/app/spending');
   assert.equal(S.REPORTS_PATH, undefined);
-  assert.equal(S.BUDGETS_PATH, '/app/budgets');
+  assert.equal(S.BUDGETS_PATH, undefined);
 });
 
-check('the Mais opens Gastos on /app/spending; budgets belong to that item and keep their route; review and reports left', () => {
+check('the Mais opens Gastos on /app/spending; review, reports and budgets left', () => {
   assert.equal(Shell.MORE_ITEMS[0].screen, 'spending');
   assert.equal(Shell.MORE_ITEMS[0].path, '/app/spending');
   assert.equal(Shell.MORE_ITEMS[0].label, 'Gastos');
-  for (const p of ['/app/spending', '/app/budgets', '/app/budgets/x']) {
+  for (const p of ['/app/spending']) {
     assert.equal(Shell.moreItemForPath(p)?.screen, 'spending', p);
     assert.equal(Shell.moreItemForPath(p)?.path, '/app/spending', p);
   }
-  for (const p of ['/app/review', '/app/reports']) assert.equal(Shell.screenForPath(p), null, p);
-  assert.equal(Shell.screenForPath('/app/budgets'), 'budgets');
+  for (const p of ['/app/review', '/app/reports', '/app/budgets']) assert.equal(Shell.screenForPath(p), null, p);
   assert.equal(Shell.screenForPath('/app/spending'), 'spending');
 });
 

@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Scissors, TrendingDown } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, Clock, Scissors, TrendingDown } from 'lucide-react';
 import { ReduceCategoryDialog } from '../components/review/ReduceCategoryDialog';
 import { ReductionDoneNotice } from '../components/review/ReductionDoneNotice';
 import { CeilingDialog, type CeilingTarget } from '../components/spending/CeilingDialog';
 import { DecideDialog } from '../components/spending/DecideDialog';
 import { IncomeBaseDialog } from '../components/spending/IncomeBaseDialog';
+import { useCommandMenu } from '../context/CommandMenuContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
@@ -39,7 +40,6 @@ import {
 } from '../utils/review';
 import { reviewText, type ReviewTextKey } from '../utils/reviewTexts';
 import {
-  BUDGETS_PATH,
   watchWhy,
   canEditCeilings,
   categoryRows,
@@ -94,7 +94,8 @@ const DECISION_TONE = {
 /**
  * The Gastos screen, P27 L6 (specs/redesign-enxuto.md section 7): at most five blocks, in the order of the spec.
  * 1. categories against the ceiling (with the income base on top); 2. para olhar; 3. onde cortar, with the confirmed
- * savings at its end; 4. the comparison of the last months; 5. the link to the budgets (P32 L1 removed the reports).
+ * savings at its end; 4. the comparison of the last months. P32 L5: the budgets screen left; its measure, last month and
+ * delete live in the ceiling dialog.
  * Where the data comes from: GET /budgets/summary (ceilings already resolved in reais), GET /dashboard/home (the same
  * situation the Início shows), GET /review (the P26 suggestions and decisions), GET /budgets/income-base and
  * GET /dashboard/overview (the last months). Nothing is computed here beyond layout; a ceiling that is `null` is
@@ -201,6 +202,32 @@ export default function Spending() {
     const merged = getMergedCategories(CategoryType.EXPENSE, (categories.data ?? []).filter((c) => !c.isSystem) as CustomCategoryInfo[], t as unknown as Record<string, string>);
     setCeilingTarget({ categoryName: '', name: '', row: null, choices: ceilingChoices(merged, ceilings, categoryLabel('GENERAL')) });
   };
+  // Ctrl+K "Novo orçamento" and the onboarding step land here (P32 L5): they open "Novo teto". A past month is for looking at,
+  // so from there the screen goes to the current month first and the dialog opens once its ceilings are loaded.
+  const { registerHandler, unregisterHandler } = useCommandMenu();
+  const [openNewAfterMonth, setOpenNewAfterMonth] = useState(false);
+  const newCeilingHandler = useRef<() => void>(() => undefined);
+  newCeilingHandler.current = () => {
+    if (editable) openNewCeiling();
+    else { setMonthKey(currentMonth); setOpenNewAfterMonth(true); }
+  };
+  useEffect(() => {
+    const run = () => newCeilingHandler.current();
+    const onTrigger = (event: Event) => { if ((event as CustomEvent).detail?.handlerKey === 'newBudget') run(); };
+    registerHandler('newBudget', run);
+    window.addEventListener('triggerCommandHandler', onTrigger);
+    return () => {
+      unregisterHandler('newBudget');
+      window.removeEventListener('triggerCommandHandler', onTrigger);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!openNewAfterMonth || !editable || !summary.data || summary.isFetching) return;
+    setOpenNewAfterMonth(false);
+    openNewCeiling();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openNewAfterMonth, editable, summary.data, summary.isFetching]);
   const openCeiling = (row: CeilingRow) => {
     setCeilingTarget({ categoryName: row.categoryName, name: row.name, row: row.source });
   };
@@ -444,13 +471,7 @@ export default function Spending() {
       );
     }
 
-    return (
-      <section key={block} className={CARD} aria-label={px('pplSpgBudgetsLabel')} data-testid="spending-block-more">
-        <Link to={BUDGETS_PATH} className={`flex ${TOUCH} items-center justify-between text-xs text-rc-ink2`} data-testid="spending-all-budgets">
-          {px('pplSpgAllBudgets')}<ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </Link>
-      </section>
-    );
+    return null;
   };
 
   const reviewBlocksReady = !!review.data;

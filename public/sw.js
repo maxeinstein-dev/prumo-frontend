@@ -8,7 +8,6 @@ const urlsToCache = [
 const SENSITIVE_ENDPOINTS = [
   '/app/transactions',
   '/app/accounts',
-  '/app/budgets',
   '/app/goals',
   '/app/recurring',
   '/app/credit-cards',

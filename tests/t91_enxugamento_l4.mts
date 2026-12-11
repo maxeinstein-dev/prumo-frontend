@@ -350,7 +350,8 @@ check('service worker: /app/reports is out of SENSITIVE_ENDPOINTS; the screens t
   const sw = read('../public/sw.js');
   const list = sw.slice(sw.indexOf('const SENSITIVE_ENDPOINTS = ['), sw.indexOf('];', sw.indexOf('const SENSITIVE_ENDPOINTS = [')));
   assert.ok(!list.includes("'/app/reports'"), '/app/reports is still a sensitive endpoint');
-  for (const kept of ['/app/transactions', '/app/accounts', '/app/budgets', '/app/goals', '/app/recurring', '/app/credit-cards', '/app/settings']) {
+  assert.ok(!list.includes("'/app/budgets'"), '/app/budgets is still a sensitive endpoint (P32 L5)');
+  for (const kept of ['/app/transactions', '/app/accounts', '/app/goals', '/app/recurring', '/app/credit-cards', '/app/settings']) {
     assert.ok(list.includes(`'${kept}'`), `${kept} left the list`);
   }
 });

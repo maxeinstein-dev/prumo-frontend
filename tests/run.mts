@@ -167,6 +167,7 @@ await import('./t149_first_use.mts');
 await import('./t148_acabamento_celular.mts');
 await import('./t161_investment_classes.mts');
 await import('./t162_crypto_positions.mts');
+await import('./t164_orcamentos_em_gastos.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

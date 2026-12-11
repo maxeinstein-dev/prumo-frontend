@@ -47,6 +47,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     w.localStorage.clear();
     fake.calls.length = 0;
     fake.createBudgetFails = false;
+    fake.deleteBudgetFails = false;
   }
   const client = () => new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   async function mount(element) {
@@ -235,6 +236,133 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     await click(byId('ceiling-save'));
     await flush(20);
     assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.measure]), [['create-budget', 'OWN_SHARE']]);
+  });
+
+  // ---- P32 L5: o que só a tela Orçamentos fazia, agora em Gastos ---------------------------------------------------------
+  const openMore = async () => {
+    const toggle = byId('ceiling-more');
+    assert.ok(toggle, 'no "Mais opções" in the ceiling dialog');
+    await click(toggle);
+  };
+  const thisMonthIndex = now.getMonth();
+  const monthAfter = (n) => { const d = new Date(now.getFullYear(), thisMonthIndex + n, 1); return `${d.getFullYear()}-${two(d.getMonth() + 1)}`; };
+
+  as('SP11 "Mais opções" starts closed; open, it shows the measure (the usual one by default) and the last month', async () => {
+    serve({ usualMeasure: 'OWN_SHARE' });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    assert.equal(byId('ceiling-more').getAttribute('aria-expanded'), 'false');
+    assert.equal(byId('ceiling-measure-OWN_SHARE'), null, 'the measure is visible before opening');
+    assert.equal(byId('ceiling-end'), null, 'the end month is visible before opening');
+    await openMore();
+    assert.equal(byId('ceiling-more').getAttribute('aria-expanded'), 'true');
+    assert.equal(byId('ceiling-measure-OWN_SHARE').checked, true, 'the usual measure is not the default');
+    assert.equal(byId('ceiling-measure-WHOLE').checked, false);
+    assert.equal(byId('ceiling-end').value, '', 'a new ceiling has no end');
+  });
+
+  as('SP12 a ceiling created from Gastos with the own-share measure and a last month saves both', async () => {
+    serve();
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    await openMore();
+    await click(byId('ceiling-measure-OWN_SHARE'));
+    await choose(byId('ceiling-end'), monthAfter(3));
+    await click(byId('ceiling-save'));
+    await flush(30);
+    assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.categoryName, c.payload.measure, c.payload.endMonth ?? null, c.payload.id ?? null]), [
+      ['create-budget', 'FOOD', 'OWN_SHARE', null, null],
+      ['update-budget', undefined, undefined, `${monthAfter(3)}-01`, 'budget-new'],
+    ]);
+    assert.ok(!document.querySelector('[role=dialog]'), 'the dialog stayed open');
+  });
+
+  as('SP13 a last month before the month the ceiling starts is refused and nothing is sent', async () => {
+    serve({ breakdown: [{ name: 'FOOD', income: 0, expense: 750, total: -750 }] });
+    await mount(B.createElement(B.SpendingPage));
+    await openNewCeiling();
+    await choose(categorySelect(), 'FOOD');
+    await typeMoney(byId('ceiling-field'), '60000');
+    await openMore();
+    await choose(byId('ceiling-end'), monthKey);
+    await click(byId('ceiling-start-next'));
+    await flush(20);
+    assert.equal(budgetCalls().length, 0);
+    assert.match(byId('ceiling-error')?.textContent ?? '', /último mês/i);
+  });
+
+  as('SP14 editing a ceiling lets the measure change and the end be set and taken away', async () => {
+    serve({ budgets: [ceilingRow({ categoryName: 'FOOD', budgetId: 'b-food', monthlyLimit: 900, endMonth: monthAfter(2), measure: 'WHOLE' })] });
+    await mount(B.createElement(B.SpendingPage));
+    await click(byId('spending-edit-ceiling'));
+    await openMore();
+    assert.equal(byId('ceiling-measure-WHOLE').checked, true);
+    assert.equal(byId('ceiling-end').value, monthAfter(2), 'the saved end is not shown');
+    await click(byId('ceiling-measure-OWN_SHARE'));
+    await choose(byId('ceiling-end'), '');
+    await click(byId('ceiling-save'));
+    await flush(20);
+    assert.deepEqual(budgetCalls().map((c) => [c.kind, c.payload.id, c.payload.measure, c.payload.endMonth]), [['update-budget', 'b-food', 'OWN_SHARE', null]]);
+  });
+
+  as('SP15 apagar teto: a ceiling that starts in the month is deleted, after a confirmation', async () => {
+    serve({ budgets: [ceilingRow({ budgetId: 'b-del' })] });
+    await mount(B.createElement(B.SpendingPage));
+    await click(byId('spending-edit-ceiling'));
+    await click(byId('ceiling-delete'));
+    assert.equal(fake.calls.filter((c) => c.kind === 'delete-budget').length, 0, 'deleted without asking');
+    await click(byId('ceiling-delete-confirm'));
+    await flush(20);
+    assert.deepEqual(fake.calls.filter((c) => c.kind === 'delete-budget' || c.kind === 'update-budget').map((c) => [c.kind, c.payload.id]), [['delete-budget', 'b-del']]);
+    assert.ok(!document.querySelector('[role=dialog]'), 'the dialog stayed open');
+    assert.ok(globalThis.__toasts.some(([kind]) => kind === 'success'), 'no notice that the ceiling was deleted');
+  });
+
+  as('SP16 "Voltar" in the confirmation deletes nothing', async () => {
+    serve({ budgets: [ceilingRow({ budgetId: 'b-del' })] });
+    await mount(B.createElement(B.SpendingPage));
+    await click(byId('spending-edit-ceiling'));
+    await click(byId('ceiling-delete'));
+    await click(byId('ceiling-delete-back'));
+    await flush(10);
+    assert.equal(fake.calls.filter((c) => c.kind === 'delete-budget').length, 0);
+    assert.ok(byId('ceiling-save'), 'the form did not come back');
+  });
+
+  as('SP17 apagar a ceiling that comes from an earlier month ends it in the month before this one (the past keeps it)', async () => {
+    serve({ budgets: [ceilingRow({ budgetId: 'b-old', month: '2020-01' })] });
+    await mount(B.createElement(B.SpendingPage));
+    await click(byId('spending-edit-ceiling'));
+    await click(byId('ceiling-delete'));
+    await click(byId('ceiling-delete-confirm'));
+    await flush(20);
+    const before = monthAfter(-1);
+    assert.deepEqual(fake.calls.filter((c) => c.kind === 'delete-budget' || c.kind === 'update-budget').map((c) => [c.kind, c.payload.id, c.payload.endMonth ?? null]), [['update-budget', 'b-old', `${before}-01`]]);
+  });
+
+  as('SP18 a failed delete says so and keeps the dialog open', async () => {
+    serve({ budgets: [ceilingRow({ budgetId: 'b-del' })] });
+    fake.deleteBudgetFails = true;
+    await mount(B.createElement(B.SpendingPage));
+    await click(byId('spending-edit-ceiling'));
+    await click(byId('ceiling-delete'));
+    await click(byId('ceiling-delete-confirm'));
+    await flush(20);
+    assert.ok(document.querySelector('[role=dialog]'), 'the dialog closed on an error');
+    assert.ok(byId('ceiling-error'), 'no error shown');
+    fake.deleteBudgetFails = false;
+  });
+
+  as('SP19 the Ctrl+K "Novo orçamento" handler registered by Gastos opens "Novo teto"', async () => {
+    serve();
+    await mount(B.createElement(B.SpendingPage));
+    const handler = globalThis.__handlers?.newBudget;
+    assert.equal(typeof handler, 'function', 'Gastos did not register the newBudget handler');
+    await B.act(async () => { handler(); });
+    await flush(20);
+    assert.match(document.querySelector('[role=dialog]')?.textContent ?? '', /Novo teto/);
   });
 
   // ---- Reduzir sem média ----------------------------------------------------------------------------------------------
