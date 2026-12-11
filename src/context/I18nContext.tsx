@@ -509,8 +509,6 @@ export interface Translations {
   noExpensesThisMonth: string;
   ofTotal: string;
   fixedExpensesInsight: string;
-  noBudgetForMonth: string;
-  budgetsVsRealized: string;
   budgeted: string;
   historicalAverageComparison: string;
   averageIncome: string;
@@ -587,25 +585,9 @@ export interface Translations {
   
   // Budgets
   newBudget: string;
-  editBudget: string;
   budgetAmount: string;
   spent: string;
   budgetOwnShare: string;
-  budgetOwnShareOfLimit: string;
-  budgetRealizedFailed: string;
-  budgetRealizedRetry: string;
-  budgetSince: string;
-  budgetEnd: string;
-  confirmEndBudget: string;
-  budgetEnded: string;
-  budgetEndConfirm: string;
-  budgetMeasureLabel: string;
-  budgetMeasureWhole: string;
-  budgetMeasureOwn: string;
-  budgetMeasureHint: string;
-  budgetMeasuredWhole: string;
-  budgetMeasuredOwn: string;
-  budgetOwnShareMeasured: string;
   remaining: string;
   exceeded: string;
   reached: string;
@@ -729,7 +711,6 @@ export interface Translations {
   accountUpdated: string;
   accountDeleted: string;
   budgetCreated: string;
-  budgetUpdated: string;
   budgetDeleted: string;
   goalCreated: string;
   goalUpdated: string;
@@ -774,7 +755,6 @@ export interface Translations {
   nameDoesNotMatch: string;
   bankAccount: string;
   bankAccounts: string;
-  confirmDeleteBudget: string;
   confirmDeleteGoal: string;
   confirmDeleteRecurring: string;
   
@@ -812,7 +792,6 @@ export interface Translations {
   // Accounts
   accountsDescription: string;
   goalsDescription: string;
-  budgetsDescription: string;
   creditCardInitialDebtHint: string;
   
   // Recurring
@@ -1107,7 +1086,6 @@ export interface Translations {
   householdNameLabel: string;
   householdNamePlaceholder: string;
   errorSavingAccount: string;
-  errorSavingBudget: string;
   errorInvitingMember: string;
   cannotInviteYourself: string;
   errorRemovingMember: string;
@@ -1167,7 +1145,6 @@ export interface Translations {
   emailNotAvailable: string;
 
   noMembersFound: string;
-  noBudgetForThisMonth: string;
 
   // Monthly Recap
   monthlyRecapTitle: string;
