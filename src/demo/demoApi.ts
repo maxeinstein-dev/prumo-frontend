@@ -687,7 +687,33 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { pattern: '/captures/count', sample: '/captures/count', answer: () => ok({ count: 0 }) },
   { pattern: '/captures', sample: '/captures', answer: () => ok([], { pagination: { nextCursor: null, hasMore: false } }) },
   { pattern: '/open-finance/balances', sample: '/open-finance/balances', answer: () => ok({ balances: [] }) },
-  { pattern: '/open-finance/cards', sample: '/open-finance/cards', answer: () => ok({ cards: [] }) },
+  {
+    pattern: '/open-finance/cards',
+    sample: '/open-finance/cards',
+    // A purchase of the example card that only the bank lists (invented), so the "Ignorar" button has something to show.
+    answer: (w) =>
+      ok({
+        cards: [
+          {
+            prumoAccountId: DEMO_CARD_ID,
+            accountName: 'Cartão de crédito',
+            blocked: null,
+            card: { bankBalanceCents: null, prumoBalanceCents: null, bankLimitCents: null, bankAvailableCents: null, prumoLimitCents: null, closeDate: null, dueDate: null },
+            bills: [],
+            installments: {
+              matched: 4,
+              waiting: 0,
+              awaitingBank: 0,
+              refunded: 0,
+              divergences: [
+                { kind: 'ONLY_BANK', description: 'Loja Exemplo', number: 2, total: 3, amountCents: 12990, prumoMonth: null, bankMonth: addMonths(w.month, 1), transactionId: null },
+                { kind: 'ONLY_BANK', description: 'Loja Exemplo', number: 3, total: 3, amountCents: 12990, prumoMonth: null, bankMonth: addMonths(w.month, 2), transactionId: null },
+              ],
+            },
+          },
+        ],
+      }),
+  },
   { pattern: '/open-finance/investments', sample: '/open-finance/investments', answer: () => ok({ accounts: [] }) },
   { pattern: '/dashboard/overview', sample: '/dashboard/overview', answer: (w, q, _p, locale) => ok(overview(w, q.month || w.month, locale)) },
   { pattern: '/dashboard/home', sample: '/dashboard/home', answer: (w, q) => ok(home(w, q.month || w.month)) },

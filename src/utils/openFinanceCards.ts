@@ -135,6 +135,8 @@ export interface InstallmentGroup {
   short: string;
   amountCents: number;
   count: number;
+  /** What "Ignorar esta diferença" sends: the purchase, the plan size and the amount of one installment. */
+  series: { description: string; total: number; amountCents: number };
 }
 
 const monthName = (ym: string) => investTx('invMonthYearLong', { month: investMonthLong(Number(ym.slice(5, 7)) - 1) ?? ym, year: ym.slice(0, 4) });
@@ -204,6 +206,7 @@ export function installmentGroups(check: CardCheck): InstallmentGroup[] {
       short,
       amountCents: first.amountCents,
       count: items.length,
+      series: { description: first.description, total: first.total, amountCents: first.amountCents },
     };
   });
 }

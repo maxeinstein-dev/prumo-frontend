@@ -210,7 +210,10 @@ check('rotas de apoio respondem vazio, sem erro: capturas, Open Finance e contag
   assert.equal(body('/captures/count', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data.count, 0);
   assert.deepEqual(body('/captures', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data, []);
   assert.deepEqual(body(`/open-finance/balances?householdId=${A.DEMO_HOUSEHOLD_ID}`).data.balances, []);
-  assert.deepEqual(body(`/open-finance/cards?householdId=${A.DEMO_HOUSEHOLD_ID}`).data.cards, []);
+  // 14/12/2026: o cartão de exemplo traz uma parcela só no banco (inventada), para mostrar o botão "Ignorar"
+  const cards = body(`/open-finance/cards?householdId=${A.DEMO_HOUSEHOLD_ID}`).data.cards;
+  assert.equal(cards.length, 1);
+  assert.deepEqual(cards[0].installments.divergences.map((d: { kind: string; total: number }) => [d.kind, d.total]), [['ONLY_BANK', 3], ['ONLY_BANK', 3]]);
   assert.deepEqual(body(`/open-finance/investments?householdId=${A.DEMO_HOUSEHOLD_ID}`).data.accounts, []);
 });
 

@@ -161,3 +161,17 @@ export function useOpenFinanceCards(householdId: string | undefined) {
     retry: false,
   });
 }
+
+/**
+ * POST /open-finance/cards/installment-ignores: "Ignorar esta diferença" of a series of installments of a card. The
+ * series leaves the check and the Início warning until the bank's amount or number of installments changes.
+ */
+export function useIgnoreInstallmentSeries(householdId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { accountId: string; description: string; total: number; amountCents: number }) => {
+      await apiClient.post(withHousehold('/open-finance/cards/installment-ignores', householdId), input);
+    },
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['open-finance', 'cards'] }),
+  });
+}
