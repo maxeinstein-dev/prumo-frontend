@@ -5165,5 +5165,8 @@
   "homeForecastRowPending": "Pending from earlier months",
   "homeForecastOutside": "not in the total",
   "homeForecastPaidByOthers": "{amount} paid by someone else, not in the total",
-  "homeForecastNote": "Only what already exists counts: recurring bills, installments and recorded invoices. New purchases are not in it yet. An invoice counts in the month it is due."
+  "homeForecastNote": "Only what already exists counts: recurring bills, installments and recorded invoices. New purchases are not in it yet. An invoice counts in the month it is due.",
+  "cashFlowMonthsTitle": "Month by month",
+  "cashFlowMonthsHint": "What is expected to come in and go out each month, from all the cash accounts. A card invoice counts in the month it is due.",
+  "cashFlowMonthsLoadError": "Could not load the month by month."
 }

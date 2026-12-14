@@ -682,7 +682,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
   {
     pattern: '/dashboard/cash-flow',
     sample: '/dashboard/cash-flow',
-    answer: (w, q) => ok(cashFlow(w, Math.min(90, Math.max(1, Number(q.days) || 30)))),
+    answer: (w, q) => ok(cashFlow(w, Math.min(180, Math.max(1, Number(q.days) || 30)))),
   },
   {
     pattern: '/dashboard/month-forecast',

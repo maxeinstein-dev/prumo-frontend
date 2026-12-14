@@ -118,3 +118,12 @@ export function monthForecastView(month: MonthForecast | null | undefined): Mont
 export function monthForecastOf(data: MonthForecastResponse | null | undefined, month: string): MonthForecast | null {
   return data?.months?.find((m) => m.month === month) ?? null;
 }
+
+/** The months the Fluxo lists, month by month. */
+export const MONTH_BY_MONTH_COUNT = 6;
+
+/** The months of the answer as the screen lists them: in the order of the route, at most MONTH_BY_MONTH_COUNT. */
+export function monthByMonth(data: MonthForecastResponse | null | undefined): MonthForecastView[] {
+  const months = Array.isArray(data?.months) ? data.months : [];
+  return months.slice(0, MONTH_BY_MONTH_COUNT).map((m) => monthForecastView(m));
+}

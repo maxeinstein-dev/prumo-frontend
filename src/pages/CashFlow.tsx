@@ -5,6 +5,7 @@ import { PageHeader } from '../components/PageHeader';
 import CashFlowChart from '../components/cashflow/CashFlowChart';
 import MobileCashFlow from '../components/cashflow/MobileCashFlow';
 import SpendableCard from '../components/cashflow/SpendableCard';
+import CashFlowMonthByMonth from '../components/cashflow/CashFlowMonthByMonth';
 import BillsChecklist from '../components/bills/BillsChecklist';
 import PayerChoice from '../components/cashflow/PayerChoice';
 import { usePayerChoice } from '../hooks/usePayerChoice';
@@ -216,6 +217,9 @@ const CashFlow = () => {
             <span>{tx('cashFlowNotIncluded')}</span>
           </p>
         </section>
+
+        {/* P45 L5: month by month, from the same route as the Início (all the cash accounts only) */}
+        {!accountId && <CashFlowMonthByMonth from={data.period.from.slice(0, 7)} currency={currency} />}
 
         {/* Events by day */}
         <section className="space-y-3">

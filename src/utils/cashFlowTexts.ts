@@ -9,6 +9,9 @@ export const CASH_FLOW_TEXTS_PT = {
   cashFlowDescription: 'Quanto as contas de dinheiro devem ter dia a dia, usando só o que já se sabe.',
   cashFlowPeriodLabel: 'Período',
   cashFlowDaysUnit: 'dias',
+  cashFlowMonthsTitle: 'Mês a mês',
+  cashFlowMonthsHint: 'O que está previsto receber e pagar em cada mês, de todas as contas de dinheiro. A fatura conta no mês em que vence.',
+  cashFlowMonthsLoadError: 'Não foi possível carregar o mês a mês.',
   cashFlowAccountLabel: 'Conta',
   cashFlowAllAccounts: 'Todas as contas de dinheiro',
 

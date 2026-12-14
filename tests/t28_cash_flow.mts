@@ -222,14 +222,15 @@ check('CF-o: cash accounts: active checking, savings and cash only; cards, inves
   assert.deepEqual(C.cashAccounts(accounts).map((a: { id: string }) => a.id), ['a', 'b', 'd']);
 });
 
-check('CF-p: the period: 30, 60 or 90 are kept; anything else is the default of 90', () => {
+check('CF-p: the period: 30, 60, 90 or 180 are kept; anything else is the default of 30', () => {
   assert.equal(C.normalizePeriod(30), 30);
   assert.equal(C.normalizePeriod(60), 60);
   assert.equal(C.normalizePeriod(90), 90);
+  assert.equal(C.normalizePeriod(180), 180);
   assert.equal(C.normalizePeriod(45), 30);
   assert.equal(C.normalizePeriod('30'), 30);
   assert.equal(C.normalizePeriod(undefined), 30);
-  assert.deepEqual(C.CASH_FLOW_PERIODS, [30, 60, 90]);
+  assert.deepEqual(C.CASH_FLOW_PERIODS, [30, 60, 90, 180]);
 });
 
 check('CF-q: the first negative day is the first point below zero, not the lowest one', () => {

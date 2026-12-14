@@ -101,7 +101,7 @@ export interface CashFlowDayGroup {
   net: number;
 }
 
-export const CASH_FLOW_PERIODS = [30, 60, 90] as const;
+export const CASH_FLOW_PERIODS = [30, 60, 90, 180] as const;
 export const DEFAULT_CASH_FLOW_DAYS = 30;
 
 /** Money units to whole cents (the API's values have at most two decimals; Math.round absorbs the float noise). */
@@ -288,7 +288,7 @@ export function cashAccounts<T extends AccountLike>(accounts: readonly T[]): T[]
   return accounts.filter((a) => a.isActive && CASH_ACCOUNT_TYPES.includes(a.type));
 }
 
-/** The period the screen asks for: one of 30, 60 or 90; anything else is the default. */
+/** The period the screen asks for: one of 30, 60, 90 or 180 (the most the route accepts); anything else is the default. */
 export function normalizePeriod(value: unknown): number {
   return (CASH_FLOW_PERIODS as readonly number[]).includes(value as number) ? (value as number) : DEFAULT_CASH_FLOW_DAYS;
 }
