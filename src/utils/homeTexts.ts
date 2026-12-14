@@ -85,6 +85,8 @@ export const HOME_TEXTS_PT = {
   homeStripBalanceLess: 'O banco tem {amount} a menos que o Prumo{estimate}{pending}',
   homeStripBalanceEstimate: ' (com estimativa do cofrinho)',
   homeStripBalancePending: ' · {amount} em rascunhos na caixa',
+  homeStripBalanceReadingOne: ' · leitura do banco de {time}, 1 lançamento depois',
+  homeStripBalanceReadingMany: ' · leitura do banco de {time}, {count} lançamentos depois',
   homeStripPortfolioTitle: '{account}: carteira diferente do banco',
   homeStripCardTitle: '{account}: fatura diferente do banco',
   homeStripInstallmentsTitle: '{account}: parcelas diferentes do banco',

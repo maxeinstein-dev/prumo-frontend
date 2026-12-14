@@ -119,6 +119,11 @@ export const CARDS_TEXTS_PT = {
   cardsInstallments: 'Parcelas',
   cardsInstallmentsDesc: 'Cada parcela do Prumo ao lado da mesma parcela no banco, da última fatura fechada em diante. Diferença é parcela em outro mês, cancelada no banco ou que falta no Prumo.',
   cardsEach: 'cada',
+  cardsIgnore: 'Ignorar',
+  cardsIgnoreConfirm: 'Ignorar esta diferença? Ela volta se o valor ou o total de parcelas do banco mudar.',
+  cardsIgnoreYes: 'Ignorar',
+  cardsIgnoreNo: 'Cancelar',
+  cardsIgnoreFailed: 'Não foi possível ignorar agora. Tente de novo.',
 
   // page
   cardsPaymentNotFound: 'Não encontramos o pagamento desta fatura.',

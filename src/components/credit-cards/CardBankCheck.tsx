@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { makeCardsTx } from '../../utils/cardsTexts';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
-import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
+import { useIgnoreInstallmentSeries, useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { formatCurrency } from '../../utils/format';
 import { cardBillRows, cardLimitInfo, cardMismatches, installmentGroups, installmentSummary } from '../../utils/openFinanceCards';
 
@@ -19,6 +20,9 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
   const { householdId } = useDefaultHousehold();
   const { baseCurrency } = useCurrency();
   const query = useOpenFinanceCards(householdId ?? undefined);
+  const ignore = useIgnoreInstallmentSeries(householdId ?? undefined);
+  // The group waiting for the short confirmation of "Ignorar" (one at a time)
+  const [confirming, setConfirming] = useState<string | null>(null);
   const check = (query.data ?? []).find((c) => c.prumoAccountId === accountId);
   if (!check) return null;
   const money = (cents: number | null) => (cents === null ? '—' : formatCurrency(cents / 100, baseCurrency));
@@ -87,6 +91,37 @@ export default function CardBankCheck({ accountId, className = '' }: { accountId
                       <span className="min-w-0">
                         <span className="block break-words text-rc-ink">{g.title}</span>
                         <span className="block break-words text-xs text-rc-red">{g.note}</span>
+                        {confirming === g.key ? (
+                          <span className="mt-2 block space-y-2" role="group" aria-label={cx('cardsIgnoreConfirm')}>
+                            <span className="block text-xs text-rc-ink2">{cx('cardsIgnoreConfirm')}</span>
+                            <span className="flex gap-2">
+                              <button
+                                type="button"
+                                disabled={ignore.isPending}
+                                onClick={() => ignore.mutate({ accountId, ...g.series }, { onSuccess: () => setConfirming(null) })}
+                                className="min-h-11 rounded-xl bg-rc-accent px-4 text-xs font-semibold text-white disabled:opacity-60"
+                              >
+                                {cx('cardsIgnoreYes')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirming(null)}
+                                className="min-h-11 rounded-xl border border-rc-line px-4 text-xs font-semibold text-rc-ink"
+                              >
+                                {cx('cardsIgnoreNo')}
+                              </button>
+                            </span>
+                            {ignore.isError && <span role="alert" className="block text-xs text-rc-red">{cx('cardsIgnoreFailed')}</span>}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { ignore.reset(); setConfirming(g.key); }}
+                            className="mt-1 min-h-11 rounded-xl border border-rc-line px-3 text-xs font-semibold text-rc-ink"
+                          >
+                            {cx('cardsIgnore')}
+                          </button>
+                        )}
                       </span>
                       <span className="whitespace-nowrap text-right tabular-nums text-rc-ink">
                         {money(g.amountCents)}

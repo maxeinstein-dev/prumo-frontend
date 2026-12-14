@@ -324,6 +324,16 @@ export interface BalanceGap {
   alert: boolean;
   /** Open Finance drafts of the account still waiting in the box (income +, expense -). */
   pendingCents?: number;
+  /** When the bank balance was read (ISO). */
+  at?: string | null;
+  /** Entries made after that reading: they are not in the bank balance, and the difference already leaves them out. */
+  entriesAfterReading?: number;
+}
+
+/** "HH:MM" of an instant in Brasília, where the entries are made. */
+function readingTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+  return parts;
 }
 
 /** "R$ 1.234,56" without the sign (the text says more or less). */
@@ -367,7 +377,10 @@ export function warningStrips(input: {
       subtitle: tx(gap.diffCents > 0 ? 'homeStripBalanceMore' : 'homeStripBalanceLess', {
         amount: brl(gap.diffCents),
         estimate: gap.estimated ? tx('homeStripBalanceEstimate') : '',
-        pending: gap.pendingCents ? tx('homeStripBalancePending', { amount: brl(gap.pendingCents) }) : '',
+        pending: (gap.pendingCents ? tx('homeStripBalancePending', { amount: brl(gap.pendingCents) }) : '')
+          + (gap.at && gap.entriesAfterReading && gap.entriesAfterReading > 0
+            ? tx(gap.entriesAfterReading === 1 ? 'homeStripBalanceReadingOne' : 'homeStripBalanceReadingMany', { time: readingTime(gap.at), count: gap.entriesAfterReading })
+            : ''),
       }),
       to: '/app/accounts',
     });
