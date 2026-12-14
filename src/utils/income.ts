@@ -459,7 +459,7 @@ export function monthTotals(sets: readonly PayrollEvents[], month: string): Mont
   return { salaryCents, benefitsCents, extrasCents, totalCents };
 }
 
-export type UpcomingKind = 'thirteenth' | 'vacation' | 'birthday' | 'benefit';
+export type UpcomingKind = 'salary' | 'thirteenth' | 'vacation' | 'birthday' | 'benefit';
 
 export interface UpcomingEvent {
   key: string;
@@ -476,12 +476,19 @@ export interface UpcomingEvent {
   availableCash: boolean;
 }
 
-const KIND_ORDER: Record<UpcomingKind, number> = { thirteenth: 0, vacation: 1, birthday: 2, benefit: 3 };
+const KIND_ORDER: Record<UpcomingKind, number> = { salary: 0, thirteenth: 1, vacation: 2, birthday: 3, benefit: 4 };
 
-/** Upcoming 13th, vacation, birthday withdrawal and benefit events from `today`, by date then kind then key. */
+/**
+ * Upcoming next salary (one per employment), 13th, vacation, birthday withdrawal and benefit events from `today`, by date
+ * then kind then key.
+ */
 export function upcomingEvents(sets: readonly PayrollEvents[], today: string): UpcomingEvent[] {
   const out: UpcomingEvent[] = [];
   for (const set of sets) {
+    const nextSalary = [...set.salary].sort((a, b) => a.paymentDate.localeCompare(b.paymentDate)).find((s) => s.paymentDate >= today);
+    if (nextSalary) {
+      out.push({ key: `sal:${set.employmentId}:${nextSalary.competence}`, kind: 'salary', date: nextSalary.paymentDate, employmentId: set.employmentId, amountCents: toCents(nextSalary.net), estimated: nextSalary.estimated, availableCash: true });
+    }
     for (const t of set.thirteenth) {
       if (t.date < today) continue;
       out.push({ key: `13:${set.employmentId}:${t.year}:${t.installment}`, kind: 'thirteenth', date: t.date, employmentId: set.employmentId, amountCents: toCents(t.net), estimated: t.estimated, installment: t.installment, availableCash: true });
@@ -510,6 +517,51 @@ export function upcomingEvents(sets: readonly PayrollEvents[], today: string): U
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.key.localeCompare(b.key));
+}
+
+// ---- Salary forecast of the month ------------------------------------------------------------------------------
+
+/**
+ * The salary the detail shows: the one paid in the current month (the same criterion as the list's month total); when
+ * nothing is paid this month, the next payment. Null when no payment is ahead.
+ */
+export function salaryToShow(events: readonly SalaryEvent[], today: string): SalaryEvent | null {
+  const month = monthOf(today);
+  const sorted = salariesInOrder(events);
+  const now = sorted.find((s) => monthOf(s.paymentDate) === month);
+  if (now) return now;
+  return sorted.find((s) => monthOf(s.paymentDate) > month) ?? null;
+}
+
+/** The salary payment just before (-1) or after (+1) the given payment date; null at either end of the window. */
+export function neighbourSalary(events: readonly SalaryEvent[], paymentDate: string, step: -1 | 1): SalaryEvent | null {
+  const sorted = salariesInOrder(events);
+  const index = sorted.findIndex((s) => s.paymentDate === paymentDate);
+  if (index < 0) return null;
+  return sorted[index + step] ?? null;
+}
+
+function salariesInOrder(events: readonly SalaryEvent[]): SalaryEvent[] {
+  return [...events].sort((a, b) => a.paymentDate.localeCompare(b.paymentDate));
+}
+
+/** The numbers of one forecast salary, in cents, as the screen shows them. */
+export function salaryBreakdown(s: SalaryEvent): {
+  netCents: number;
+  liquidCents: number;
+  benefitCents: number;
+  workedDays: number;
+  vacationDays: number;
+  reducedByVacation: boolean;
+} {
+  return {
+    netCents: toCents(s.net),
+    liquidCents: toCents(s.liquid ?? s.net),
+    benefitCents: toCents(s.benefit ?? 0),
+    workedDays: s.workedDays,
+    vacationDays: s.vacationDays,
+    reducedByVacation: s.vacationDays > 0,
+  };
 }
 
 // ---- Benefit paid per business day -----------------------------------------------------------------------------
