@@ -256,7 +256,6 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const transactionType = watch('type');
   const transactionCategory = watch('category');
   const selectedAccountId = watch('accountId');
-  payerRef.current = payerId;
   const transactionAmount = watch('amount') || 0;
   // A recurrence that follows the last amount takes the value of its most recent occurrence: say so while editing it.
   const amountHint = useMemo(
@@ -627,9 +626,12 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   // P44: the "Quem pagou" row. A new expense, or a stored plain expense (the conversion route); never with the split among members.
   const storedAccountType = transaction?.accountId ? accounts.find((a) => a.id === transaction.accountId)?.type : undefined;
   const payerOffered =
-    transactionType === TransactionType.EXPENSE && !isRecurring && !isSplit && !isCreditCardContext &&
+    transactionType === TransactionType.EXPENSE && !isSplit && !isCreditCardContext &&
     payerRowVisible('EXPENSE', people) && (!transaction || payerEditable(transaction, storedAccountType));
   const payerNow = payerOffered ? payerId : null;
+  // One expense with no account (a payer that paid it) versus a recurrence, whose account stays as the reference one
+  const singlePayer = payerNow && !isRecurring ? payerNow : null;
+  payerRef.current = singlePayer;
   const payerDirty = !!transaction?.id && payerOffered && payerChanged(storedPayer, payerId);
   const storedPayerPerson = transaction?.paidByPersonId ? { id: transaction.paidByPersonId, name: transaction.paidByPersonName ?? '' } : null;
 
@@ -800,7 +802,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       }
 
       // Validar que há uma conta selecionada para transações INCOME/EXPENSE
-      if (!payerNow && (!data.accountId || data.accountId === '')) {
+      if (!singlePayer && (!data.accountId || data.accountId === '')) {
         showError(t.accountOrCardRequired);
         return;
       }
@@ -825,7 +827,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           // Não mostrar toast, os erros já estão sendo exibidos nos campos
           return;
         }
-      } else if (!payerNow) {
+      } else if (!singlePayer) {
         // Validar saldo disponível para despesas pagas (quando não é split)
         if (simpleTransactionError({ type: data.type, amount: data.amount, paid: data.paid, accountId: data.accountId }, accounts) === 'insufficientBalance') {
           showError(t.insufficientAvailableBalance);
@@ -851,8 +853,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         // mark them as pending, otherwise the "Atrasado" tag triggers even
         // when the purchase date falls inside the invoice period.
         // An expense another person paid is born paid (the money left their pocket); a stored one keeps its mark
-        paid: isCreditCardContext || (payerNow && !transaction) ? true : data.paid,
-        accountId: payerNow ? undefined : data.accountId || undefined,
+        paid: isCreditCardContext || (singlePayer && !transaction) ? true : data.paid,
+        accountId: singlePayer ? undefined : data.accountId || undefined,
         ...(payerNow && { paidByPersonId: payerNow }),
         // Reference month: the chosen month, null when the toggle is off (clears one that was set)
         competenceMonth: refCompetence,
@@ -1174,6 +1176,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                 onChange={(personId) => setPayerId(personId)}
                 disabled={readOnly || isSubmitting}
                 current={storedPayerPerson}
+                label={isRecurring ? peopleTx('pplPayWhoPays') : undefined}
                 labelClass="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
                 groupClass="flex flex-wrap gap-2 py-1"
                 pillClass={(selected) =>
@@ -1184,7 +1187,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                   }`
                 }
               >
-                {(payerDirty || payerNow) && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{payerDirty ? peopleTx('pplPayEditHint') : peopleTx('pplPayHint')}</p>}
+                {isRecurring && payerNow && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{peopleTx('pplPayRecurringHint')}</p>}
+                {!isRecurring && (payerDirty || payerNow) && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{payerDirty ? peopleTx('pplPayEditHint') : peopleTx('pplPayHint')}</p>}
                 {payerDirty && payerPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{peopleTx('pplPayPreviewLoading')}</p>}
                 {payerDirty && payerPreview?.status === 'ready' && payerPreview.lines.map((line) => (
                   <p key={line} data-testid="payer-preview" className="mt-1 text-sm text-primary-700 dark:text-primary-300">{line}</p>
@@ -1193,7 +1197,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               </PayerPills>
             )}
 
-            {transactionType !== TransactionType.TRANSFER && !isSplit && !payerNow && (
+            {transactionType !== TransactionType.TRANSFER && !isSplit && !singlePayer && (
               <AccountField
                 control={control}
                 watch={watch}
@@ -1226,9 +1230,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               />
             )}
 
-            {!transaction && transactionType !== TransactionType.TRANSFER && offers.recurring && !payerNow && (
+            {!transaction && transactionType !== TransactionType.TRANSFER && offers.recurring && (
               <>
-                {offers.installments && (
+                {offers.installments && !payerNow && (
                   <>
                     <InstallmentsField
                       register={register}

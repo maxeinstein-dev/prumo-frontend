@@ -13,6 +13,8 @@ export interface RecurringTransaction {
   amount: number;
   categoryName: CategoryName;
   accountId: string;
+  /** P44: the default payer (the account is then only a reference). */
+  paidByPerson?: { id: string; name: string } | null;
   frequency: RecurrenceFrequency;
   startDate: string;
   endDate?: string;
@@ -125,6 +127,7 @@ export function useCreateRecurringTransaction() {
       amount: number;
       categoryName: CategoryName;
       accountId: string;
+      paidByPersonId?: string; // P44: the default payer
       frequency: RecurrenceFrequency;
       startDate: string;
       nextRunAt: string;

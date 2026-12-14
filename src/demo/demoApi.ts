@@ -138,7 +138,7 @@ function filterTransactions(world: DemoWorld, query: Record<string, string>): De
     if (query.type && t.type !== query.type) return false;
     if (query.categoryName && t.categoryName !== query.categoryName) return false;
     if (query.accountId && t.accountId !== query.accountId && t.toAccountId !== query.accountId) return false;
-    if (query.paid === 'false') return false; // everything in the demo is already paid
+    if (query.paid === 'false' && t.paid) return false; // only the occurrence waiting for its baixa is pending in the demo
     if (search && !t.description.toLowerCase().includes(search)) return false;
     return true;
   });
@@ -411,7 +411,7 @@ function cashFlow(world: DemoWorld, days: number): CashFlowResponse {
   for (let offset = 0; offset <= Math.ceil(days / 28) + 1; offset += 1) {
     const key = addMonths(world.month, offset);
     for (const t of DEMO_TEMPLATES) {
-      if (t.accountId === DEMO_CARD_ID) continue;
+      if (t.accountId === DEMO_CARD_ID || t.paidBy) continue; // a bill another person pays leaves no account
       const [y, m] = key.split('-').map(Number);
       const date = `${key}-${String(Math.min(t.day, new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, '0')}`;
       if (date <= from || date > to) continue;
@@ -594,7 +594,7 @@ function recurring(world: DemoWorld, query: Record<string, string>): RecurringTr
     const nextRunAt = thisMonth > world.today ? thisMonth : `${addMonths(world.month, 1)}-${String(t.day).padStart(2, '0')}`;
     return {
       id: `demo-rec-${t.key}`, householdId: DEMO_HOUSEHOLD_ID, description: t.description, amount: t.amount, categoryName: t.categoryName,
-      accountId: t.accountId ?? DEMO_CHECKING_ID, frequency: RecurrenceFrequency.MONTHLY, startDate: `${addMonths(world.month, -2)}-01`, nextRunAt, isActive: true,
+      accountId: t.accountId ?? DEMO_CHECKING_ID, ...(t.paidBy && { paidByPerson: t.paidBy }), frequency: RecurrenceFrequency.MONTHLY, startDate: `${addMonths(world.month, -2)}-01`, nextRunAt, isActive: true,
       lastOccurrenceDate: nextRunAt, competenceOffsetMonths: null, defaultShares: [], createdAt: stamp, updatedAt: stamp,
     };
   });

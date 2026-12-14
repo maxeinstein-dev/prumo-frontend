@@ -7,6 +7,8 @@ import { useToastContext } from '../context/ToastContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
 import ConfirmReceiptDialog from '../components/ConfirmReceiptDialog';
+import SettlePayerDialog from '../components/SettlePayerDialog';
+import { isPayerPending } from '../utils/payerSettle';
 import { formatCurrency } from '../utils/format';
 import { confirmCopy, dayText, followsLastAmount as followsLast } from '../utils/confirmReceipt';
 import { confirmExplanation } from '../utils/forecastStrategy';
@@ -71,7 +73,11 @@ export function useConfirmReceipt(): { request: (tx: PendingTx) => void; dialog:
     ? confirmExplanation(recurrence, pending.type === 'INCOME' ? 'INCOME' : 'EXPENSE', pending.competenceMonth || monthKeyOf(pending.date), (cents) => formatCurrency(cents / 100, baseCurrency))
     : null;
 
-  const dialog = (
+  // P44: the occurrence of a recurrence with a default payer is settled by asking who paid this month
+  const payerSettle = pending && isPayerPending(pending);
+  const dialog = payerSettle ? (
+    <SettlePayerDialog transaction={pending} onClose={() => setPending(null)} />
+  ) : (
     <ConfirmReceiptDialog
       transaction={pending}
       baseCurrency={baseCurrency}

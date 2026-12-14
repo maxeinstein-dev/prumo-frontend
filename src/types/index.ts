@@ -90,6 +90,9 @@ export interface RecurringTransaction {
   endDate?: Date;
   nextDueDate: Date;
   accountId?: string;
+  /** P44: the default payer (a person who pays this bill); the occurrence is born pending and the baixa asks who paid. */
+  paidByPersonId?: string | null;
+  paidByPersonName?: string | null;
   isActive: boolean;
   /** The amount follows the most recent occurrence the user adjusts (phase 5). */
   followLastAmount?: boolean;

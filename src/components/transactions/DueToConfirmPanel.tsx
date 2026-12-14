@@ -8,6 +8,7 @@ import { confirmCopy, dueToConfirm } from '../../utils/confirmReceipt';
 import { referenceChip } from '../../utils/referenceMonth';
 import type { Transaction } from '../../types';
 import { TransactionType } from '../../lib/enums';
+import { peopleTx } from '../../utils/peopleTexts';
 
 interface DueToConfirmPanelProps {
   householdId?: string;
@@ -31,6 +32,8 @@ const toRow = (t: ApiTransaction): Transaction | null => {
     date,
     paid: t.paid,
     accountId: t.accountId,
+    paidByPersonId: t.paidByPerson?.id,
+    paidByPersonName: t.paidByPerson?.name,
     recurringTransactionId: t.recurringTransactionId,
     notes: (t as { notes?: string }).notes,
     competenceMonth: t.competenceMonth ?? null,
@@ -84,6 +87,9 @@ export const DueToConfirmPanel = ({ householdId, onConfirm, onlyRecurring = fals
                   {formatDate(row.date)}
                   {chip ? <span data-testid="reference-chip" className="ml-2 text-blue-600 dark:text-blue-400">{chip}</span> : null}
                 </p>
+                {row.paidByPersonName && (
+                  <p data-testid="to-confirm-payer" className="text-xs font-light text-gray-500 dark:text-gray-400">{peopleTx('pplBaixaToConfirm', { name: row.paidByPersonName })}</p>
+                )}
               </div>
               <div className="flex items-center gap-3">
                 <span className={`text-sm font-light ${row.type === TransactionType.INCOME ? 'text-green-500' : 'text-red-500'}`}>
@@ -95,7 +101,7 @@ export const DueToConfirmPanel = ({ householdId, onConfirm, onlyRecurring = fals
                     onClick={() => onConfirm(row)}
                     className="px-3 py-1.5 text-xs font-light text-white bg-primary-600 dark:bg-primary-500 rounded-md hover:opacity-80 transition-opacity"
                   >
-                    {row.type === TransactionType.EXPENSE ? (t.confirmPaymentAction || copy.action) : (t.confirmReceiptAction || copy.action)}
+                    {row.paidByPersonId ? peopleTx('pplBaixaConfirm') : row.type === TransactionType.EXPENSE ? (t.confirmPaymentAction || copy.action) : (t.confirmReceiptAction || copy.action)}
                   </button>
                 )}
               </div>

@@ -22,6 +22,9 @@ export interface ConfirmableTx {
   paid?: boolean;
   notes?: string | null;
   recurringTransactionId?: string | null;
+  /** P44: the default payer of a pending occurrence (the baixa asks who really paid). */
+  paidByPersonId?: string | null;
+  paidByPersonName?: string | null;
   /** Reference month 'YYYY-MM' the row already has (null = the month of its date). */
   competenceMonth?: string | null;
 }
