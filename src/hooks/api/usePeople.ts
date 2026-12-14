@@ -4,6 +4,7 @@ import { apiClient, axiosInstance } from '../../utils/api';
 import type { ApiResponse } from '../../utils/api';
 import { mergeSavedSettlementAccount, parseSavedSettlementAccount } from '../../utils/people';
 import { settlementDeletePath } from '../../utils/settlementScreens';
+import type { PayerConversionPreview } from '../../utils/payerExpense';
 import type { SettlementOrigin } from '../../utils/settlementScreens';
 
 // ============================================================================
@@ -52,7 +53,8 @@ export interface LedgerEntry {
   transactionId: string | null;
   transactionAmount: number | null;
   note: string | null;
-  source: 'manual' | 'import' | null;
+  /** 'payer': the line of an expense another person paid, kept by the server (P44). */
+  source: 'manual' | 'import' | 'payer' | null;
   /** The installment of the transaction behind the entry, when it is one (P31 L4). */
   installmentNumber?: number | null;
   totalInstallments?: number | null;
@@ -89,7 +91,7 @@ export interface TransactionShare {
   direction: ShareDirection;
   amount: number;
   note: string | null;
-  source: 'manual' | 'import';
+  source: 'manual' | 'import' | 'payer';
 }
 
 export interface TransactionSharesResponse {
@@ -404,6 +406,24 @@ export function usePutTransactionShares() {
     },
     onSettled: () => {
       invalidatePeopleData(queryClient, { money: false });
+    },
+  });
+}
+
+/**
+ * P44 L2: who paid an expense that already exists. `dryRun: true` answers what would change per account without writing
+ * (the preview of the form); without it the account gets its money back (or is debited) and the share "I owe" is kept.
+ */
+export function useConvertPayer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ transactionId, body }: { transactionId: string; body: { paidByPersonId: string | null; accountId?: string; dryRun?: boolean } }): Promise<PayerConversionPreview> => {
+      const response = await apiClient.put<PayerConversionPreview>(`/transactions/${transactionId}/payer`, body);
+      return response.data!;
+    },
+    onSettled: (_data, _error, variables) => {
+      if (variables.body.dryRun) return;
+      invalidatePeopleData(queryClient, { money: true });
     },
   });
 }

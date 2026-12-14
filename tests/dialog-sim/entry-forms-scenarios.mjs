@@ -958,4 +958,165 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.equal(counts.closed, 0, 'still open');
     assert.match(document.body.textContent ?? '', /already generated, paid or skipped/);
   });
+
+  // ---- P44 L6: "Quem pagou" (an expense another person paid has no account; the server keeps the share "I owe") ----
+  const ME = { id: 'p-eu', householdId: 'h1', name: 'Visitante Teste', aliases: [], userId: 'u1', isActive: true, isMe: true };
+  const payerGroup = () => document.querySelector('[role="group"][aria-label="Quem pagou"]');
+  const payerPills = () => [...(payerGroup()?.querySelectorAll('button') ?? [])].map((b) => (b.textContent ?? '').trim());
+  const payerCalls = () => fake.calls.filter((c) => c.kind === 'people' && c.method === 'PUT' && /\/payer$/.test(c.url));
+  const PEOPLE = [ME, ANA];
+  const updatePill = () => btn(/^Atualizar$/);
+  const submitUpdate = async () => { await B.act(async () => { updatePill().click(); }); await flush(60); };
+  const programPayer = (answer) => {
+    const base = fake.people;
+    fake.people = async (method, url, payload) => {
+      if (method === 'PUT' && /\/payer$/.test(url)) return { status: 200, body: { success: true, data: typeof answer === 'function' ? answer(payload) : answer } };
+      return base(method, url, payload);
+    };
+  };
+
+  as('P44-L6-1 sheet: the row "Quem pagou" offers "Eu" and the active people, only for an expense', async () => {
+    await mountSheet({ people: PEOPLE });
+    assert.deepEqual(payerPills(), ['Eu', 'Ana Teste'], '"you" is not offered as a payer');
+    assert.deepEqual(pressedIn('Quem pagou'), ['Eu']);
+    await click(pill(/^Receita$/));
+    assert.equal(payerGroup(), null, 'an income has no payer');
+  });
+
+  as('P44-L6-2 sheet: without any other active person the row is not drawn', async () => {
+    await mountSheet({ people: [ME] });
+    assert.equal(payerGroup(), null);
+  });
+
+  as('P44-L6-3 sheet: a person chosen hides the account, the situation and the split; "Eu" brings them back', async () => {
+    await mountSheet({ people: PEOPLE });
+    assert.ok(groupPills('Pago com').length > 0);
+    await click(pill(/^Ana Teste$/));
+    assert.equal(groupPills('Pago com').length, 0, 'no account');
+    assert.equal(groupPills('Situação').length, 0, 'no situation');
+    assert.equal(document.querySelector('[data-testid="quick-split"]'), null, 'no split');
+    assert.match(btn(/Repetir/)?.textContent ?? '', /^Repetir/, 'only repeat is offered');
+    await click(pill(/^Eu$/));
+    assert.ok(groupPills('Pago com').length > 0);
+    assert.ok(groupPills('Situação').length > 0);
+  });
+
+  as('P44-L6-4 sheet: the check says "pago por X, você deve X" with no account row, and sends paidByPersonId with no accountId', async () => {
+    await mountSheet({ people: PEOPLE, unmountOnClose: true });
+    await fillExpense();
+    await click(pill(/^Ana Teste$/));
+    await launch();
+    const text = summaryText();
+    assert.match(text, /Pago por Ana Teste, você deve Ana Teste/);
+    assert.doesNotMatch(text, /Conta Principal/, 'no account in the check');
+    assert.equal(created().length, 0);
+    await B.act(async () => { btn(/^Confirmar$/).click(); });
+    await flush(40);
+    assert.equal(created().length, 1);
+    const body = created()[0].payload;
+    assert.equal(body.paidByPersonId, 'p-ana');
+    assert.equal('accountId' in body, false, 'no account is sent (nor the first one by default)');
+    assert.equal(body.paid, true);
+    assert.equal(counts.closed, 1);
+  });
+
+  as('P44-L6-5 sheet: "Repetir" hands the person to the full form, with no account', async () => {
+    await mountSheet({ people: PEOPLE });
+    await typeInto(document.querySelector('input[aria-label="Valor"]'), '6000');
+    await click(pill(/^Ana Teste$/));
+    await click(btn(/Repetir/));
+    assert.equal(counts.prefill.paidByPersonId, 'p-ana');
+    assert.equal(counts.prefill.accountId, '');
+    assert.equal(counts.prefill.amount, 60);
+  });
+
+  as('P44-L6-6 full form (new): with a person the account and the split are gone and the purchase goes with paidByPersonId', async () => {
+    await mountModal({ prefill: { type: 'EXPENSE', amount: 60, description: 'Conta inventada', category: 'GROCERIES', accountId: '', paidByPersonId: 'p-ana' } }, { people: PEOPLE });
+    assert.deepEqual(pressedIn('Quem pagou'), ['Ana Teste']);
+    assert.equal(document.querySelector('[data-testid="select-combobox"]') === null || ![...document.querySelectorAll('label')].some((l) => /^Conta$/.test((l.textContent ?? '').trim())), true, 'no account field');
+    assert.equal(document.querySelector('[data-testid="quick-split"]'), null, 'no split pills');
+    await submitCreate();
+    assert.equal(created().length, 1);
+    assert.equal(created()[0].payload.paidByPersonId, 'p-ana');
+    assert.equal('accountId' in created()[0].payload, false);
+    assert.equal(closes.n, 1);
+  });
+
+  as('P44-L6-7 full form (new): choosing the payer in the form and going back to "Eu" restores the account', async () => {
+    await mountModal({ prefill: { type: 'EXPENSE', amount: 60, description: 'Conta inventada', category: 'GROCERIES', accountId: 'acc-main' } }, { people: PEOPLE });
+    await click(pill(/^Ana Teste$/));
+    await click(pill(/^Eu$/));
+    await submitCreate();
+    assert.equal(created()[0].payload.accountId, 'acc-main');
+    assert.equal('paidByPersonId' in created()[0].payload, false);
+  });
+
+  as('P44-L6-8 edit: choosing a person shows the preview of the balance (dryRun) before saving, and saves through the payer route', async () => {
+    await mountModal({ transaction: STORED }, { people: PEOPLE });
+    programPayer((payload) => ({ dryRun: payload.dryRun === true, changed: true, accounts: [{ accountId: 'acc-main', name: 'Conta Principal', before: 960, after: 1000 }], share: { personId: 'p-ana', direction: 'I_OWE_THEM', amount: 120 } }));
+    assert.deepEqual(pressedIn('Quem pagou'), ['Eu']);
+    await click(pill(/^Ana Teste$/));
+    await flush(30);
+    assert.deepEqual(payerCalls().map((c) => c.payload), [{ paidByPersonId: 'p-ana', dryRun: true }], 'only the preview so far');
+    assert.match(document.body.textContent ?? '', /O saldo de Conta Principal volta a ser R\$\s?1[.,]?000[.,]00/);
+    await submitUpdate();
+    assert.deepEqual(payerCalls().map((c) => c.payload), [{ paidByPersonId: 'p-ana', dryRun: true }, { paidByPersonId: 'p-ana' }]);
+    assert.equal(updated().length, 1);
+    assert.equal('accountId' in updated()[0].payload, false, 'the edit does not send the account of a row that lost it');
+    assert.equal(closes.n, 1);
+  });
+
+  as('P44-L6-9 edit: a row that already has a payer opens with it chosen and no account; going back to "Eu" needs the account', async () => {
+    const PAID_BY = { ...STORED, accountId: undefined, paidByPersonId: 'p-ana', paidByPersonName: 'Ana Teste' };
+    await mountModal({ transaction: PAID_BY }, { people: PEOPLE });
+    programPayer({ dryRun: true, changed: true, accounts: [{ accountId: 'acc-main', name: 'Conta Principal', before: 1000, after: 880 }], share: null });
+    assert.deepEqual(pressedIn('Quem pagou'), ['Ana Teste']);
+    await click(pill(/^Eu$/));
+    await flush(10);
+    await submitUpdate();
+    assert.match(document.body.textContent ?? '', /selecione uma conta/i, 'the form asks for the account that paid');
+    assert.equal(payerCalls().filter((c) => !c.payload.dryRun).length, 0, 'nothing was converted');
+    assert.equal(closes.n, 0);
+    const select = all('select[data-testid="select-combobox"]').find((el) => [...el.options].some((o) => o.value === 'acc-main'));
+    await B.act(async () => { const set = Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, 'value').set; set.call(select, 'acc-main'); select.dispatchEvent(new w.Event('change', { bubbles: true })); });
+    await flush(30);
+    assert.deepEqual(payerCalls().map((c) => c.payload), [{ paidByPersonId: null, accountId: 'acc-main', dryRun: true }]);
+    assert.match(document.body.textContent ?? '', /O saldo de Conta Principal passa a ser R\$\s?880[.,]00/);
+    await submitUpdate();
+    assert.deepEqual(payerCalls().map((c) => c.payload).pop(), { paidByPersonId: null, accountId: 'acc-main' });
+    assert.equal(closes.n, 1);
+  });
+
+  as('P44-L6-10 edit with the same payer never calls the payer route', async () => {
+    programPayer({});
+    await mountModal({ transaction: STORED }, { people: PEOPLE });
+    await typeInto(amountInput(), `${amountInput().value}5`);
+    await submitUpdate();
+    assert.equal(payerCalls().length, 0);
+    assert.equal(updated().length, 1);
+  });
+
+  as('P44-L6-11 edit: an income or an installment has no "Quem pagou"', async () => {
+    await mountModal({ transaction: { ...STORED, type: 'INCOME', categoryName: 'SALARY', category: 'SALARY' } }, { people: PEOPLE });
+    assert.equal(payerGroup(), null);
+    await unmount();
+    await mountModal({ transaction: { ...STORED, installmentNumber: 2, totalInstallments: 3, installmentId: 'inst-1' } }, { people: PEOPLE });
+    assert.equal(payerGroup(), null);
+  });
+
+  as('P44-L6-12 edit: when the server refuses the conversion (409) the message is shown and the form stays open', async () => {
+    const base = fake.people;
+    await mountModal({ transaction: STORED }, { people: PEOPLE });
+    programPayer({ dryRun: true, changed: true, accounts: [], share: null });
+    await click(pill(/^Ana Teste$/));
+    await flush(20);
+    fake.people = async (method, url, payload) => {
+      if (method === 'PUT' && /\/payer$/.test(url)) throw Object.assign(new Error('This expense came from the bank'), { status: 409 });
+      return base(method, url, payload);
+    };
+    await submitUpdate();
+    assert.equal(closes.n, 0);
+    assert.equal(updated().length, 0, 'the rest of the edit waits for the conversion');
+    assert.ok(globalThis.__toasts.some(([, m]) => /came from the bank/.test(m)), JSON.stringify(globalThis.__toasts));
+  });
 }

@@ -4786,5 +4786,17 @@
   "homeForecastNote": "Só entra o que já existe: recorrências, parcelas e faturas lançadas. Compras novas ainda não entram. A fatura conta no mês em que vence.",
   "cashFlowMonthsTitle": "Mês a mês",
   "cashFlowMonthsHint": "O que está previsto receber e pagar em cada mês, de todas as contas de dinheiro. A fatura conta no mês em que vence.",
-  "cashFlowMonthsLoadError": "Não foi possível carregar o mês a mês."
+  "cashFlowMonthsLoadError": "Não foi possível carregar o mês a mês.",
+  "pplPayWhoPaid": "Quem pagou",
+  "pplPayMe": "Eu",
+  "pplPayHint": "Sem conta: o dinheiro não sai de nenhuma conta sua e a despesa vira dívida com a pessoa.",
+  "pplPayEditHint": "Mudar quem pagou acerta o saldo da conta e a dívida com a pessoa.",
+  "pplPayRowLabel": "Paga por {name}",
+  "pplPaySummary": "Pago por {name}, você deve {name}",
+  "pplPayBalanceBack": "O saldo de {account} volta a ser {balance}.",
+  "pplPayBalanceDrops": "O saldo de {account} passa a ser {balance}.",
+  "pplPayNoBalanceChange": "Nenhum saldo muda.",
+  "pplPayPreviewLoading": "Calculando o efeito no saldo…",
+  "pplPayPreviewFailed": "Não foi possível calcular o efeito no saldo.",
+  "pplPayPickAccount": "Escolha a conta que pagou."
 }

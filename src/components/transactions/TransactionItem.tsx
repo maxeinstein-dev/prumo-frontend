@@ -8,6 +8,7 @@ import { confirmCopy, isConfirmable } from '../../utils/confirmReceipt';
 import type React from 'react';
 import { statementText } from '../../utils/statementTexts';
 import { statementAmount } from '../../utils/statementAmount';
+import { rowAccountOrPayer } from '../../utils/payerExpense';
 
 interface TransactionItemProps {
   transaction: Transaction;
@@ -114,10 +115,11 @@ export const TransactionItem = ({
                 </div>
                 {(() => {
                   const account = accounts.find((acc) => acc.id === transaction.accountId);
-                  if (account) {
+                  const where = rowAccountOrPayer(transaction, account?.name);
+                  if (where) {
                     return (
                       <span className="text-xs font-light text-gray-400 dark:text-gray-500">
-                        {account.name}
+                        {where}
                       </span>
                     );
                   }
@@ -150,7 +152,7 @@ export const TransactionItem = ({
               onMarkAsPaid={onMarkAsPaid}
               onView={onView}
               onConfirm={!readOnly && onConfirm && isConfirmable({ id: transaction.id, type: transaction.type, paid: transaction.paid }) ? onConfirm : undefined}
-              onSplitShares={onSplitShares && transaction.type === TransactionType.EXPENSE && !isInvoicePayment ? onSplitShares : undefined}
+              onSplitShares={onSplitShares && transaction.type === TransactionType.EXPENSE && !transaction.paidByPersonId && !isInvoicePayment ? onSplitShares : undefined}
               readOnly={readOnly}
             />
           </div>

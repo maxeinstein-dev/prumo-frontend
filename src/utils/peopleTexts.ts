@@ -742,6 +742,18 @@ export const PEOPLE_TEXTS_PT = {
   pplSpChangeSame: '{last}: igual a {before}',
   pplSpChangeLess: '{last}: {pct}% a menos que {before}',
   pplSpChangeMore: '{last}: {pct}% a mais que {before}',
+  pplPayWhoPaid: 'Quem pagou',
+  pplPayMe: 'Eu',
+  pplPayHint: 'Sem conta: o dinheiro não sai de nenhuma conta sua e a despesa vira dívida com a pessoa.',
+  pplPayEditHint: 'Mudar quem pagou acerta o saldo da conta e a dívida com a pessoa.',
+  pplPayRowLabel: 'Paga por {name}',
+  pplPaySummary: 'Pago por {name}, você deve {name}',
+  pplPayBalanceBack: 'O saldo de {account} volta a ser {balance}.',
+  pplPayBalanceDrops: 'O saldo de {account} passa a ser {balance}.',
+  pplPayNoBalanceChange: 'Nenhum saldo muda.',
+  pplPayPreviewLoading: 'Calculando o efeito no saldo…',
+  pplPayPreviewFailed: 'Não foi possível calcular o efeito no saldo.',
+  pplPayPickAccount: 'Escolha a conta que pagou.',
 } as const;
 
 export type PeopleTextKey = keyof typeof PEOPLE_TEXTS_PT;

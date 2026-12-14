@@ -49,6 +49,8 @@ export interface Transaction {
   competenceMonth?: string | null;
   /** Estorno: an INCOME that cancels an expense. */
   isRefund?: boolean;
+  /** P44: the person who paid this expense (it has no account). */
+  paidByPerson?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -503,6 +505,7 @@ export function useCreateTransaction() {
       amount: number;
       categoryName: CategoryName;
       accountId?: string; // Optional - required for INCOME/EXPENSE, not for TRANSFER/ALLOCATION
+      paidByPersonId?: string; // P44: another person paid this expense: no account
       date: string;
       paid?: boolean;
       isSplit?: boolean; // Indicates if transaction is split between members
