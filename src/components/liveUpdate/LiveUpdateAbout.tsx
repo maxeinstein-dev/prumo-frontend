@@ -62,13 +62,13 @@ const LiveUpdateAbout = ({ controller }: { controller: LiveUpdateController }) =
 
   return (
     <div className="mt-4 space-y-2 border-t border-gray-100 dark:border-gray-800 pt-4" data-testid="live-update-about">
+      {/* The release number is what the user checks against what was published; the build stamp stays out of sight. */}
+      <p className="text-lg font-medium text-gray-900 dark:text-white" data-testid="app-release-version">
+        {state.builtin || !state.screenRelease ? tx('appLuBuiltin') : tx('appLuVersionTitle', { version: state.screenRelease })}
+      </p>
       <div className={ROW}>
         <span className={LABEL}>{tx('appLuApkVersion')}</span>
         <span className={VALUE}>{state.apkVersion}</span>
-      </div>
-      <div className={ROW}>
-        <span className={LABEL}>{tx('appLuScreenVersion')}</span>
-        <span className={VALUE}>{state.builtin ? tx('appLuBuiltin') : state.screenVersion}</span>
       </div>
       {state.screenDate && (
         <div className={ROW}>

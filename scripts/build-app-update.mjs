@@ -2,8 +2,8 @@
 
 // Publishes the screen package of the Android app next to the site (P42 L2). "npm run build" runs it right after the
 // site's "vite build", so Cloudflare Pages publishes dist/app-update/ with the site, with no extra service:
-//   dist/app-update/<version>.zip      the app build (API https://prumo-api.maxsueleinstein.dev), zipped by @capgo/cli
-//   dist/app-update/manifest.json      version, commit, builtAt, url, checksum, minNative, disabled
+//   dist/app-update/<build>.zip        the app build (API https://prumo-api.maxsueleinstein.dev), zipped by @capgo/cli
+//   dist/app-update/manifest.json      version (package.json, "0.6.0"), build ("0.6.0-b<stamp>", the zip name), commit, builtAt, url, checksum, minNative, disabled
 // It runs under tsx because it reads the site origin and the app id from TypeScript files. Only the production build of
 // Cloudflare Pages (CF_PAGES_BRANCH=main) publishes it, and there any failure fails the site build (so a broken package
 // never ships quietly, and neither does an empty commit, which would make the app download again on every check). Every
@@ -63,7 +63,7 @@ try {
     minNative,
     env: process.env,
   });
-  console.log(`app update ${result.version}: ${result.zipName} (${(result.sizeBytes / 1024).toFixed(0)} KiB), minNative ${minNative}, sha256 ${result.checksum}`);
+  console.log(`app update ${result.version} (build ${result.build}): ${result.zipName} (${(result.sizeBytes / 1024).toFixed(0)} KiB), minNative ${minNative}, sha256 ${result.checksum}`);
 } finally {
   rmSync(appBuild, { recursive: true, force: true });
 }

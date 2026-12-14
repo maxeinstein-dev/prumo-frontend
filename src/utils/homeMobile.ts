@@ -330,9 +330,9 @@ export interface BalanceGap {
   entriesAfterReading?: number;
 }
 
-/** "HH:MM" of an instant in Brasília, where the entries are made. */
+/** "HH:MM" of an instant in the time zone of the device (no zone fixed here: the instant arrives in UTC). */
 function readingTime(iso: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+  const parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
   return parts;
 }
 
