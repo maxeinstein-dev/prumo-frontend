@@ -56,6 +56,8 @@ export interface InstallmentCheck {
   matched: number;
   /** Installments of purchases still in the open invoice: Prumo gets them with that invoice's OFX. */
   waiting: number;
+  /** Recent notification purchases the bank does not list yet (not a difference). Missing on an older server. */
+  awaitingBank?: number;
   divergences: InstallmentDivergence[];
 }
 
@@ -211,10 +213,12 @@ export function installmentSummary(check: CardCheck): string | null {
   if (check.blocked !== null || check.installments === undefined) return null;
   if (check.installments === null) return investTx('invBankNoAnswer');
   const { matched, waiting } = check.installments;
+  const awaitingBank = check.installments.awaitingBank ?? 0;
   const groups = installmentGroups(check).length;
   const parts: string[] = [];
   if (matched > 0) parts.push(investTx('invMatchedBank', { count: matched, words: matched === 1 ? investTx('invInstEqualOne') : investTx('invInstEqualMany') }));
   if (waiting > 0) parts.push(investTx('invWaitingOfx', { count: waiting }));
+  if (awaitingBank > 0) parts.push(investTx('invAwaitingBank', { count: awaitingBank }));
   if (groups > 0) parts.push(investTx('invGroupsDiff', { count: groups, words: groups === 1 ? investTx('invDiffPurchaseOne') : investTx('invDiffPurchaseMany') }));
   return parts.length ? `${parts.join(' · ')}.` : investTx('invNoInstallment');
 }
