@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, Info } from 'lucide-react';
 import CashFlowChart from './CashFlowChart';
 import SpendableCard from './SpendableCard';
+import CashFlowMonthByMonth from './CashFlowMonthByMonth';
 import { formatCurrency } from '../../utils/format';
 import {
   CASH_FLOW_PERIODS,
@@ -184,6 +185,9 @@ export default function MobileCashFlow({
             <span>{tx('cashFlowNotIncluded')}</span>
           </p>
         </section>
+
+        {/* P45 L5: the route is for the whole household, so one account hides the list */}
+        {!accountId && <CashFlowMonthByMonth from={data.period.from.slice(0, 7)} currency={currency} />}
 
         <section className="space-y-3" aria-labelledby="cash-flow-events-title">
           <h2 id="cash-flow-events-title" className="text-sm font-semibold text-rc-ink">{tx('cashFlowEventsTitle')}</h2>

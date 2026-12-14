@@ -4783,5 +4783,8 @@
   "homeForecastRowPending": "Pendentes de meses anteriores",
   "homeForecastOutside": "fora do total",
   "homeForecastPaidByOthers": "{amount} pagos por outra pessoa, fora do total",
-  "homeForecastNote": "Só entra o que já existe: recorrências, parcelas e faturas lançadas. Compras novas ainda não entram. A fatura conta no mês em que vence."
+  "homeForecastNote": "Só entra o que já existe: recorrências, parcelas e faturas lançadas. Compras novas ainda não entram. A fatura conta no mês em que vence.",
+  "cashFlowMonthsTitle": "Mês a mês",
+  "cashFlowMonthsHint": "O que está previsto receber e pagar em cada mês, de todas as contas de dinheiro. A fatura conta no mês em que vence.",
+  "cashFlowMonthsLoadError": "Não foi possível carregar o mês a mês."
 }

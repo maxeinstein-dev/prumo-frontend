@@ -7,7 +7,7 @@ export interface CashFlowParams {
   householdId?: string;
   /** One cash account; omit it for all the cash accounts of the household. */
   accountId?: string;
-  /** Days after today: 30, 60 or 90. */
+  /** Days after today: 30, 60, 90 or 180. */
   days: number;
 }
 
