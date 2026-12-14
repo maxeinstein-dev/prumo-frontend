@@ -509,8 +509,11 @@ function monthForecast(world: DemoWorld, from: string, months: number): MonthFor
     from,
     months: keys.map((month): MonthForecast => {
       const inMonth = events.filter((e) => e.date.slice(0, 7) === month);
-      const receive = block(inMonth.filter((e) => e.amount > 0).map(lineOf));
-      const pay = block(inMonth.filter((e) => e.amount < 0).map(lineOf));
+      // fictitious settlements with people, in the current month only: what a friend paid back and what was paid to another
+      const settlement = (amount: number): ForecastLine => ({ kind: 'settlement', description: '', date: null, amount, certainty: 'confirmed', sourceId: null, invoiceMonth: null, inTotal: true });
+      const current = month === world.month;
+      const receive = block([...(current ? [settlement(150)] : []), ...inMonth.filter((e) => e.amount > 0).map(lineOf)]);
+      const pay = block([...(current ? [settlement(60)] : []), ...inMonth.filter((e) => e.amount < 0).map(lineOf)]);
       return {
         month, receive, pay, save: empty, leftover: round2(receive.total - pay.total), afterSaving: round2(receive.total - pay.total),
         posted: { income: 0, expense: 0 }, paidByOthers: empty, unassignedInvoices: [],

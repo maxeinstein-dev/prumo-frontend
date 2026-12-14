@@ -37,6 +37,8 @@ export const HOME_TEXTS_PT = {
   homeForecastRowFgts: 'Saque do FGTS',
   homeForecastRowIncome: 'Outras receitas',
   homeForecastRowPosted: 'Já lançado no mês',
+  homeForecastRowSettlementReceived: 'Acertos recebidos',
+  homeForecastRowSettlementPaid: 'Acertos pagos',
   homeForecastRowRecurrence: 'Contas recorrentes',
   homeForecastRowInvoice: 'Faturas que vencem no mês',
   homeForecastRowPending: 'Pendentes de meses anteriores',

@@ -11,6 +11,8 @@ const ROW_LABEL: Record<ForecastRowId, HomeTextKey> = {
   fgts: 'homeForecastRowFgts',
   income: 'homeForecastRowIncome',
   posted: 'homeForecastRowPosted',
+  settlementReceived: 'homeForecastRowSettlementReceived',
+  settlementPaid: 'homeForecastRowSettlementPaid',
   recurrence: 'homeForecastRowRecurrence',
   invoice: 'homeForecastRowInvoice',
   pending: 'homeForecastRowPending',
