@@ -37,6 +37,7 @@ import { NewPositionDialog } from './InvestmentDialogs';
 import PortfolioEvolution from './PortfolioEvolution';
 import AllocationPlanDialog from './AllocationPlanDialog';
 import PortfolioIncomeSheet from './PortfolioIncomeSheet';
+import IncomeEarningsSheet from './IncomeEarningsSheet';
 import PortfolioReturnsDialog from './PortfolioReturnsDialog';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
@@ -75,6 +76,7 @@ export default function PortfolioView({
   const [creating, setCreating] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [incomeOpen, setIncomeOpen] = useState(false);
+  const [earningsOpen, setEarningsOpen] = useState(false);
   const [returnsOpen, setReturnsOpen] = useState(false);
   // L15: "Gerar pagamento" opens the new-lançamento form with the DARF as a planned expense; the user confirms.
   const [darfPayment, setDarfPayment] = useState<TransactionModalPrefill | null>(null);
@@ -224,6 +226,13 @@ export default function PortfolioView({
                 })}
               </ul>
             )}
+            <button type="button" onClick={() => setEarningsOpen(true)} data-testid="portfolio-earnings-open" className="flex min-h-[44px] w-full items-center justify-between gap-3 border-t border-rc-line pt-2 text-left">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-rc-ink">{tx('invEarnTitle')}</span>
+                <span className="block text-xs text-rc-ink2">{tx('invEarnOpenHint')}</span>
+              </span>
+              <ChevronRight className="h-4 w-4 flex-none text-rc-ink3" aria-hidden="true" />
+            </button>
             {head.note && <p className="text-xs text-rc-ink3">{head.note}</p>}
           </section>
 
@@ -460,6 +469,7 @@ export default function PortfolioView({
         </details>
       )}
 
+      {earningsOpen && <IncomeEarningsSheet householdId={householdId} money={money} onClose={() => setEarningsOpen(false)} />}
       {incomeOpen && <PortfolioIncomeSheet scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} onClose={() => setIncomeOpen(false)} />}
 
       {planning && <AllocationPlanDialog householdId={householdId} owner={owner} money={money} onClose={() => setPlanning(false)} />}

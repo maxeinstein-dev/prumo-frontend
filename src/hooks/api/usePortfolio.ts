@@ -4,6 +4,7 @@ import { apiClient } from '../../utils/api';
 import { useDefaultHousehold } from '../useDefaultHousehold';
 import { positionRatingKey } from '../../utils/economiasKeys';
 import type { AssetClass, BenchmarksData, ContributionData, ContributionRecord, EvolutionData, IncomeData, PlanClass, PortfolioData, PositionRatingData, QuestionRule, StudyListData } from '../../utils/portfolio';
+import type { IncomeSummaryData } from '../../utils/incomeSummary';
 import type { IncomeCheckData, LaunchAnswer } from '../../utils/portfolioIncomeCheck';
 import type { ComparisonData, OfferBody } from '../../utils/fixedIncomeCompare';
 
@@ -312,5 +313,20 @@ export function useRemoveStudyAsset() {
       await apiClient.delete(`/investments/study/${positionId}`);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
+  });
+}
+
+// Proventos e rendimentos: the income of the assets and the yield of the accounts, by month and by asset (GET /investments/income).
+export function useIncomeSummary(params: { householdId?: string; from: string; months: number }, enabled = true) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'income-summary', params.householdId ?? null, params.from, params.months],
+    enabled: !!currentUser && enabled,
+    queryFn: async () => {
+      const response = await apiClient.get<IncomeSummaryData>('/investments/income', clean({ householdId: params.householdId, from: params.from, months: String(params.months) }));
+      if (!response.data) throw new Error('Empty income summary response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
   });
 }
