@@ -266,15 +266,17 @@ check('warningStrips: captures come first, then the negative day', () => {
 
 // ---- sobra PREVISTA do mês (R5, revisão) ---------------------------------------------------------------
 
-check('forecastPlan: a past month needs no projection; the current one asks 30 days; a future one the shortest period that reaches its end', () => {
+check('forecastPlan: a past month needs no projection; the current one asks 30 days; a month ahead (up to 12) comes from the month route (P45 L4)', () => {
   assert.deepEqual(H.forecastPlan(TODAY, '2026-10'), { kind: 'past' });
   assert.deepEqual(H.forecastPlan(TODAY, '2026-11'), { kind: 'flow', days: 30 });
-  assert.deepEqual(H.forecastPlan(TODAY, '2026-12'), { kind: 'flow', days: 60 }); // 31/12 está a 49 dias
-  assert.deepEqual(H.forecastPlan(TODAY, '2027-01'), { kind: 'flow', days: 90 }); // 31/01 está a 80 dias
+  assert.deepEqual(H.forecastPlan(TODAY, '2026-12'), { kind: 'month' });
+  assert.deepEqual(H.forecastPlan(TODAY, '2027-01'), { kind: 'month' });
+  assert.deepEqual(H.forecastPlan(TODAY, '2027-02'), { kind: 'month' }); // antes: 108 dias, "não alcança"
 });
 
-check('forecastPlan: a month the 90 days do not reach is beyond; a bad key is treated as beyond, never a crash', () => {
-  assert.deepEqual(H.forecastPlan(TODAY, '2027-02'), { kind: 'beyond' }); // 28/02 está a 108 dias
+check('forecastPlan: a month more than 12 ahead is beyond; a bad key is treated as beyond, never a crash', () => {
+  assert.deepEqual(H.forecastPlan(TODAY, '2027-11'), { kind: 'month' }); // 12 meses à frente
+  assert.deepEqual(H.forecastPlan(TODAY, '2027-12'), { kind: 'beyond' });
   assert.deepEqual(H.forecastPlan(TODAY, 'nope'), { kind: 'beyond' });
 });
 
@@ -341,7 +343,7 @@ check('projectedLeftover: an event of another month is ignored', () => {
   assert.equal(r.addedIncomeCents + r.addedExpenseCents, 0);
 });
 
-check('projectedLeftover: a future month adds only its own events, from a projection that reaches its end', () => {
+check('projectedLeftover: a month ahead is the month route\'s job; here it falls back to the posted amount (the fallback when the route fails)', () => {
   const r = H.projectedLeftover({
     income: 0,
     expense: 0,
@@ -349,8 +351,8 @@ check('projectedLeftover: a future month adds only its own events, from a projec
     monthKey: '2026-12',
     events: [PE({ source: 'recurrence', date: '2026-11-20', amount: -999 }), PE({ source: 'recurrence', date: '2026-12-10', amount: -250 }), PE({ source: 'payroll', date: '2026-12-05', amount: 8400 })],
   });
-  assert.equal(r.reach, 'forecast');
-  assert.equal(r.leftover.cents, 840000 - 25000);
+  assert.equal(r.reach, 'beyond');
+  assert.equal(r.leftover.cents, 0);
 });
 
 check('projectedLeftover: a past month shows only what was posted, whatever the events say', () => {
@@ -370,8 +372,8 @@ check('projectedLeftover: carries what was posted (income and expense) apart fro
   assert.equal(past.postedExpenseCents, 4000);
 });
 
-check('projectedLeftover: a month beyond the 90 days shows only the posted amount and says so', () => {
-  const r = H.projectedLeftover({ income: 100, expense: 40, today: TODAY, monthKey: '2027-02', events: [PE({ source: 'recurrence', date: '2027-02-10', amount: -500 })] });
+check('projectedLeftover: a month more than 12 ahead shows only the posted amount and says so', () => {
+  const r = H.projectedLeftover({ income: 100, expense: 40, today: TODAY, monthKey: '2027-12', events: [PE({ source: 'recurrence', date: '2027-12-10', amount: -500 })] });
   assert.equal(r.reach, 'beyond');
   assert.equal(r.leftover.cents, 6000);
 });
