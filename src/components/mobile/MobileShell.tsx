@@ -13,6 +13,8 @@ import AddTransactionSheet from './AddTransactionSheet';
 import MonthSelector from './MonthSelector';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
+import { useMonthSwipe } from '../../hooks/useMonthSwipe';
+import { useSelectedMonth } from '../../context/SelectedMonthContext';
 import { boundedRefresh, pullLabel } from '../../utils/pullToRefresh';
 import { shellNavigation } from '../../utils/backLayers';
 import {
@@ -117,6 +119,9 @@ const MobileShell = ({
   const activeTab = tabForPath(pathname);
   const activeMore = moreItemForPath(pathname);
   const showMonth = usesMonthSelector(screen);
+  const { previousMonth, nextMonth } = useSelectedMonth();
+  // Deslizar na horizontal faz o mesmo que os botões do seletor de mês (só nas telas que o mostram).
+  useMonthSwipe(mainRef, showMonth, { previousMonth, nextMonth });
   const title = headerTitleFor(pathname, sx) ?? (screen ? screenLabel(t, screen) : sx('shellAppName'));
   const dict = t as unknown as Dict;
   // The Android back button closes the "Mais" sheet before it leaves the screen (see utils/backLayers.ts).
