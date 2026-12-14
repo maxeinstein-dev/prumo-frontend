@@ -4,7 +4,7 @@
  */
 import { toCents } from './cashFlow';
 
-export type ForecastLineKind = 'posted' | 'salary' | 'benefit' | 'thirteenth' | 'vacation' | 'fgts' | 'income' | 'recurrence' | 'invoice' | 'pending' | 'reserve';
+export type ForecastLineKind = 'posted' | 'settlement' | 'salary' | 'benefit' | 'thirteenth' | 'vacation' | 'fgts' | 'income' | 'recurrence' | 'invoice' | 'pending' | 'reserve';
 
 export interface ForecastLine {
   kind: ForecastLineKind;
@@ -45,7 +45,7 @@ export interface MonthForecastResponse {
 /** The most months the route answers in one call. */
 export const MONTH_FORECAST_MAX = 12;
 
-export type ForecastRowId = 'salary' | 'benefit' | 'thirteenth' | 'vacation' | 'fgts' | 'income' | 'posted' | 'recurrence' | 'invoice' | 'pending';
+export type ForecastRowId = 'salary' | 'benefit' | 'thirteenth' | 'vacation' | 'fgts' | 'income' | 'posted' | 'settlementReceived' | 'settlementPaid' | 'recurrence' | 'invoice' | 'pending';
 
 export interface ForecastRow {
   id: ForecastRowId;
@@ -67,8 +67,8 @@ export interface MonthForecastView {
   paidByOthersCents: number;
 }
 
-const RECEIVE_ORDER: readonly ForecastRowId[] = ['salary', 'benefit', 'thirteenth', 'vacation', 'fgts', 'income', 'posted'];
-const PAY_ORDER: readonly ForecastRowId[] = ['recurrence', 'invoice', 'pending', 'posted'];
+const RECEIVE_ORDER: readonly ForecastRowId[] = ['salary', 'benefit', 'thirteenth', 'vacation', 'fgts', 'income', 'settlementReceived', 'posted'];
+const PAY_ORDER: readonly ForecastRowId[] = ['recurrence', 'invoice', 'pending', 'settlementPaid', 'posted'];
 
 const safeCents = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? toCents(value) : 0);
 
@@ -78,12 +78,14 @@ function linesOf(block: unknown): ForecastLine[] {
 }
 
 /** The rows of a block, one per kind in the given order; a kind with nothing is left out, and a line outside the total gets a row of its own. */
-function rowsOf(block: unknown, order: readonly ForecastRowId[]): ForecastRow[] {
+function rowsOf(block: unknown, order: readonly ForecastRowId[], settlementId: ForecastRowId): ForecastRow[] {
   const inside = new Map<string, number>();
   const outside = new Map<string, number>();
   for (const line of linesOf(block)) {
     const target = line.inTotal === false ? outside : inside;
-    target.set(line.kind, (target.get(line.kind) ?? 0) + safeCents(line.amount));
+    // the same kind of the route means money in on one side and money out on the other: each has its own row and label
+    const id = line.kind === 'settlement' ? settlementId : line.kind;
+    target.set(id, (target.get(id) ?? 0) + safeCents(line.amount));
   }
   const rows: ForecastRow[] = [];
   for (const id of order) {
@@ -108,8 +110,8 @@ export function monthForecastView(month: MonthForecast | null | undefined): Mont
     payCents,
     leftoverCents,
     tone: leftoverCents > 0 ? 'positive' : leftoverCents < 0 ? 'negative' : 'zero',
-    receiveRows: rowsOf(month?.receive, RECEIVE_ORDER),
-    payRows: rowsOf(month?.pay, PAY_ORDER),
+    receiveRows: rowsOf(month?.receive, RECEIVE_ORDER, 'settlementReceived'),
+    payRows: rowsOf(month?.pay, PAY_ORDER, 'settlementPaid'),
     paidByOthersCents: safeCents(month?.paidByOthers?.total),
   };
 }

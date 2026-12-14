@@ -5161,6 +5161,8 @@
   "homeForecastRowFgts": "FGTS withdrawal",
   "homeForecastRowIncome": "Other income",
   "homeForecastRowPosted": "Already recorded this month",
+  "homeForecastRowSettlementReceived": "Settlements received",
+  "homeForecastRowSettlementPaid": "Settlements paid",
   "homeForecastRowRecurrence": "Recurring bills",
   "homeForecastRowInvoice": "Card invoices due this month",
   "homeForecastRowPending": "Pending from earlier months",
