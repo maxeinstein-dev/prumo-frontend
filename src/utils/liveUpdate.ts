@@ -20,8 +20,13 @@ export const READY_GRACE_MS = 20_000;
 export const BUILTIN_VERSION = 'builtin';
 
 export interface UpdateManifest {
-  /** "0.5.0-b<AAAAMMDDHHmmss>" (UTC, with the seconds: two builds in the same minute must not share a zip name). */
+  /** The version of package.json as the user reads it ("0.6.0"); an old manifest carried "0.5.0-b<stamp>" here. */
   version: string;
+  /**
+   * "0.6.0-b<AAAAMMDDHHmmss>" (UTC, with the seconds: two builds in the same minute must not share a zip name): the id of
+   * the package the plugin downloads and reports. An old manifest has no "build": it is the version.
+   */
+  build: string;
   commit: string;
   builtAt: string;
   /** Absolute https URL on the site's origin; empty only for a disabled/rollback manifest. */
@@ -53,7 +58,10 @@ function parseVersion(version: string): ParsedVersion | null {
   return { parts: [Number(m[1]), Number(m[2]), Number(m[3])], stamp: m[4] ?? null };
 }
 
-/** Positive when a is newer than b, negative when older, 0 when equal; null when either is not "x.y.z[-bAAAAMMDDHHmmss]". */
+/**
+ * Positive when a is newer than b, negative when older, 0 when equal; null when either is not "x.y.z[-bAAAAMMDDHHmmss]".
+ * A version and its own build ("0.6.0" and "0.6.0-b2026...") are the same number; the stamp only orders two builds.
+ */
 export function compareVersions(a: string, b: string): number | null {
   const pa = parseVersion(a);
   const pb = parseVersion(b);
@@ -61,17 +69,30 @@ export function compareVersions(a: string, b: string): number | null {
   for (let i = 0; i < 3; i += 1) {
     if (pa.parts[i] !== pb.parts[i]) return pa.parts[i] - pb.parts[i];
   }
-  if (pa.stamp === pb.stamp) return 0;
-  if (pa.stamp === null) return -1;
-  if (pb.stamp === null) return 1;
+  if (pa.stamp === pb.stamp || pa.stamp === null || pb.stamp === null) return 0;
   return pa.stamp > pb.stamp ? 1 : -1;
 }
 
-/** "07/12/2026 15:30" from "0.5.0-b20261207153012"; null when the version carries no build stamp. */
+/** "0.6.0" from "0.6.0-b20261214210000" or "0.6.0": the number the user reads; "" for "builtin" or anything else. */
+export function displayVersion(version: string): string {
+  const parts = parseVersion(version)?.parts;
+  return parts ? parts.join('.') : '';
+}
+
+/**
+ * "14/12/2026 16:48" from "0.6.0-b20261214194800": the build stamp is UTC, shown in the time zone of the device (no zone
+ * is fixed here). Null when the version carries no build stamp.
+ */
 export function formatScreenDate(version: string): string | null {
   const stamp = parseVersion(version)?.stamp;
   if (!stamp) return null;
-  return `${stamp.slice(6, 8)}/${stamp.slice(4, 6)}/${stamp.slice(0, 4)} ${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`;
+  const at = new Date(Date.UTC(Number(stamp.slice(0, 4)), Number(stamp.slice(4, 6)) - 1, Number(stamp.slice(6, 8)), Number(stamp.slice(8, 10)), Number(stamp.slice(10, 12))));
+  const part = new Map(
+    new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${part.get('day')}/${part.get('month')}/${part.get('year')} ${part.get('hour')}:${part.get('minute')}`;
 }
 
 /** The build stamp "AAAAMMDDHHmmss" (UTC) from an ISO date or a stamp already in that form; "" when it is neither. */
@@ -117,6 +138,12 @@ export function parseManifest(raw: unknown, site: string = LIVE_UPDATE_SITE): Up
   const disabled = r.disabled === true;
   const rollback = r.rollback === 'builtin' ? 'builtin' : null;
   const version = typeof r.version === 'string' ? r.version : '';
+  let build = version;
+  if (r.build !== undefined) {
+    // The build is the package id: a version with the same x.y.z as "version", or the manifest is refused.
+    if (typeof r.build !== 'string' || displayVersion(r.build) === '' || displayVersion(r.build) !== displayVersion(version)) return null;
+    build = r.build;
+  }
   const commit = typeof r.commit === 'string' ? r.commit.trim() : '';
   const builtAt = typeof r.builtAt === 'string' ? r.builtAt : '';
   let minNative = 0;
@@ -125,12 +152,12 @@ export function parseManifest(raw: unknown, site: string = LIVE_UPDATE_SITE): Up
     minNative = r.minNative;
   }
   if (disabled || rollback) {
-    return { version, commit, builtAt, url: '', checksum: normalizeChecksum(r.checksum), minNative, disabled, rollback };
+    return { version, build, commit, builtAt, url: '', checksum: normalizeChecksum(r.checksum), minNative, disabled, rollback };
   }
   const checksum = normalizeChecksum(r.checksum);
   const url = typeof r.url === 'string' ? sameOriginHttps(r.url, site) : null;
   if (!parseVersion(version) || !commit || !/^[0-9a-f]{64}$/.test(checksum) || !url) return null;
-  return { version, commit, builtAt, url, checksum, minNative, disabled, rollback };
+  return { version, build, commit, builtAt, url, checksum, minNative, disabled, rollback };
 }
 
 /**
@@ -203,7 +230,8 @@ export function decideUpdate({ manifest, currentCommit, currentVersion, nativeVe
   if (isSkipped(skipped, manifest)) return { action: 'none', reason: 'skipped' };
   if (manifest.minNative > apkCode) return { action: 'needs-apk', minNative: manifest.minNative };
   if (currentVersion === BUILTIN_VERSION) {
-    const published = versionStamp(manifest.version);
+    // "version" no longer carries a date: the stamp is in the build, and in builtAt for a manifest without one.
+    const published = versionStamp(manifest.build) || versionStamp(manifest.version) || buildStampOf(manifest.builtAt);
     if (builtinStamp && published && published < builtinStamp) return { action: 'none', reason: 'older' };
   }
   return { action: 'download' };

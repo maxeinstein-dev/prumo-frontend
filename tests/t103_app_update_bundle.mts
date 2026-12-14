@@ -108,7 +108,8 @@ check('sha256Hex dá hex minúsculo de 64 caracteres', () => {
 
 check('o manifesto tem os campos da spec e passa no parseManifest do app', () => {
   const manifest = B.buildManifest({
-    version: '0.5.0-b20261207153000',
+    version: '0.5.0',
+    build: '0.5.0-b20261207153000',
     commit: SHA,
     builtAt: '2026-12-07T15:30:45.000Z',
     siteOrigin: L.LIVE_UPDATE_SITE,
@@ -116,7 +117,7 @@ check('o manifesto tem os campos da spec e passa no parseManifest do app', () =>
     checksum: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     minNative: 2,
   });
-  assert.deepEqual(Object.keys(manifest).sort(), ['builtAt', 'checksum', 'commit', 'disabled', 'minNative', 'url', 'version']);
+  assert.deepEqual(Object.keys(manifest).sort(), ['build', 'builtAt', 'checksum', 'commit', 'disabled', 'minNative', 'url', 'version']);
   assert.equal(manifest.url, '/app-update/0.5.0-b20261207153000.zip');
   assert.equal(manifest.disabled, false);
   const parsed = L.parseManifest(JSON.parse(JSON.stringify(manifest)));
@@ -132,7 +133,7 @@ check('chave de emergência pelo ambiente do build: APP_UPDATE_DISABLED=1 e APP_
   assert.deepEqual(B.emergencyFromEnv({ APP_UPDATE_ROLLBACK: 'builtin' }), { disabled: false, rollback: 'builtin' });
   // Um valor desconhecido não vira publicação normal em silêncio: o build falha.
   assert.throws(() => B.emergencyFromEnv({ APP_UPDATE_ROLLBACK: 'previous' }), /APP_UPDATE_ROLLBACK/);
-  const base = { version: '0.5.0-b20261207153045', commit: SHA, builtAt: 'x', siteOrigin: L.LIVE_UPDATE_SITE, zipName: 'a.zip', checksum: 'a'.repeat(64), minNative: 2 };
+  const base = { version: '0.5.0', build: '0.5.0-b20261207153045', commit: SHA, builtAt: 'x', siteOrigin: L.LIVE_UPDATE_SITE, zipName: 'a.zip', checksum: 'a'.repeat(64), minNative: 2 };
   const off = B.buildManifest({ ...base, emergency: { disabled: true, rollback: null } });
   assert.equal(off.disabled, true);
   assert.equal(L.parseManifest(JSON.parse(JSON.stringify(off))).disabled, true);
@@ -145,7 +146,7 @@ check('chave de emergência pelo ambiente do build: APP_UPDATE_DISABLED=1 e APP_
 });
 
 check('o manifesto não sai com checksum fora de hex minúsculo, commit vazio nem site sem https', () => {
-  const base = { version: '0.5.0-b20261207153000', commit: SHA, builtAt: 'x', siteOrigin: L.LIVE_UPDATE_SITE, zipName: 'a.zip', checksum: 'a'.repeat(64), minNative: 2 };
+  const base = { version: '0.5.0', build: '0.5.0-b20261207153000', commit: SHA, builtAt: 'x', siteOrigin: L.LIVE_UPDATE_SITE, zipName: 'a.zip', checksum: 'a'.repeat(64), minNative: 2 };
   assert.throws(() => B.buildManifest({ ...base, checksum: 'A'.repeat(64) }), /checksum/i);
   assert.throws(() => B.buildManifest({ ...base, checksum: 'abc' }), /checksum/i);
   assert.throws(() => B.buildManifest({ ...base, commit: '' }), /commit/i);
@@ -173,7 +174,8 @@ await checkAsync('o pacote gerado: checksum = SHA-256 do zip, index.html na raiz
     writeFileSync(join(dist, 'assets', 'a.js'), 'console.log(1)');
     const result = await B.createAppUpdate(options(work, dist));
     const out = join(work, 'out');
-    assert.equal(result.version, '0.5.0-b20261207153045');
+    assert.equal(result.version, '0.5.0');
+    assert.equal(result.build, '0.5.0-b20261207153045');
     const zipPath = join(out, '0.5.0-b20261207153045.zip');
     assert.ok(existsSync(zipPath), 'falta o zip em app-update/<version>.zip');
     const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf-8'));
@@ -183,6 +185,8 @@ await checkAsync('o pacote gerado: checksum = SHA-256 do zip, index.html na raiz
     assert.ok(names.includes('index.html'), `index.html não está na raiz do zip (${names.join(', ')})`);
     assert.ok(names.includes('assets/a.js'), 'o conteúdo do dist não entrou no zip');
     assert.ok(L.parseManifest(manifest), 'o parseManifest do app recusou o manifesto gerado');
+    assert.equal(manifest.version, '0.5.0', 'version é a do package.json, sem o carimbo');
+    assert.equal(manifest.build, '0.5.0-b20261207153045');
     assert.equal(manifest.commit, SHA);
     assert.equal(manifest.minNative, 2);
     assert.deepEqual(B.listAppUpdateFiles(out).sort(), ['0.5.0-b20261207153045.zip', 'manifest.json']);

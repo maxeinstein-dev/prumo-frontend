@@ -1,80 +1,58 @@
 #!/usr/bin/env node
 /* eslint-env node */
 
+// Sobe a versão do package.json. Todo PR do frontend sobe a versão: feat = minor, fix/chore = patch.
+//   npm run bump-version -- --patch     0.6.0 -> 0.6.1
+//   npm run bump-version -- --minor     0.6.1 -> 0.7.0
+//   npm run bump-version -- --major     0.7.0 -> 1.0.0
+// Sem flag, em terminal, pergunta; sem terminal (agente, CI, gancho), não pergunta, não muda nada e avisa como usar.
+// --file <caminho> bumpa outro package.json (usado pelos testes). O sufixo (-beta) cai no primeiro bump.
+
 import { readFileSync, writeFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import readline from 'readline';
+import { bumpVersion } from './version-lib.mjs';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const packageJsonPath = join(__dirname, '..', 'package.json');
+const args = process.argv.slice(2);
+const fileIndex = args.indexOf('--file');
+const packageJsonPath = fileIndex >= 0 ? args[fileIndex + 1] : join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
+const flags = args.filter((a, i) => a.startsWith('--') && a !== '--file' && !(fileIndex >= 0 && i === fileIndex + 1));
 
-// Read package.json
-const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
-const currentVersion = packageJson.version;
-
-// Extract version parts and suffix
-const versionMatch = currentVersion.match(/^(\d+)\.(\d+)\.(\d+)(.*)$/);
-if (!versionMatch) {
-  console.error('Invalid version format:', currentVersion);
+const KINDS = { '--major': 'major', '--minor': 'minor', '--patch': 'patch' };
+const unknown = flags.filter((f) => !(f in KINDS));
+if (unknown.length > 0 || flags.length > 1 || !packageJsonPath) {
+  console.error(`Uso: npm run bump-version -- --patch | --minor | --major${unknown.length ? ` (flag desconhecida: ${unknown.join(' ')})` : ''}`);
   process.exit(1);
 }
 
-const [, major, minor, patch, suffix] = versionMatch;
-const hasBetaSuffix = suffix === '-beta' || suffix.startsWith('-beta');
-
-// Create readline interface
-const rl = readline.createInterface({
-  input: process.stdin,
-  output: process.stdout,
-});
-
-// Prompt user for version bump type
-console.log(`\nCurrent version: ${currentVersion}`);
-console.log('Select version bump type:');
-console.log('1. Major (x.0.0)');
-console.log('2. Minor (0.x.0)');
-console.log('3. Patch (0.0.x)');
-console.log('4. Skip version bump');
-
-rl.question('\nEnter choice (1-4): ', (answer) => {
-  rl.close();
-  
-  let newMajor = parseInt(major);
-  let newMinor = parseInt(minor);
-  let newPatch = parseInt(patch);
-  
-  switch (answer.trim()) {
-    case '1':
-      newMajor += 1;
-      newMinor = 0;
-      newPatch = 0;
-      break;
-    case '2':
-      newMinor += 1;
-      newPatch = 0;
-      break;
-    case '3':
-      newPatch += 1;
-      break;
-    case '4':
-      console.log('Version bump skipped.');
-      process.exit(0);
-      break;
-    default:
-      console.error('Invalid choice. Version bump skipped.');
-      process.exit(0);
+function apply(kind) {
+  const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
+  const current = packageJson.version;
+  let next;
+  try {
+    next = bumpVersion(current, kind);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
   }
-  
-  // Preserve the -beta suffix
-  const newVersion = `${newMajor}.${newMinor}.${newPatch}${hasBetaSuffix ? '-beta' : ''}`;
-  
-  // Update package.json
-  packageJson.version = newVersion;
-  writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2) + '\n', 'utf8');
-  
-  console.log(`\n✓ Version updated: ${currentVersion} → ${newVersion}`);
-  console.log('Don\'t forget to commit the package.json change!\n');
-});
+  packageJson.version = next;
+  writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`, 'utf8');
+  console.log(`Versão: ${current} -> ${next}. Commite o package.json.`);
+}
 
+if (flags.length === 1) {
+  apply(KINDS[flags[0]]);
+} else if (!process.stdin.isTTY) {
+  console.warn('Nenhuma flag e sem terminal: a versão não mudou. Use npm run bump-version -- --patch (correção) ou -- --minor (funcionalidade nova).');
+} else {
+  const current = JSON.parse(readFileSync(packageJsonPath, 'utf8')).version;
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  console.log(`\nVersão atual: ${current}\n1. Major (x.0.0)\n2. Minor (0.x.0)\n3. Patch (0.0.x)\n4. Pular`);
+  rl.question('\nEscolha (1-4): ', (answer) => {
+    rl.close();
+    const kind = { 1: 'major', 2: 'minor', 3: 'patch' }[answer.trim()];
+    if (kind) apply(kind);
+    else console.log('Versão não alterada.');
+  });
+}

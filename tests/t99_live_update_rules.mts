@@ -4,6 +4,17 @@ import { check, frontSrc } from './harness.mts';
 
 // Atualização pelo ar do app (P42 L1): regras puras de utils/liveUpdate.ts. LIVE_UPDATE_MODULE aponta para uma cópia
 // alterada do módulo (sabotagem). Tudo inventado.
+// O carimbo do build é UTC e a tela mostra no fuso do aparelho: estes testes fixam o fuso (America/Sao_Paulo, UTC-3).
+function inSaoPaulo<T>(fn: () => T): T {
+  const before = process.env.TZ;
+  process.env.TZ = 'America/Sao_Paulo';
+  try {
+    return fn();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
 const modPath = process.env.LIVE_UPDATE_MODULE || frontSrc('utils/liveUpdate.ts');
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const L: any = await import(pathToFileURL(modPath).href);
@@ -55,14 +66,14 @@ check('versões 0.5.0-b<AAAAMMDDHHmmss> comparam pela data e hora', () => {
   assert.equal(L.compareVersions('0.5.0-b20261207153000', '0.5.0-b20261207153000'), 0);
   assert.ok(L.compareVersions('0.5.1-b20200101000000', '0.5.0-b20261207153000') > 0);
   assert.ok(L.compareVersions('0.10.0-b20200101000000', '0.9.0-b20261207153000') > 0);
-  assert.ok(L.compareVersions('0.5.0-b20261207153000', '0.5.0') > 0);
+  assert.equal(L.compareVersions('0.5.0-b20261207153000', '0.5.0'), 0); // a versão e o seu build são o mesmo número
 });
 check('versão fora do formato não compara (null)', () => {
   assert.equal(L.compareVersions('builtin', '0.5.0-b20261207153000'), null);
   assert.equal(L.compareVersions('0.5.0-beta', '0.5.0-b20261207153000'), null);
 });
 check('a data da tela sai da versão', () => {
-  assert.equal(L.formatScreenDate('0.5.0-b20261207153000'), '07/12/2026 15:30');
+  assert.equal(inSaoPaulo(() => L.formatScreenDate('0.5.0-b20261207153000')), '07/12/2026 12:30');
   assert.equal(L.formatScreenDate('0.5.0-beta'), null);
   assert.equal(L.formatScreenDate('builtin'), null);
 });

@@ -10,7 +10,7 @@ export function registerLiveUpdateScenarios({ B, scenario, flush, all, btn, body
     globalThis.__translations = {};
     const calls = [];
     const state = {
-      apkVersion: '1.0.3', apkCode: 3, screenVersion: '0.5.0-b202612071530', screenDate: '07/12/2026 15:30', builtin: false, needsApk: false, ...stateOver,
+      apkVersion: '1.0.3', apkCode: 3, screenVersion: '0.6.0-b20261207153000', screenRelease: '0.6.0', screenDate: '07/12/2026 15:30', builtin: false, needsApk: false, ...stateOver,
     };
     const controller = {
       getState: async () => ({ ...state }),
@@ -38,14 +38,14 @@ export function registerLiveUpdateScenarios({ B, scenario, flush, all, btn, body
     const t = bodyText();
     assert.match(t, /Versão do app \(APK\)/);
     assert.match(t, /1\.0\.3/);
-    assert.match(t, /Versão da tela/);
-    assert.match(t, /0\.5\.0-b202612071530/);
+    assert.match(t, /Versão 0\.6\.0/);
+    assert.doesNotMatch(t, /b20261207153000/, 'o carimbo do build não aparece na tela');
     assert.match(t, /Atualizada em/);
     assert.match(t, /07\/12\/2026 15:30/);
   });
 
   as('LU2 the screen embedded in the APK is said so, with no date and no way back', async () => {
-    await mount({}, { builtin: true, screenVersion: 'builtin', screenDate: null });
+    await mount({}, { builtin: true, screenVersion: 'builtin', screenRelease: '', screenDate: null });
     const t = bodyText();
     assert.match(t, /Tela original do APK/);
     assert.doesNotMatch(t, /Atualizada em/);

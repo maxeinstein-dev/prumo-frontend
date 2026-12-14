@@ -5,6 +5,7 @@ import {
   addSkipped,
   buildStampOf,
   decideUpdate,
+  displayVersion,
   formatScreenDate,
   isSkipped,
   nativeVersionCode,
@@ -85,6 +86,8 @@ export interface LiveUpdateState {
   apkCode: number;
   /** "builtin" while the screen in use is the one embedded in the APK. */
   screenVersion: string;
+  /** The version as the user reads it ("0.6.0"); empty on the screen embedded in the APK. */
+  screenRelease: string;
   screenDate: string | null;
   builtin: boolean;
   /** An update was held back because it needs a newer APK. */
@@ -258,22 +261,22 @@ export function createLiveUpdate(deps: LiveUpdateDeps) {
       // the plugin also writes for a download that failed on network, checksum or disk and that download() must redo): download()
       // would delete that entry and fetch the same version again, so a failed package is skipped here too.
       const { bundles } = await updater.list({ raw: true });
-      if (bundles.some((b) => b.version === manifest.version && ['deleted', 'deleting'].includes(b.status))) {
-        skip({ version: manifest.version, commit: manifest.commit });
+      if (bundles.some((b) => b.version === manifest.build && ['deleted', 'deleting'].includes(b.status))) {
+        skip({ version: manifest.build, commit: manifest.commit });
         return { kind: 'up-to-date' };
       }
       // Same version already downloaded (a check that stopped before next): just mark it for the next opening.
-      const have = bundles.find((b) => b.version === manifest.version && b.id !== info.id && (b.status === 'success' || b.status === 'pending'));
+      const have = bundles.find((b) => b.version === manifest.build && b.id !== info.id && (b.status === 'success' || b.status === 'pending'));
       if (have) {
-        rememberDownload(manifest.version, manifest.commit);
+        rememberDownload(manifest.build, manifest.commit);
         await updater.next({ id: have.id });
-        return { kind: 'downloaded', version: manifest.version };
+        return { kind: 'downloaded', version: manifest.build };
       }
-      const bundle = await updater.download({ url: manifest.url, version: manifest.version, checksum: manifest.checksum });
-      rememberDownload(manifest.version, manifest.commit);
+      const bundle = await updater.download({ url: manifest.url, version: manifest.build, checksum: manifest.checksum });
+      rememberDownload(manifest.build, manifest.commit);
       await updater.next({ id: bundle.id });
       await cleanOrphans(info.id, confirmed);
-      return { kind: 'downloaded', version: manifest.version };
+      return { kind: 'downloaded', version: manifest.build };
     } catch {
       return { kind: 'error' };
     }
@@ -344,6 +347,7 @@ export function createLiveUpdate(deps: LiveUpdateDeps) {
       apkVersion: info.native,
       apkCode: nativeVersionCode(info.native),
       screenVersion: info.version,
+      screenRelease: displayVersion(info.version),
       screenDate: formatScreenDate(info.version),
       builtin: info.version === BUILTIN_VERSION,
       needsApk: storage.getItem(NEEDS_APK_KEY) !== null,

@@ -24,9 +24,17 @@ const subtitle = (g: unknown) => H.warningStrips({ captures: 0, negativeDate: nu
 
 console.log('\n[avisos falsos] saldo: hora da leitura');
 
-check('saldo: com lançamentos depois da leitura o aviso diz a hora da leitura (de Brasília) e quantos vieram depois', () => {
+// A hora segue o fuso do aparelho: o teste fixa America/Sao_Paulo (UTC-3), senão dependeria da máquina (o CI roda em UTC).
+check('saldo: com lançamentos depois da leitura o aviso diz a hora da leitura (no fuso do aparelho) e quantos vieram depois', () => {
+  const before = process.env.TZ;
+  process.env.TZ = 'America/Sao_Paulo';
+  try {
   assert.equal(subtitle(gap({ entriesAfterReading: 1 })), 'O banco tem R$ 10,00 a mais que o Prumo · leitura do banco de 10:05, 1 lançamento depois');
   assert.equal(subtitle(gap({ entriesAfterReading: 3 })), 'O banco tem R$ 10,00 a mais que o Prumo · leitura do banco de 10:05, 3 lançamentos depois');
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
 });
 
 check('saldo: sem lançamento depois da leitura (ou servidor antigo) o texto não muda', () => {

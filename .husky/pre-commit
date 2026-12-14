@@ -18,20 +18,10 @@ if [ -n "$STAGED_FILES" ]; then
   fi
   
   echo "✅ Linting passed!"
-  
-  # If lint-staged passes, prompt for version bump
-  # Store the original package.json content to check if it changed
-  ORIGINAL_HASH=$(git hash-object package.json 2>/dev/null || echo "")
-  
-  # Run version bump script
-  node scripts/bump-version.js
-  
-  # Check if package.json was modified and stage it if so
-  NEW_HASH=$(git hash-object package.json 2>/dev/null || echo "")
-  if [ "$ORIGINAL_HASH" != "$NEW_HASH" ] && [ -n "$NEW_HASH" ]; then
-    git add package.json
-    echo "✓ package.json staged with new version"
-  fi
 else
-  echo "ℹ️  No .ts, .tsx, or .js files staged, skipping lint-staged and version bump"
+  echo "ℹ️  No .ts, .tsx, or .js files staged, skipping lint-staged"
 fi
+
+# A versão do package.json sobe em todo PR (feat: minor, fix/chore: patch). O gancho não pergunta nada: só avisa se ela
+# ainda não subiu em relação ao main, e nunca bloqueia o commit. O CI (tests/t175) é quem barra o PR.
+node scripts/check-version.mjs --warn || true

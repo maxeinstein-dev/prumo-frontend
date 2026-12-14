@@ -4,6 +4,17 @@ import { checkAsync, frontSrc } from './harness.mts';
 
 // Atualização pelo ar do app (P42 L1): o fluxo de native/liveUpdateFlow.ts com o plugin e a rede trocados por
 // dublês. LIVE_UPDATE_FLOW_MODULE aponta para uma cópia alterada (sabotagem). Tudo inventado.
+// O carimbo do build é UTC e a tela mostra no fuso do aparelho: estes testes fixam o fuso (America/Sao_Paulo, UTC-3).
+async function inSaoPaulo<T>(fn: () => Promise<T>): Promise<T> {
+  const before = process.env.TZ;
+  process.env.TZ = 'America/Sao_Paulo';
+  try {
+    return await fn();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
 const modPath = process.env.LIVE_UPDATE_FLOW_MODULE || frontSrc('native/liveUpdateFlow.ts');
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const F: any = await import(pathToFileURL(modPath).href);
@@ -234,11 +245,11 @@ await checkAsync('primeira abertura na tela embutida: sem aviso', async () => {
 
 await checkAsync('estado de "Sobre o app": versão do APK, da tela e a data', async () => {
   const t = setup({ native: '1.0.4', current: { id: 'b1', version: '0.5.0-b20261207153000', status: 'success' } });
-  const s = await t.lu.getState();
+  const s = await inSaoPaulo(() => t.lu.getState());
   assert.equal(s.apkVersion, '1.0.4');
   assert.equal(s.apkCode, 4);
   assert.equal(s.screenVersion, '0.5.0-b20261207153000');
-  assert.equal(s.screenDate, '07/12/2026 15:30');
+  assert.equal(s.screenDate, '07/12/2026 12:30');
   assert.equal(s.builtin, false);
 });
 await checkAsync('tela embutida: estado marca builtin e não tem data', async () => {
@@ -452,4 +463,21 @@ await checkAsync('com a tela em uso ainda não confirmada (status pending) nada 
   t.dirs.add('old');
   await t.lu.check();
   assert.ok(!t.calls.some((c) => c.startsWith('delete')), t.calls.join(' | '));
+});
+
+// Versão visível: o manifesto traz a versão legível ("0.6.0") e o build ("0.6.0-b<carimbo>"); o app baixa e guarda pelo
+// build (nome único do zip), e a tela "Sobre o app" mostra a versão legível.
+await checkAsync('manifesto com "build": o download usa o build como versão do pacote', async () => {
+  const build = '0.6.0-b20261214210000';
+  const t = setup({ manifest: raw({ version: '0.6.0', build, url: `${SITE}/app-update/${build}.zip` }) });
+  const r = await t.lu.check();
+  assert.equal(r.kind, 'downloaded');
+  assert.deepEqual(t.calls, ['fetch', `download ${build} ${SUM}`, 'next id-new']);
+});
+await checkAsync('estado de "Sobre o app" traz a versão legível (sem o carimbo do build)', async () => {
+  const t = setup({ current: { id: 'b2', version: '0.6.0-b20261214210000', status: 'success' } });
+  const s = await inSaoPaulo(() => t.lu.getState());
+  assert.equal(s.screenRelease, '0.6.0');
+  assert.equal(s.screenDate, '14/12/2026 18:00');
+  assert.equal((await setup().lu.getState()).screenRelease, '');
 });

@@ -25,7 +25,8 @@ const manifest = () =>
   JSON.parse(
     JSON.stringify(
       B.buildManifest({
-        version: '0.5.0-b20261208120000',
+        version: '0.5.0',
+        build: '0.5.0-b20261208120000',
         commit: SHA,
         builtAt: '2026-12-08T12:00:00.000Z',
         siteOrigin: L.LIVE_UPDATE_SITE,

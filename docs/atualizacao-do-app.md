@@ -16,8 +16,24 @@ novo. **Mudança de tela não pede APK.** Não gere nem sugira instalar APK para
    atualizada".
 4. Sem internet, o app abre com a última tela baixada.
 
-Para conferir: `curl https://prumo.maxsueleinstein.dev/app-update/manifest.json` mostra o commit publicado; no app,
-Ajustes › Avançado › Sobre o app mostra a versão do APK e a da tela, e tem "Procurar atualização".
+Para conferir: `curl https://prumo.maxsueleinstein.dev/app-update/manifest.json` mostra a versão publicada (campo
+`version`, como "0.6.0"); no app, Ajustes › Avançado › Sobre o app mostra "Versão 0.6.0" em destaque, a data da
+publicação (no fuso do aparelho), a versão do APK, e tem "Procurar atualização". A conferência é pelo número da versão,
+não pelo commit.
+
+## Como a versão sobe
+
+A versão é a do `package.json` (`x.y.z`, sem `-beta`). **Todo PR do frontend sobe a versão**, e o CI barra o PR que não
+subir (`tests/t175_versao_visivel.mts` compara com a versão do `main`):
+
+- `feat` (funcionalidade nova): `npm run bump-version -- --minor` (0.6.3 vira 0.7.0);
+- `fix`, `chore`, ajuste: `npm run bump-version -- --patch` (0.6.3 vira 0.6.4);
+- `--major` só quando o usuário decidir. Commite o `package.json` no mesmo PR.
+
+O script não pergunta nada quando recebe a flag (nem sem terminal). Sem flag e sem terminal ele não muda a versão. O
+gancho de pre-commit só avisa se a versão ainda não subiu; quem barra é o CI. O manifesto leva `version` (a do
+`package.json`) e `build` (`0.6.0-b<carimbo UTC>`, o nome do zip e o id do pacote no plugin, que garante um zip novo a
+cada deploy). O app compara pelo commit, e a versão mais nova vale sobre as antigas `0.5.0-b...`.
 
 ## Quando ainda é preciso APK
 

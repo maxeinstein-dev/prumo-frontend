@@ -39,11 +39,16 @@ export function formatBuildStamp(date) {
   return date.toISOString().replace(/[-:T]/g, '').slice(0, 14);
 }
 
-/** "0.5.0-b20261207153045" from the package.json version ("0.5.0-beta" keeps only 0.5.0). */
-export function makeVersion(packageVersion, date) {
+/** "0.6.0": the package.json version as the user reads it (a suffix such as "-beta" is dropped). It goes in the manifest "version". */
+export function releaseVersion(packageVersion) {
   const m = /^(\d+\.\d+\.\d+)/.exec(String(packageVersion ?? ''));
   if (!m) throw new Error(`package.json version "${packageVersion}" is not x.y.z`);
-  return `${m[1]}-b${formatBuildStamp(date)}`;
+  return m[1];
+}
+
+/** "0.6.0-b20261207153045": the build id (zip name and plugin bundle version), the release version plus the build stamp. */
+export function makeVersion(packageVersion, date) {
+  return `${releaseVersion(packageVersion)}-b${formatBuildStamp(date)}`;
 }
 
 /** The lowest APK versionCode this screen runs on: `minNative=` in android/version.properties, else its versionCode. */
@@ -76,11 +81,15 @@ export function emergencyFromEnv(env) {
   return { disabled, rollback: rollbackRaw === 'builtin' ? 'builtin' : null };
 }
 
-export function buildManifest({ version, commit, builtAt, siteOrigin, zipName, checksum, minNative, emergency = { disabled: false, rollback: null } }) {
+export function buildManifest({ version, build, commit, builtAt, siteOrigin, zipName, checksum, minNative, emergency = { disabled: false, rollback: null } }) {
   if (!/^[0-9a-f]{64}$/.test(checksum)) throw new Error('checksum must be 64 lowercase hex characters (the plugin compares it exactly)');
+  if (!/^\d+\.\d+\.\d+-b\d{14}$/.test(String(build ?? '')) || !String(build).startsWith(`${version}-b`)) {
+    throw new Error(`build "${build}" must be "<version>-b<AAAAMMDDHHmmss>" of version "${version}"`);
+  }
   if (!/^https:\/\//.test(siteOrigin)) throw new Error(`the site origin must be https (got "${siteOrigin}")`);
   return {
     version,
+    build,
     commit: requireCommit(commit),
     builtAt,
     // Relative: each app resolves it against the site it read the manifest from (parseManifest), so the same deploy
@@ -171,11 +180,12 @@ export async function createAppUpdate({ root, distDir, outDir, commit, now, pack
   const checkedCommit = requireCommit(commit);
   const emergency = emergencyFromEnv(env);
   if (!existsSync(join(distDir, 'index.html'))) throw new Error(`index.html is not at the root of ${distDir}: the package would not open`);
-  const version = makeVersion(packageVersion, now);
-  const zipName = `${version}.zip`;
+  const version = releaseVersion(packageVersion);
+  const build = makeVersion(packageVersion, now);
+  const zipName = `${build}.zip`;
   const produced = join(root, zipName);
   rmSync(produced, { force: true });
-  const info = capgoZip({ root, distDir, appId, version, zipName });
+  const info = capgoZip({ root, distDir, appId, version: build, zipName });
   try {
     const zip = readFileSync(produced);
     const names = listZipEntries(zip);
@@ -186,9 +196,9 @@ export async function createAppUpdate({ root, distDir, outDir, commit, now, pack
     rmSync(outDir, { recursive: true, force: true });
     mkdirSync(outDir, { recursive: true });
     copyFileSync(produced, join(outDir, zipName));
-    const manifest = buildManifest({ version, commit: checkedCommit, builtAt: now.toISOString(), siteOrigin, zipName, checksum, minNative, emergency });
+    const manifest = buildManifest({ version, build, commit: checkedCommit, builtAt: now.toISOString(), siteOrigin, zipName, checksum, minNative, emergency });
     writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-    return { version, zipName, checksum, sizeBytes: zip.length, manifest };
+    return { version, build, zipName, checksum, sizeBytes: zip.length, manifest };
   } finally {
     rmSync(produced, { force: true });
   }
