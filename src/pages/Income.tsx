@@ -307,7 +307,9 @@ function UpcomingRow({
   onOpen: () => void;
 }) {
   const what =
-    event.kind === 'thirteenth'
+    event.kind === 'salary'
+      ? tx('incomeEventSalary')
+      : event.kind === 'thirteenth'
       ? tx('incomeEventThirteenth', { installment: event.installment ?? 1 })
       : event.kind === 'vacation'
         ? tx('incomeEventVacation')

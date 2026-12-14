@@ -8,6 +8,9 @@ import {
   addDayKey,
   benefitBreakdown,
   benefitToShow,
+  neighbourSalary,
+  salaryBreakdown,
+  salaryToShow,
   neighbourBenefit,
   benefitWarningKey,
   fgtsBasis,
@@ -25,6 +28,7 @@ import {
   toCents,
   valueInForce,
   type BenefitEvent,
+  type SalaryEvent,
   type Employment,
   type FgtsModeRecord,
   type Item,
@@ -208,6 +212,7 @@ export function SalarySection({ ctx }: { ctx: DetailCtx }) {
   return (
     <section aria-label={tx('incomeSectionSalary')} className={`${CARD_CLS} space-y-3`}>
       <SectionHeader title={tx('incomeSectionSalary')} action={tx('incomeNewSalary')} onAction={() => setAdding(true)} canEdit={ctx.canEdit} />
+      <SalaryMonth ctx={ctx} />
       {rows.length === 0 ? (
         <EmptyLine>{tx('incomeSalaryEmpty')}</EmptyLine>
       ) : (
@@ -229,6 +234,54 @@ export function SalarySection({ ctx }: { ctx: DetailCtx }) {
       <SalaryFormDialog open={adding} onClose={() => setAdding(false)} householdId={ctx.householdId} employmentId={ctx.employment.id} />
       {remove.modal}
     </section>
+  );
+}
+
+/**
+ * The forecast net salary of the payment that falls in the current month (the same one the list counts), or the next
+ * payment when none falls now, with the month arrows of the voucher count. The title names the month it is paid and the
+ * competence it counts.
+ */
+function SalaryMonth({ ctx }: { ctx: DetailCtx }) {
+  const tx = useIncomeTexts();
+  const money = useMoney();
+  const { locale } = useI18n();
+  const list = ctx.events?.salary ?? [];
+  const [chosen, setChosen] = useState<string | null>(null);
+  const shown = (chosen && list.find((s) => s.paymentDate === chosen)) || salaryToShow(list, ctx.today);
+  const previous = shown ? neighbourSalary(list, shown.paymentDate, -1) : null;
+  const next = shown ? neighbourSalary(list, shown.paymentDate, 1) : null;
+  const move = (target: SalaryEvent | null) => {
+    if (target) setChosen(target.paymentDate);
+  };
+  const view = shown ? salaryBreakdown(shown) : null;
+  return (
+    <div className="space-y-3 rounded-md border border-gray-200 p-3 dark:border-gray-800">
+      <p className={`text-xs font-medium uppercase tracking-wide ${MUTED}`}>{tx('incomeSalaryForecastLabel')}</p>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => move(previous)} disabled={!previous} aria-label={tx('incomeMonthPrev')} className={BTN_ICON}>
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <p className="text-center text-sm font-medium text-gray-900 dark:text-white">
+          {shown ? tx('incomeSalaryForecastTitle', { paid: monthNameOf(monthOf(shown.paymentDate), locale), ref: monthNameOf(shown.competence, locale) }) : tx('incomeSalaryForecastNoMonth')}
+        </p>
+        <button type="button" onClick={() => move(next)} disabled={!next} aria-label={tx('incomeMonthNext')} className={BTN_ICON}>
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+      {shown && view && (
+        <div className="space-y-3">
+          <dl className="grid grid-cols-2 gap-3">
+            <Pair label={tx('incomeSalaryForecastNet')}>{money(view.netCents / 100)}</Pair>
+            <Pair label={tx('incomeSalaryForecastWorked')}>{view.workedDays}</Pair>
+            {view.benefitCents > 0 && <Pair label={tx('incomeSalaryForecastBenefit')}>{money(view.benefitCents / 100)}</Pair>}
+          </dl>
+          <p className="text-sm text-gray-900 dark:text-white">{tx('incomeSalaryForecastPaid', { date: longDay(shown.paymentDate) })}</p>
+          {view.reducedByVacation && <Note tone="warn">{tx('incomeSalaryForecastReduced', { days: view.vacationDays })}</Note>}
+        </div>
+      )}
+      <p className={`text-xs ${MUTED}`}>{tx('incomeSalaryForecastNote')}</p>
+    </div>
   );
 }
 
