@@ -38,6 +38,7 @@ import type { BudgetSummary } from '../hooks/api/useBudgets';
 import type { IncomeBaseView } from '../utils/spendingScreen';
 import type { ReviewResponse, ReviewSuggestion } from '../utils/review';
 import type { CashFlowEvent } from '../utils/cashFlow';
+import type { ForecastLine, MonthForecast, MonthForecastResponse } from '../utils/monthForecast';
 import { CategoryName, RecurrenceFrequency } from '../lib/enums';
 import {
   DEMO_PORTFOLIO_VALUE,
@@ -486,6 +487,37 @@ function cashFlow(world: DemoWorld, days: number): CashFlowResponse {
   };
 }
 
+/** P45: the month forecast of the demonstration, from the same fictitious events as its cash flow (salary, bills, invoices). */
+function monthForecast(world: DemoWorld, from: string, months: number): MonthForecastResponse {
+  const events = cashFlow(world, 400).days.flatMap((d) => d.events);
+  const keys = Array.from({ length: months }, (_, i) => addMonths(from, i));
+  const lineOf = (e: FlowEvent): ForecastLine => ({
+    kind: e.source === 'invoice' ? 'invoice' : e.amount > 0 ? (e.sourceId === 'demo-rec-salario' ? 'salary' : 'income') : 'recurrence',
+    description: e.description,
+    date: e.date,
+    amount: Math.abs(e.amount),
+    certainty: e.certainty,
+    sourceId: e.sourceId ?? null,
+    invoiceMonth: e.invoiceMonth ?? null,
+    inTotal: true,
+  });
+  const block = (lines: ForecastLine[]) => ({ total: round2(lines.reduce((s, l) => s + l.amount, 0)), lines });
+  const empty = { total: 0, lines: [] };
+  return {
+    currency: 'BRL',
+    from,
+    months: keys.map((month): MonthForecast => {
+      const inMonth = events.filter((e) => e.date.slice(0, 7) === month);
+      const receive = block(inMonth.filter((e) => e.amount > 0).map(lineOf));
+      const pay = block(inMonth.filter((e) => e.amount < 0).map(lineOf));
+      return {
+        month, receive, pay, save: empty, leftover: round2(receive.total - pay.total), afterSaving: round2(receive.total - pay.total),
+        posted: { income: 0, expense: 0 }, paidByOthers: empty, unassignedInvoices: [],
+      };
+    }),
+  };
+}
+
 const SUBSCRIPTION_KEYS = ['video', 'musica', 'academia'];
 
 function invoice(world: DemoWorld, key: string, query: Record<string, string>): DemoResponse {
@@ -651,6 +683,11 @@ export const DEMO_ROUTES: DemoRoute[] = [
     pattern: '/dashboard/cash-flow',
     sample: '/dashboard/cash-flow',
     answer: (w, q) => ok(cashFlow(w, Math.min(90, Math.max(1, Number(q.days) || 30)))),
+  },
+  {
+    pattern: '/dashboard/month-forecast',
+    sample: '/dashboard/month-forecast',
+    answer: (w, q) => ok(monthForecast(w, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.from ?? '') ? q.from : w.month, Math.min(12, Math.max(1, Number(q.months) || 12)))),
   },
   { pattern: '/people', sample: '/people', answer: () => ok(demoPeople()) },
   { pattern: '/people/balances', sample: '/people/balances', answer: (w) => ok(demoPeopleBalances(w)) },

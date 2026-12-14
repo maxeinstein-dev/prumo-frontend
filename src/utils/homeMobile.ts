@@ -58,34 +58,28 @@ export function leftoverHint(leftover: MonthLeftover, format: CentsFormatter, tx
 
 /* ---------- sobra prevista ---------- */
 
-/** The periods the cash flow route accepts, in days. */
-const FLOW_PERIODS = [30, 60, 90] as const;
+/**
+ * How many months ahead the month forecast reaches (GET /dashboard/month-forecast accepts 12 months).
+ */
+export const FORECAST_MONTHS_AHEAD = 12;
 
-export type ForecastPlan = { kind: 'past' } | { kind: 'beyond' } | { kind: 'flow'; days: number };
+/** The period the cash flow route is asked for the current month, in days. */
+const CURRENT_MONTH_FLOW_DAYS = 30;
 
-const DAY_MS = 86_400_000;
-const dayMs = (day: string): number => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
-
-/** Last day of a 'YYYY-MM' month as 'YYYY-MM-DD'. */
-function lastDayOf(monthKey: string): string {
-  const next = Date.UTC(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)), 1);
-  const d = new Date(next - DAY_MS);
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-}
+export type ForecastPlan = { kind: 'past' } | { kind: 'beyond' } | { kind: 'flow'; days: number } | { kind: 'month' };
 
 /**
- * What the projection must cover to forecast the month chosen in the header: a past month has no projection (the cash
- * flow starts today); the current month uses the 30 days the screen already asks for; a future month needs the
- * shortest period (30, 60 or 90 days) that reaches its last day; past 90 days the forecast does not reach it.
+ * What the screen must use to forecast the month chosen in the header: a past month has no projection (the cash flow
+ * starts today); the current month uses the 30 days the screen already asks for; a month ahead, up to 12 months from
+ * the current one, comes from the month forecast route (P45 L4); past that the forecast does not reach it.
  */
 export function forecastPlan(today: string, monthKey: string): ForecastPlan {
   if (!isDayKey(today) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey)) return { kind: 'beyond' };
   const todayMonth = today.slice(0, 7);
   if (monthKey < todayMonth) return { kind: 'past' };
-  if (monthKey === todayMonth) return { kind: 'flow', days: FLOW_PERIODS[0] };
-  const needed = Math.round((dayMs(lastDayOf(monthKey)) - dayMs(today)) / DAY_MS);
-  const days = FLOW_PERIODS.find((p) => p >= needed);
-  return days ? { kind: 'flow', days } : { kind: 'beyond' };
+  if (monthKey === todayMonth) return { kind: 'flow', days: CURRENT_MONTH_FLOW_DAYS };
+  const ahead = (Number(monthKey.slice(0, 4)) - Number(todayMonth.slice(0, 4))) * 12 + Number(monthKey.slice(5, 7)) - Number(todayMonth.slice(5, 7));
+  return ahead <= FORECAST_MONTHS_AHEAD ? { kind: 'month' } : { kind: 'beyond' };
 }
 
 export interface ProjectedLeftover {
@@ -129,7 +123,8 @@ export function projectedLeftover(input: { income: unknown; expense: unknown; ev
   const expenseCents = Math.abs(safeCents(input.expense));
   const plan = forecastPlan(input.today, input.monthKey);
   if (plan.kind !== 'flow') {
-    return { leftover: leftoverFromCents(incomeCents, expenseCents), reach: plan.kind, postedIncomeCents: incomeCents, postedExpenseCents: expenseCents, addedIncomeCents: 0, addedExpenseCents: 0 };
+    // A month ahead is the month route's job; this is the fallback when that route is not there: only what was posted.
+    return { leftover: leftoverFromCents(incomeCents, expenseCents), reach: plan.kind === 'month' ? 'beyond' : plan.kind, postedIncomeCents: incomeCents, postedExpenseCents: expenseCents, addedIncomeCents: 0, addedExpenseCents: 0 };
   }
   let addedIncomeCents = 0;
   let addedExpenseCents = 0;

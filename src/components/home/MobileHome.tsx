@@ -17,6 +17,9 @@ import { useHomeSummary } from '../../hooks/api/useHomeSummary';
 import { useOpenFinanceBalances, useOpenFinanceCards, useOpenFinancePortfolio } from '../../hooks/api/useOpenFinance';
 import { useDashboardOverview, useTransactions } from '../../hooks/api/useTransactions';
 import { useCashFlow } from '../../hooks/api/useCashFlow';
+import { useMonthForecast } from '../../hooks/api/useMonthForecast';
+import MonthForecastCard from './MonthForecastCard';
+import { monthForecastOf } from '../../utils/monthForecast';
 import { useBillsCashFlow, useBillsRecurrences, usePaidMonthExpenses } from '../../hooks/api/useBillsChecklist';
 import { useBillPayments } from '../../hooks/useBillPayments';
 import { getCategoryDisplayName } from '../../lib/enums';
@@ -197,7 +200,13 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   // reaches its end; a past month, or one past 90 days, shows only what was posted.
   const plan = forecastPlan(localDayKey(), monthKey);
   const monthFlow = useCashFlow({ householdId: plan.kind === 'flow' ? householdId ?? undefined : undefined, days: plan.kind === 'flow' ? plan.days : 30 });
-  const flowFailed = plan.kind === 'flow' && isLoadFailure(monthFlow);
+  // A month ahead (up to 12) comes from the month forecast route and replaces the leftover card (P45 L4): same block,
+  // so the ceiling of P27 holds. If the route fails the card falls back to the posted leftover, with the notice.
+  const forecast = useMonthForecast({ householdId: plan.kind === 'month' ? householdId ?? undefined : undefined, from: monthKey, months: 1 });
+  const forecastFailed = plan.kind === 'month' && isLoadFailure(forecast);
+  const forecastLoading = plan.kind === 'month' && !forecastFailed && (!householdId || forecast.isPending);
+  const showForecast = plan.kind === 'month' && !forecastFailed;
+  const flowFailed = (plan.kind === 'flow' && isLoadFailure(monthFlow)) || forecastFailed;
   const flowLoading = plan.kind === 'flow' && !isLoadFailure(monthFlow) && (!householdId || monthFlow.isPending);
   const projected =
     overview.data && !flowLoading
@@ -226,9 +235,15 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     if (block === 'leftover') {
       return (
         <section key={block} className={CARD} aria-labelledby="home-balance-title" data-testid="home-block-leftover">
-          <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{leftoverTitle(reach, hx)}</h2>
+          <h2 id="home-balance-title" className="text-sm font-semibold text-rc-ink">{showForecast ? hx('homeForecastTitle') : leftoverTitle(reach, hx)}</h2>
           <p className="sr-only">{monthLabel(monthKey)}</p>
-          {(overview.isPending && !isLoadFailure(overview)) || flowLoading ? (
+          {showForecast ? (
+            forecastLoading ? (
+              <p role="status" className={`${MUTED} mt-2`}>{hx('homeLoading')}</p>
+            ) : (
+              <MonthForecastCard forecast={monthForecastOf(forecast.data, monthKey)} monthName={monthName} money={money} hx={hx} />
+            )
+          ) : (overview.isPending && !isLoadFailure(overview)) || flowLoading ? (
             <p role="status" className={`${MUTED} mt-2`}>{hx('homeLoading')}</p>
           ) : isLoadFailure(overview) || !leftover ? (
             <div role="alert" className="mt-2 space-y-2">
