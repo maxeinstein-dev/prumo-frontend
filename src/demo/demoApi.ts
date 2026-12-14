@@ -45,6 +45,7 @@ import {
   demoAccountPositions,
   demoBenchmarks,
   demoEvolution,
+  demoIncomeSummary,
   demoGoals,
   demoGoalsSummary,
   demoLedger,
@@ -657,6 +658,15 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { pattern: '/savings-goals/summary', sample: '/savings-goals/summary', answer: (w) => ok(demoGoalsSummary(w)) },
   { pattern: '/investments/portfolio', sample: '/investments/portfolio', answer: (w) => ok(demoPortfolio(w)) },
   { pattern: '/investments/portfolio/evolution', sample: '/investments/portfolio/evolution', answer: (w) => ok(demoEvolution(w)) },
+  {
+    pattern: '/investments/income',
+    sample: '/investments/income',
+    answer: (w, q) => {
+      const months = Math.min(36, Math.max(1, Number(q.months) || 12));
+      const from = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.from ?? '') ? q.from : addMonths(w.month, -(months - 1));
+      return ok(demoIncomeSummary(w, from, months));
+    },
+  },
   { pattern: '/investments/portfolio/benchmarks', sample: '/investments/portfolio/benchmarks', answer: (w) => ok(demoBenchmarks(w)) },
   {
     pattern: '/investments/accounts/:p/positions',

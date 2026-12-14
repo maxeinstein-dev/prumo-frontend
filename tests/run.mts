@@ -172,6 +172,7 @@ await import('./t166_previsto_no_mes.mts');
 await import('./t167_fluxo_180_mes_a_mes.mts');
 await import('./t168_quem_pagou.mts');
 await import('./t169_baixa_com_pagador.mts');
+await import('./t170_proventos_e_rendimentos.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

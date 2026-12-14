@@ -5204,5 +5204,22 @@
   "pplPayRecurringHint": "Who usually pays. Each month the settle step asks who really paid. The amount is your part of the bill; the account below is only a reference and is never charged.",
   "pplPayRefAccount": "Reference account (not charged)",
   "pplPayRowDefault": "Paid by {name} (default)",
-  "pplBaixaCancel": "Cancel"
+  "pplBaixaCancel": "Cancel",
+  "invEarnTitle": "Income and yields",
+  "invEarnOpenHint": "Month by month and by asset",
+  "invEarnPeriod": "Period",
+  "invEarnPeriodN": "{n} months",
+  "invEarnTotalIn": "Total in {n} months",
+  "invEarnAverage": "Average of {amount} a month",
+  "invEarnAssets": "Income from assets",
+  "invEarnAccounts": "Account yield",
+  "invEarnByMonth": "Month by month",
+  "invEarnRanking": "Top earners",
+  "invEarnAccountTag": "Account",
+  "invEarnMonthDetail": "Detail of {month}",
+  "invEarnNoneInMonth": "Nothing came in during {month}.",
+  "invEarnNone": "There is no income or yield in this period yet.",
+  "invEarnLoadFail": "Could not load the income and yields.",
+  "invEarnLoading": "Loading…",
+  "invEarnNoTicker": "No asset"
 }

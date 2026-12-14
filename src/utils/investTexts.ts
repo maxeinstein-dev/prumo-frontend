@@ -676,6 +676,23 @@ export const INVEST_TEXTS_PT = {
   invStudyNameOptional: 'Nome (opcional)',
   invWhoPaid: 'quem pagou',
   invRemoveOffer: 'Tirar esta oferta',
+  invEarnTitle: 'Proventos e rendimentos',
+  invEarnOpenHint: 'Mês a mês e por ativo',
+  invEarnPeriod: 'Período',
+  invEarnPeriodN: '{n} meses',
+  invEarnTotalIn: 'Total em {n} meses',
+  invEarnAverage: 'Média de {amount} por mês',
+  invEarnAssets: 'Proventos de ativos',
+  invEarnAccounts: 'Rendimento de conta',
+  invEarnByMonth: 'Mês a mês',
+  invEarnRanking: 'Quem mais rendeu',
+  invEarnAccountTag: 'Conta',
+  invEarnMonthDetail: 'Detalhe de {month}',
+  invEarnNoneInMonth: 'Nada entrou em {month}.',
+  invEarnNone: 'Ainda não há proventos nem rendimentos neste período.',
+  invEarnLoadFail: 'Não deu para carregar os proventos e rendimentos.',
+  invEarnLoading: 'Carregando…',
+  invEarnNoTicker: 'Sem ativo',
 } as const;
 
 export type InvestTextKey = keyof typeof INVEST_TEXTS_PT;

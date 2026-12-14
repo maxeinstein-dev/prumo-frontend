@@ -274,3 +274,46 @@ export function demoPeopleBalances(w: DemoWorld): PersonBalance[] {
     return { person, owedToMe, iOwe, received, paid, balance: round2(owedToMe - iOwe - received + paid), openShares: moves.filter((m) => m.kind === 'share').length };
   });
 }
+
+/* ---------- Proventos e rendimentos (GET /investments/income) ---------- */
+
+/**
+ * Invented income for the window of `months` months from `from`: the fund DEMO11 pays every month (a little more in some),
+ * a second invented fund pays every third month, some months carry income with no asset, and the reserve account yields
+ * every month. Months after the current one carry nothing.
+ */
+export function demoIncomeSummary(w: DemoWorld, from: string, months: number) {
+  const asset = (positionId: string | null, ticker: string | null, name: string, amountCents: number) => ({ positionId, ticker, name, amountCents });
+  const list = Array.from({ length: months }, (_, i) => addMonths(from, i));
+  const byMonth = list.map((month, i) => {
+    const future = month > w.month;
+    const assets = future ? [] : [
+      asset('demo-pos-fii', 'DEMO11', 'Fundo imobiliário de exemplo', 1100 + (i % 4) * 35),
+      ...(i % 3 === 2 ? [asset('demo-pos-fii2', 'EXEM11', 'Segundo fundo de exemplo', 2400)] : []),
+      ...(i % 4 === 1 ? [asset(null, null, 'Sem ativo', 380)] : []),
+    ];
+    const accounts = future ? [] : [{ accountId: DEMO_SAVINGS_ID, name: 'Reserva de emergência', amountCents: 2100 + (i % 3) * 60 }];
+    const assetsCents = assets.reduce((s, a) => s + a.amountCents, 0);
+    const accountYieldCents = accounts.reduce((s, a) => s + a.amountCents, 0);
+    return { month, totalCents: assetsCents + accountYieldCents, accountYieldCents, assetsCents, assets, accounts };
+  });
+  const sum = <T extends { amountCents: number }>(rows: T[], key: (r: T) => string, make: (r: T) => T): T[] => {
+    const out = new Map<string, T>();
+    for (const r of rows) {
+      const k = key(r);
+      const prev = out.get(k);
+      out.set(k, prev ? { ...prev, amountCents: prev.amountCents + r.amountCents } : make(r));
+    }
+    return [...out.values()].sort((a, b) => b.amountCents - a.amountCents);
+  };
+  return {
+    from, months, byMonth,
+    totals: {
+      totalCents: byMonth.reduce((s, m) => s + m.totalCents, 0),
+      accountYieldCents: byMonth.reduce((s, m) => s + m.accountYieldCents, 0),
+      assetsCents: byMonth.reduce((s, m) => s + m.assetsCents, 0),
+      assets: sum(byMonth.flatMap((m) => m.assets), (a) => a.ticker ?? '', (a) => ({ ...a })),
+      accounts: sum(byMonth.flatMap((m) => m.accounts), (a) => a.accountId, (a) => ({ ...a })),
+    },
+  };
+}
