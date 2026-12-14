@@ -3662,6 +3662,7 @@
   "invBillOfMonth": "({since} of {month})",
   "invMatchedBank": "{count} {words} matching the bank",
   "invWaitingOfx": "{count} waiting for the open bill OFX",
+  "invAwaitingBank": "{count} waiting for the bank",
   "invGroupsDiff": "{count} {words}",
   "invMore": "more",
   "invLess": "less",

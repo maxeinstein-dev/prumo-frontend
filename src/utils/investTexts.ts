@@ -420,6 +420,7 @@ export const INVEST_TEXTS_PT = {
   invBillOfMonth: '({since} de {month})',
   invMatchedBank: '{count} {words} ao banco',
   invWaitingOfx: '{count} aguardando o OFX da fatura aberta',
+  invAwaitingBank: '{count} aguardando o banco',
   invGroupsDiff: '{count} {words}',
   invMore: 'mais',
   invLess: 'menos',
