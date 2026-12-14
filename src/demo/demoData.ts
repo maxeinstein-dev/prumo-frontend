@@ -19,6 +19,8 @@ export const DEMO_BROKER_NAME = 'Corretora';
 const BROKER_BALANCE = 6400;
 export const DEMO_CARD_ID = CARD;
 export const DEMO_CASH_ACCOUNT_IDS = [CHECKING, SAVINGS];
+/** The invented person who paid a bill of the household (P44): no account of the visitor is debited. */
+export const DEMO_PAYER = { id: 'demo-pessoa-julia', name: 'Júlia (exemplo)' };
 
 const CARD_CLOSING_DAY = 25;
 const CARD_DUE_DAY = 5;
@@ -35,7 +37,10 @@ export interface DemoTransaction {
   description: string;
   amount: number;
   categoryName: CategoryName;
-  accountId: string;
+  /** Absent on an expense another person paid (it has no account). */
+  accountId?: string;
+  /** P44: the person who paid the expense. */
+  paidByPerson?: { id: string; name: string };
   fromAccountId?: string;
   toAccountId?: string;
   date: string;
@@ -51,7 +56,9 @@ interface Template {
   description: string;
   amount: number;
   categoryName: CategoryName;
-  accountId: string;
+  accountId?: string;
+  /** The person who paid it: the line has no account (P44). */
+  paidBy?: { id: string; name: string };
   /** Months (0 = current, 1 = previous...) in which the line does not happen. */
   skip?: number[];
   /** Repeats every month and is forecast ahead (salary, rent, bills). */
@@ -64,6 +71,7 @@ const TEMPLATES: Template[] = [
   { key: 'aluguel', day: 10, type: 'EXPENSE', description: 'Aluguel', amount: 2100, categoryName: CategoryName.HOUSING, accountId: CHECKING, recurring: true },
   { key: 'luz', day: 12, type: 'EXPENSE', description: 'Conta de luz', amount: 186.4, categoryName: CategoryName.UTILITIES, accountId: CHECKING, recurring: true },
   { key: 'internet', day: 15, type: 'EXPENSE', description: 'Internet', amount: 119.9, categoryName: CategoryName.UTILITIES, accountId: CHECKING, recurring: true },
+  { key: 'energia', day: 1, type: 'EXPENSE', description: 'Energia da casa', amount: 94.5, categoryName: CategoryName.UTILITIES, paidBy: DEMO_PAYER },
   { key: 'mercado1', day: 3, type: 'EXPENSE', description: 'Supermercado', amount: 318.75, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
   { key: 'mercado2', day: 11, type: 'EXPENSE', description: 'Supermercado', amount: 284.3, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
   { key: 'mercado3', day: 18, type: 'EXPENSE', description: 'Feira', amount: 96.5, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
@@ -130,7 +138,7 @@ export interface DemoWorld {
   accounts: Array<Record<string, unknown>>;
 }
 
-function tx(over: Partial<DemoTransaction> & Pick<DemoTransaction, 'id' | 'type' | 'description' | 'amount' | 'categoryName' | 'accountId' | 'date'>, stamp: string): DemoTransaction {
+function tx(over: Partial<DemoTransaction> & Pick<DemoTransaction, 'id' | 'type' | 'description' | 'amount' | 'categoryName' | 'date'>, stamp: string): DemoTransaction {
   return { householdId: DEMO_HOUSEHOLD_ID, paid: true, createdAt: stamp, updatedAt: stamp, ...over };
 }
 
@@ -146,7 +154,7 @@ export function buildWorld(now: Date): DemoWorld {
       if (t.skip?.includes(back)) continue;
       const date = dateIn(key, t.day);
       if (date > today) continue;
-      lines.push(tx({ id: `demo-${key}-${t.key}`, type: t.type, description: t.description, amount: t.amount, categoryName: t.categoryName, accountId: t.accountId, date }, stamp));
+      lines.push(tx({ id: `demo-${key}-${t.key}`, type: t.type, description: t.description, amount: t.amount, categoryName: t.categoryName, accountId: t.accountId, ...(t.paidBy && { paidByPerson: t.paidBy }), date }, stamp));
     }
   }
   // Card invoices already due are paid from the checking account on the due day.

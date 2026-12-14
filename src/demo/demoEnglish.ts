@@ -9,6 +9,8 @@ const EN: Record<string, string> = {
   'Projeto freelance': 'Freelance project',
   'Aluguel': 'Rent',
   'Conta de luz': 'Electricity bill',
+  'Energia da casa': 'Household electricity',
+  'Energia da casa (Júlia pagou)': 'Household electricity (Julia paid)',
   'Supermercado': 'Supermarket',
   'Feira': 'Farmers market',
   'Posto de combustível': 'Gas station',

@@ -133,6 +133,8 @@ const convertTransactionFromBackend = (t: BackendTransaction, translations?: Rec
       notes: (t as any).notes,
       competenceMonth: t.competenceMonth ?? null,
       isRefund: t.isRefund === true,
+      paidByPersonId: t.paidByPerson?.id,
+      paidByPersonName: t.paidByPerson?.name,
       isSplit: (t as any).isSplit || false,
       splits: (t as any).splits ? (t as any).splits.map((split: any) => ({
         userId: split.userId,
@@ -186,6 +188,8 @@ const convertTransactionFromBackend = (t: BackendTransaction, translations?: Rec
     notes: (t as any).notes,
     competenceMonth: t.competenceMonth ?? null,
     isRefund: t.isRefund === true,
+    paidByPersonId: t.paidByPerson?.id,
+    paidByPersonName: t.paidByPerson?.name,
     isSplit: (t as any).isSplit || false,
     splits: (t as any).splits ? (t as any).splits.map((split: any) => ({
       userId: split.userId,
@@ -545,7 +549,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     }
 
     // Resolve accountId: use transaction.accountId if provided, otherwise first account, or undefined if none
-    const resolvedAccountId = transaction.accountId || accounts[0]?.id || undefined;
+    // P44: an expense another person paid has no account: never the first one by default
+    const resolvedAccountId = transaction.paidByPersonId ? undefined : (transaction.accountId || accounts[0]?.id || undefined);
     
     // householdId é opcional - backend criará household pessoal automaticamente se não fornecido
     const created = await createTransaction.mutateAsync({
@@ -554,6 +559,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       amount: transaction.amount,
       categoryName: categoryName as CategoryName,
       ...(resolvedAccountId && { accountId: resolvedAccountId }), // Only include if valid UUID exists
+      ...(transaction.paidByPersonId && { paidByPersonId: transaction.paidByPersonId }),
       date: formatDateForAPI(transaction.date),
       paid: transaction.paid !== undefined ? transaction.paid : true,
       ...(transaction.isSplit && { isSplit: transaction.isSplit }),
@@ -602,7 +608,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     if (transaction.amount !== undefined) updateData.amount = transaction.amount;
     if (transaction.paid !== undefined) updateData.paid = transaction.paid;
     if (transaction.date) updateData.date = formatDateForAPI(transaction.date);
-    if (transaction.accountId) updateData.accountId = transaction.accountId;
+    // P44: a row another person paid has no account: the server refuses to change it (the payer route converts)
+    if (transaction.accountId && !transaction.paidByPersonId) updateData.accountId = transaction.accountId;
     
     // Include type if provided (allows changing between INCOME and EXPENSE)
     if (transaction.type !== undefined) {

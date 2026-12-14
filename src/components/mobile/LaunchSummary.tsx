@@ -14,6 +14,8 @@ interface LaunchSummaryProps {
   situationLabel: string;
   /** "Fatura de janeiro de 2027" for a card, null otherwise. */
   invoiceLine: string | null;
+  /** P44: "Pago por Ana, você deve Ana" when a person paid: replaces the account and the situation rows. */
+  payerLine?: string | null;
   /** The request is on its way: "Confirmar" waits, so a double tap does not launch twice. */
   saving: boolean;
   onConfirm: () => void;
@@ -32,7 +34,7 @@ const Row = ({ label, value }: { label: string; value: string }) => (
  * The check before the quick sheet sends: what is about to be launched, to read once. It is its own back layer, so the
  * Android back button answers "Voltar" (the sheet below keeps its own layer), and Esc does the same.
  */
-const LaunchSummary = ({ kind, amountText, accountLabel, categoryLabel, dateLabel, situationLabel, invoiceLine, saving, onConfirm, onBack }: LaunchSummaryProps) => {
+const LaunchSummary = ({ kind, amountText, accountLabel, categoryLabel, dateLabel, situationLabel, invoiceLine, payerLine = null, saving, onConfirm, onBack }: LaunchSummaryProps) => {
   const tx = useAppTx();
   useBackLayer(true, onBack);
 
@@ -56,10 +58,10 @@ const LaunchSummary = ({ kind, amountText, accountLabel, categoryLabel, dateLabe
         <h2 id="launch-summary-title" className="text-[13px] font-medium text-rc-ink3">{kind}</h2>
         <p className="mt-1 text-[34px] font-bold leading-tight tracking-tight tabular-nums">{amountText}</p>
         <dl className="mt-3 divide-y divide-rc-line border-y border-rc-line">
-          <Row label={tx('appSumAccount')} value={accountLabel} />
+          {!payerLine && <Row label={tx('appSumAccount')} value={accountLabel} />}
           <Row label={tx('appSumCategory')} value={categoryLabel} />
           <Row label={tx('appSumDate')} value={dateLabel} />
-          <Row label={tx('appSumSituation')} value={situationLabel} />
+          <Row label={tx('appSumSituation')} value={payerLine ?? situationLabel} />
           {invoiceLine && <Row label={tx('appSumFallsIn')} value={invoiceLine} />}
         </dl>
         <div className="mt-4 flex flex-col gap-2">

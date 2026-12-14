@@ -41,6 +41,7 @@ import { useIsMobileShell } from '../hooks/useIsMobileShell';
 import { BalanceNoticeStrip } from '../components/BankNoticeStrip';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
 import { statementText } from '../utils/statementTexts';
+import { rowAccountOrPayer } from '../utils/payerExpense';
 import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, filterByAccount, listTotal, type ShortFilter } from '../utils/extratoMobile';
 import MobileCaptureBox from '../components/transactions/MobileCaptureBox';
 import MobileExtrato, { type ExtratoDayView } from '../components/transactions/MobileExtrato';
@@ -205,7 +206,7 @@ const Transactions = () => {
   const transactions = useMemo(() => {
     if (!transactionsData?.data) return [];
     return transactionsData.data
-      .map((raw: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }): Transaction | null => {
+      .map((raw: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; paidByPerson?: { id: string; name: string } | null; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }): Transaction | null => {
         // Check if it's a transfer or allocation - these should not appear in income/expense calculations
         if (raw.type === 'TRANSFER' || raw.type === 'ALLOCATION') {
           // Parse and validate date
@@ -297,6 +298,8 @@ const Transactions = () => {
           totalInstallments: raw.totalInstallments,
           competenceMonth: (raw as { competenceMonth?: string | null }).competenceMonth ?? null,
           notes: raw.notes,
+          paidByPersonId: raw.paidByPerson?.id,
+          paidByPersonName: raw.paidByPerson?.name,
           isSplit: (raw as any).isSplit || false,
           splits: (raw as any).splits ? (raw as any).splits.map((split: any) => ({
             userId: split.userId,
@@ -881,7 +884,7 @@ const Transactions = () => {
         return {
           id: tx.id ?? '',
           name: formatTransactionDescription(tx),
-          meta: [tx.category, accountName].filter(Boolean).join(' · '),
+          meta: [tx.category, rowAccountOrPayer(tx, accountName)].filter(Boolean).join(' · '),
           icon: getCategoryIcon(tx.categoryName, customCategories),
           amountText: `${sign}${formatCurrency(Math.abs(tx.amount || 0), baseCurrency)}`,
           positive: tx.type === TransactionType.INCOME,
@@ -921,7 +924,7 @@ const Transactions = () => {
       paid: tx.paid,
       readOnly: false,
       canConfirm: canSplitShares && isConfirmable({ id: tx.id, type: tx.type, paid: tx.paid }),
-      canSplit: canSplitShares && tx.type === TransactionType.EXPENSE && !tx.attachmentUrl?.startsWith('invoice_pay:') && !!tx.id,
+      canSplit: canSplitShares && tx.type === TransactionType.EXPENSE && !tx.paidByPersonId && !tx.attachmentUrl?.startsWith('invoice_pay:') && !!tx.id,
     });
     return (
       <>

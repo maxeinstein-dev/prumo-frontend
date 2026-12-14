@@ -33,6 +33,9 @@ export interface Transaction {
   competenceMonth?: string | null;
   /** Estorno: an INCOME that cancels an expense; it is not income (the totals and budgets take it off the spending). */
   isRefund?: boolean;
+  /** P44: the person who paid this expense (no account; the share "I owe" is kept by the server). */
+  paidByPersonId?: string;
+  paidByPersonName?: string;
   /** Statement of one account: the signed effect of the row on that account (a transfer: -amount at the origin, +amount at the destination). */
   accountAmount?: number;
 }

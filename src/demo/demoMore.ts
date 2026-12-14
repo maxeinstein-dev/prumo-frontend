@@ -8,7 +8,7 @@ import type { SavingsGoal, SavingsGoalsSummary } from '../hooks/api/useSavingsGo
 import type { LedgerEntry, Person, PersonBalance } from '../hooks/api/usePeople';
 import type { AccountPositions, Movement, Position, PositionDetail } from '../utils/investments';
 import type { AssetClass, BenchmarksData, EvolutionData, Figures, PortfolioClass, PortfolioData, PortfolioPosition } from '../utils/portfolio';
-import { DEMO_BROKER_ID, DEMO_BROKER_NAME, DEMO_HOUSEHOLD_ID, DEMO_SAVINGS_ID, DEMO_USER_ID, addMonths, round2, type DemoWorld } from './demoData';
+import { DEMO_BROKER_ID, DEMO_BROKER_NAME, DEMO_HOUSEHOLD_ID, DEMO_PAYER, DEMO_SAVINGS_ID, DEMO_USER_ID, addMonths, round2, type DemoWorld } from './demoData';
 
 const stampOf = (w: DemoWorld) => `${w.today}T12:00:00.000Z`;
 
@@ -219,7 +219,7 @@ export function demoBenchmarks(w: DemoWorld): BenchmarksData {
 /* ---------- Pessoas ---------- */
 
 const ME: Person = { id: 'demo-pessoa-eu', householdId: DEMO_HOUSEHOLD_ID, name: 'Visitante', aliases: [], userId: DEMO_USER_ID, isActive: true, isMe: true };
-const JULIA: Person = { id: 'demo-pessoa-julia', householdId: DEMO_HOUSEHOLD_ID, name: 'Júlia (exemplo)', aliases: [], userId: null, isActive: true };
+const JULIA: Person = { id: DEMO_PAYER.id, householdId: DEMO_HOUSEHOLD_ID, name: DEMO_PAYER.name, aliases: [], userId: null, isActive: true };
 const TIAGO: Person = { id: 'demo-pessoa-tiago', householdId: DEMO_HOUSEHOLD_ID, name: 'Tiago (exemplo)', aliases: [], userId: null, isActive: true };
 
 export function demoPeople(): Person[] {
@@ -241,6 +241,8 @@ function movesOf(w: DemoWorld, personId: string): Move[] {
     return [
       share('demo-div-pizza', 'restaurante2', 'Pizzaria (metade)', 'THEY_OWE_ME', 71.25),
       share('demo-div-cinema', 'cinema', 'Cinema (metade)', 'THEY_OWE_ME', 36),
+      // P44: the electricity bill Júlia paid for the household: the share "I owe" is kept by the server (source 'payer')
+      { kind: 'share', id: 'demo-div-energia', date: tx('energia')?.date ?? `${prev}-01`, description: 'Energia da casa (Júlia pagou)', direction: 'I_OWE_THEM', amount: tx('energia')?.amount ?? 94.5, transactionId: tx('energia')?.id ?? null, transactionAmount: tx('energia')?.amount ?? null, note: null, source: 'payer' },
       { kind: 'settlement', id: 'demo-acerto-julia', date: `${prev}-25`, description: 'Pix recebido', direction: 'RECEIVED', amount: 21.85, transactionId: null, transactionAmount: null, note: null, source: null },
     ];
   }

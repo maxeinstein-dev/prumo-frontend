@@ -98,6 +98,8 @@ export interface AddSheetState {
   date: Date;
   /** The situation the user tapped (true = paid or received); null while untouched, so the date decides. */
   paidChoice?: boolean | null;
+  /** P44: the person who paid (an expense only); null/absent = "Eu", with the account. */
+  paidByPersonId?: string | null;
 }
 
 /**
@@ -123,14 +125,17 @@ export function sheetCreateError(state: Pick<AddSheetState, 'amountCents'>): str
 
 /** The plain transaction the sheet creates: the same fields and defaults the form sends for a simple lançamento. */
 export function toTransactionInput(state: AddSheetState, now: Date) {
+  // P44: an expense another person paid has no account and is born paid (the money left their pocket, not an account)
+  const payer = state.type === 'EXPENSE' && state.paidByPersonId ? state.paidByPersonId : null;
   return {
     description: state.description.trim(),
     amount: state.amountCents / 100,
     type: state.type,
     category: state.category,
     date: state.date,
-    paid: situationPaid(state.date, now, state.paidChoice),
-    accountId: state.accountId,
+    paid: payer ? true : situationPaid(state.date, now, state.paidChoice),
+    accountId: payer ? '' : state.accountId,
+    ...(payer && { paidByPersonId: payer }),
     installments: 1,
     fromAccountId: '',
     toAccountId: '',
@@ -146,8 +151,9 @@ export function fullFormOffers(accountType: string | undefined): { installments:
 }
 
 /** The button that opens the full form: it names only what the form will offer for the account. */
-export function fullFormLabel(accountType: string | undefined): string {
-  return fullFormOffers(accountType).installments ? appTx('appAddInstallRepeatSplit') : appTx('appAddRepeat');
+export function fullFormLabel(accountType: string | undefined, paidByPerson = false): string {
+  // P44: an expense another person paid is neither in installments nor split: only the repeat is offered
+  return !paidByPerson && fullFormOffers(accountType).installments ? appTx('appAddInstallRepeatSplit') : appTx('appAddRepeat');
 }
 
 /** What the full form opens with when "Parcelar, repetir ou dividir" is chosen (with the split chosen in the sheet, if any). */
@@ -158,7 +164,8 @@ export function toFullFormPrefill(state: AddSheetState, now: Date, split?: Quick
     amount: state.amountCents / 100,
     description: state.description.trim(),
     category: state.category,
-    accountId: state.accountId,
+    accountId: state.type === 'EXPENSE' && state.paidByPersonId ? '' : state.accountId,
+    ...(state.type === 'EXPENSE' && state.paidByPersonId && { paidByPersonId: state.paidByPersonId }),
     date: state.date,
     paid: situationPaid(state.date, now, state.paidChoice),
   };

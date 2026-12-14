@@ -48,6 +48,8 @@ import { DatePicker } from '../DatePicker';
 import CategoryCombobox from '../CategoryCombobox';
 import type { TransactionModalPrefill } from '../TransactionModal';
 import { QuickSplitPills } from '../people/QuickSplitPills';
+import { PayerPills } from '../people/PayerPills';
+import { payerRowVisible, payerSummaryText } from '../../utils/payerExpense';
 import { RefundField } from '../transactions/RefundField';
 import { categoryListType } from '../../utils/refund';
 import { usePeople, usePutTransactionShares, type Person } from '../../hooks/api/usePeople';
@@ -106,6 +108,9 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const [split, setSplit] = useState<QuickSplit>('mine');
   const [chosen, setChosen] = useState<Person | null>(null);
   const splitPerson = chosen ?? quickSplitPerson(people, readLastSplitPerson());
+  // P44: who paid. A person chosen takes the account, the situation and the split away (the server keeps the debt).
+  const payerId = state.type === 'EXPENSE' && payerRowVisible('EXPENSE', people) ? state.paidByPersonId ?? null : null;
+  const payerPerson = payerId ? people.find((p) => p.id === payerId) ?? null : null;
   const amountRef = useRef<HTMLInputElement>(null);
   const [confirmingClose, setConfirmingClose] = useState(false);
   // The check before sending: set by "Lançar" once the sheet is valid, answered by "Confirmar" or "Voltar".
@@ -221,7 +226,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     setState((prev) => {
       const current = offeredAccounts.find((a) => a.id === prev.accountId);
       const keep = accountPicked.current && current && (type === 'EXPENSE' || current.type !== 'CREDIT');
-      return { ...prev, type, category: '', accountId: keep ? prev.accountId : suggestFor(type) };
+      return { ...prev, type, category: '', paidByPersonId: null, accountId: keep ? prev.accountId : suggestFor(type) };
     });
     setIsRefund(false);
     setShowOtherCategory(false);
@@ -234,7 +239,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
   const remember = (categoryValue: string, accountId: string) => {
     writeRecent(storage, categoryKey, rememberRecent(readRecent(storage, categoryKey), categoryValue));
-    writeRecent(storage, accountKey, rememberRecent(readRecent(storage, accountKey), accountId));
+    if (accountId) writeRecent(storage, accountKey, rememberRecent(readRecent(storage, accountKey), accountId));
   };
 
   const review = async () => {
@@ -244,14 +249,14 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       amountRef.current?.focus();
       return;
     }
-    const notReady = accountsNotReadyError(rowState, state.accountId);
+    const notReady = payerId ? null : accountsNotReadyError(rowState, state.accountId);
     if (notReady) {
       setError(notReady);
       return;
     }
     const now = new Date();
-    const input = toTransactionInput(state, now);
-    const refusal = simpleTransactionError(
+    const input = toTransactionInput({ ...state, paidByPersonId: payerId }, now);
+    const refusal = payerId ? null : simpleTransactionError(
       { type: input.type, amount: input.amount, paid: input.paid, accountId: input.accountId },
       accounts,
     );
@@ -263,7 +268,8 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       setError(t.insufficientAvailableBalance);
       return;
     }
-    const parsed = schema.safeParse(input);
+    // The form schema asks for an account; a payer expense has none, so the check reads it with a stand-in that is dropped
+    const parsed = schema.safeParse(payerId ? { ...input, accountId: payerId } : input);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? t.error);
       return;
@@ -274,6 +280,7 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
     setReviewing({
       payload: {
         ...data,
+        ...(payerId && { accountId: '', paidByPersonId: payerId }), // the stand-in account of the check is dropped
         category: data.category || undefined,
         competenceMonth: null,
         ...(state.type === 'INCOME' && isRefund && { isRefund: true }),
@@ -285,11 +292,11 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const confirmLaunch = async () => {
     if (!reviewing || submitting.current) return;
     submitting.current = true;
-    const shares = quickSplitBody(split, splitPerson, state.type);
+    const shares = payerId ? null : quickSplitBody(split, splitPerson, state.type);
     setSaving(true);
     try {
       const { id: createdId, linked } = await addTransactionLinked(reviewing.payload);
-      remember(state.category, state.accountId);
+      remember(state.category, payerId ? '' : state.accountId);
       if (shares && splitPerson) {
         // The transaction exists: a failed split is told apart, so the user divides it from the statement instead
         try {
@@ -429,6 +436,20 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           </span>
         </label>
 
+        {payerRowVisible(state.type, people) && (
+          <div className="mt-2">
+            <PayerPills
+              people={people}
+              value={payerId}
+              onChange={(personId) => setState((prev) => ({ ...prev, paidByPersonId: personId }))}
+              disabled={saving}
+              labelClass="text-[13px] font-medium text-rc-ink3"
+              groupClass="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
+              pillClass={pillClass}
+            />
+          </div>
+        )}
+
         <input
           type="text"
           value={state.description}
@@ -477,6 +498,8 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           </div>
         )}
 
+        {!payerId && (
+          <>
         <div className="mt-4 text-[13px] font-medium text-rc-ink3">{typeLabel}</div>
         {rowState === 'ready' ? (
   <div role="group" aria-label={typeLabel} className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
@@ -499,6 +522,9 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           <p role="status" className="mt-1 min-h-[44px] text-[14px] text-rc-ink3">{accountsRowMessage(rowState)}</p>
         )}
 
+          </>
+        )}
+
         <div className="mt-4 text-[13px] font-medium text-rc-ink3">{st('statementAddDate')}</div>
         <div role="group" aria-label={st('statementAddDate')} className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
           <button type="button" aria-pressed={dateChip === 'today'} onClick={() => pickDate('today')} className={pillClass(dateChip === 'today')}>{st('statementToday')}</button>
@@ -516,13 +542,18 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           </div>
         )}
 
+        {!payerId && (
+          <>
         <div className="mt-4 text-[13px] font-medium text-rc-ink3">{st('statementAddSituation')}</div>
         <div role="group" aria-label={st('statementAddSituation')} className="-mx-4 mt-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
           <button type="button" aria-pressed={situationNow} onClick={() => setState((prev) => ({ ...prev, paidChoice: true }))} className={pillClass(situationNow)}>{situation.paid}</button>
           <button type="button" aria-pressed={!situationNow} onClick={() => setState((prev) => ({ ...prev, paidChoice: false }))} className={pillClass(!situationNow)}>{situation.pending}</button>
         </div>
 
-        {state.type === 'EXPENSE' && (
+          </>
+        )}
+
+        {state.type === 'EXPENSE' && !payerId && (
           <div className="mt-4">
             <QuickSplitPills
               value={split}
@@ -540,10 +571,10 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
 
         <button
           type="button"
-          onClick={() => onOpenFullForm(toFullFormPrefill(state, new Date(), quickSplitPrefill(split, splitPerson, state.type)))}
+          onClick={() => onOpenFullForm(toFullFormPrefill({ ...state, paidByPersonId: payerId }, new Date(), payerId ? undefined : quickSplitPrefill(split, splitPerson, state.type)))}
           className="mt-3 flex min-h-[48px] w-full items-center justify-between text-left text-[14px] font-semibold text-rc-accentInk"
         >
-          {fullFormLabel(accounts.find((account) => account.id === state.accountId)?.type)}
+          {fullFormLabel(accounts.find((account) => account.id === state.accountId)?.type, !!payerId)}
           <span aria-hidden="true">›</span>
         </button>
 
@@ -574,12 +605,13 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           amountText={new Intl.NumberFormat(appLocale(), { style: 'currency', currency: currency.code }).format(state.amountCents / 100)}
           accountLabel={(() => {
             const account = accounts.find((a) => a.id === state.accountId);
-            return account ? accountOptionLabel(account, labels, authUser?.id) : '';
+            return account && !payerId ? accountOptionLabel(account, labels, authUser?.id) : '';
           })()}
+          payerLine={payerPerson ? payerSummaryText(payerPerson.name) : null}
           categoryLabel={state.category ? categoryName(state.category) : ax('appSumNoCategory')}
           dateLabel={state.date.toLocaleDateString(appLocale())}
           situationLabel={situationNow ? situation.paid : situation.pending}
-          invoiceLine={summaryInvoiceLine(accounts.find((a) => a.id === state.accountId), state.date)}
+          invoiceLine={payerId ? null : summaryInvoiceLine(accounts.find((a) => a.id === state.accountId), state.date)}
           saving={saving}
           onConfirm={confirmLaunch}
           onBack={() => setReviewing(null)}

@@ -594,7 +594,7 @@ function recurring(world: DemoWorld, query: Record<string, string>): RecurringTr
     const nextRunAt = thisMonth > world.today ? thisMonth : `${addMonths(world.month, 1)}-${String(t.day).padStart(2, '0')}`;
     return {
       id: `demo-rec-${t.key}`, householdId: DEMO_HOUSEHOLD_ID, description: t.description, amount: t.amount, categoryName: t.categoryName,
-      accountId: t.accountId, frequency: RecurrenceFrequency.MONTHLY, startDate: `${addMonths(world.month, -2)}-01`, nextRunAt, isActive: true,
+      accountId: t.accountId ?? DEMO_CHECKING_ID, frequency: RecurrenceFrequency.MONTHLY, startDate: `${addMonths(world.month, -2)}-01`, nextRunAt, isActive: true,
       lastOccurrenceDate: nextRunAt, competenceOffsetMonths: null, defaultShares: [], createdAt: stamp, updatedAt: stamp,
     };
   });

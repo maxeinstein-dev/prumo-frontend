@@ -5168,5 +5168,17 @@
   "homeForecastNote": "Only what already exists counts: recurring bills, installments and recorded invoices. New purchases are not in it yet. An invoice counts in the month it is due.",
   "cashFlowMonthsTitle": "Month by month",
   "cashFlowMonthsHint": "What is expected to come in and go out each month, from all the cash accounts. A card invoice counts in the month it is due.",
-  "cashFlowMonthsLoadError": "Could not load the month by month."
+  "cashFlowMonthsLoadError": "Could not load the month by month.",
+  "pplPayWhoPaid": "Who paid",
+  "pplPayMe": "Me",
+  "pplPayHint": "No account: the money does not leave any of your accounts and the expense becomes a debt to that person.",
+  "pplPayEditHint": "Changing who paid adjusts the account balance and the debt to the person.",
+  "pplPayRowLabel": "Paid by {name}",
+  "pplPaySummary": "Paid by {name}, you owe {name}",
+  "pplPayBalanceBack": "The balance of {account} goes back to {balance}.",
+  "pplPayBalanceDrops": "The balance of {account} becomes {balance}.",
+  "pplPayNoBalanceChange": "No balance changes.",
+  "pplPayPreviewLoading": "Working out the effect on the balance…",
+  "pplPayPreviewFailed": "Could not work out the effect on the balance.",
+  "pplPayPickAccount": "Choose the account that paid."
 }

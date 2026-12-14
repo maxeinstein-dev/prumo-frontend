@@ -16,7 +16,10 @@ import { formatCurrency, formatDateForAPI } from '../utils/format';
 import { effectiveClosingDay } from '../utils/closingDay';
 import { fullFormOffers } from '../utils/addSheet';
 import { QuickSplitPills } from './people/QuickSplitPills';
-import { usePeople, usePutTransactionShares } from '../hooks/api/usePeople';
+import { usePeople, usePutTransactionShares, useConvertPayer } from '../hooks/api/usePeople';
+import { PayerPills } from './people/PayerPills';
+import { payerChanged, payerConversionBody, payerEditable, payerNeedsAccount, payerPreviewLines, payerRowVisible } from '../utils/payerExpense';
+import { peopleTx } from '../utils/peopleTexts';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
 import { shareFailureMessage } from '../utils/people';
 import { statementText, type StatementTextKey } from '../utils/statementTexts';
@@ -68,6 +71,8 @@ export interface TransactionModalPrefill {
   toAccountId?: string;
   /** The split chosen in the quick sheet ("Metade com Ana"): the form opens with it chosen and sends it with the purchase. */
   split?: QuickSplitPrefill;
+  /** P44: the person who paid (an expense), chosen in the quick sheet: the form opens with it and no account. */
+  paidByPersonId?: string;
 }
 
 interface TransactionModalProps {
@@ -125,6 +130,13 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const [chosenPersonId, setChosenPersonId] = useState<string | null>(prefill?.split?.personId ?? null);
   const splitPerson = people.find((p) => p.id === chosenPersonId && p.isActive) ?? quickSplitPerson(people, readLastSplitPerson());
   const st = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
+
+  // P44: who paid ("Eu" = null, with the account). A stored row opens with its own payer; a new one with the sheet's choice.
+  const storedPayer = transaction?.paidByPersonId ?? null;
+  const [payerId, setPayerId] = useState<string | null>(transaction?.paidByPersonId ?? prefill?.paidByPersonId ?? null);
+  const convertPayer = useConvertPayer();
+  const [payerPreview, setPayerPreview] = useState<{ status: 'loading' | 'ready' | 'failed'; lines: string[]; message?: string } | null>(null);
+  const payerRef = useRef<string | null>(null);
 
   // Estados para divisão de despesas (splits)
   const [isSplit, setIsSplit] = useState(false);
@@ -195,7 +207,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     watch,
     control,
   } = useForm<TransactionFormData>({
-    resolver: zodResolver(transactionSchema),
+    // P44: an expense another person paid has no account; the schema asks for one, so it reads a stand-in (dropped on submit)
+    resolver: (values, context, options) => zodResolver(transactionSchema)(payerRef.current && values.type === TransactionType.EXPENSE ? { ...values, accountId: 'payer' } : values, context, options),
     defaultValues: {
       description: '',
       amount: 0,
@@ -219,7 +232,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     refEnabled !== (transaction ? isMonthKey(transaction.competenceMonth) : false) ||
     isSplit !== (transaction?.isSplit === true) ||
     (!transaction && isRecurring) ||
-    (!transaction && quickSplit !== 'mine');
+    (!transaction && quickSplit !== 'mine') ||
+    payerChanged(storedPayer ?? (transaction ? null : prefill?.paidByPersonId), payerId);
   const hasTypedData = !readOnly && (isDirty || prefillHasData || externalChanged);
   const [confirmingClose, setConfirmingClose] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -242,6 +256,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const transactionType = watch('type');
   const transactionCategory = watch('category');
   const selectedAccountId = watch('accountId');
+  payerRef.current = payerId;
   const transactionAmount = watch('amount') || 0;
   // A recurrence that follows the last amount takes the value of its most recent occurrence: say so while editing it.
   const amountHint = useMemo(
@@ -426,6 +441,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       });
       currencyMask.setValue(amount);
       setValue('amount', amount);
+      setPayerId(transaction.paidByPersonId ?? null);
+      setPayerPreview(null);
       setRefEnabled(isMonthKey(transaction.competenceMonth));
       setIsRefund(transaction.isRefund === true);
       setRefMonth(isMonthKey(transaction.competenceMonth) ? transaction.competenceMonth : defaultReferenceMonth(tDate));
@@ -455,6 +472,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       setSplits([]);
       setQuickSplit(prefill?.split?.choice ?? 'mine');
       setChosenPersonId(prefill?.split?.personId ?? null);
+      setPayerId(prefill?.paidByPersonId ?? null);
+      setPayerPreview(null);
       
       // Selecionar primeira conta disponível se não tiver defaultAccountId
       let selectedAccountId = defaultAccountId || '';
@@ -604,6 +623,31 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       setSplitBalanceErrors({});
     }
   }, [isSplit, transactionType, isSharedHousehold, transaction]);
+
+  // P44: the "Quem pagou" row. A new expense, or a stored plain expense (the conversion route); never with the split among members.
+  const storedAccountType = transaction?.accountId ? accounts.find((a) => a.id === transaction.accountId)?.type : undefined;
+  const payerOffered =
+    transactionType === TransactionType.EXPENSE && !isRecurring && !isSplit && !isCreditCardContext &&
+    payerRowVisible('EXPENSE', people) && (!transaction || payerEditable(transaction, storedAccountType));
+  const payerNow = payerOffered ? payerId : null;
+  const payerDirty = !!transaction?.id && payerOffered && payerChanged(storedPayer, payerId);
+  const storedPayerPerson = transaction?.paidByPersonId ? { id: transaction.paidByPersonId, name: transaction.paidByPersonName ?? '' } : null;
+
+  // The preview of the conversion (dry run): what changes in each account, before saving. Going back to "Eu" waits for the account.
+  useEffect(() => {
+    if (!payerDirty || !transaction?.id || (payerId === null && !selectedAccountId)) {
+      setPayerPreview(null);
+      return;
+    }
+    let cancelled = false;
+    setPayerPreview({ status: 'loading', lines: [] });
+    convertPayer
+      .mutateAsync({ transactionId: transaction.id, body: payerConversionBody(payerId, selectedAccountId || undefined, true) })
+      .then((result) => { if (!cancelled) setPayerPreview({ status: 'ready', lines: payerPreviewLines(result, (value) => formatCurrency(value, baseCurrency)) }); })
+      .catch((err: unknown) => { if (!cancelled) setPayerPreview({ status: 'failed', lines: [], message: err instanceof Error ? err.message : undefined }); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payerDirty, payerId, selectedAccountId, transaction?.id]);
 
   // Observar valor de 'paid' para validar saldos
   const transactionPaid = watch('paid');
@@ -756,7 +800,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       }
 
       // Validar que há uma conta selecionada para transações INCOME/EXPENSE
-      if (!data.accountId || data.accountId === '') {
+      if (!payerNow && (!data.accountId || data.accountId === '')) {
         showError(t.accountOrCardRequired);
         return;
       }
@@ -781,7 +825,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           // Não mostrar toast, os erros já estão sendo exibidos nos campos
           return;
         }
-      } else {
+      } else if (!payerNow) {
         // Validar saldo disponível para despesas pagas (quando não é split)
         if (simpleTransactionError({ type: data.type, amount: data.amount, paid: data.paid, accountId: data.accountId }, accounts) === 'insufficientBalance') {
           showError(t.insufficientAvailableBalance);
@@ -806,8 +850,10 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         // Credit card purchases always settle the limit immediately — never
         // mark them as pending, otherwise the "Atrasado" tag triggers even
         // when the purchase date falls inside the invoice period.
-        paid: isCreditCardContext ? true : data.paid,
-        accountId: data.accountId || undefined,
+        // An expense another person paid is born paid (the money left their pocket); a stored one keeps its mark
+        paid: isCreditCardContext || (payerNow && !transaction) ? true : data.paid,
+        accountId: payerNow ? undefined : data.accountId || undefined,
+        ...(payerNow && { paidByPersonId: payerNow }),
         // Reference month: the chosen month, null when the toggle is off (clears one that was set)
         competenceMonth: refCompetence,
         // Refund marker: only an income carries it (unticking clears a marked row)
@@ -823,6 +869,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           // Only send the amount when the user changed it: a recurrence that follows the last amount adopts the amount an
           // update carries, so editing just a note or the paid mark must not make it adopt the stored one.
           const { amount: editedAmount, ...withoutAmount } = transactionData;
+          // P44: who paid changed: the payer route settles the account and the debt first; the rest of the edit follows
+          if (payerDirty) {
+            if (payerNeedsAccount(storedPayer, payerNow, data.accountId)) {
+              showError(peopleTx('pplPayPickAccount'));
+              return;
+            }
+            await convertPayer.mutateAsync({ transactionId: transaction.id, body: payerConversionBody(payerNow, data.accountId, false) });
+          }
           const outcome = await updateTransaction(transaction.id, amountChanged(transaction.amount, editedAmount) ? transactionData : withoutAmount);
           success(t.transactionUpdated);
           // Phase 5: the server moved the amount of the recurrence this occurrence belongs to.
@@ -1089,7 +1143,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               />
             )}
 
-            {transactionType === TransactionType.EXPENSE && isSharedHousehold && householdMembers && householdMembers.length > 1 && !readOnly && (
+            {transactionType === TransactionType.EXPENSE && isSharedHousehold && householdMembers && householdMembers.length > 1 && !readOnly && !payerNow && (
               <SplitTransactionForm
                 isSplit={isSplit}
                 onSplitChange={(newIsSplit) => {
@@ -1113,7 +1167,33 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               />
             )}
 
-            {transactionType !== TransactionType.TRANSFER && !isSplit && (
+            {payerOffered && (
+              <PayerPills
+                people={people}
+                value={payerId}
+                onChange={(personId) => setPayerId(personId)}
+                disabled={readOnly || isSubmitting}
+                current={storedPayerPerson}
+                labelClass="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                groupClass="flex flex-wrap gap-2 py-1"
+                pillClass={(selected) =>
+                  `min-h-[44px] px-3 py-2 text-sm font-light rounded-full border transition-opacity disabled:opacity-50 ${
+                    selected
+                      ? 'border-primary-600 dark:border-primary-500 bg-primary-600 dark:bg-primary-500 text-white'
+                      : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white'
+                  }`
+                }
+              >
+                {(payerDirty || payerNow) && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{payerDirty ? peopleTx('pplPayEditHint') : peopleTx('pplPayHint')}</p>}
+                {payerDirty && payerPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{peopleTx('pplPayPreviewLoading')}</p>}
+                {payerDirty && payerPreview?.status === 'ready' && payerPreview.lines.map((line) => (
+                  <p key={line} data-testid="payer-preview" className="mt-1 text-sm text-primary-700 dark:text-primary-300">{line}</p>
+                ))}
+                {payerDirty && payerPreview?.status === 'failed' && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{payerPreview.message || peopleTx('pplPayPreviewFailed')}</p>}
+              </PayerPills>
+            )}
+
+            {transactionType !== TransactionType.TRANSFER && !isSplit && !payerNow && (
               <AccountField
                 control={control}
                 watch={watch}
@@ -1126,7 +1206,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               />
             )}
 
-            {!transaction && !readOnly && transactionType === TransactionType.EXPENSE && !isRecurring && !isSplit && (
+            {!transaction && !readOnly && transactionType === TransactionType.EXPENSE && !isRecurring && !isSplit && !payerNow && (
               <QuickSplitPills
                 value={quickSplit}
                 onChange={setQuickSplit}
@@ -1146,7 +1226,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               />
             )}
 
-            {!transaction && transactionType !== TransactionType.TRANSFER && offers.recurring && (
+            {!transaction && transactionType !== TransactionType.TRANSFER && offers.recurring && !payerNow && (
               <>
                 {offers.installments && (
                   <>
