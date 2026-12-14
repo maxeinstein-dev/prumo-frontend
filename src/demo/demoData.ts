@@ -39,8 +39,9 @@ export interface DemoTransaction {
   categoryName: CategoryName;
   /** Absent on an expense another person paid (it has no account). */
   accountId?: string;
-  /** P44: the person who paid the expense. */
+  /** P44: the person who paid the expense (or who pays it by default, on a pending occurrence). */
   paidByPerson?: { id: string; name: string };
+  recurringTransactionId?: string;
   fromAccountId?: string;
   toAccountId?: string;
   date: string;
@@ -59,6 +60,8 @@ interface Template {
   accountId?: string;
   /** The person who paid it: the line has no account (P44). */
   paidBy?: { id: string; name: string };
+  /** With `paidBy` on a recurrence: the occurrence of the current month is still pending (to settle: who paid?). */
+  pendingNow?: boolean;
   /** Months (0 = current, 1 = previous...) in which the line does not happen. */
   skip?: number[];
   /** Repeats every month and is forecast ahead (salary, rent, bills). */
@@ -72,6 +75,8 @@ const TEMPLATES: Template[] = [
   { key: 'luz', day: 12, type: 'EXPENSE', description: 'Conta de luz', amount: 186.4, categoryName: CategoryName.UTILITIES, accountId: CHECKING, recurring: true },
   { key: 'internet', day: 15, type: 'EXPENSE', description: 'Internet', amount: 119.9, categoryName: CategoryName.UTILITIES, accountId: CHECKING, recurring: true },
   { key: 'energia', day: 1, type: 'EXPENSE', description: 'Energia da casa', amount: 94.5, categoryName: CategoryName.UTILITIES, paidBy: DEMO_PAYER },
+  // P44 L7: a bill the household splits; half is the user's part, the default payer is Júlia; this month's occurrence waits for the baixa
+  { key: 'agua', day: 1, type: 'EXPENSE', description: 'Conta de água', amount: 44.2, categoryName: CategoryName.UTILITIES, accountId: CHECKING, recurring: true, paidBy: DEMO_PAYER, pendingNow: true },
   { key: 'mercado1', day: 3, type: 'EXPENSE', description: 'Supermercado', amount: 318.75, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
   { key: 'mercado2', day: 11, type: 'EXPENSE', description: 'Supermercado', amount: 284.3, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
   { key: 'mercado3', day: 18, type: 'EXPENSE', description: 'Feira', amount: 96.5, categoryName: CategoryName.GROCERIES, accountId: CHECKING },
@@ -154,7 +159,7 @@ export function buildWorld(now: Date): DemoWorld {
       if (t.skip?.includes(back)) continue;
       const date = dateIn(key, t.day);
       if (date > today) continue;
-      lines.push(tx({ id: `demo-${key}-${t.key}`, type: t.type, description: t.description, amount: t.amount, categoryName: t.categoryName, accountId: t.accountId, ...(t.paidBy && { paidByPerson: t.paidBy }), date }, stamp));
+      lines.push(tx({ id: `demo-${key}-${t.key}`, type: t.type, description: t.description, amount: t.amount, categoryName: t.categoryName, accountId: t.paidBy ? undefined : t.accountId, ...(t.paidBy && { paidByPerson: t.paidBy }), ...(t.paidBy && t.recurring && { recurringTransactionId: `demo-rec-${t.key}` }), ...(t.pendingNow && back === 0 && { paid: false }), date }, stamp));
     }
   }
   // Card invoices already due are paid from the checking account on the due day.

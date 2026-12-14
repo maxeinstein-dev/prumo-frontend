@@ -497,7 +497,9 @@ export function mergePeopleRows(balances: readonly PersonBalance[], people: read
 
 // ---- Ledger ---------------------------------------------------------------------------------------------------
 
-export function ledgerKindLabel(entry: Pick<LedgerEntry, 'kind' | 'direction'>): string {
+export function ledgerKindLabel(entry: Pick<LedgerEntry, 'kind' | 'direction'> & { source?: string | null }): string {
+  // P44: the line of an expense this person paid for the user (kept by the server)
+  if (entry.kind === 'share' && entry.source === 'payer') return peopleTx('pplPayLedger');
   if (entry.kind === 'share') return entry.direction === 'THEY_OWE_ME' ? peopleTx('pplLedgerHerShare') : peopleTx('pplLedgerYourShare');
   return entry.direction === 'RECEIVED' ? peopleTx('pplLedgerSheYouPaid') : peopleTx('pplLedgerYouPaidHer');
 }

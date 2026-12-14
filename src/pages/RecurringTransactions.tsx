@@ -32,6 +32,9 @@ import { useUndoSkip } from '../hooks/api/useRecurringTransactions';
 import { DatePicker } from '../components/DatePicker';
 import { ReferenceOffsetField, RecurringAliasesField, DueToConfirmPanel } from '../components/transactions';
 import { DefaultSplitField } from '../components/transactions/DefaultSplitField';
+import { PayerPills } from '../components/people/PayerPills';
+import { payerRowVisible, recurringPayerLabel } from '../utils/payerExpense';
+import { peopleTx } from '../utils/peopleTexts';
 import { usePeople } from '../hooks/api/usePeople';
 import { defaultSharesToSend, defaultSplitSummary, draftFromDefaultShares, type DefaultSplitDraft } from '../utils/defaultSplit';
 import { EarlyDiscountField } from '../components/transactions/EarlyDiscountField';
@@ -106,6 +109,8 @@ const RecurringTransactions = () => {
   const [competenceOffset, setCompetenceOffset] = useState<number | null>(null);
   const [aliases, setAliases] = useState<string[]>([]);
   const [splitDraft, setSplitDraft] = useState<DefaultSplitDraft>(draftFromDefaultShares(undefined));
+  // P44: the default payer of the occurrences (null = the account pays); the baixa asks who really paid each month
+  const [payerId, setPayerId] = useState<string | null>(null);
   const [discountDraft, setDiscountDraft] = useState<EarlyDiscountDraft>(emptyDiscountDraft());
   const [forecastDraft, setForecastDraft] = useState<ForecastDraft>(emptyForecastDraft());
 
@@ -185,7 +190,7 @@ const RecurringTransactions = () => {
   // Returns false when it only asked: the Android back layer then stays armed for the next back (useBackLayer).
   requestCloseModalRef.current = (): void | false => {
     if (confirmingClose) return false;
-    if (isDirty) {
+    if (isDirty || payerId !== (editingRecurring?.paidByPersonId ?? null)) {
       setConfirmingClose(true);
       return false;
     }
@@ -215,6 +220,7 @@ const RecurringTransactions = () => {
       setCompetenceOffset(editingRecurring.competenceOffsetMonths ?? null);
       setAliases(editingRecurring.aliases ?? []);
       setSplitDraft(draftFromDefaultShares(editingRecurring.defaultShares));
+      setPayerId(editingRecurring.paidByPersonId ?? null);
       setDiscountDraft(discountDraftFrom(editingRecurring));
       setForecastDraft(draftFromRecurrence(editingRecurring));
       currencyMask.setValue(editingRecurring.amount || 0);
@@ -236,6 +242,7 @@ const RecurringTransactions = () => {
       setCompetenceOffset(null);
       setAliases([]);
       setSplitDraft(draftFromDefaultShares(undefined));
+      setPayerId(null);
       setDiscountDraft(emptyDiscountDraft());
       setForecastDraft(emptyForecastDraft());
       currencyMask.setValue('');
@@ -307,6 +314,9 @@ const RecurringTransactions = () => {
       showError((t as unknown as Record<string, string | undefined>).defaultSplitPercentInvalid || 'Percentual entre 0,01 e 100.');
       return;
     }
+    // P44: a default payer (expenses only) replaces the default split: a stored split is cleared with it
+    const expensePayer = isExpense ? payerId : null;
+    const sharesToSend = expensePayer ? ((editingRecurring?.defaultShares?.length ?? 0) > 0 ? null : undefined) : splitCheck.value;
     try {
       const recurringData: Omit<RecurringTransaction, 'id' | 'userId'> = {
         description: data.description,
@@ -325,7 +335,8 @@ const RecurringTransactions = () => {
         followLastAmount: forecastDraft.strategy === 'LAST' && data.followLastAmount === true,
         competenceOffsetMonths: offsetToSend(competenceOffset),
         aliases,
-        defaultSharesToSend: splitCheck.value,
+        defaultSharesToSend: sharesToSend,
+        paidByPersonId: expensePayer,
         ...forecastPayload(forecastDraft),
         ...(discountFields(discountCheck, editingRecurring?.id ? 'update' : 'create') as Partial<RecurringTransaction>),
       };
@@ -551,6 +562,9 @@ const RecurringTransactions = () => {
                           ) : null;
                         })()}
                       </p>
+                    )}
+                    {recurringPayerLabel(recurring) && (
+                      <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="recurring-payer">{recurringPayerLabel(recurring)}</p>
                     )}
                     {forecastLine(recurring) && (
                       <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="forecast-line">{forecastLine(recurring)}</p>
@@ -822,9 +836,30 @@ const RecurringTransactions = () => {
                 )}
               </div>
 
+              {payerRowVisible(watch('type'), people ?? []) && (
+                <PayerPills
+                  people={people ?? []}
+                  value={payerId}
+                  onChange={setPayerId}
+                  label={peopleTx('pplPayWhoPays')}
+                  current={editingRecurring?.paidByPersonId ? { id: editingRecurring.paidByPersonId, name: editingRecurring.paidByPersonName ?? '' } : null}
+                  labelClass="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2"
+                  groupClass="flex flex-wrap gap-2 py-1"
+                  pillClass={(selected) =>
+                    `min-h-[44px] px-3 py-2 text-sm font-light rounded-full border transition-opacity disabled:opacity-50 ${
+                      selected
+                        ? 'border-primary-600 dark:border-primary-500 bg-primary-600 dark:bg-primary-500 text-white'
+                        : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white'
+                    }`
+                  }
+                >
+                  {payerId && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{peopleTx('pplPayRecurringHint')}</p>}
+                </PayerPills>
+              )}
+
               <div>
                 <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-                  {t.account} ({t.optional})
+                  {payerId && watch('type') === TransactionType.EXPENSE ? peopleTx('pplPayRefAccount') : `${t.account} (${t.optional})`}
                 </label>
                 <Controller
                   name="accountId"
@@ -894,7 +929,7 @@ const RecurringTransactions = () => {
 
               <RecurringAliasesField value={aliases} onChange={setAliases} />
 
-              {watch('type') === TransactionType.EXPENSE && (
+              {watch('type') === TransactionType.EXPENSE && !payerId && (
                 <DefaultSplitField
                   value={splitDraft}
                   onChange={setSplitDraft}

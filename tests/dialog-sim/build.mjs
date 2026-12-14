@@ -201,6 +201,12 @@ import OccurrenceActionDialog from ${JSON.stringify(posix(path.join(srcRoot, 'co
 export { AddTransactionSheet, RecurringTransactionsPage, OccurrenceActionDialog };
 `));
 
+// P44 L7: the baixa of an occurrence that has a payer (who paid this month).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import SettlePayerDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/SettlePayerDialog.tsx')))};
+export { SettlePayerDialog };
+`));
+
 // P35 L3: the real login page (details of the form, page asked for, expired-session notice).
 fs.appendFileSync(entryPath, dropMissingImports(`
 import LoginPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Login.tsx')))};

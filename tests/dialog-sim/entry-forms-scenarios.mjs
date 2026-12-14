@@ -1119,4 +1119,106 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.equal(updated().length, 0, 'the rest of the edit waits for the conversion');
     assert.ok(globalThis.__toasts.some(([, m]) => /came from the bank/.test(m)), JSON.stringify(globalThis.__toasts));
   });
+
+  // ---- P44 L7: the baixa of an occurrence with a payer, and "Quem paga" on a recurrence ----
+  const OCCURRENCE = { id: 'tx-p', description: 'Conta de agua', amount: 44.2, paid: false, paidByPersonId: 'p-ana', paidByPersonName: 'Ana Teste' };
+  const settleCalls = () => fake.calls.filter((c) => c.kind === 'people' && c.method === 'POST' && /\/settle-payer$/.test(c.url));
+  const settleClosed = { n: 0 };
+  const mountSettle = async (extra) => {
+    settleClosed.n = 0;
+    await mountTree(() => B.createElement(B.SettlePayerDialog, { transaction: OCCURRENCE, onClose: () => { settleClosed.n += 1; } }), { people: PEOPLE });
+    if (extra) extra();
+  };
+  const whoPressed = () => pressedIn('Quem pagou este mês');
+  const settleText = () => (document.querySelector('[data-testid="settle-sentence"]')?.textContent ?? '').replace(/\s+/g, ' ');
+  const amountOfSettle = () => document.querySelector('#settle-amount');
+  const pickSettleAccount = async (id) => {
+    const select = document.querySelector('#settle-account');
+    await B.act(async () => { const set = Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, 'value').set; set.call(select, id); select.dispatchEvent(new w.Event('change', { bubbles: true })); });
+    await flush(10);
+  };
+
+  as('P44-L7-1 the baixa opens with "Ana Teste pagou" and the expected amount (the user part); confirming sends payer person with no account', async () => {
+    assert.ok(B.SettlePayerDialog, 'the dialog exists');
+    await mountSettle();
+    assert.deepEqual(whoPressed(), ['Ana Teste pagou']);
+    assert.equal(amountOfSettle().value, '44,20');
+    assert.equal(document.querySelector('#settle-account'), null, 'no account when the person paid');
+    assert.equal(settleText(), 'Ana Teste pagou. Entra a sua parte, R$ 44,20, e você deve R$ 44,20 a Ana Teste. Nenhuma conta muda.');
+    assert.equal(settleCalls().length, 0, 'nothing is sent before the tap');
+    await click(btn(/^Dar baixa$/));
+    await flush(30);
+    assert.deepEqual(settleCalls().map((c) => [c.url, c.payload]), [['/transactions/tx-p/settle-payer', { payer: 'person', amount: 44.2 }]]);
+    assert.equal(settleClosed.n, 1);
+  });
+
+  as('P44-L7-2 "Eu paguei" suggests twice the expected amount, asks for the account and sends the whole bill with the account', async () => {
+    assert.ok(B.SettlePayerDialog, 'the dialog exists');
+    await mountSettle();
+    await click(btn(/^Eu paguei$/));
+    assert.deepEqual(whoPressed(), ['Eu paguei']);
+    assert.equal(amountOfSettle().value, '88,40', 'twice the expected, editable');
+    await click(btn(/^Dar baixa$/));
+    assert.match(document.body.textContent ?? '', /Escolha a conta/);
+    assert.equal(settleCalls().length, 0, 'no account: nothing is sent');
+    await pickSettleAccount('acc-main');
+    assert.equal(settleText(), 'Você paga R$ 88,40 pela conta Conta Principal. Ana Teste fica devendo R$ 44,20 a você (50%).');
+    await click(btn(/^Dar baixa$/));
+    await flush(30);
+    assert.deepEqual(settleCalls().map((c) => c.payload), [{ payer: 'me', amount: 88.4, accountId: 'acc-main' }]);
+    assert.equal(settleClosed.n, 1);
+  });
+
+  as('P44-L7-3 the total of the bill can be edited before the baixa', async () => {
+    assert.ok(B.SettlePayerDialog, 'the dialog exists');
+    await mountSettle();
+    await click(btn(/^Eu paguei$/));
+    await pickSettleAccount('acc-main');
+    await typeInto(amountOfSettle(), '10000');
+    await click(btn(/^Dar baixa$/));
+    await flush(30);
+    assert.deepEqual(settleCalls().map((c) => c.payload), [{ payer: 'me', amount: 100, accountId: 'acc-main' }]);
+  });
+
+  as('P44-L7-4 a refusal of the server keeps the dialog open with the message', async () => {
+    assert.ok(B.SettlePayerDialog, 'the dialog exists');
+    await mountSettle();
+    const base = fake.people;
+    fake.people = async (method, url, payload) => {
+      if (method === 'POST' && /settle-payer$/.test(url)) throw Object.assign(new Error('Remove the split of this expense before settling who paid'), { status: 409 });
+      return base(method, url, payload);
+    };
+    await click(btn(/^Dar baixa$/));
+    await flush(30);
+    assert.equal(settleClosed.n, 0);
+    assert.match(document.body.textContent ?? '', /Remove the split of this expense/);
+  });
+
+  as('P44-L7-5 the full form: with a recurrence the row reads "Quem paga", the account stays as the reference and the body carries the payer', async () => {
+    await mountModal({ prefill: { type: 'EXPENSE', amount: 44.2, description: 'Conta de agua', category: 'UTILITIES', accountId: 'acc-main', paidByPersonId: 'p-ana' } }, { people: PEOPLE });
+    assert.deepEqual(pressedIn('Quem pagou'), ['Ana Teste']);
+    await tickBox('#isRecurring');
+    assert.equal(payerGroup(), null, 'the row changed its name');
+    assert.deepEqual(pressedIn('Quem paga'), ['Ana Teste']);
+    assert.ok(document.querySelector('[data-testid="select-combobox"]'), 'the account (reference) is back');
+    await submitCreate();
+    const made = fake.calls.filter((c) => c.kind === 'create-recurring');
+    assert.equal(made.length, 1);
+    assert.equal(made[0].payload.paidByPersonId, 'p-ana');
+    assert.equal(made[0].payload.accountId, 'acc-main');
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-transaction').length, 0);
+  });
+
+  as('P44-L7-6 the recurrence form: "Quem paga" with a person calls the account "de referência" and takes the default split away', async () => {
+    w.localStorage.setItem('recurringTransactionsHelpSeen', 'true');
+    await mountTree(() => B.createElement(B.RecurringTransactionsPage), { people: PEOPLE });
+    await openNewRecurring();
+    assert.deepEqual([...document.querySelectorAll('[role="group"][aria-label="Quem paga"] button')].map((b) => (b.textContent ?? '').trim()), ['Eu', 'Ana Teste']);
+    assert.match(document.body.textContent ?? '', /Dividir com/, 'the default split is offered while "Eu" pays');
+    await click(pill(/^Ana Teste$/));
+    assert.match(document.body.textContent ?? '', /Conta de referência \(não é debitada\)/);
+    assert.doesNotMatch(document.body.textContent ?? '', /Dividir com/, 'the default split is gone');
+    await click(pill(/^Eu$/));
+    assert.match(document.body.textContent ?? '', /Dividir com/);
+  });
 }

@@ -8,6 +8,7 @@ import { formatCurrency } from '../../utils/format';
 import { describeInstallment } from '../../utils/installmentScreens';
 import SettlementUndoPanel from './SettlementUndoPanel';
 import { usePeopleTx } from '../../utils/peopleTexts';
+import { payerLedgerLink } from '../../utils/payerExpense';
 import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
 import {
   BOX_CLS, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, Chip, ERROR_CLS, H4_CLS, LINK_CLS, MUTED_CLS, TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS,
@@ -228,6 +229,7 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
                           <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetOfAmount', { amount: money(reaisToCents(entry.transactionAmount)) })}</p>
                         )}
                         {entry.note && <p className={`text-xs ${MUTED_CLS} truncate`} title={entry.note}>{entry.note}</p>}
+                        {payerLedgerLink(entry) && <a href={payerLedgerLink(entry) ?? undefined} className={`text-xs ${LINK_CLS}`}>{tx('pplPayLedgerOpen')}</a>}
                       </td>
                       <td data-label={tx('pplDetColType')} className={`${TD_CLS} whitespace-nowrap`}>
                         {ledgerKindLabel(entry)}

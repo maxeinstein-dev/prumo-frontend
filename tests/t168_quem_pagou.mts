@@ -182,7 +182,7 @@ check('QP-q o extrato do celular e a lista do computador mostram "Paga por X"', 
 
 check('QP-r o demo tem uma despesa paga por pessoa (sem conta, com o nome) e a linha dela no razão', () => {
   const world = D.buildWorld(new Date('2026-12-14T12:00:00Z'));
-  const paidBy = world.transactions.filter((t: { paidByPerson?: unknown }) => t.paidByPerson);
+  const paidBy = world.transactions.filter((t: { paidByPerson?: unknown; paid: boolean }) => t.paidByPerson && t.paid);
   assert.ok(paidBy.length >= 1, 'falta a despesa paga por pessoa no demo');
   for (const t of paidBy) {
     assert.equal(t.type, 'EXPENSE');

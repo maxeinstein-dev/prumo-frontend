@@ -80,3 +80,14 @@ export function payerChanged(stored: string | null | undefined, chosen: string |
 export function payerNeedsAccount(stored: string | null | undefined, chosen: string | null, accountId: string): boolean {
   return !!stored && chosen === null && !accountId;
 }
+
+/** The line of the list of recurrences: "Paga por Ana (padrão)"; null when no person is the default payer. */
+export function recurringPayerLabel(r: { paidByPersonName?: string | null }): string | null {
+  return r.paidByPersonName ? peopleTx('pplPayRowDefault', { name: r.paidByPersonName }) : null;
+}
+
+/** The line of an expense another person paid in the ledger of that person leads to the lançamento (the day, in the Extrato). */
+export function payerLedgerLink(entry: { source?: string | null; transactionId: string | null; date: string }): string | null {
+  if (entry.source !== 'payer' || !entry.transactionId) return null;
+  return `/app/transactions?startDate=${entry.date}&endDate=${entry.date}`;
+}

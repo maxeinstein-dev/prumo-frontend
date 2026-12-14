@@ -428,6 +428,25 @@ export function useConvertPayer() {
   });
 }
 
+/**
+ * P44 L4: the baixa of a pending occurrence with a payer. `person` confirms with the user's part (no account, "I owe");
+ * `me` debits the account once by the whole bill and the person owes a part. Idempotent on the server.
+ */
+export function useSettlePayer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ transactionId, body }: { transactionId: string; body: { payer: 'person' | 'me'; amount: number; accountId?: string } }): Promise<{ changed: boolean }> => {
+      const response = await apiClient.post<{ changed: boolean }>(`/transactions/${transactionId}/settle-payer`, body);
+      return response.data!;
+    },
+    onSettled: () => {
+      invalidatePeopleData(queryClient, { money: true });
+      // The next occurrence is born pending again with the default payer
+      queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] });
+    },
+  });
+}
+
 /** Calculation without saving (the server rule is the reference for the preview the dialog computes locally). */
 export function useSharesPreview() {
   return useMutation({

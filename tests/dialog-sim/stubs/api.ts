@@ -13,7 +13,7 @@ g.__fake ??= {
   calls: [] as any[],
 };
 // Phase 4 routes: /people..., /transactions/:id/shares..., /settlements/...
-const isPeopleUrl = (url: string) => url.startsWith('/people') || /^\/transactions\/[^/]+\/shares/.test(url) || url.startsWith('/settlements');
+const isPeopleUrl = (url: string) => url.startsWith('/people') || /^\/transactions\/[^/]+\/shares/.test(url) || url.startsWith('/settlements') || /^\/transactions\/[^/]+\/(payer|settle-payer)$/.test(url);
 const people = async (method: string, url: string, payload?: unknown) => {
   g.__fake.calls.push({ kind: 'people', method, url, payload });
   return g.__fake.people(method, url, payload);

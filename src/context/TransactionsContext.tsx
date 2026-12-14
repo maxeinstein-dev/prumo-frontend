@@ -318,6 +318,8 @@ const convertRecurringTransactionFromBackend = (r: BackendRecurringTransaction, 
     endDate: r.endDate ? parseDateFromAPI(r.endDate) : undefined,
     nextDueDate,
     accountId: r.accountId ?? '',
+    paidByPersonId: r.paidByPerson?.id,
+    paidByPersonName: r.paidByPerson?.name,
     isActive: r.isActive ?? true,
     followLastAmount: r.followLastAmount === true,
     competenceOffsetMonths: r.competenceOffsetMonths ?? null,
@@ -770,6 +772,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       amount: recurring.amount,
       categoryName: categoryName as CategoryName,
       accountId: resolvedAccountId,
+      ...(recurring.paidByPersonId && { paidByPersonId: recurring.paidByPersonId }),
       frequency: frequencyEnum,
       startDate: formatDateForAPI(recurring.startDate),
       nextRunAt: formatDateForAPI(recurring.nextDueDate),
@@ -811,6 +814,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       updateData.frequency = recurring.frequency.toUpperCase() as RecurrenceFrequency;
     }
     if (recurring.isActive !== undefined) updateData.isActive = recurring.isActive;
+    // P44: the default payer; null clears it, absent leaves it alone
+    if (recurring.paidByPersonId !== undefined) updateData.paidByPersonId = recurring.paidByPersonId;
     if (recurring.followLastAmount !== undefined) updateData.followLastAmount = recurring.followLastAmount;
     // Reference offset: a number sets it, null clears it (same month), absent leaves it alone.
     if (recurring.competenceOffsetMonths !== undefined) updateData.competenceOffsetMonths = recurring.competenceOffsetMonths;
