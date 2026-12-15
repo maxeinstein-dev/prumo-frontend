@@ -172,3 +172,25 @@ export function captureAmountSign(type: string | null | undefined): '+' | '−' 
   if (type === 'EXPENSE') return '−';
   return '';
 }
+
+/* ---------- P47 #05: one line per entry ---------- */
+
+/**
+ * The second line of an entry, without what the first already says: the category only when it differs from the name;
+ * the account only as a card icon (`card`), a cash account being the default that needs no word; who paid when it was
+ * another person.
+ */
+export function extratoRowMeta(input: { name: string; category?: string | null; onCard: boolean; payer?: string | null }): { text: string; card: boolean } {
+  const category = (input.category ?? '').trim();
+  const sameAsName = category.toLocaleLowerCase('pt-BR') === input.name.trim().toLocaleLowerCase('pt-BR');
+  const parts = [category && !sameAsName ? category : null, input.payer ?? null].filter((p): p is string => !!p);
+  return { text: parts.join(' · '), card: input.onCard };
+}
+
+/** The total of a day says something only when the day has two entries or more (one entry is its own total). */
+export const showDayTotal = (entries: number): boolean => entries >= 2;
+
+/** How many filters are on, shown on "Filtros" while it is closed. */
+export function activeFilterCount(input: { shortFilter: ShortFilter; accountId: string }): number {
+  return (input.shortFilter !== 'todos' ? 1 : 0) + (input.accountId !== 'all' ? 1 : 0);
+}

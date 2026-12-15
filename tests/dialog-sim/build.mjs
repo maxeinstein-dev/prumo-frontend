@@ -233,7 +233,9 @@ import { ReduceCategoryDialog } from ${JSON.stringify(posix(path.join(srcRoot, '
 import { reviewText } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/reviewTexts.ts')))};
 import { handleDemoRequest } from ${JSON.stringify(posix(path.join(srcRoot, 'demo/demoApi.ts')))};
 import CashFlowPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/CashFlow.tsx')))};
-export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, CashFlowPage };
+import MobileExtrato from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/MobileExtrato.tsx')))};
+import { DueToConfirmPanel } from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/DueToConfirmPanel.tsx')))};
+export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, CashFlowPage, MobileExtrato, DueToConfirmPanel };
 `));
 
 const stubPlugin = {

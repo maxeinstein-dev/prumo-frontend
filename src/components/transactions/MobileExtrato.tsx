@@ -1,7 +1,7 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { ChevronDown, Download, Search } from 'lucide-react';
+import { ChevronDown, CreditCard, Download, Search } from 'lucide-react';
 import type { Transaction } from '../../types';
-import { SHORT_FILTERS, type ShortFilter } from '../../utils/extratoMobile';
+import { SHORT_FILTERS, activeFilterCount, showDayTotal, type ShortFilter } from '../../utils/extratoMobile';
 import { TransactionFilters, type TransactionFiltersProps } from './TransactionFilters';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { LoadFailureNotice } from '../LoadFailureNotice';
@@ -16,6 +16,8 @@ export interface ExtratoRowView {
   id: string;
   name: string;
   meta: string;
+  /** P47 #05: paid with a card (an icon on the second line; a cash account shows nothing). */
+  card?: boolean;
   icon: ComponentType<{ className?: string }>;
   amountText: string;
   positive: boolean;
@@ -90,6 +92,7 @@ const MobileExtrato = ({
   const [moreOpen, setMoreOpen] = useState(false);
   useBackLayer(moreOpen, () => setMoreOpen(false));
   const empty = !loading && !failed && days.length === 0;
+  const filterCount = activeFilterCount({ shortFilter, accountId });
 
   return (
     <div>
@@ -103,67 +106,73 @@ const MobileExtrato = ({
       {/* 12 px between the box and the search; the wrapper disappears when the box renders nothing. */}
       <div className="mb-3 empty:hidden">{captureBox}</div>
 
-      <label className={`flex min-h-[48px] items-center gap-2 rounded-2xl border border-rc-line bg-rc-card px-3 text-rc-ink3`}>
-        <Search className="h-5 w-5 flex-none" aria-hidden="true" />
-        <span className="sr-only">{tx('statementSearchTransaction')}</span>
-        <input
-          type="search"
-          value={searchInput}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={tx('statementSearchTransaction')}
-          aria-label={tx('statementSearchTransaction')}
-          className={`${TOUCH} min-w-0 flex-1 border-0 bg-transparent text-base text-rc-ink placeholder:text-rc-ink3 focus:outline-none`}
-        />
-      </label>
-
-      <div className="-mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={tx('statementQuickFilters')}>
-        {SHORT_FILTERS.map((f) => {
-          const pressed = shortFilter === f.id;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={pressed}
-              onClick={() => onShortFilterChange(f.id)}
-              className={`${TOUCH} flex-none rounded-full border px-3.5 text-sm font-medium whitespace-nowrap ${
-                pressed ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink2'
-              }`}
-            >
-              {tx(f.textKey)}
-            </button>
-          );
-        })}
+      {/* P47 #05: the search and "Filtros" on one line; the chips, the account and the total of the month open inside */}
+      <div className="flex items-center gap-2">
+        <label className={`flex min-h-[48px] min-w-0 flex-1 items-center gap-2 rounded-2xl border border-rc-line bg-rc-card px-3 text-rc-ink3`}>
+          <Search className="h-5 w-5 flex-none" aria-hidden="true" />
+          <span className="sr-only">{tx('statementSearchTransaction')}</span>
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={tx('statementSearchTransaction')}
+            aria-label={tx('statementSearchTransaction')}
+            className={`${TOUCH} min-w-0 flex-1 border-0 bg-transparent text-base text-rc-ink placeholder:text-rc-ink3 focus:outline-none`}
+          />
+        </label>
         <button
           type="button"
           aria-expanded={moreOpen}
           aria-controls="extrato-mais-filtros"
           onClick={() => setMoreOpen((v) => !v)}
-          className={`${TOUCH} flex flex-none items-center gap-1 rounded-full border border-rc-line bg-rc-card px-3.5 text-sm font-medium whitespace-nowrap text-rc-ink2`}
+          className={`min-h-[48px] flex flex-none items-center gap-1 rounded-2xl border border-rc-line bg-rc-card px-3 text-sm font-medium text-rc-ink2`}
+          data-testid="extrato-filters-toggle"
         >
-          {tx('statementMoreFilters')}
+          {tx('statementFiltersButton')}
+          {filterCount > 0 && <span className="rounded-full bg-rc-ink px-1.5 text-xs font-semibold text-rc-bg" aria-label={tx('statementFiltersOn', { count: filterCount })}>{filterCount}</span>}
           <ChevronDown className={`h-4 w-4 transition-transform ${moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       </div>
 
-      {accountOptions.length > 1 && (
-        <label className="mt-2.5 flex min-h-[44px] items-center gap-2 rounded-2xl border border-rc-line bg-rc-card px-3 text-sm text-rc-ink2">
-          <span className="flex-none">{tx('statementAccountFilter')}</span>
-          <select
-            value={accountId}
-            onChange={(e) => onAccountChange(e.target.value)}
-            data-testid="extrato-account-filter"
-            className={`${TOUCH} min-w-0 flex-1 border-0 bg-transparent text-base text-rc-ink focus:outline-none`}
-          >
-            <option value="all">{tx('statementAllAccounts')}</option>
-            {accountOptions.map((option) => (
-              <option key={option.id} value={option.id}>{option.name}</option>
-            ))}
-          </select>
-        </label>
-      )}
-
       {moreOpen && (
         <div id="extrato-mais-filtros" className="mt-3 space-y-3 rounded-2xl border border-rc-line bg-rc-card p-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label={tx('statementQuickFilters')}>
+            {SHORT_FILTERS.map((f) => {
+              const pressed = shortFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={pressed}
+                  onClick={() => onShortFilterChange(f.id)}
+                  className={`${TOUCH} flex-none rounded-full border px-3.5 text-sm font-medium whitespace-nowrap ${
+                    pressed ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink2'
+                  }`}
+                >
+                  {tx(f.textKey)}
+                </button>
+              );
+            })}
+          </div>
+          {accountOptions.length > 1 && (
+            <label className="flex min-h-[44px] items-center gap-2 rounded-2xl border border-rc-line bg-rc-card px-3 text-sm text-rc-ink2">
+              <span className="flex-none">{tx('statementAccountFilter')}</span>
+              <select
+                value={accountId}
+                onChange={(e) => onAccountChange(e.target.value)}
+                data-testid="extrato-account-filter"
+                className={`${TOUCH} min-w-0 flex-1 border-0 bg-transparent text-base text-rc-ink focus:outline-none`}
+              >
+                <option value="all">{tx('statementAllAccounts')}</option>
+                {accountOptions.map((option) => (
+                  <option key={option.id} value={option.id}>{option.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!loading && summaryText && days.length > 0 && (
+            <p className="px-0.5 text-[13px] tabular-nums text-rc-ink2" data-testid="extrato-total">{summaryText}</p>
+          )}
           <div className="[&_button]:min-h-[44px] [&_input]:min-h-[44px]">
             <TransactionFilters {...filters} searchInput={searchInput} onSearchChange={onSearchChange} inSheet />
           </div>
@@ -182,16 +191,12 @@ const MobileExtrato = ({
         {empty && <p className="py-8 text-center text-sm text-rc-ink2">{tx('statementEmptyFilter')}</p>}
       </div>
 
-      {!loading && summaryText && days.length > 0 && (
-        <p className="mt-3 px-0.5 text-[13px] tabular-nums text-rc-ink2" data-testid="extrato-total">{summaryText}</p>
-      )}
-
       {!loading &&
         days.map((day) => (
           <section key={day.dayKey} aria-label={day.label}>
             <div className="mt-4 flex items-baseline justify-between gap-2 px-0.5 text-[13px] text-rc-ink2">
               <b className="font-semibold text-rc-ink">{day.label}</b>
-              <span className={`font-semibold tabular-nums ${day.totalPositive ? 'text-rc-green' : ''}`}>{day.totalText}</span>
+              {showDayTotal(day.rows.length) && <span className={`font-semibold tabular-nums ${day.totalPositive ? 'text-rc-green' : ''}`}>{day.totalText}</span>}
             </div>
             <ul className="mt-1 rounded-2xl bg-rc-card px-2">
               {day.rows.map((row, index) => {
@@ -208,7 +213,13 @@ const MobileExtrato = ({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-rc-ink">{row.name}</span>
-                        <span className="block truncate text-[12.5px] text-rc-ink3">{row.meta}</span>
+                        {(row.meta || row.card) && (
+                          <span className="flex min-w-0 items-center gap-1 text-xs text-rc-ink3">
+                            {row.meta && <span className="truncate">{row.meta}</span>}
+                            {row.meta && row.card && <span aria-hidden="true">·</span>}
+                            {row.card && <CreditCard role="img" className="h-3.5 w-3.5 flex-none" aria-label={tx('statementPaidByCard')} data-testid="extrato-card-icon" />}
+                          </span>
+                        )}
                       </span>
                       <span className={`whitespace-nowrap font-semibold tabular-nums ${row.positive ? 'text-rc-green' : 'text-rc-ink'}`}>
                         {row.amountText}

@@ -42,7 +42,7 @@ import { BalanceNoticeStrip } from '../components/BankNoticeStrip';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
 import { statementText } from '../utils/statementTexts';
 import { rowAccountOrPayer } from '../utils/payerExpense';
-import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, filterByAccount, listTotal, type ShortFilter } from '../utils/extratoMobile';
+import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, filterByAccount, listTotal, type ShortFilter, extratoRowMeta } from '../utils/extratoMobile';
 import MobileCaptureBox from '../components/transactions/MobileCaptureBox';
 import MobileExtrato, { type ExtratoDayView } from '../components/transactions/MobileExtrato';
 import { AccountType } from '../lib/enums';
@@ -881,10 +881,18 @@ const Transactions = () => {
       rows: group.items.map(({ tx }) => {
         const accountName = accounts.find((a) => a.id === tx.accountId)?.name;
         const sign = tx.type === TransactionType.INCOME ? '+' : tx.type === TransactionType.EXPENSE ? '−' : '';
-        return {
+        const row = {
           id: tx.id ?? '',
           name: formatTransactionDescription(tx),
-          meta: [tx.category, rowAccountOrPayer(tx, accountName)].filter(Boolean).join(' · '),
+        };
+        // P47 #05: the second line without what the first says (category = name, cash account) and the card as an icon;
+        // "Paga por X" stays when another person paid (rowAccountOrPayer gives the account first, then the payer)
+        const accountOrPayer = rowAccountOrPayer(tx, accountName);
+        const meta = extratoRowMeta({ name: row.name, category: tx.category, onCard: isCard(tx), payer: accountName ? null : accountOrPayer });
+        return {
+          ...row,
+          meta: meta.text,
+          card: meta.card,
           icon: getCategoryIcon(tx.categoryName, customCategories),
           amountText: `${sign}${formatCurrency(Math.abs(tx.amount || 0), baseCurrency)}`,
           positive: tx.type === TransactionType.INCOME,
@@ -939,7 +947,7 @@ const Transactions = () => {
         )}
         <MobileExtrato
           captureBox={<MobileCaptureBox householdId={householdId ?? undefined} accounts={accounts} canEdit={canSplitShares} />}
-          dueBox={!loading && canSplitShares ? <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} /> : null}
+          dueBox={!loading && canSplitShares ? <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} compact /> : null}
           searchInput={searchInput}
           onSearchChange={setSearchInput}
           shortFilter={shortFilter}
