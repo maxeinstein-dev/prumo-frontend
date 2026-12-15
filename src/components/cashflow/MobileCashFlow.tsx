@@ -117,7 +117,11 @@ export default function MobileCashFlow({
   } else {
     const notice = estimatedNotice(data.summary.estimatedCount);
     // The help of the screen behind the "i" of "Pode gastar" (the description, the estimated values, what is left out)
+    const lastPoint = points[points.length - 1];
     const help = [
+      // P47 #21: today's balance and the balance at the end of the period (the cards of the old computer screen)
+      `${tx('cashFlowTodayBalance')} ${formatCurrency(data.startingBalance, currency)}`,
+      ...(lastPoint ? [`${tx('cashFlowEndBalance', { date: shortDate(lastPoint.date) })} ${formatCurrency(lastPoint.balance, currency)}`] : []),
       tx('cashFlowDescription'),
       ...(notice ? [tx(notice.key, notice.vars)] : []),
       tx('cashFlowNotIncluded'),

@@ -168,8 +168,8 @@ check('P30L3-o: the pay modal comes with the paying account, and the earlier-inv
   assert.match(read('components/credit-cards/PayInvoiceDialog.tsx'), /defaultAccountId/);
 });
 
-check('P30L3-p: both Fluxo screens ask for the paying account of the cards that have none', () => {
-  assert.match(read('pages/CashFlow.tsx'), /<PayerChoice/);
+check('P30L3-p: the Fluxo (one screen at every width, P47 #21) asks for the paying account of the cards that have none', () => {
+  assert.match(read('pages/CashFlow.tsx'), /payerChoice=\{payerChoice\}/);
   assert.match(read('components/cashflow/MobileCashFlow.tsx'), /<PayerChoice/);
 });
 
