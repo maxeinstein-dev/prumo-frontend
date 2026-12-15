@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../context/I18nContext';
 import { useBackLayer } from '../hooks/useBackLayer';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { AlertTriangle, X } from 'lucide-react';
 
 interface ConfirmModalProps {
@@ -29,6 +30,9 @@ const ConfirmModal = ({
 }: ConfirmModalProps) => {
   const { t } = useI18n();
   useBackLayer(isOpen, onClose);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useDialogFocus(isOpen, panelRef);
 
   // Handler para fechar com ESC e prevenir scroll do body
   useEffect(() => {
@@ -87,11 +91,18 @@ const ConfirmModal = ({
       {/* Scrollable Container */}
       <div className="flex min-h-full items-center justify-center p-4">
         {/* Modal Card */}
-        <div className="relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800">
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+          className="outline-none relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800"
+        >
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center">
               <AlertTriangle className={`h-5 w-5 ${styles.icon} mr-3`} />
-              <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white">
+              <h3 id={titleId} className="text-lg font-light tracking-tight text-gray-900 dark:text-white">
                 {title}
               </h3>
             </div>
