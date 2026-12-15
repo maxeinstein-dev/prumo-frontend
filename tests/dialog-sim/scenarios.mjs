@@ -1489,6 +1489,12 @@ if (B.AdjustDialog) {
   registerSpendingScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #04: Fluxo com a ajuda no "i" e as abas Por dia / Por mês, servido pelo /demo -------------------------------------
+{
+  const { registerCashFlowScenarios } = await import('./p47-cashflow-scenarios.mjs');
+  registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
+}
+
 // ---- P40 L1: emprego do próprio usuário (dono "Você", recorrência do salário, oferta de ligar a uma parecida) -----------------
 {
   const { registerEmploymentScenarios } = await import('./employment-scenarios.mjs');

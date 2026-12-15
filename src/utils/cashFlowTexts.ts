@@ -20,6 +20,12 @@ export const CASH_FLOW_TEXTS_PT = {
   cashFlowOnDate: 'em {date}',
   cashFlowFirstNegative: 'Primeiro dia negativo',
   cashFlowNoNegativeDay: 'Nenhum dia negativo',
+  cashFlowSituationEstimated: '{count} valores estimados (≈)',
+  cashFlowSituationNegative: 'Fica negativo em {date}',
+  cashFlowTabDays: 'Por dia',
+  cashFlowTabMonths: 'Por mês',
+  cashFlowInfoLabel: 'Como esse valor é calculado',
+  cashFlowDaysShort: '{days} d',
   cashFlowNegativeWarning: 'A conta fica negativa em {date}. Os eventos desse dia estão na lista abaixo.',
   cashFlowEndBalance: 'Saldo em {date}',
 

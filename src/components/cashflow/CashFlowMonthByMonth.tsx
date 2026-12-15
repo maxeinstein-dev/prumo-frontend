@@ -18,7 +18,11 @@ const TONE = { positive: 'text-rc-green', negative: 'text-rc-red', zero: 'text-r
  * leftover, from the same route as the "Previsto no mês" of the Início (so the two screens agree). A month opens to its
  * lines. The route is for the whole household, so the screens draw it only with all the cash accounts selected.
  */
-export default function CashFlowMonthByMonth({ from, currency }: { from: string; currency: string }) {
+/**
+ * `embedded` (P47 #04): drawn inside the tab "Por mês" of the phone, without its own card, title or help (the tab names
+ * it; the help is in the "i" of "Pode gastar").
+ */
+export default function CashFlowMonthByMonth({ from, currency, embedded = false }: { from: string; currency: string; embedded?: boolean }) {
   const { t } = useI18n();
   const tx = (key: CashFlowTextKey, vars?: Record<string, string | number>) => cashFlowText(t, key, vars);
   const hx = homeTx(t);
@@ -79,6 +83,7 @@ export default function CashFlowMonthByMonth({ from, currency }: { from: string;
     );
   }
 
+  if (embedded) return <div data-testid="cash-flow-months">{body}</div>;
   return (
     <section className="rounded-2xl border border-rc-line bg-rc-card p-4" aria-labelledby="cash-flow-months-title" data-testid="cash-flow-months">
       <h2 id="cash-flow-months-title" className="text-sm font-semibold text-rc-ink">{tx('cashFlowMonthsTitle')}</h2>

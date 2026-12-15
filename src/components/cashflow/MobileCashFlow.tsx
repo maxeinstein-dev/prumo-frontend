@@ -1,5 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
-import { AlertTriangle, Info } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import CashFlowChart from './CashFlowChart';
 import SpendableCard from './SpendableCard';
 import CashFlowMonthByMonth from './CashFlowMonthByMonth';
@@ -20,7 +19,6 @@ import {
   type CashFlowPoint,
   type CashFlowResponse,
 } from '../../utils/cashFlow';
-import { cashFlowWarningFacts, cashFlowWarningLines, dayHeadingLabel } from '../../utils/cashFlowMobile';
 import type { CashFlowTextKey } from '../../utils/cashFlowTexts';
 import { EarlyDiscountNotice, PayNowButton, type usePayNow } from './EarlyDiscountBits';
 import { ReserveDoneButton, type useKeepNow } from '../goals/KeepNow';
@@ -60,7 +58,6 @@ export interface MobileCashFlowProps {
 }
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
-const LABEL = 'text-xs font-medium text-rc-ink2';
 const MUTED = 'text-sm text-rc-ink2';
 const CHIP = 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium';
 const TOUCH = 'min-h-[44px]';
@@ -101,11 +98,9 @@ export default function MobileCashFlow({
   split,
   tx,
 }: MobileCashFlowProps) {
-  const facts = useMemo(() => cashFlowWarningFacts(points), [points]);
-  const warning = useMemo(
-    () => cashFlowWarningLines(facts, (amount) => formatCurrency(amount, currency)),
-    [facts, currency],
-  );
+  // P47 #04: "Por dia" and "Por mês" are tabs (only one list mounted); a day item opens with a tap
+  const [tab, setTab] = useState<'days' | 'months'>('days');
+  const [openItem, setOpenItem] = useState<string | null>(null);
 
   let body: ReactNode;
   if (loading) {
@@ -121,100 +116,68 @@ export default function MobileCashFlow({
     );
   } else {
     const notice = estimatedNotice(data.summary.estimatedCount);
-    const negativeBalance = negativeDate ? pointByDate.get(negativeDate)?.balance ?? 0 : 0;
+    // The help of the screen behind the "i" of "Pode gastar" (the description, the estimated values, what is left out)
+    const help = [
+      tx('cashFlowDescription'),
+      ...(notice ? [tx(notice.key, notice.vars)] : []),
+      tx('cashFlowNotIncluded'),
+      ...(!accountId ? [tx('cashFlowMonthsHint')] : []),
+      ...(split ? [tx('cashFlowFreeBalance', { total: formatCurrency(split.total, currency), kept: formatCurrency(split.allocated, currency) })] : []),
+    ];
+    const estimated = data.summary.estimatedCount;
+    const showMonths = !accountId; // P45 L5: the route is for the whole household, so one account hides the list
+    const dayList = (
+      <ul className="divide-y divide-rc-line" data-testid="cash-flow-days">
+        {dayGroups.length === 0 ? (
+          <li className={`${MUTED} py-2`}>{tx('cashFlowNoEvents')}</li>
+        ) : (
+          dayGroups.flatMap((group) =>
+            group.events.map((event) => {
+              const key = `${event.source}:${event.sourceId}:${event.date}:${event.amount}:${event.description}`;
+              return (
+                <DayItem key={key} event={event} open={openItem === key} onToggle={() => setOpenItem(openItem === key ? null : key)}
+                  endOfDay={pointByDate.get(group.date)?.balance ?? 0} currency={currency} today={data.period.from} pay={pay} keepNow={keepNow} tx={tx} />
+              );
+            }),
+          )
+        )}
+      </ul>
+    );
     body = (
       <div className="space-y-4">
-        <SpendableCard data={data} currency={currency} tx={tx} variant="shell" simulator />
-        <dl className="grid grid-cols-2 gap-3">
-          <div className={CARD}>
-            <dt className={LABEL}>{tx('cashFlowLowestBalance')}</dt>
-            <dd className={`mt-1 text-lg font-semibold tabular-nums ${lowest ? moneyTone(lowest.amount) : 'text-rc-ink'}`}>
-              {lowest ? formatCurrency(lowest.amount, currency) : '-'}
-            </dd>
-            {lowest && <dd className={`${MUTED} text-xs`}>{tx('cashFlowOnDate', { date: shortDate(lowest.date) })}</dd>}
+        <SpendableCard data={data} currency={currency} tx={tx} variant="shell" simulator infoHelp={help}>
+          <p className={`mt-2 text-sm font-medium ${negativeDate ? 'text-rc-red' : 'text-rc-ink2'}`} data-testid="cash-flow-situation">
+            {negativeDate
+              ? tx('cashFlowSituationNegative', { date: shortDate(negativeDate) })
+              : `${tx('cashFlowNoNegativeDay')}${estimated > 0 ? ` · ${tx('cashFlowSituationEstimated', { count: estimated })}` : ''}`}
+          </p>
+          <div className="mt-3">
+            <CashFlowChart
+              points={points}
+              lowest={lowest}
+              currency={currency}
+              label={tx('cashFlowChartLabel', {
+                amount: lowest ? formatCurrency(lowest.amount, currency) : '-',
+                date: lowest ? shortDate(lowest.date) : '',
+              })}
+            />
           </div>
-          <div className={`${CARD} ${negativeDate ? 'border-rc-red' : ''}`}>
-            <dt className={LABEL}>{tx('cashFlowFirstNegative')}</dt>
-            <dd className={`mt-1 text-lg font-semibold tabular-nums ${negativeDate ? 'text-rc-red' : 'text-rc-ink'}`}>
-              {negativeDate ? shortDate(negativeDate) : tx('cashFlowNoNegativeDay')}
-            </dd>
-            {negativeDate && (
-              <dd className={`${MUTED} text-xs tabular-nums`}>{tx('cashFlowMissingAmount', { amount: formatCurrency(-negativeBalance, currency) })}</dd>
-            )}
-          </div>
-        </dl>
+        </SpendableCard>
 
-        <section className={`${CARD} space-y-3`} aria-labelledby="cash-flow-chart-title">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <h2 id="cash-flow-chart-title" className="text-sm font-semibold text-rc-ink">{tx('cashFlowChartTitle')}</h2>
-            <p className={`${MUTED} text-xs tabular-nums`}>
-              {tx('cashFlowTodayBalance')} {formatCurrency(data.startingBalance, currency)}
-              {split ? ` · ${tx('cashFlowFreeBalance', { total: formatCurrency(split.total, currency), kept: formatCurrency(split.allocated, currency) })}` : ''}
-            </p>
-          </div>
-          <CashFlowChart
-            points={points}
-            lowest={lowest}
-            currency={currency}
-            label={tx('cashFlowChartLabel', {
-              amount: lowest ? formatCurrency(lowest.amount, currency) : '-',
-              date: lowest ? shortDate(lowest.date) : '',
-            })}
-          />
-          {warning.length > 0 && (
-            <div className="flex items-start gap-2 rounded-xl bg-rc-redSoft p-3 text-sm text-rc-ink">
-              <AlertTriangle className="mt-0.5 h-4 w-4 flex-none text-rc-red" aria-hidden="true" />
-              <div className="min-w-0 space-y-1">
-                {warning.map((line) => (
-                  <p key={line.key} className="break-words">{tx(line.key, line.vars)}</p>
-                ))}
-              </div>
+        <section className={CARD} aria-label={tx('cashFlowEventsTitle')}>
+          {showMonths && (
+            <div role="tablist" aria-label={tx('cashFlowEventsTitle')} className="mb-2 flex gap-1 rounded-xl bg-rc-card2 p-1">
+              {(['days', 'months'] as const).map((id) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} aria-controls="cash-flow-tabpanel" onClick={() => setTab(id)}
+                  className={`${TOUCH} flex-1 rounded-lg px-2 text-sm font-medium ${tab === id ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'}`}>
+                  {tx(id === 'days' ? 'cashFlowTabDays' : 'cashFlowTabMonths')}
+                </button>
+              ))}
             </div>
           )}
-        </section>
-
-        <section className="space-y-2">
-          {notice && (
-            <p className="flex items-start gap-2 text-sm text-rc-amber">
-              <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
-              <span>{tx(notice.key, notice.vars)}</span>
-            </p>
-          )}
-          <p className="flex items-start gap-2 text-xs text-rc-ink2">
-            <Info className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
-            <span>{tx('cashFlowNotIncluded')}</span>
-          </p>
-        </section>
-
-        {/* P45 L5: the route is for the whole household, so one account hides the list */}
-        {!accountId && <CashFlowMonthByMonth from={data.period.from.slice(0, 7)} currency={currency} />}
-
-        <section className="space-y-3" aria-labelledby="cash-flow-events-title">
-          <h2 id="cash-flow-events-title" className="text-sm font-semibold text-rc-ink">{tx('cashFlowEventsTitle')}</h2>
-          {dayGroups.length === 0 ? (
-            <p className={MUTED}>{tx('cashFlowNoEvents')}</p>
-          ) : (
-            dayGroups.map((group) => (
-              <section key={group.date} className={CARD} aria-label={dayHeadingLabel(group.date, data.period.from, tx('cashFlowTodayWord'))}>
-                <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <h3 className="text-sm font-semibold text-rc-ink">
-                    {dayHeadingLabel(group.date, data.period.from, tx('cashFlowTodayWord'))}
-                  </h3>
-                  <p className={`${MUTED} text-xs tabular-nums`}>
-                    {tx('cashFlowEndOfDay')}{' '}
-                    <span className={moneyTone(pointByDate.get(group.date)?.balance ?? 0)}>
-                      {formatCurrency(pointByDate.get(group.date)?.balance ?? 0, currency)}
-                    </span>
-                  </p>
-                </header>
-                <ul className="mt-2 divide-y divide-rc-line">
-                  {group.events.map((event) => (
-                    <EventRow key={`${event.source}:${event.sourceId}:${event.date}:${event.amount}:${event.description}`} event={event} currency={currency} today={data.period.from} pay={pay} keepNow={keepNow} tx={tx} />
-                  ))}
-                </ul>
-              </section>
-            ))
-          )}
+          <div id="cash-flow-tabpanel" role={showMonths ? 'tabpanel' : undefined}>
+            {showMonths && tab === 'months' ? !accountId && <CashFlowMonthByMonth from={data.period.from.slice(0, 7)} currency={currency} embedded /> : dayList}
+          </div>
         </section>
 
         {data.unassignedInvoices.length > 0 && (
@@ -250,82 +213,85 @@ export default function MobileCashFlow({
     <div className="space-y-4">
       {/* P27 L8: a balance different from the bank's is the number of this screen and of the Extrato. */}
       <BalanceNoticeStrip />
-      <p className={MUTED}>{tx('cashFlowDescription')}</p>
-
-      <div role="radiogroup" aria-label={tx('cashFlowPeriodLabel')} className="flex gap-1 rounded-xl bg-rc-card2 p-1">
-        {CASH_FLOW_PERIODS.map((option) => {
-          const active = days === option;
-          return (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => onSelectDays(option)}
-              className={`${TOUCH} flex-1 rounded-lg px-2 text-sm font-medium transition-colors ${
-                active ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'
-              }`}
-            >
-              {`${option} ${tx('cashFlowDaysUnit')}`}
-            </button>
-          );
-        })}
-      </div>
-
-      <label className="flex flex-col gap-1 text-sm text-rc-ink2">
-        {tx('cashFlowAccountLabel')}
+      <div className="flex items-center gap-2">
+        <div role="radiogroup" aria-label={tx('cashFlowPeriodLabel')} className="flex flex-1 gap-1 rounded-xl bg-rc-card2 p-1">
+          {CASH_FLOW_PERIODS.map((option) => {
+            const active = days === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={`${option} ${tx('cashFlowDaysUnit')}`}
+                onClick={() => onSelectDays(option)}
+                className={`${TOUCH} flex-1 rounded-lg px-1 text-sm font-medium transition-colors ${active ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'}`}
+              >
+                {tx('cashFlowDaysShort', { days: option })}
+              </button>
+            );
+          })}
+        </div>
         <select
           value={accountId}
+          aria-label={tx('cashFlowAccountLabel')}
           onChange={(event) => onSelectAccount(event.target.value)}
-          className={`${TOUCH} w-full rounded-xl border border-rc-line bg-rc-card px-3 text-base text-rc-ink`}
+          className={`${TOUCH} w-[38%] flex-none rounded-xl border border-rc-line bg-rc-card px-2 text-sm text-rc-ink`}
         >
           <option value="">{tx('cashFlowAllAccounts')}</option>
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>{account.name}</option>
           ))}
         </select>
-      </label>
+      </div>
 
       {body}
     </div>
   );
 }
 
-/** One event: description, source and badges, signed amount. Wraps on a narrow screen; no table. */
-function EventRow({ event, currency, today, pay, keepNow, tx }: { event: CashFlowEvent; currency: string; today: string; pay: MobileCashFlowProps['pay']; keepNow: MobileCashFlowProps['keepNow']; tx: MobileCashFlowProps['tx'] }) {
+/**
+ * P47 #04: one event of a day on one line: description, day, "≈" when estimated, signed amount (and the overdue mark, a
+ * problem). The balance at the end of the day, the source and the actions open with a tap.
+ */
+function DayItem({ event, open, onToggle, endOfDay, currency, today, pay, keepNow, tx }: {
+  event: CashFlowEvent; open: boolean; onToggle: () => void; endOfDay: number; currency: string; today: string;
+  pay: MobileCashFlowProps['pay']; keepNow: MobileCashFlowProps['keepNow']; tx: MobileCashFlowProps['tx'];
+}) {
   const overdue = overdueDetail(event);
   const tone = eventTone(event.amount);
+  const name = event.source === 'reserve' ? reserveText(event.description, null) : event.description || tx('cashFlowNoDescription');
   return (
-    <li className="flex min-h-[44px] items-start justify-between gap-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-sm text-rc-ink">{event.source === 'reserve' ? reserveText(event.description, null) : event.description || tx('cashFlowNoDescription')}</p>
-        <div className="mt-1 flex flex-wrap gap-1.5">
-          <span className={`${CHIP} bg-rc-card2 text-rc-ink2`}>{tx(sourceTextKey(event.source))}</span>
-          {isEstimated(event) && (
-            <span title={tx(certaintyTextKey(event.certainty))} className={`${CHIP} bg-rc-amberSoft text-rc-amber`}>
-              {tx('cashFlowBadgeEstimated')}
-            </span>
-          )}
-          {event.overdue && (
-            <span className={`${CHIP} bg-rc-redSoft text-rc-red`}>
-              {tx('cashFlowBadgeOverdue')}
-              {overdue ? ` · ${tx('cashFlowOverdueFrom', { date: overdue.date })}` : ''}
-            </span>
-          )}
+    <li data-testid="cash-flow-day-item">
+      <button type="button" onClick={onToggle} aria-expanded={open} className={`${TOUCH} flex w-full items-center justify-between gap-3 py-2 text-left`}>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm text-rc-ink">{name}</span>
+          <span className="block text-xs text-rc-ink2">
+            {shortDate(event.date)}
+            {event.overdue && <span className="ml-1 font-medium text-rc-red">· {tx('cashFlowBadgeOverdue')}</span>}
+          </span>
+        </span>
+        <span className={`whitespace-nowrap text-sm font-semibold tabular-nums ${tone === 'income' ? 'text-rc-green' : tone === 'expense' ? 'text-rc-red' : 'text-rc-ink'}`}>
+          {isEstimated(event) && <span title={tx(certaintyTextKey(event.certainty))} className="mr-1 text-rc-amber">≈</span>}
+          {signedAmount(event.amount, currency)}
+        </span>
+      </button>
+      {open && (
+        <div className="pb-3 text-xs text-rc-ink2">
+          <p className="tabular-nums">
+            {tx('cashFlowEndOfDay')} <span className={moneyTone(endOfDay)}>{formatCurrency(endOfDay, currency)}</span>
+          </p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            <span className={`${CHIP} bg-rc-card2 text-rc-ink2`}>{tx(sourceTextKey(event.source))}</span>
+            {overdue && <span className={`${CHIP} bg-rc-redSoft text-rc-red`}>{tx('cashFlowOverdueFrom', { date: overdue.date })}</span>}
+          </div>
+          <EarlyDiscountNotice quote={event.earlyDiscount} today={today} currency={currency} variant="rc" />
+          <div>
+            <PayNowButton discount={event.earlyDiscount} name={name} pay={pay} variant="rc" />
+            <ReserveDoneButton event={event} keepNow={keepNow} variant="rc" />
+          </div>
         </div>
-        <EarlyDiscountNotice quote={event.earlyDiscount} today={today} currency={currency} variant="rc" />
-        <div>
-          <PayNowButton discount={event.earlyDiscount} name={event.description || tx('cashFlowNoDescription')} pay={pay} variant="rc" />
-          <ReserveDoneButton event={event} keepNow={keepNow} variant="rc" />
-        </div>
-      </div>
-      <p
-        className={`whitespace-nowrap text-sm font-semibold tabular-nums ${
-          tone === 'income' ? 'text-rc-green' : tone === 'expense' ? 'text-rc-red' : 'text-rc-ink'
-        }`}
-      >
-        {signedAmount(event.amount, currency)}
-      </p>
+      )}
     </li>
   );
 }
