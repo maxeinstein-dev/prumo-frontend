@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import ConfirmModal from '../ConfirmModal';
 import { useI18n } from '../../context/I18nContext';
@@ -95,14 +95,24 @@ export function useKeepNow(opts: { successText?: (req: KeepRequest, amount: numb
 }
 
 /** Balance, free and kept money of one account; a warning when what is kept goes past the balance. */
-export function AccountSplitPanel({ split, accountName, currency, variant = 'plain' }: { split: AccountSplit; accountName: string; currency: string; variant?: 'plain' | 'compact' }) {
+export function AccountSplitPanel({ split, accountName, currency, variant = 'plain', collapsible = false }: { split: AccountSplit; accountName: string; currency: string; variant?: 'plain' | 'compact'; collapsible?: boolean }) {
   const { t } = useI18n();
+  // P47 #12 (Metas): one value in sight, the kept one; the balance of the account and the free part open with a tap
+  const [open, setOpen] = useState(!collapsible);
+  const figuresId = useId();
   const tx = (key: GoalsTextKey, vars?: Record<string, string | number>) => goalsText(t, key, vars);
   const money = (cents: number) => formatCurrency(cents / 100, currency);
   const cell = variant === 'compact' ? 'p-2' : 'p-3';
   return (
     <div className="space-y-2" data-testid="account-split">
-      <dl className="grid grid-cols-3 gap-2">
+      {collapsible && (
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={collapsible && open ? figuresId : undefined} data-testid="account-split-toggle" className="block min-h-[44px] w-full text-left">
+          <span className="block text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountKept')}</span>
+          <span className="block text-lg font-medium text-blue-600 dark:text-blue-400 tabular-nums">{money(split.allocatedCents)}</span>
+        </button>
+      )}
+      {open && (
+      <dl id={figuresId} className={`grid gap-2 ${collapsible ? 'grid-cols-2' : 'grid-cols-3'}`}>
         <div className={`${cell} rounded-lg border border-gray-100 dark:border-gray-800`}>
           <dt className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountBalance')}</dt>
           <dd className="mt-1 text-sm font-medium text-gray-900 dark:text-white tabular-nums">{money(split.balanceCents)}</dd>
@@ -111,11 +121,14 @@ export function AccountSplitPanel({ split, accountName, currency, variant = 'pla
           <dt className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountFree')}</dt>
           <dd className={`mt-1 text-sm font-medium tabular-nums ${split.negative ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{money(split.freeCents)}</dd>
         </div>
-        <div className={`${cell} rounded-lg border border-gray-100 dark:border-gray-800`}>
-          <dt className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountKept')}</dt>
-          <dd className="mt-1 text-sm font-medium text-blue-600 dark:text-blue-400 tabular-nums">{money(split.allocatedCents)}</dd>
-        </div>
+        {!collapsible && (
+          <div className={`${cell} rounded-lg border border-gray-100 dark:border-gray-800`}>
+            <dt className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountKept')}</dt>
+            <dd className="mt-1 text-sm font-medium text-blue-600 dark:text-blue-400 tabular-nums">{money(split.allocatedCents)}</dd>
+          </div>
+        )}
       </dl>
+      )}
       {split.negative && (
         <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-light text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

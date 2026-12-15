@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #12: Metas com quanto falta e o aporte uma vez -------------------------------------------------------------------
+{
+  const { registerGoalsScenarios } = await import('./p47-goals-scenarios.mjs');
+  registerGoalsScenarios({ B, w, fake, scenario, flush, click });
+}
+
 // ---- P47 #08: a descrição das telas internas no "i" ----------------------------------------------------------------------
 {
   const { registerPageHeaderScenarios } = await import('./p47-page-header-scenarios.mjs');

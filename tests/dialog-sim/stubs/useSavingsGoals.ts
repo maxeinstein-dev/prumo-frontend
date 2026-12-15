@@ -1,11 +1,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 // P33: stand-in for hooks/api/useSavingsGoals, only so the transactions context can be bundled.
+// P47 #12: a scenario sets `__savingsGoalsPayload` (the list of the server) to draw the page of Metas.
 export function useSavingsGoals(_params?: unknown) {
-  return useQuery({ queryKey: ['stub-savings-goals'], queryFn: async () => [], enabled: false });
+  const g = globalThis as any;
+  return useQuery({ queryKey: ['stub-savings-goals'], queryFn: async () => JSON.parse(JSON.stringify(g.__savingsGoalsPayload ?? [])), enabled: g.__savingsGoalsPayload !== undefined });
 }
 const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new Error('not simulated here'); } });
 export const useCreateSavingsGoal = useIdleMutation;
 export const useUpdateSavingsGoal = useIdleMutation;
 export const useDeleteSavingsGoal = useIdleMutation;
 export const useContributeToGoal = useIdleMutation;
-export function useSavingsGoalsSummary(_params?: unknown) { return useQuery({ queryKey: ['stub-goals-summary'], queryFn: async () => null, enabled: false }); }
+// P47 #12: and `__savingsGoalsSummary` (free and kept money of the accounts with a goal) for the card of the reserve
+export function useSavingsGoalsSummary(_params?: unknown) {
+  const g = globalThis as any;
+  return useQuery({ queryKey: ['stub-goals-summary'], queryFn: async () => JSON.parse(JSON.stringify(g.__savingsGoalsSummary ?? null)), enabled: g.__savingsGoalsSummary !== undefined });
+}
+export const useUndoLastContribution = useIdleMutation;
