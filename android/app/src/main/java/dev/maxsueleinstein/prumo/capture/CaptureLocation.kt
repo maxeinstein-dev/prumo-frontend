@@ -73,12 +73,23 @@ object LocationPolicy {
         packageName in PURCHASE_BANK_APPS || (packageName == AllowedPackages.GMAIL && AllowedPackages.isMercadoPagoEmail(title))
 
     /**
-     * Whether to hold a capture for its location: a notice that reads it, with precise location granted "all the time".
-     * The notice arrives with the app closed, and without the background permission the system gives nothing: waiting
-     * for it would only delay the notice.
+     * Whether to hold a capture for its location: a notice that reads it, with the switch of Ajustes on ([enabled], on by
+     * default) and precise location granted "all the time". The notice arrives with the app closed, and without the
+     * background permission the system gives nothing: waiting for it would only delay the notice.
      */
-    fun shouldRead(packageName: String?, title: CharSequence?, precise: Boolean, background: Boolean): Boolean =
-        readsLocation(packageName, title) && precise && background
+    fun shouldRead(packageName: String?, title: CharSequence?, enabled: Boolean, precise: Boolean, background: Boolean): Boolean =
+        enabled && readsLocation(packageName, title) && precise && background
+
+    const val STATE_ON = "on"
+    const val STATE_OFF = "off"
+    const val STATE_NO_PERMISSION = "no-permission"
+
+    /** What Ajustes shows: off when the switch is off; without precise "all the time", no permission; otherwise on. */
+    fun locationState(enabled: Boolean, precise: Boolean, background: Boolean): String = when {
+        !enabled -> STATE_OFF
+        !precise || !background -> STATE_NO_PERMISSION
+        else -> STATE_ON
+    }
 
     /** A fresh fix wins; without one, the last known point serves while it is at most two minutes old. */
     fun choose(fresh: CaptureLocation?, last: CaptureLocation?, nowMillis: Long): CaptureLocation? {

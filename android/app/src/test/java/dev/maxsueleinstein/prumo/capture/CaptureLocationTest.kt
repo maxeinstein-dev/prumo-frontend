@@ -106,6 +106,24 @@ class CaptureLocationTest {
     }
 
     @Test
+    fun theSwitchOffStopsTheReading() {
+        // The switch in Ajustes (on by default): off, the phone reads nothing even with the permission
+        assertTrue(LocationPolicy.shouldRead("com.nu.production", null, enabled = true, precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.nu.production", null, enabled = false, precise = true, background = true))
+    }
+
+    @Test
+    fun theStateIsOnOffOrWithoutPermission() {
+        assertEquals(LocationPolicy.STATE_ON, LocationPolicy.locationState(enabled = true, precise = true, background = true))
+        assertEquals(LocationPolicy.STATE_OFF, LocationPolicy.locationState(enabled = false, precise = true, background = true))
+        assertEquals(LocationPolicy.STATE_OFF, LocationPolicy.locationState(enabled = false, precise = false, background = false))
+        // Precise and "all the time" are both needed: either one missing is "no permission"
+        assertEquals(LocationPolicy.STATE_NO_PERMISSION, LocationPolicy.locationState(enabled = true, precise = true, background = false))
+        assertEquals(LocationPolicy.STATE_NO_PERMISSION, LocationPolicy.locationState(enabled = true, precise = false, background = true))
+        assertEquals(listOf("on", "off", "no-permission"), listOf(LocationPolicy.STATE_ON, LocationPolicy.STATE_OFF, LocationPolicy.STATE_NO_PERMISSION))
+    }
+
+    @Test
     fun anUnknownAccuracyIsLeftOutOfTheBody() {
         val item = CaptureItem("com.nu.production", null, "x", now, location = point.copy(accuracyMeters = null))
         val body = CaptureBatch.toJson(listOf(item))
@@ -142,13 +160,13 @@ class CaptureLocationTest {
     @Test
     fun thePhoneOnlyWaitsForAPointItCanGet() {
         // The notice arrives with the app closed: without "all the time" the system gives nothing, so waiting would only delay.
-        assertTrue(LocationPolicy.shouldRead("com.nu.production", null, precise = true, background = true))
-        assertFalse(LocationPolicy.shouldRead("com.nu.production", null, precise = true, background = false))
-        assertFalse(LocationPolicy.shouldRead("com.nu.production", null, precise = false, background = true))
-        assertTrue(LocationPolicy.shouldRead("com.mercadopago.wallet", null, precise = true, background = true))
-        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Google Pay", precise = true, background = true))
-        assertTrue(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", precise = true, background = true))
-        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", precise = true, background = false))
+        assertTrue(LocationPolicy.shouldRead("com.nu.production", null, enabled = true, precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.nu.production", null, enabled = true, precise = true, background = false))
+        assertFalse(LocationPolicy.shouldRead("com.nu.production", null, enabled = true, precise = false, background = true))
+        assertTrue(LocationPolicy.shouldRead("com.mercadopago.wallet", null, enabled = true, precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Google Pay", enabled = true, precise = true, background = true))
+        assertTrue(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", enabled = true, precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", enabled = true, precise = true, background = false))
     }
 
     @Test

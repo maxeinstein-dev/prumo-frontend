@@ -29,7 +29,15 @@ import kotlinx.coroutines.launch
  */
 @CapacitorPlugin(
     name = "CaptureReader",
-    permissions = [Permission(alias = CaptureReaderPlugin.NOTICES, strings = [Manifest.permission.POST_NOTIFICATIONS])],
+    permissions = [
+        Permission(alias = CaptureReaderPlugin.NOTICES, strings = [Manifest.permission.POST_NOTIFICATIONS]),
+        // P46 #05: where the phone was, asked in the two steps Android requires (while in use, then all the time)
+        Permission(
+            alias = CaptureReaderPlugin.LOCATION,
+            strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION],
+        ),
+        Permission(alias = CaptureReaderPlugin.BACKGROUND_LOCATION, strings = [Manifest.permission.ACCESS_BACKGROUND_LOCATION]),
+    ],
 )
 class CaptureReaderPlugin : Plugin() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -74,6 +82,71 @@ class CaptureReaderPlugin : Plugin() {
     @PermissionCallback
     private fun onNoticePermission(call: PluginCall) {
         call.resolve(JSObject().put("enabled", CaptureNotifier.canNotify(context)))
+    }
+
+    /** P46 #05: { state: "on" | "off" | "no-permission", enabled, precise, background } of the location of the captures. */
+    @PluginMethod
+    fun getLocationState(call: PluginCall) {
+        call.resolve(locationState())
+    }
+
+    /** P46 #05: { enabled }: the switch of Ajustes; answers the new state. */
+    @PluginMethod
+    fun setLocationEnabled(call: PluginCall) {
+        val enabled = call.getBoolean("enabled")
+        if (enabled == null) {
+            call.reject("Say whether the location is on.", "INVALID_ENABLED")
+            return
+        }
+        CaptureLocationSettings(context).enabled = enabled
+        call.resolve(locationState())
+    }
+
+    /**
+     * P46 #05: asks for the location in the two steps Android requires: precise "while in use" first, then "all the
+     * time" (on Android 11+ the system opens its own screen for it). A refusal at any step just answers the state ("no
+     * permission"); nothing asks again by itself.
+     */
+    @PluginMethod
+    fun requestLocationPermission(call: PluginCall) {
+        if (!CaptureLocationReader.hasPrecise(context)) {
+            requestPermissionForAlias(LOCATION, call, "onLocationPermission")
+            return
+        }
+        askBackgroundOrAnswer(call)
+    }
+
+    @PermissionCallback
+    private fun onLocationPermission(call: PluginCall) {
+        if (!CaptureLocationReader.hasPrecise(context)) {
+            call.resolve(locationState())
+            return
+        }
+        askBackgroundOrAnswer(call)
+    }
+
+    @PermissionCallback
+    private fun onBackgroundLocationPermission(call: PluginCall) {
+        call.resolve(locationState())
+    }
+
+    private fun askBackgroundOrAnswer(call: PluginCall) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !CaptureLocationReader.hasBackground(context)) {
+            requestPermissionForAlias(BACKGROUND_LOCATION, call, "onBackgroundLocationPermission")
+        } else {
+            call.resolve(locationState())
+        }
+    }
+
+    private fun locationState(): JSObject {
+        val enabled = CaptureLocationSettings(context).enabled
+        val precise = CaptureLocationReader.hasPrecise(context)
+        val background = CaptureLocationReader.hasBackground(context)
+        return JSObject()
+            .put("state", LocationPolicy.locationState(enabled, precise, background))
+            .put("enabled", enabled)
+            .put("precise", precise)
+            .put("background", background)
     }
 
     override fun handleOnDestroy() {
@@ -194,6 +267,8 @@ class CaptureReaderPlugin : Plugin() {
 
     companion object {
         const val NOTICES = "notices"
+        const val LOCATION = "location"
+        const val BACKGROUND_LOCATION = "backgroundLocation"
 
         /** Kept outside the instance: the tap can come before the bridge has loaded the plugin. */
         @Volatile
