@@ -17,9 +17,14 @@ class CaptureLocationTest {
     fun onlyTheAppsOfTheBanksUsedForPurchasesReadWhereThePhoneIs() {
         assertTrue(LocationPolicy.readsLocation("com.nu.production"))
         assertTrue(LocationPolicy.readsLocation("com.mercadopago.wallet"))
-        // E-mail and the broker never: the notice arrives later and the place would be another.
-        assertFalse(LocationPolicy.readsLocation("com.mercadopago.wallet.fake"))
+        // The e-mail of Mercado Pago too (its Pix sent comes only by e-mail, a few minutes later); the sender is the title.
+        assertTrue(LocationPolicy.readsLocation("com.google.android.gm", "Mercado Pago"))
+        assertTrue(LocationPolicy.readsLocation("com.google.android.gm", "  mercado   PAGO "))
+        // The other e-mails and the broker never.
+        assertFalse(LocationPolicy.readsLocation("com.google.android.gm", "Google Pay"))
+        assertFalse(LocationPolicy.readsLocation("com.google.android.gm", null))
         assertFalse(LocationPolicy.readsLocation("com.google.android.gm"))
+        assertFalse(LocationPolicy.readsLocation("com.mercadopago.wallet.fake"))
         assertFalse(LocationPolicy.readsLocation("br.com.xp.carteira"))
         assertFalse(LocationPolicy.readsLocation(null))
         assertFalse(LocationPolicy.readsLocation("com.nu.production.fake"))
@@ -141,7 +146,9 @@ class CaptureLocationTest {
         assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = true, background = false))
         assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = false, background = true))
         assertTrue(LocationPolicy.shouldRead("com.mercadopago.wallet", precise = true, background = true))
-        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Google Pay", precise = true, background = true))
+        assertTrue(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", precise = true, background = false))
     }
 
     @Test

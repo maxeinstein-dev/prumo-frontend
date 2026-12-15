@@ -32,5 +32,10 @@ object AllowedPackages {
 
     fun isAllowedGmailSender(title: CharSequence?): Boolean = title != null && normalizeSender(title.toString()) in GMAIL_SENDERS
 
+    /** An e-mail of Mercado Pago (P46: its Pix sent comes only by e-mail, so it keeps where the phone was). */
+    fun isMercadoPagoEmail(title: CharSequence?): Boolean = title != null && normalizeSender(title.toString()) == MERCADO_PAGO_SENDER
+
+    private val MERCADO_PAGO_SENDER = normalizeSender("Mercado Pago")
+
     private fun normalizeSender(raw: String): String = raw.trim().replace(Regex("\\s+"), " ").lowercase()
 }
