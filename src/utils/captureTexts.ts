@@ -91,8 +91,6 @@ export const CAPTURE_TEXTS_PT = {
   captureSuggestionTitle: 'Sugestão',
   captureNoSuggestion: 'O leitor ainda não entende este texto. Preencha o lançamento.',
   captureIncompleteSuggestion: 'Sugestão incompleta. Confira os campos antes de confirmar.',
-  captureConfirm: 'Confirmar',
-  captureFillAndConfirm: 'Preencher e lançar',
   captureEdit: 'Editar',
   captureDismiss: 'Descartar',
   captureRestore: 'Restaurar',

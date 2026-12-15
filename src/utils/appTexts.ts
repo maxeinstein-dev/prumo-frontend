@@ -86,7 +86,6 @@ export const APP_TEXTS_PT = {
   appCcdBillWarn: 'Pode ser o pagamento de contas do mês (fatura, boletos): confira antes de confirmar.',
   appCcdCardEnding: 'cartão final {last4}',
   appCcdInInstallments: 'em {n}x',
-  appCcdInvestBtn: 'Lançar no investimento',
   appCcdInvestment: 'Investimento',
   appCcdManyPositions: '{count} posições: escolha ao confirmar',
   appCcdMerchant: 'Estabelecimento',

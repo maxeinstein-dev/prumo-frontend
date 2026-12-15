@@ -162,6 +162,8 @@ export { InstallmentDeleteModal, InstallmentPreviewNote, InstallmentsField };
 fs.appendFileSync(entryPath, dropMissingImports(`
 import CaptureConfirmModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/captures/CaptureConfirmModal.tsx')))};
 export { CaptureConfirmModal };
+import CaptureCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/captures/CaptureCard.tsx')))};
+export { CaptureCard };
 `));
 
 // P33 L1: the transactions context with the add-transaction request simulated (what the forms hand to addTransaction).

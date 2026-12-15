@@ -1,0 +1,99 @@
+// P47 #13: a pending capture in the Caixa de capturas uses the compact row of the Extrato: the merchant, the amount
+// (once), and "tipo · conta · data", with "Descartar" and "Lançar". The text of the notification, the read fields and
+// "Editar" open with a tap. A capture the reader did not understand shows its text right away (it is all it has).
+// Drives the REAL CaptureCard at a phone width and at a computer width. Invented data only.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { atWidth, countMoney } from './demo-guard.mjs';
+import { lendDom } from './dom-lend.mjs';
+
+export function registerCaptureCardScenarios({ B, w, scenario, flush, click }) {
+  if (!B.CaptureCard) return;
+  const ptBR = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
+  const RAW = 'Compra de R$ 42,90 aprovada em PADARIA INVENTADA no cartão final 1234';
+  const capture = (over = {}) => ({
+    id: 'cap-1', package: 'com.nu.production', title: 'Compra aprovada', text: RAW,
+    postedAt: '2026-12-07T12:00:00.000Z', status: 'PENDING', transactionId: null,
+    parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', amountCents: 4290, merchant: 'PADARIA INVENTADA' },
+    suggestion: { type: 'EXPENSE', accountId: 'acc-1', categoryName: 'FOOD', amount: 42.9, description: 'Padaria inventada', date: '2026-12-07T12:00:00.000Z', cardLast4: null, warning: null },
+    ...over,
+  });
+  let current = null;
+  let restore = null;
+  const calls = [];
+  async function mount(item, extra = {}) {
+    document.body.innerHTML = '<div id="root"></div>';
+    restore = lendDom(w);
+    globalThis.__translations = ptBR;
+    calls.length = 0;
+    const root = B.createRoot(document.getElementById('root'));
+    const props = {
+      item, accountName: () => 'Conta inventada', categoryLabel: () => 'Alimentação', canEdit: true, busy: null,
+      onConfirm: () => calls.push('confirm'), onEdit: () => calls.push('edit'), onDismiss: () => calls.push('dismiss'), onRestore: () => calls.push('restore'), onInvest: () => calls.push('invest'), ...extra,
+    };
+    await B.act(async () => { root.render(B.createElement('ul', null, B.createElement(B.CaptureCard, props))); });
+    current = root;
+    await flush(10);
+  }
+  async function unmount() {
+    if (current) { const r = current; current = null; await B.act(async () => { r.unmount(); }); }
+    document.body.innerHTML = '';
+    delete globalThis.__translations;
+    restore?.();
+    restore = null;
+  }
+  const as = (name, fn) => scenario(name, async () => { try { await fn(); } finally { await unmount(); } });
+  const text = () => document.body.textContent ?? '';
+  const buttons = () => [...document.querySelectorAll('button')];
+  const button = (re) => buttons().find((b) => re.test(b.textContent.trim()));
+
+  for (const wide of [false, true]) {
+    const suffix = wide ? ' (computer)' : '';
+    as(`P47-13a a pending capture is two lines: the amount once, "tipo · conta · data", Descartar and Lançar; the text of the notice only with a tap${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount(capture());
+        assert.equal(countMoney(text()), 1, `the amount shows ${countMoney(text())} times: ${text().slice(0, 300)}`);
+        assert.match(text(), /padaria inventada/i);
+        assert.match(text(), /Despesa · Conta inventada · /);
+        assert.doesNotMatch(text(), /Texto da notificação|Sugestão/, 'the notice and the suggestion are on the front');
+        assert.ok(button(/^Descartar$/), 'no Descartar');
+        assert.ok(button(/^Lançar$/), 'no Lançar');
+        assert.ok(!button(/^Editar$/), 'Editar on the front');
+        await click(document.querySelector('[data-testid="capture-toggle"]'));
+        assert.match(text(), /Texto da notificação/);
+        assert.match(text(), /PADARIA INVENTADA no cartão/);
+        assert.ok(button(/^Editar$/), 'no Editar after the tap');
+        await click(button(/^Editar$/));
+        assert.deepEqual(calls, ['edit']);
+      });
+    });
+
+    as(`P47-13b a capture the reader did not understand shows the text of the notice right away${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount(capture({ parsed: null, suggestion: { type: null, accountId: null, categoryName: null, amount: null, description: null, date: null, cardLast4: null, warning: null } }));
+        assert.match(text(), /PADARIA INVENTADA no cartão/, 'the unread capture hides its only content');
+      });
+    });
+
+    as(`P47-13c a dismissed capture keeps the row and offers only Restaurar${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount(capture({ status: 'DISMISSED' }));
+        assert.equal(countMoney(text()), 1);
+        assert.ok(!button(/^Lançar$/) && !button(/^Descartar$/), 'post or dismiss on a dismissed capture');
+        await click(button(/^Restaurar/));
+        assert.deepEqual(calls, ['restore']);
+      });
+    });
+
+    as(`P47-13d an investment draft: Descartar and Lançar, which opens the investment dialog${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount(capture({ suggestion: { type: null, accountId: null, categoryName: null, amount: null, description: null, date: null, cardLast4: null, warning: null,
+          investment: { movementType: 'INCOME', ticker: 'INVT11', amount: 12.34, quantity: null, positions: [] } } }));
+        assert.equal(countMoney(text()), 1, text().slice(0, 200));
+        assert.match(text(), /INVT11/);
+        await click(button(/^Lançar$/));
+        assert.deepEqual(calls, ['invest']);
+      });
+    });
+  }
+}

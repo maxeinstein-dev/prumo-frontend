@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #13: a Caixa de capturas com a linha do Extrato --------------------------------------------------------------
+{
+  const { registerCaptureCardScenarios } = await import('./p47-capture-card-scenarios.mjs');
+  registerCaptureCardScenarios({ B, w, scenario, flush, click });
+}
+
 // ---- P47 #12: Metas com quanto falta e o aporte uma vez -------------------------------------------------------------------
 {
   const { registerGoalsScenarios } = await import('./p47-goals-scenarios.mjs');
