@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { CaptureReader, isNativeApp } from '../../native/captureReader';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
-import { markOfferAnswered, offerAnswered, readLocationState, requestLocationPermission, shouldOfferLocation } from '../../utils/captureLocationPermission';
+import { markOfferAnswered, offerAnswered, offerSettledBy, readLocationState, requestLocationPermission, shouldOfferLocation } from '../../utils/captureLocationPermission';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, MUTED_CLS } from '../people/ui';
 
 const storage = (): Storage | null => {
@@ -38,6 +38,8 @@ const CaptureLocationOfferDialog = () => {
         readLocationState(CaptureReader),
         CaptureReader.getNotificationAccessState().then((a) => a.enabled === true, () => null),
       ]);
+      // Already on: the notice is never needed on this phone, not even after the permission is taken away later
+      if (offerSettledBy(state)) markOfferAnswered(storage());
       if (alive && shouldOfferLocation({ state, accessEnabled: access, answered: offerAnswered(storage()) })) setOpen(true);
     })();
     return () => {

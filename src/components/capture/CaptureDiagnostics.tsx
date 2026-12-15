@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BatteryCharging, CheckCircle2, AlertTriangle, MapPin, XCircle, RefreshCw, Smartphone } from 'lucide-react';
+import { BatteryCharging, CheckCircle2, AlertTriangle, XCircle, RefreshCw, Smartphone } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
@@ -18,7 +18,8 @@ import {
 } from '../../utils/captureDevice';
 import type { DiagnosticsSnapshot, HealthIssueCode } from '../../utils/captureDevice';
 import { captureText } from '../../utils/captureTexts';
-import { readLocationState, requestLocationPermission, setLocationEnabled, type CaptureLocationState } from '../../utils/captureLocationPermission';
+import { readLocationState, type CaptureLocationState } from '../../utils/captureLocationPermission';
+import CaptureLocationSection from './CaptureLocationSection';
 import type { CaptureTextKey } from '../../utils/captureTexts';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, MUTED_CLS } from '../people/ui';
 
@@ -67,11 +68,11 @@ const CaptureDiagnosticsPanel = () => {
   const refresh = useCallback(async () => {
     const next = await readDiagnostics(CaptureReader);
     const notices = await CaptureReader.getNoticeState().catch(() => null);
-    const place = await readLocationState(CaptureReader);
+    const locationState = await readLocationState(CaptureReader);
     if (mounted.current) {
       setSnapshot(next);
       setNoticesEnabled(notices ? notices.enabled : null);
-      setLocation(place);
+      setLocation(locationState);
     }
   }, []);
 
@@ -171,24 +172,6 @@ const CaptureDiagnosticsPanel = () => {
       const { enabled } = await CaptureReader.requestNoticePermission();
       // Refused for good: the system no longer asks, so the switch is in the app info screen.
       if (!enabled) await CaptureReader.openAppDetailsSettings();
-    } catch {
-      showError(tx('captureOpenFailed'));
-    } finally {
-      await refresh();
-    }
-  };
-
-  const handleLocationSwitch = async (enabled: boolean) => {
-    const next = await setLocationEnabled(CaptureReader, enabled);
-    if (!next) showError(tx('captureOpenFailed'));
-    await refresh();
-  };
-
-  const handleAllowLocation = async () => {
-    try {
-      const next = await requestLocationPermission(CaptureReader);
-      // Refused for good: the system no longer asks, so the permission is in the app info screen.
-      if (next?.state === 'no-permission') await CaptureReader.openAppDetailsSettings();
     } catch {
       showError(tx('captureOpenFailed'));
     } finally {
@@ -317,35 +300,7 @@ const CaptureDiagnosticsPanel = () => {
           )}
         </div>
 
-        {location && (
-          <div className="py-3">
-            <div className={ROW_CLS}>
-              <span className={`${LABEL_CLS} inline-flex items-center`}>
-                <MapPin className="h-4 w-4 mr-1" aria-hidden="true" />
-                {tx('captureLocationTitle')}
-              </span>
-              <span className={VALUE_CLS}>
-                {location.state === 'on' ? tx('captureLocationOn') : location.state === 'off' ? tx('captureLocationOff') : tx('captureLocationNoPermission')}
-              </span>
-            </div>
-            <p className={`text-xs font-light mb-2 ${MUTED_CLS}`}>{tx('captureLocationHint')}</p>
-            <label className="flex items-center gap-2 text-sm font-light text-gray-900 dark:text-white mb-2">
-              <input
-                type="checkbox"
-                role="switch"
-                className="h-4 w-4"
-                checked={location.enabled}
-                onChange={(event) => void handleLocationSwitch(event.target.checked)}
-              />
-              {tx('captureLocationSwitch')}
-            </label>
-            {location.state === 'no-permission' && (
-              <button type="button" className={BTN_SECONDARY_SM} onClick={() => void handleAllowLocation()}>
-                {tx('captureLocationAllow')}
-              </button>
-            )}
-          </div>
-        )}
+        {location && <CaptureLocationSection location={location} tx={tx} onChange={refresh} />}
 
         <div className="py-3">
           <div className={ROW_CLS}>

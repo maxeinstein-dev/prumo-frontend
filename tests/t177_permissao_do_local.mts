@@ -56,3 +56,25 @@ check('P46-05d textos do local da captura em português e em inglês', () => {
   assert.equal(pt.captureLocationNoPermission, 'Sem permissão');
   assert.equal(pt.captureLocationOfferLater, 'Agora não');
 });
+
+check('P46-05e quem já tem a permissão nunca vê o aviso, nem se a retirar depois', () => {
+  assert.equal(P.offerSettledBy(answer('on')), true);
+  assert.equal(P.offerSettledBy(answer('no-permission')), false);
+  assert.equal(P.offerSettledBy(answer('off')), false);
+  assert.equal(P.offerSettledBy(null), false);
+});
+
+check('P46-05f em Ajustes, o pedido sem permissão de volta só mostra a dica de abrir os ajustes do app (sem abrir sozinho)', () => {
+  assert.equal(P.showSettingsHintAfterAsking(answer('no-permission')), true);
+  assert.equal(P.showSettingsHintAfterAsking(answer('on')), false);
+  assert.equal(P.showSettingsHintAfterAsking(null), false);
+});
+
+check('P46-05g a dica dos ajustes e o erro do interruptor têm texto próprio', () => {
+  const pt = JSON.parse(readFileSync(frontSrc('i18n/pt-BR.json'), 'utf8'));
+  const en = JSON.parse(readFileSync(frontSrc('i18n/en-US.json'), 'utf8'));
+  for (const key of ['captureLocationSettingsHint', 'captureLocationSwitchFailed']) {
+    assert.ok(typeof pt[key] === 'string' && pt[key], `pt ${key}`);
+    assert.ok(typeof en[key] === 'string' && en[key] && en[key] !== pt[key], `en ${key}`);
+  }
+});

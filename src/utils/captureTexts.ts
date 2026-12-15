@@ -119,6 +119,8 @@ export const CAPTURE_TEXTS_PT = {
   captureLocationOfferBody: 'Quando chega o aviso de uma compra ou Pix, o Prumo pode guardar onde o celular estava, e o lançamento mostra "Perto de: rua, bairro". O Android pergunta duas vezes: escolha "Permitir o tempo todo", porque o aviso chega com o app fechado.',
   captureLocationOfferAllow: 'Permitir',
   captureLocationOfferLater: 'Agora não',
+  captureLocationSettingsHint: 'O Android não perguntou? Abra os ajustes do app, toque em Permissões › Localização e escolha "Permitir o tempo todo".',
+  captureLocationSwitchFailed: 'Não foi possível mudar o local da captura. Tente de novo.',
   captureFormType: 'Tipo',
   captureFormIncome: 'Receita',
   captureFormExpense: 'Despesa',

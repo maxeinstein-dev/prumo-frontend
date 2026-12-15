@@ -79,3 +79,19 @@ export function markOfferAnswered(storage: OfferStorage): void {
 export function shouldOfferLocation(input: { state: CaptureLocationState | null; accessEnabled: boolean | null; answered: boolean }): boolean {
   return input.state?.state === 'no-permission' && input.accessEnabled === true && !input.answered;
 }
+
+/** A phone that already has the location on never needs the notice, not even after the permission is taken away later. */
+export const offerSettledBy = (state: CaptureLocationState | null): boolean => state?.state === 'on';
+
+/**
+ * After "Permitir localização" in Ajustes answers without the permission: the Android may no longer show its question
+ * (refused before), so Ajustes shows a hint and a button to the app info. The app never opens it by itself.
+ */
+export const showSettingsHintAfterAsking = (state: CaptureLocationState | null): boolean => state?.state === 'no-permission';
+
+/** The text of each state in Ajustes. */
+export const LOCATION_STATE_TEXT = {
+  on: 'captureLocationOn',
+  off: 'captureLocationOff',
+  'no-permission': 'captureLocationNoPermission',
+} as const satisfies Record<CaptureLocationStateName, string>;

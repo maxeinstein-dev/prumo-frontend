@@ -1034,6 +1034,8 @@
   "captureLocationOfferBody": "When the notice of a purchase or Pix arrives, Prumo can keep where the phone was, and the entry shows \"Near: street, neighborhood\". Android asks twice: choose \"Allow all the time\", because the notice arrives with the app closed.",
   "captureLocationOfferAllow": "Allow",
   "captureLocationOfferLater": "Not now",
+  "captureLocationSettingsHint": "Android did not ask? Open the app settings, tap Permissions › Location and choose \"Allow all the time\".",
+  "captureLocationSwitchFailed": "Could not change the capture location. Try again.",
   "captureFormType": "Type",
   "captureFormIncome": "Income",
   "captureFormExpense": "Expense",
