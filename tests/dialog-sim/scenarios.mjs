@@ -1504,7 +1504,7 @@ if (B.AdjustDialog) {
 // ---- P47 #05: Extrato com busca e filtros numa linha e uma linha por lançamento -------------------------------------------
 {
   const { registerExtratoScenarios } = await import('./p47-extrato-scenarios.mjs');
-  registerExtratoScenarios({ B, scenario, flush, all });
+  registerExtratoScenarios({ B, scenario, flush, all, click });
 }
 
 // ---- P40 L1: emprego do próprio usuário (dono "Você", recorrência do salário, oferta de ligar a uma parecida) -----------------

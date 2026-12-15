@@ -53,7 +53,7 @@ export function desktopNav(pathname: string, pendingCaptures: number): DesktopNa
  */
 export const DESKTOP_MONTH_SELECTOR_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(
   // P47 #22: Cartões is one screen at every width and reads the month of the header on the computer too
-  [...MONTH_SELECTOR_SCREENS].filter((screen) => screen === 'home' || screen === 'spending' || screen === 'creditCards'),
+  [...MONTH_SELECTOR_SCREENS].filter((screen) => screen === 'home' || screen === 'spending' || screen === 'creditCards' || screen === 'transactions'),
 );
 
 export function desktopUsesMonthSelector(screen: ScreenId | null): boolean {

@@ -13,7 +13,6 @@ import { useHouseholds } from '../hooks/api/useHouseholds';
 import { type DateRange } from '../components/DateRangePicker';
 import { CategoryType } from '../lib/enums';
 import { 
-  Plus, Download,
   Wallet, Briefcase, TrendingUp, ShoppingBag, Home, DollarSign,
   UtensilsCrossed, Car, House, Heart, GraduationCap, Film, Shirt,
   Zap, CreditCard, ShoppingCart, ShoppingBasket, Utensils, Droplet, Pill, MoreHorizontal, Circle,
@@ -23,25 +22,21 @@ import TransactionModal from '../components/TransactionModal';
 import DivideTransactionDialog from '../components/people/DivideTransactionDialog';
 import { canWritePeople } from '../utils/people';
 import { isLoadFailure } from '../utils/loadFailure';
-import { LoadFailureNotice } from '../components/LoadFailureNotice';
 import ConfirmModal from '../components/ConfirmModal';
 import InstallmentDeleteModal from '../components/InstallmentDeleteModal';
 import { useInstallmentDelete } from '../hooks/useInstallmentDelete';
 import { describeInstallment } from '../utils/installmentScreens';
 import { effectiveClosingDay } from '../utils/closingDay';
 import { Transaction } from '../types';
-import { PageButton } from '../components/PageButton';
 import { CategoryName, getCategoryIconName, getCategoryDisplayName, TransactionType } from '../lib/enums';
-import { DueToConfirmPanel, TransactionFilters, TransactionList } from '../components/transactions';
+import { DueToConfirmPanel } from '../components/transactions';
 import { useConfirmReceipt } from '../hooks/useConfirmReceipt';
 import { useToastContext } from '../context/ToastContext';
 import { updateFailureMessage } from '../utils/transactionConflict';
-import { useIsMobileShell } from '../hooks/useIsMobileShell';
-import { BalanceNoticeStrip } from '../components/BankNoticeStrip';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
 import { statementText } from '../utils/statementTexts';
 import { rowAccountOrPayer } from '../utils/payerExpense';
-import { monthBounds, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, filterByAccount, listTotal, type ShortFilter, extratoRowMeta } from '../utils/extratoMobile';
+import { extratoPeriod, dayKeyOf, dayLabel, groupByDay, signedAmount, matchesShortFilter, filterByAccount, listTotal, type ShortFilter, extratoRowMeta } from '../utils/extratoMobile';
 import MobileCaptureBox from '../components/transactions/MobileCaptureBox';
 import MobileExtrato, { type ExtratoDayView } from '../components/transactions/MobileExtrato';
 import { AccountType } from '../lib/enums';
@@ -94,12 +89,15 @@ const Transactions = () => {
   const [tempDateRange, setTempDateRange] = useState<DateRange>({ startDate: null, endDate: null }); // Temporary date range (while user is selecting)
   // cursor não é mais necessário no estado - é gerenciado pelo React Query cache
   const [activeTab, setActiveTab] = useState<'transactions' | 'scheduled'>('transactions');
-  // Mobile shell (below 768 px): the Extrato uses the header's month when no period is set, and the "No cartão" pill.
-  const isMobileShell = useIsMobileShell();
+  // P47 #24: one screen at every width; the header's month is the period when no other is set.
   const { monthKey } = useSelectedMonth();
   const [cardOnly, setCardOnly] = useState<boolean>(false);
   // P41 L3: the account filter of the mobile Extrato ('all' = every account).
   const [accountFilter, setAccountFilter] = useState<string>('all');
+  // P47 #24: choosing a month in the header leaves "Próximos" (which reads no month), so the header never looks stuck
+  useEffect(() => {
+    setActiveTab('transactions');
+  }, [monthKey]);
   // The row whose actions sheet is open (mobile only).
   const [rowMenu, setRowMenu] = useState<Transaction | null>(null);
   
@@ -128,11 +126,6 @@ const Transactions = () => {
   // Build query params for API
   // Note: cursor is NOT included here - it's only used in loadMore mutation
   const transactionsQuery = useMemo(() => {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
     const params: any = {
       householdId,
       limit: 25,
@@ -140,28 +133,11 @@ const Transactions = () => {
       ...(searchTerm && { search: searchTerm }),
       ...(typeFilter !== 'todos' && { type: typeFilter === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE }),
       ...(categoryFilter && categoryFilter !== 'todas' && categoryFilter !== '' && { categoryName: categoryFilter }),
+      // P47 #24: the same period at both widths: "Próximos", else a range of "Filtros", else the month of the header
+      ...extratoPeriod({ upcoming: activeTab === 'scheduled', range: dateRange, monthKey, today: new Date() }),
     };
-
-    if (activeTab === 'scheduled') {
-      // Próximos agendamentos: apenas transações com data > hoje
-      params.startDate = tomorrow;
-    } else {
-      // Transações: usa o intervalo do usuário ou, se vazio, só até hoje (evita futuras em primeiro)
-      if (dateRange.startDate) params.startDate = dateRange.startDate;
-      if (dateRange.endDate) params.endDate = dateRange.endDate;
-      if (!dateRange.startDate && !dateRange.endDate) {
-        if (isMobileShell) {
-          // Mobile: the month chosen in the header is the period (the same start and end the period filter sends).
-          const bounds = monthBounds(monthKey);
-          params.startDate = bounds.startDate;
-          params.endDate = bounds.endDate;
-        } else {
-          params.endDate = today;
-        }
-      }
-    }
     return params;
-  }, [householdId, dateRange, searchTerm, typeFilter, categoryFilter, activeTab, isMobileShell, monthKey]);
+  }, [householdId, dateRange, searchTerm, typeFilter, categoryFilter, activeTab, monthKey]);
   
   // Fetch transactions with pagination
   const { data: transactionsData, isLoading: transactionsLoading, isError: transactionsError, refetch: refetchTransactions } = useTransactions(transactionsQuery);
@@ -490,87 +466,6 @@ const Transactions = () => {
     });
   }, [transactions, searchInput, searchTerm, typeFilter, paidFilter, baseCurrency, t]);
 
-  // Função para obter chave de data (YYYY-MM-DD)
-  const getDateKey = (date: Date): string => {
-    try {
-      const d = date instanceof Date ? date : (typeof date === 'string' ? parseDateFromAPI(date) : new Date(date));
-      
-      // Validate date
-      if (isNaN(d.getTime())) {
-        // Return a fallback date key
-        const fallback = new Date();
-        const year = fallback.getFullYear();
-        const month = String(fallback.getMonth() + 1).padStart(2, '0');
-        const day = String(fallback.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-      }
-      
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    } catch (error) {
-      // Return a fallback date key
-      const fallback = new Date();
-      const year = fallback.getFullYear();
-      const month = String(fallback.getMonth() + 1).padStart(2, '0');
-      const day = String(fallback.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    }
-  };
-
-
-  // Agrupar transações por data
-  const groupedTransactions = useMemo(() => {
-    const groups: { [key: string]: Transaction[] } = {};
-    
-    // Filter out transactions with invalid dates first
-    const validTransactions = filteredTransactions.filter(transaction => {
-      if (!transaction.date) return false;
-      const date = transaction.date instanceof Date ? transaction.date : (typeof transaction.date === 'string' ? parseDateFromAPI(transaction.date) : new Date(transaction.date));
-      return !isNaN(date.getTime());
-    });
-    
-    validTransactions.forEach(transaction => {
-      const dateKey = getDateKey(transaction.date);
-      if (!groups[dateKey]) {
-        groups[dateKey] = [];
-      }
-      groups[dateKey].push(transaction);
-    });
-
-    // Ordenar transações dentro de cada grupo por data (mais recente primeiro)
-    Object.keys(groups).forEach(key => {
-      groups[key].sort((a, b) => {
-        const dateA = a.date instanceof Date ? a.date : new Date(a.date);
-        const dateB = b.date instanceof Date ? b.date : new Date(b.date);
-        return dateB.getTime() - dateA.getTime();
-      });
-    });
-
-    // Retornar grupos ordenados por data (mais recente primeiro)
-    return Object.entries(groups)
-      .sort(([keyA], [keyB]) => keyB.localeCompare(keyA))
-      .map(([dateKey, transactions]) => {
-        // Parse dateKey (format: YYYY-MM-DD) to Date object
-        try {
-          const date = parseDateFromAPI(dateKey);
-          // Validate parsed date
-          if (isNaN(date.getTime())) {
-            return null;
-          }
-          return {
-            dateKey,
-            date,
-            transactions
-          };
-        } catch (error) {
-          return null;
-        }
-      })
-      .filter((group): group is { dateKey: string; date: Date; transactions: Transaction[] } => group !== null);
-  }, [filteredTransactions]);
-
   // Determine personal household (oldest by createdAt)
   const personalHouseholdId = useMemo(() => {
     if (!households || households.length === 0) return null;
@@ -748,11 +643,6 @@ const Transactions = () => {
     return describeInstallment(transaction.description || t.noDescription || '', transaction.installmentNumber, transaction.totalInstallments);
   }, [accounts, t]);
 
-  const handleAdd = (): void => {
-    setEditingTransaction(null);
-    setIsModalOpen(true);
-  };
-
   const dialogs = (
     <>
       {isModalOpen && (
@@ -800,7 +690,7 @@ const Transactions = () => {
     </>
   );
 
-  // Props of the filters both layouts share. The search bar differs: desktop has its own, the mobile Extrato has its own.
+  // Props of the filters of the Extrato (the search bar is the screen's own, on the line of "Filtros").
   const sharedFilterProps = {
     dateRange,
     tempDateRange,
@@ -830,294 +720,145 @@ const Transactions = () => {
       setPaidFilter('todos');
       setDateRange({ startDate: null, endDate: null });
       setCardOnly(false);
+      // P47 #24: "Próximos" and the account count as filters too
+      setActiveTab('transactions');
+      setAccountFilter('all');
     },
-    hasActiveFilters: !!(searchInput || typeFilter !== 'todos' || categoryFilter !== 'todas' || paidFilter !== 'todos' || dateRange.startDate || dateRange.endDate),
+    hasActiveFilters: !!(searchInput || typeFilter !== 'todos' || categoryFilter !== 'todas' || paidFilter !== 'todos' || dateRange.startDate || dateRange.endDate || activeTab === 'scheduled' || accountFilter !== 'all'),
     disabled: loading,
   };
 
-  if (isMobileShell) {
-    const isCard = (tx: Transaction): boolean => accounts.find((a) => a.id === tx.accountId)?.type === AccountType.CREDIT;
-    const shortFilter: ShortFilter = cardOnly
-      ? 'cartao'
-      : typeFilter === TransactionType.EXPENSE
-        ? 'despesas'
-        : typeFilter === TransactionType.INCOME
-          ? 'receitas'
-          : 'todos';
-    const changeShortFilter = (filter: ShortFilter): void => {
-      if (filter === 'cartao') {
-        setCardOnly(true);
-        handleTypeFilterChange('todos');
+  const isCard = (tx: Transaction): boolean => accounts.find((a) => a.id === tx.accountId)?.type === AccountType.CREDIT;
+  const shortFilter: ShortFilter = cardOnly
+    ? 'cartao'
+    : typeFilter === TransactionType.EXPENSE
+      ? 'despesas'
+      : typeFilter === TransactionType.INCOME
+        ? 'receitas'
+        : 'todos';
+  const changeShortFilter = (filter: ShortFilter): void => {
+    if (filter === 'cartao') {
+      setCardOnly(true);
+      handleTypeFilterChange('todos');
+      return;
+    }
+    setCardOnly(false);
+    handleTypeFilterChange(filter === 'despesas' ? TransactionType.EXPENSE : filter === 'receitas' ? TransactionType.INCOME : 'todos');
+  };
+  const totalText = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatCurrency(Math.abs(n), baseCurrency)}`;
+  const todayKey = dayKeyOf(new Date());
+  const accountOptions = accounts.flatMap((a) => (a.id ? [{ id: a.id, name: a.name }] : []));
+  // A chosen account that is gone (or inactive) filters nothing, instead of leaving an empty list.
+  const activeAccountFilter = accountOptions.some((a) => a.id === accountFilter) ? accountFilter : 'all';
+  const rows = filterByAccount(
+    (filteredTransactions as unknown as Array<Transaction | null>).filter(
+      (tx): tx is Transaction => tx !== null && matchesShortFilter({ type: tx.type, onCard: isCard(tx) }, cardOnly ? 'cartao' : 'todos'),
+    ),
+    activeAccountFilter,
+  );
+  const listSummary = listTotal(rows);
+  const summaryText =
+    statementText(t, listSummary.count === 1 ? 'statementListTotalOne' : 'statementListTotalMany', { count: listSummary.count, total: totalText(listSummary.total) }) +
+    (transactionsData?.pagination?.hasMore ? statementText(t, 'statementListTotalPartial') : '');
+  const days: ExtratoDayView[] = groupByDay(
+    rows.map((tx) => ({ id: tx.id ?? '', dayKey: dayKeyOf(tx.date), amount: signedAmount(tx.type, tx.amount), tx })),
+  ).map((group) => ({
+    dayKey: group.dayKey,
+    label: dayLabel(group.dayKey, todayKey, (key, vars) => statementText(t, key, vars)),
+    totalText: totalText(group.total),
+    totalPositive: group.total > 0,
+    rows: group.items.map(({ tx }) => {
+      const accountName = accounts.find((a) => a.id === tx.accountId)?.name;
+      const sign = tx.type === TransactionType.INCOME ? '+' : tx.type === TransactionType.EXPENSE ? '−' : '';
+      const row = {
+        id: tx.id ?? '',
+        name: formatTransactionDescription(tx),
+      };
+      // P47 #05: the second line without what the first says (category = name, cash account) and the card as an icon;
+      // "Paga por X" stays when another person paid (rowAccountOrPayer gives the account first, then the payer)
+      const accountOrPayer = rowAccountOrPayer(tx, accountName);
+      const meta = extratoRowMeta({ name: row.name, category: tx.category, onCard: isCard(tx), payer: accountName ? null : accountOrPayer });
+      return {
+        ...row,
+        meta: meta.text,
+        card: meta.card,
+        icon: getCategoryIcon(tx.categoryName, customCategories),
+        amountText: `${sign}${formatCurrency(Math.abs(tx.amount || 0), baseCurrency)}`,
+        positive: tx.type === TransactionType.INCOME,
+        transaction: tx,
+      };
+    }),
+  }));
+  // The same actions of the desktop row menu, each wired to the handler the desktop uses.
+  const runRowAction = (action: RowAction, tx: Transaction): void => {
+    switch (action) {
+      case 'view':
+        setViewingTransaction(tx);
+        setEditingTransaction(null);
+        setIsModalOpen(true);
         return;
-      }
-      setCardOnly(false);
-      handleTypeFilterChange(filter === 'despesas' ? TransactionType.EXPENSE : filter === 'receitas' ? TransactionType.INCOME : 'todos');
-    };
-    const totalText = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatCurrency(Math.abs(n), baseCurrency)}`;
-    const todayKey = dayKeyOf(new Date());
-    const accountOptions = accounts.flatMap((a) => (a.id ? [{ id: a.id, name: a.name }] : []));
-    // A chosen account that is gone (or inactive) filters nothing, instead of leaving an empty list.
-    const activeAccountFilter = accountOptions.some((a) => a.id === accountFilter) ? accountFilter : 'all';
-    const rows = filterByAccount(
-      (filteredTransactions as unknown as Array<Transaction | null>).filter(
-        (tx): tx is Transaction => tx !== null && matchesShortFilter({ type: tx.type, onCard: isCard(tx) }, cardOnly ? 'cartao' : 'todos'),
-      ),
-      activeAccountFilter,
-    );
-    const listSummary = listTotal(rows);
-    const summaryText =
-      statementText(t, listSummary.count === 1 ? 'statementListTotalOne' : 'statementListTotalMany', { count: listSummary.count, total: totalText(listSummary.total) }) +
-      (transactionsData?.pagination?.hasMore ? statementText(t, 'statementListTotalPartial') : '');
-    const days: ExtratoDayView[] = groupByDay(
-      rows.map((tx) => ({ id: tx.id ?? '', dayKey: dayKeyOf(tx.date), amount: signedAmount(tx.type, tx.amount), tx })),
-    ).map((group) => ({
-      dayKey: group.dayKey,
-      label: dayLabel(group.dayKey, todayKey, (key, vars) => statementText(t, key, vars)),
-      totalText: totalText(group.total),
-      totalPositive: group.total > 0,
-      rows: group.items.map(({ tx }) => {
-        const accountName = accounts.find((a) => a.id === tx.accountId)?.name;
-        const sign = tx.type === TransactionType.INCOME ? '+' : tx.type === TransactionType.EXPENSE ? '−' : '';
-        const row = {
-          id: tx.id ?? '',
-          name: formatTransactionDescription(tx),
-        };
-        // P47 #05: the second line without what the first says (category = name, cash account) and the card as an icon;
-        // "Paga por X" stays when another person paid (rowAccountOrPayer gives the account first, then the payer)
-        const accountOrPayer = rowAccountOrPayer(tx, accountName);
-        const meta = extratoRowMeta({ name: row.name, category: tx.category, onCard: isCard(tx), payer: accountName ? null : accountOrPayer });
-        return {
-          ...row,
-          meta: meta.text,
-          card: meta.card,
-          icon: getCategoryIcon(tx.categoryName, customCategories),
-          amountText: `${sign}${formatCurrency(Math.abs(tx.amount || 0), baseCurrency)}`,
-          positive: tx.type === TransactionType.INCOME,
-          transaction: tx,
-        };
-      }),
-    }));
-    // The same actions of the desktop row menu, each wired to the handler the desktop uses.
-    const runRowAction = (action: RowAction, tx: Transaction): void => {
-      switch (action) {
-        case 'view':
-          setViewingTransaction(tx);
-          setEditingTransaction(null);
-          setIsModalOpen(true);
-          return;
-        case 'confirm':
-          confirmReceipt.request(tx);
-          return;
-        case 'markAsPaid':
-          if (tx.id) void handleMarkAsPaid(tx.id, true);
-          return;
-        case 'markAsPending':
-          if (tx.id) void handleMarkAsPaid(tx.id, false);
-          return;
-        case 'edit':
-          handleEdit(tx);
-          return;
-        case 'split':
-          setSharingTransaction(tx);
-          return;
-        case 'delete':
-          if (tx.id) handleDelete(tx.id);
-          return;
-      }
-    };
-    const rowFacts = (tx: Transaction) => ({
-      paid: tx.paid,
-      readOnly: false,
-      canConfirm: canSplitShares && isConfirmable({ id: tx.id, type: tx.type, paid: tx.paid }),
-      canSplit: canSplitShares && tx.type === TransactionType.EXPENSE && !tx.paidByPersonId && !tx.attachmentUrl?.startsWith('invoice_pay:') && !!tx.id,
-    });
-    return (
-      <>
-        {rowMenu && (
-          <MobileRowActions
-            title={formatTransactionDescription(rowMenu)}
-            confirmLabel={confirmCopy(rowMenu.type).action}
-            actions={rowActions(rowFacts(rowMenu))}
-            onAction={(action) => runRowAction(action, rowMenu)}
-            onClose={() => setRowMenu(null)}
-          />
-        )}
-        <MobileExtrato
-          captureBox={<MobileCaptureBox householdId={householdId ?? undefined} accounts={accounts} canEdit={canSplitShares} />}
-          dueBox={!loading && canSplitShares ? <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} compact /> : null}
-          searchInput={searchInput}
-          onSearchChange={setSearchInput}
-          shortFilter={shortFilter}
-          onShortFilterChange={changeShortFilter}
-          days={days}
-          loading={loading}
-          failed={transactionsFailed}
-          onRetry={() => void refetchTransactions()}
-          hasMore={transactionsData?.pagination?.hasMore || false}
-          isLoadingMore={loadMoreMutation.isPending}
-          onLoadMore={handleLoadMore}
-          onOpen={setRowMenu}
-          onExport={exportToCSV}
-          accountOptions={accountOptions}
-          accountId={activeAccountFilter}
-          onAccountChange={setAccountFilter}
-          summaryText={summaryText}
-          filters={sharedFilterProps}
-        />
-        {dialogs}
-      </>
-    );
-  }
-
+      case 'confirm':
+        confirmReceipt.request(tx);
+        return;
+      case 'markAsPaid':
+        if (tx.id) void handleMarkAsPaid(tx.id, true);
+        return;
+      case 'markAsPending':
+        if (tx.id) void handleMarkAsPaid(tx.id, false);
+        return;
+      case 'edit':
+        handleEdit(tx);
+        return;
+      case 'split':
+        setSharingTransaction(tx);
+        return;
+      case 'delete':
+        if (tx.id) handleDelete(tx.id);
+        return;
+    }
+  };
+  const rowFacts = (tx: Transaction) => ({
+    paid: tx.paid,
+    readOnly: false,
+    canConfirm: canSplitShares && isConfirmable({ id: tx.id, type: tx.type, paid: tx.paid }),
+    canSplit: canSplitShares && tx.type === TransactionType.EXPENSE && !tx.paidByPersonId && !tx.attachmentUrl?.startsWith('invoice_pay:') && !!tx.id,
+  });
+  // P47 #24: from 768 px up the same screen sits in a centered column, like the other main screens
   return (
-    <div className="px-4 sm:px-6 lg:px-8 dashboard-fade-in">
-      <div className="mb-12 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-        <div className="min-w-0 flex-shrink">
-          <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-gray-900 dark:text-white">
-            {t.transactions}
-          </h1>
-          <p className="mt-1 text-sm font-medium text-gray-500 dark:text-gray-300">
-            {t.income} & {t.expense}
-          </p>
-        </div>
-        {/* Desktop: todos os botões */}
-        <div className="hidden sm:flex gap-2 items-center w-auto flex-shrink-0">
-          <PageButton
-            onClick={exportToCSV}
-            variant="secondary"
-            icon={Download}
-            aria-label={t.exportCSV}
-          >
-            CSV
-          </PageButton>
-          <PageButton
-            onClick={handleAdd}
-            variant="primary"
-            icon={Plus}
-            aria-label={t.newTransaction}
-          >
-            {t.newTransaction}
-          </PageButton>
-        </div>
-        {/* Mobile: layout customizado */}
-        <div className="flex flex-col gap-2 w-full sm:hidden">
-          <PageButton
-            onClick={handleAdd}
-            variant="primary"
-            icon={Plus}
-            aria-label={t.newTransaction}
-          >
-            {t.newTransaction}
-          </PageButton>
-          <div className="flex gap-2">
-            <PageButton
-              onClick={exportToCSV}
-              variant="secondary"
-              icon={Download}
-              aria-label={t.exportCSV}
-              className="flex-1"
-            >
-              CSV
-            </PageButton>
-          </div>
-        </div>
-      </div>
-
-      {/* P27 L9: the balance notice of L8 (an account's balance different from the bank's), also on desktop */}
-      <BalanceNoticeStrip className="mb-6" />
-
-      {/* A confirmar: previstos (ex.: vale-alimentação) que já deveriam ter caído */}
-      {!loading && canSplitShares && <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} />}
-
-      {/* Abas: Transações | Próximos agendamentos */}
-      <div className="flex border-b border-gray-200 dark:border-gray-700 mb-6">
-        <button
-          type="button"
-          onClick={() => { if (!loading) setActiveTab('transactions'); }}
-          disabled={loading}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'transactions'
-              ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-              : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
-          } ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
-        >
-          {t.transactions}
-        </button>
-        <button
-          type="button"
-          onClick={() => { if (!loading) setActiveTab('scheduled'); }}
-          disabled={loading}
-          className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'scheduled'
-              ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-              : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
-          } ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
-        >
-          {t.upcomingScheduled}
-        </button>
-      </div>
-
-      {/* Filtros */}
-      <TransactionFilters
-        searchInput={searchInput}
-        onSearchChange={setSearchInput}
-        {...sharedFilterProps}
-      />
-
-      {/* Lista de transações */}
-      {loading ? (
-        <div className="space-y-4 animate-pulse">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-white dark:bg-gray-800 shadow rounded-md overflow-hidden">
-              <div className="px-4 sm:px-6 py-3 bg-gray-50 dark:bg-gray-700/50">
-                <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-24"></div>
-              </div>
-              <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-                {[1, 2].map((j) => (
-                  <li key={j} className="px-4 sm:px-6 py-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2"></div>
-                        <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
-                      </div>
-                      <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-20"></div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ) : transactionsFailed ? (
-        <LoadFailureNotice onRetry={() => void refetchTransactions()} />
-      ) : (
-        <TransactionList
-          groupedTransactions={groupedTransactions}
-          accounts={accounts}
-          baseCurrency={baseCurrency}
-          customCategories={customCategories}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-          onMarkAsPaid={handleMarkAsPaid}
-          onView={(transaction) => {
-            setViewingTransaction(transaction);
-            setEditingTransaction(null);
-            setIsModalOpen(true);
-          }}
-          onSplitShares={canSplitShares ? setSharingTransaction : undefined}
-          onConfirm={canSplitShares ? confirmReceipt.request : undefined}
-          formatTransactionDescription={formatTransactionDescription}
-          getCategoryIcon={getCategoryIcon}
-          isTransactionSharedAndUserParticipated={isTransactionSharedAndUserParticipated}
-          hasMore={transactionsData?.pagination?.hasMore || false}
-          isLoadingMore={loadMoreMutation.isPending}
-          totalCount={transactionsData?.pagination?.total}
-          currentCount={transactions.length}
-          onLoadMore={handleLoadMore}
-          t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
+    <div className="mx-auto w-full max-w-2xl">
+      {rowMenu && (
+        <MobileRowActions
+          title={formatTransactionDescription(rowMenu)}
+          confirmLabel={confirmCopy(rowMenu.type).action}
+          actions={rowActions(rowFacts(rowMenu))}
+          onAction={(action) => runRowAction(action, rowMenu)}
+          onClose={() => setRowMenu(null)}
         />
       )}
-
+      <MobileExtrato
+        captureBox={<MobileCaptureBox householdId={householdId ?? undefined} accounts={accounts} canEdit={canSplitShares} />}
+        dueBox={!loading && canSplitShares ? <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} compact /> : null}
+        searchInput={searchInput}
+        onSearchChange={setSearchInput}
+        shortFilter={shortFilter}
+        onShortFilterChange={changeShortFilter}
+        days={days}
+        loading={loading}
+        failed={transactionsFailed}
+        onRetry={() => void refetchTransactions()}
+        hasMore={transactionsData?.pagination?.hasMore || false}
+        isLoadingMore={loadMoreMutation.isPending}
+        onLoadMore={handleLoadMore}
+        onOpen={setRowMenu}
+        onExport={exportToCSV}
+        accountOptions={accountOptions}
+        accountId={activeAccountFilter}
+        onAccountChange={setAccountFilter}
+        summaryText={summaryText}
+        filters={sharedFilterProps}
+        upcoming={activeTab === 'scheduled'}
+        onUpcomingChange={(on) => setActiveTab(on ? 'scheduled' : 'transactions')}
+      />
       {dialogs}
     </div>
   );

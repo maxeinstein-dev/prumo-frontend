@@ -59,6 +59,9 @@ export interface MobileExtratoProps {
   /** The line over the list: how many rows pass the filters and their total, already formatted. */
   summaryText: string | null;
   filters: Omit<TransactionFiltersProps, 'searchInput' | 'onSearchChange' | 'inSheet'>;
+  /** P47 #24: "Próximos" (everything dated after today, of any month) is on, and how to turn it on or off. */
+  upcoming?: boolean;
+  onUpcomingChange?: (upcoming: boolean) => void;
 }
 
 /**
@@ -86,13 +89,15 @@ const MobileExtrato = ({
   onAccountChange,
   summaryText,
   filters,
+  upcoming = false,
+  onUpcomingChange,
 }: MobileExtratoProps) => {
   const { t } = useI18n();
   const tx = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
   const [moreOpen, setMoreOpen] = useState(false);
   useBackLayer(moreOpen, () => setMoreOpen(false));
   const empty = !loading && !failed && days.length === 0;
-  const filterCount = activeFilterCount({ shortFilter, accountId });
+  const filterCount = activeFilterCount({ shortFilter, accountId, upcoming });
 
   return (
     <div>
@@ -153,6 +158,19 @@ const MobileExtrato = ({
                 </button>
               );
             })}
+            {onUpcomingChange && (
+              <button
+                type="button"
+                aria-pressed={upcoming}
+                onClick={() => onUpcomingChange(!upcoming)}
+                data-testid="extrato-upcoming"
+                className={`${TOUCH} flex-none rounded-full border px-3.5 text-sm font-medium whitespace-nowrap ${
+                  upcoming ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink2'
+                }`}
+              >
+                {tx('statementFilterUpcoming')}
+              </button>
+            )}
           </div>
           {accountOptions.length > 1 && (
             <label className="flex min-h-[44px] items-center gap-2 rounded-2xl border border-rc-line bg-rc-card px-3 text-sm text-rc-ink2">

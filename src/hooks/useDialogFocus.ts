@@ -8,7 +8,7 @@ const openWindows: HTMLElement[] = [];
 // newest of these still on the screen: the menu's button.
 const focusHistory: HTMLElement[] = [];
 let listening = false;
-function followFocus(): void {
+export function followFocus(): void {
   if (listening || typeof document === 'undefined') return;
   listening = true;
   document.addEventListener('focusin', (e) => {
@@ -24,6 +24,13 @@ function lastOnScreen(): HTMLElement | null {
     if (el.isConnected && el !== document.body) return el;
   }
   return null;
+}
+
+/** Gives the focus back when a window closes: to the control that opened it, or, if it left the screen, to the newest
+ * control that held the focus and is still on it. Also for windows with focus code of their own (DialogShell). */
+export function focusBack(opener: HTMLElement | null | undefined): void {
+  const back = opener && opener.isConnected ? opener : lastOnScreen();
+  if (back) back.focus();
 }
 
 const CONTROLS = 'button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
@@ -104,8 +111,7 @@ export function useDialogFocus(open: boolean, panelRef: RefObject<HTMLElement | 
       window.removeEventListener('keydown', onKey);
       const at = panel ? openWindows.lastIndexOf(panel) : -1;
       if (at >= 0) openWindows.splice(at, 1);
-      const back = opener && opener.isConnected ? opener : lastOnScreen();
-      if (back) back.focus();
+      focusBack(opener);
     };
   }, [open, panelRef]);
 }

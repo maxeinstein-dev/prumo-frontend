@@ -44,6 +44,12 @@ check('P47 #23: Ctrl+K "Nova transação" opens the sheet where it was asked (it
   }
 });
 
+check('P47 #24: the actions of an Extrato row are a centered window from 768 px up and a sheet from below on the phone', () => {
+  const sheet = read('components/transactions/MobileRowActions.tsx');
+  assert.match(sheet, /flex items-end md:items-center md:justify-center/);
+  assert.match(sheet, /useDialogFocus\(/);
+});
+
 // The focus in, kept in and back, and the confirmation as a dialog, are behaviour: the scenarios P47-21b and P47-21c of
 // tests/dialog-sim/p47-cashflow-scenarios.mjs prove them at both widths. Only the layout, which the test DOM does not
 // measure, is pinned here.

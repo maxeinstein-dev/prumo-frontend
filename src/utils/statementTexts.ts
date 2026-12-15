@@ -13,6 +13,8 @@ export const STATEMENT_TEXTS_PT = {
   statementFilterOnCard: 'No cartão',
   statementMoreFilters: 'Mais filtros',
   statementFiltersButton: 'Filtros',
+  // P47 #24: what has a date after today, of any month (the old "Próximos agendamentos" tab of the computer)
+  statementFilterUpcoming: 'Próximos',
   statementFiltersOn: '{count} filtros ligados',
   statementPaidByCard: 'no cartão',
   statementExportCsv: 'Exportar CSV',

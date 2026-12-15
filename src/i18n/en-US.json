@@ -2506,6 +2506,7 @@
   "statementFilterOnCard": "On card",
   "statementMoreFilters": "More filters",
   "statementFiltersButton": "Filters",
+  "statementFilterUpcoming": "Upcoming",
   "statementFiltersOn": "{count} filters on",
   "statementPaidByCard": "on the card",
   "statementExportCsv": "Export CSV",
