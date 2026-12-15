@@ -94,6 +94,52 @@ export function registerCashFlowScenarios({ B, w, fake, scenario, flush, all, cl
       assert.ok(byId('spendable-card-simulate'));
     });
 
+    as(`P47-21b "Simular compra" takes the focus when it opens and gives it back to its button with Esc${suffix}`, async () => {
+      await mount(wide);
+      const trigger = byId('spendable-card-simulate');
+      trigger.focus();
+      await click(trigger);
+      await flush(10);
+      const dialog = document.querySelector('[data-testid="purchase-simulator"] [role="dialog"]');
+      assert.ok(dialog, 'the simulator did not open');
+      assert.ok(dialog.contains(document.activeElement), `the focus stayed outside the dialog (${document.activeElement?.tagName})`);
+      // Tab stays inside the window (it says aria-modal): from the last control it goes back to the first, and back
+      const controls = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')];
+      controls.at(-1).focus();
+      await B.act(async () => { controls.at(-1).dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); });
+      assert.ok(document.activeElement === controls[0], 'Tab left the window from its last control');
+      await B.act(async () => { controls[0].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })); });
+      assert.ok(document.activeElement === controls.at(-1), 'Shift+Tab left the window from its first control');
+      await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+      await flush(10);
+      assert.equal(document.querySelector('[data-testid="purchase-simulator"]'), null, 'Esc did not close the simulator');
+      assert.ok(document.activeElement === trigger, 'the focus did not come back to "Simular compra"');
+    });
+
+    as(`P47-21c the confirmation ("Marcar como feito") takes the focus and gives it back to its button with Esc${suffix}`, async () => {
+      document.body.innerHTML = '<div id="root"></div>';
+      restore = lendDom(w);
+      globalThis.__translations = undefined;
+      const root = B.createRoot(document.getElementById('root'));
+      // The opener and the confirmation, rendered again on each change (the bundle exports no useState)
+      const render = (open) => root.render(B.createElement('div', null,
+        B.createElement('button', { type: 'button', 'data-testid': 'opener', onClick: () => render(true) }, 'Marcar como feito'),
+        B.createElement(B.ConfirmModal, { isOpen: open, onClose: () => render(false), onConfirm: () => {}, title: 'Marcar como feito?', message: 'Exemplo', variant: 'info' })));
+      await B.act(async () => { render(false); });
+      current = { root };
+      const opener = byId('opener');
+      opener.focus();
+      await click(opener);
+      await flush(5);
+      const dialog = document.querySelector('[role="dialog"]');
+      assert.ok(dialog, 'the confirmation is not announced as a dialog');
+      assert.ok(dialog.contains(document.activeElement), `the focus stayed outside (${document.activeElement?.tagName})`);
+      await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+      await flush(5);
+      assert.equal(document.querySelector('[role="dialog"]'), null, 'Esc did not close it');
+      assert.ok(document.activeElement === opener, 'the focus did not come back');
+    });
+
     as(`P47-4f guard: Fluxo on the answers of the demo shows at most 15 values of money${suffix}`, async () => {
       await mount(wide);
       const count = countMoney(text());

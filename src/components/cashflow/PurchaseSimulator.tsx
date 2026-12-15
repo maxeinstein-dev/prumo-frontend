@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { X } from 'lucide-react';
 import CategoryCombobox from '../CategoryCombobox';
 import MoneyInput from '../MoneyInput';
@@ -50,6 +51,8 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
   const [formError, setFormError] = useState<string | null>(null);
 
   useBackLayer(open, onClose);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(open, panelRef);
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -91,13 +94,16 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex md:justify-end" data-testid="purchase-simulator">
-      <button type="button" aria-label={tx('statementSimCloseSimulator')} tabIndex={-1} onClick={onClose} className="hidden flex-1 cursor-default bg-black/40 md:block" />
+    // Full screen on the phone; from 768 px up a centered window (P47 #21), like the other windows of the app
+    <div className="fixed inset-0 z-50 flex md:items-center md:justify-center md:p-6" data-testid="purchase-simulator">
+      <button type="button" aria-label={tx('statementSimCloseSimulator')} tabIndex={-1} onClick={onClose} className="absolute inset-0 hidden cursor-default bg-black/40 md:block" />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="flex h-full w-full flex-col overflow-y-auto bg-rc-bg text-rc-ink md:max-w-md md:border-l md:border-rc-line md:shadow-xl"
+        tabIndex={-1}
+        className="relative flex h-full w-full flex-col overflow-y-auto bg-rc-bg text-rc-ink outline-none md:h-auto md:max-h-[90vh] md:max-w-lg md:rounded-2xl md:border md:border-rc-line md:shadow-xl"
       >
         <div className="flex items-center justify-between gap-2 border-b border-rc-line px-4 py-3">
           <h2 id={titleId} className="text-lg font-semibold">{tx('statementSimTitle')}</h2>
