@@ -181,6 +181,7 @@ await import('./t175_versao_visivel.mts');
 await import('./t176_local_da_captura.mts');
 await import('./t177_permissao_do_local.mts');
 await import('./t178_extrato_uma_linha.mts');
+await import('./t179_inicio_aviso.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

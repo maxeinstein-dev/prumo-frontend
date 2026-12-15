@@ -206,6 +206,53 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     assert.equal(byId('home-leftover-math'), null, 'a second tap does not close it');
   });
 
+  // ---- P47 #06: the Início with the leftover without sentences and "Nas contas" in one line -----------------------------
+  as('P47-6a the sentences of the leftover are inside "Ver a conta", not on the front', async () => {
+    serve(homeRoutes());
+    await mount(B.createElement(B.MobileHome));
+    const block = () => byId('home-block-leftover').textContent;
+    assert.doesNotMatch(block(), /fica livre|Inclui /, 'a sentence of the leftover is on the front');
+    await click(byId('home-leftover-toggle'));
+    assert.match(block(), /fica livre|Inclui /, 'the sentences are not inside "Ver a conta"');
+  });
+
+  as('P47-6b "Nas contas" is one line; the amount of each account opens with a tap', async () => {
+    serve(homeRoutes());
+    await mount(B.createElement(B.MobileHome));
+    assert.equal(byId('home-balance-row'), null, 'the accounts are on the front');
+    await click(byId('home-total-accounts'));
+    assert.ok(byId('home-balance-row'), 'the accounts do not open');
+  });
+
+  as('P47-6c a goal of the month that was hit shows a badge, and no "Acumulado"', async () => {
+    serve(homeRoutes({ home: { savings: { savedCents: 50000, goalCents: 30000, accumulatedCents: 900000, estimated: false } } }));
+    await mount(B.createElement(B.MobileHome));
+    const block = byId('home-block-savings').textContent;
+    assert.match(block, /meta batida/i);
+    assert.doesNotMatch(block, /Acumulado/);
+  });
+
+  as('P47-6d a bill to pay is one line, without "Pendente"', async () => {
+    serve(homeRoutes());
+    await mount(B.createElement(B.MobileHome));
+    await flush(20);
+    const bills = byId('home-block-bills');
+    assert.ok(bills, 'no bills block');
+    assert.doesNotMatch(bills.textContent, /Pendente/);
+  });
+
+  for (const wide of [false, true]) {
+    as(`P47-6h guard: the Início of the demo shows at most 9 values of money (${wide ? 'computer' : 'phone'})`, async () => {
+      serveDemo(fake, B);
+      globalThis.__defaultHousehold = 'demo-casa';
+      await mount(B.createElement(B.MobileHome, wide ? { wide: true } : {}));
+      await flush(40);
+      assert.ok(byId('home-block-leftover'), 'the demo did not draw the Início');
+      const count = countMoney(byId('mobile-home').textContent);
+      assert.ok(count <= 9, `the Início shows ${count} values of money`);
+    });
+  }
+
   as('MS5 "Economias ›" on the Início opens Economias, not Metas', async () => {
     serve(homeRoutes());
     await mount(B.createElement(B.MobileHome));

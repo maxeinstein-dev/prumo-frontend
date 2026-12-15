@@ -2173,6 +2173,7 @@
   "homeSavingsAccumulated": "Accumulated {amount}",
   "homeSavingsNoGoal": "No savings goal this month",
   "homeSavingsGoalHit": "Month goal reached",
+  "homeSavingsHitBadge": "goal hit",
   "homeSavingsOfPlanned": "saved of {amount} planned",
   "homeWatchDuplicate": "Possible double charge",
   "homeWatchNew": "New place",
