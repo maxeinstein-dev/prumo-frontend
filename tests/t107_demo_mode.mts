@@ -217,6 +217,11 @@ check('P46 #06: a caixa de capturas traz uma captura de exemplo com local invent
   // As outras abas da caixa seguem vazias
   assert.deepEqual(body('/captures', { status: 'DISMISSED', householdId: A.DEMO_HOUSEHOLD_ID }).data, []);
   assert.equal(body('/captures/count', { status: 'DISMISSED', householdId: A.DEMO_HOUSEHOLD_ID }).data.count, 0);
+  // Confirmar ou descartar a captura de exemplo não grava nada: a demonstração recusa a escrita
+  for (const url of [`/captures/${capture.id}/confirm`, `/captures/${capture.id}/dismiss`]) {
+    const res = A.handleDemoRequest({ method: 'post', url, data: {} }, NOW);
+    assert.equal(res.status, 403, url);
+  }
 });
 
 check('rotas de apoio respondem sem erro: Open Finance e contagem', () => {

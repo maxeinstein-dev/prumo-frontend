@@ -843,7 +843,8 @@ function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): Demo
 /**
  * P46 #06: one pending capture of example, a purchase with an invented location ("Perto de: Rua de Exemplo, Centro"),
  * so the visitor sees what the location of a capture is. The point is in the middle of the Atlantic: never a real place.
- * Only the pending tab has it; the others stay empty.
+ * The pending tab (and a list without a status) has it; the other tabs stay empty. Confirming it is refused like every
+ * write of the demo.
  */
 function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
   if (q.status && q.status !== 'PENDING') return [];
