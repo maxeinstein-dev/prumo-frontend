@@ -6,6 +6,19 @@ import type { AppLocale } from '../utils/locale';
 
 const EN: Record<string, string> = {
   'Salário': 'Salary',
+  // P47 #09: Renda and the groups of Gastos
+  'Empresa de exemplo': 'Sample company',
+  'Vale-refeição': 'Meal voucher',
+  'Casa': 'Home',
+  'Dia a dia': 'Everyday',
+  'Lazer e assinaturas': 'Leisure and subscriptions',
+  'Moradia': 'Housing',
+  'Contas': 'Utilities',
+  'Combustível': 'Fuel',
+  'Lazer': 'Entertainment',
+  'Assinaturas': 'Subscriptions',
+  'Compras Online': 'Online Shopping',
+  'Saúde': 'Healthcare',
   'Projeto freelance': 'Freelance project',
   'Aluguel': 'Rent',
   'Conta de luz': 'Electricity bill',

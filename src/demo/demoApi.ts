@@ -55,7 +55,9 @@ import {
   demoPeopleBalances,
   demoPortfolio,
   demoPositionDetail,
+  DEMO_ME_ID,
 } from './demoMore';
+import { DEMO_JOB_ID, demoCategoryGroups, demoEmployments, demoNetWorth, demoPayrollEvents } from './demoInner';
 import { localizeDemo } from './demoEnglish';
 import { currentLocale, type AppLocale } from '../utils/locale';
 
@@ -752,6 +754,28 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { pattern: '/dashboard/overview', sample: '/dashboard/overview', answer: (w, q, _p, locale) => ok(overview(w, q.month || w.month, locale)) },
   { pattern: '/dashboard/home', sample: '/dashboard/home', answer: (w, q) => ok(home(w, q.month || w.month)) },
   { pattern: '/dashboard/savings', sample: '/dashboard/savings', answer: (w, q) => ok(savingsScreen(w, q.month || w.month)) },
+  // P47 #09: the inner screens (Patrimônio, Renda and its calendar, the groups of Gastos)
+  { pattern: '/dashboard/net-worth', sample: '/dashboard/net-worth', answer: (w, q) => ok(demoNetWorth(w, [6, 12, 24].includes(Number(q.months)) ? Number(q.months) : 12)) },
+  { pattern: '/payroll/employments', sample: '/payroll/employments', answer: (w, q) => ok(q.personId && q.personId !== DEMO_ME_ID ? [] : demoEmployments(w)) },
+  // The detail of the sample job (the Renda opens it on a tap)
+  {
+    pattern: '/payroll/employments/:p',
+    sample: `/payroll/employments/${DEMO_JOB_ID}`,
+    answer: (w, _q, [id]) => (id === DEMO_JOB_ID ? ok(demoEmployments(w)[0]) : fail(404, 'NOT_FOUND', 'Trabalho não encontrado')),
+  },
+  {
+    pattern: '/payroll/employments/:p/events',
+    sample: `/payroll/employments/${DEMO_JOB_ID}/events`,
+    answer: (w, q, [id]) => (id === DEMO_JOB_ID ? ok(demoPayrollEvents(w, q.from, q.to).employments[0]) : fail(404, 'NOT_FOUND', 'Trabalho não encontrado')),
+  },
+  { pattern: '/payroll/events', sample: '/payroll/events', answer: (w, q) => ok(q.personId && q.personId !== DEMO_ME_ID ? { ...demoPayrollEvents(w, q.from, q.to), employments: [] } : demoPayrollEvents(w, q.from, q.to)) },
+  { pattern: '/category-groups', sample: '/category-groups', answer: () => ok(demoCategoryGroups()) },
+  // P47 #09: no phone and no bank in the demo: the panels of Ajustes show their empty state, not a load error
+  { pattern: '/devices', sample: '/devices', answer: () => ok([]) },
+  { pattern: '/captures/account-rules', sample: '/captures/account-rules', answer: () => ok([]) },
+  { pattern: '/captures/card-rules', sample: '/captures/card-rules', answer: () => ok([]) },
+  { pattern: '/open-finance/links', sample: '/open-finance/links', answer: () => ok({ items: [] }) },
+  { pattern: '/open-finance/savings', sample: '/open-finance/savings', answer: () => ok({ savings: [] }) },
   { pattern: '/dashboard/month-close', sample: '/dashboard/month-close', answer: (w, q) => ok(monthCloseScreen(w, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month ?? '') ? q.month : w.month)) },
   {
     pattern: '/dashboard/cash-flow',
@@ -782,7 +806,6 @@ const NO_DEVICE = 'aparelhos, regras e estudo da captura do celular: não há ce
 const INVEST = 'carteira de investimentos: fora da demonstração por enquanto';
 const PEOPLE = 'pessoas e acertos: a casa de exemplo não divide gastos';
 const EDIT = 'detalhe de um item para editar: a demonstração não salva nada';
-const PAYROLL = 'holerite: tela fora das cinco abas';
 const OPEN_FINANCE = 'Open Finance: sem banco conectado na demonstração';
 
 /**
@@ -794,17 +817,12 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/accounts/:p/valuations': 'histórico de valor de uma conta de investimento: fora da demonstração',
   '/budgets/:p': EDIT,
   '/captures/:p/payment-options': NO_DEVICE,
-  '/captures/account-rules': NO_DEVICE,
-  '/captures/card-rules': NO_DEVICE,
   '/captures/possible-matches': NO_DEVICE,
   '/captures/study': NO_DEVICE,
   '/categories/:p': EDIT,
   '/categories/:p/stats': OUTSIDE_TABS,
-  '/category-groups': 'grupos de categorias: tela de categorias fora da demonstração',
   '/dashboard/income-split': OUTSIDE_TABS,
-  '/dashboard/net-worth': 'patrimônio: tela fora das cinco abas',
   '/dashboard/spending-by-method': 'gastos por forma de pagamento: tela fora das cinco abas',
-  '/devices': NO_DEVICE,
   '/households/:p': 'configuração da casa: a casa de exemplo não se edita',
   '/households/:p/invites': 'convites da casa: a casa de exemplo não convida ninguém',
   '/households/:p/members': 'membros da casa: a casa de exemplo não convida ninguém',
@@ -817,12 +835,6 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/investments/study': INVEST,
   '/notifications/:p': EDIT,
   '/open-finance/investments/income': OPEN_FINANCE,
-  '/open-finance/links': OPEN_FINANCE,
-  '/open-finance/savings': OPEN_FINANCE,
-  '/payroll/employments': PAYROLL,
-  '/payroll/employments/:p': PAYROLL,
-  '/payroll/employments/:p/events': PAYROLL,
-  '/payroll/events': PAYROLL,
   '/people/:p/settlements': PEOPLE,
   '/recurring-transactions/:p': EDIT,
   '/recurring-transactions/due': 'recorrências a lançar: a demonstração não lança nada',

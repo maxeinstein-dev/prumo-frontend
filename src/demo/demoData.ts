@@ -204,7 +204,8 @@ export function invoiceLines(lines: DemoTransaction[], key: string): DemoTransac
   return lines.filter((t) => t.accountId === CARD && t.type === 'EXPENSE' && t.date >= from && t.date <= to);
 }
 
-function invoiceExpenses(lines: DemoTransaction[], key: string): number {
+/** The total of the card purchases of the invoice of `key` (also the card debt of a month on Patrimônio, P47 #09). */
+export function invoiceExpenses(lines: DemoTransaction[], key: string): number {
   return round2(invoiceLines(lines, key).reduce((s, t) => s + t.amount, 0));
 }
 

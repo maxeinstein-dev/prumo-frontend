@@ -144,3 +144,76 @@ check('os proventos listados no detalhe somam os proventos de 12 meses, e nenhum
     assert.ok(income.every((m: { date: string }) => m.date > bought && m.date <= '2026-12-08'), `${pos.name}: provento fora do período`);
   }
 });
+
+// ---- P47 #09: as telas internas na demonstração (Patrimônio, Renda, Calendário, Grupos de gasto) ---------------------
+
+console.log('\n[demonstração] P47 #09: Patrimônio, Renda, Calendário e Grupos de gasto');
+
+const INNER = ['/dashboard/net-worth', '/payroll/employments', '/payroll/events', '/category-groups'];
+
+check('P47-9a as quatro rotas das telas internas respondem nos dois idiomas e saíram da lista de fora', () => {
+  for (const route of INNER) {
+    assert.ok(!(route in A.OUTSIDE_DEMO), `${route} ainda em OUTSIDE_DEMO`);
+    assert.ok(A.DEMO_ROUTES.some((r: { pattern: string }) => r.pattern === route), `${route} fora de DEMO_ROUTES`);
+    for (const locale of ['pt-BR', 'en-US']) {
+      const r = A.handleDemoRequest({ method: 'get', url: route, params: { ...H, from: '2026-12-01', to: '2027-05-31', months: '12' } }, NOW, locale);
+      assert.equal(r.status, 200, `${route} (${locale}) respondeu ${r.status}`);
+    }
+  }
+});
+
+check('P47-9b um trabalho de exemplo com salário, um benefício e um evento futuro; o salário líquido é o "Salário" do extrato', () => {
+  const jobs = body('/payroll/employments').data;
+  assert.equal(jobs.length, 1);
+  const job = jobs[0];
+  assert.ok(job.isActive && job.salaries.length >= 1, 'sem salário');
+  // The job is the visitor's (the person "você" of Pessoas), not "Sem pessoa"
+  assert.equal(job.personId, body('/people').data.find((p: { isMe?: boolean }) => p.isMe).id);
+  assert.equal(body('/payroll/employments', { ...H, personId: 'demo-pessoa-tiago' }).data.length, 0, 'the job of another person');
+  assert.ok(job.items.some((i: { kind: string; calcMode: string }) => i.kind === 'EARNING' && i.calcMode === 'PER_BUSINESS_DAY'), 'sem benefício por dia útil');
+  const events = body('/payroll/events', { ...H, from: '2026-12-01', to: '2027-05-31' }).data;
+  assert.equal(events.employments.length, 1);
+  const e = events.employments[0];
+  assert.equal(e.employmentId, job.id);
+  assert.ok(e.salary.length >= 5, 'menos de um salário por mês na janela');
+  // 7800 is the amount of the "Salário" template of demoData (the net that reaches the checking account)
+  for (const s of e.salary) assert.equal(s.liquid ?? s.net, 7800, `salário líquido de ${s.competence} não é o do extrato`);
+  assert.ok(e.benefits.length >= 5, 'sem benefício por mês');
+  assert.ok([...e.salary.map((s: { paymentDate: string }) => s.paymentDate), ...e.thirteenth.map((t: { date: string }) => t.date)].some((d: string) => d > events.today), 'nenhum evento futuro');
+  assert.ok(Array.isArray(e.months) && e.months.length >= 5, 'sem o valor de cada mês');
+});
+
+check('P47-9c o patrimônio do último mês soma a composição, e o período pedido é respeitado', () => {
+  const nw = body('/dashboard/net-worth', { ...H, months: '6' }).data;
+  assert.equal(nw.months.length, 6);
+  const last = nw.months[nw.months.length - 1];
+  const sum = round2(nw.composition.reduce((s: number, i: { amount: number }) => s + i.amount, 0));
+  assert.equal(round2(last.total), sum, 'o total do mês não fecha com a composição');
+  assert.ok(nw.composition.some((i: { kind: string }) => i.kind === 'card' ), 'sem a dívida do cartão');
+});
+
+check('P47-9d os grupos de gasto têm um grupo de moradia; os nomes mudam no inglês', () => {
+  const pt = body('/category-groups').data;
+  assert.ok(pt.groups.length >= 2);
+  assert.ok(pt.groups.some((g: { isHousing: boolean }) => g.isHousing), 'sem grupo de moradia');
+  const en = A.handleDemoRequest({ method: 'get', url: '/category-groups', params: H }, NOW, 'en-US').body.data;
+  assert.notDeepEqual(en.groups.map((g: { name: string }) => g.name), pt.groups.map((g: { name: string }) => g.name), 'os nomes dos grupos não foram traduzidos');
+});
+
+check('P47-9e os painéis de aparelho e de banco mostram vazio, não erro: a demonstração responde com listas vazias', () => {
+  assert.deepEqual(body('/devices').data, []);
+  assert.deepEqual(body('/captures/account-rules').data, []);
+  assert.deepEqual(body('/captures/card-rules').data, []);
+  assert.deepEqual(body('/open-finance/links').data, { items: [] });
+  assert.deepEqual(body('/open-finance/savings').data, { savings: [] });
+});
+
+check('P47-9f o detalhe do trabalho de exemplo abre: o trabalho e os eventos dele respondem, e outro id não existe', () => {
+  const job = body('/payroll/employments').data[0];
+  assert.equal(body(`/payroll/employments/${job.id}`).data.id, job.id);
+  const events = body(`/payroll/employments/${job.id}/events`, { ...H, from: '2026-12-01', to: '2027-05-31' }).data;
+  assert.equal(events.employmentId, job.id);
+  assert.ok(events.salary.length >= 1);
+  const missing = A.handleDemoRequest({ method: 'get', url: '/payroll/employments/outro-id', params: H }, NOW);
+  assert.equal(missing.status, 404);
+});
