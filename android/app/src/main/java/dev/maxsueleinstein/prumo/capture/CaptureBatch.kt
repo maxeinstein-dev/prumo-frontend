@@ -33,12 +33,13 @@ object CaptureBatch {
         return sb.toString()
     }
 
-    /** P46: `"location":{"latitude","longitude","accuracyMeters"?,"locatedAt"}`; an unknown accuracy is left out. */
+    /** P46: `"location":{"latitude","longitude","accuracyMeters"?,"locatedAt","address"?}`; what is unknown is left out. */
     private fun appendLocation(sb: StringBuilder, location: CaptureLocation) {
         sb.append(",\"location\":{\"latitude\":").append(location.latitude.toString())
         sb.append(",\"longitude\":").append(location.longitude.toString())
         location.accuracyMeters?.let { sb.append(",\"accuracyMeters\":").append(it.toString()) }
         sb.append(",\"locatedAt\":").append(quote(isoTime(location.locatedAtMillis)))
+        location.address?.let { sb.append(",\"address\":").append(quote(it)) }
         sb.append('}')
     }
 

@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** P46 ticket 01: where the phone was when a bank notice arrived. Points are fictitious (the middle of the Atlantic). */
@@ -52,6 +54,50 @@ class CaptureLocationTest {
             """{"items":[{"package":"com.nu.production","title":"Compra","text":"Compra aprovada","postedAt":"2023-11-14T22:13:20Z",""" +
                 """"location":{"latitude":-10.123456,"longitude":-30.654321,"accuracyMeters":23.75,"locatedAt":"2023-11-14T22:13:19Z"}}]}"""
         assertEquals(expected, CaptureBatch.toJson(listOf(item)))
+    }
+
+    @Test
+    fun theBodyCarriesTheAddressWhenThePhoneResolvedOne() {
+        val item = CaptureItem("com.nu.production", null, "x", now, location = point.copy(address = "Rua Ficticia, Bairro Inventado"))
+        val body = CaptureBatch.toJson(listOf(item))
+        assertTrue(body, body.contains(""","locatedAt":"2023-11-14T22:13:19Z","address":"Rua Ficticia, Bairro Inventado"}"""))
+        assertFalse(CaptureBatch.toJson(listOf(item.copy(location = point))).contains("address"))
+    }
+
+    @Test
+    fun theShortAddressIsTheStreetAndTheNeighborhood() {
+        assertEquals("Rua Ficticia, Bairro Inventado", LocationPolicy.shortAddress("Rua Ficticia", "Bairro Inventado", "Cidade Teste"))
+        // Without the neighborhood the city says where the street is; without the street the neighborhood alone still helps
+        assertEquals("Rua Ficticia, Cidade Teste", LocationPolicy.shortAddress("Rua Ficticia", null, "Cidade Teste"))
+        assertEquals("Bairro Inventado, Cidade Teste", LocationPolicy.shortAddress(null, "Bairro Inventado", "Cidade Teste"))
+        assertEquals("Rua Ficticia", LocationPolicy.shortAddress(" Rua Ficticia ", " ", null))
+        // The city alone says nothing about where the phone was
+        assertNull(LocationPolicy.shortAddress(null, null, "Cidade Teste"))
+        assertNull(LocationPolicy.shortAddress("  ", "", null))
+        assertEquals(LocationPolicy.ADDRESS_MAX_CHARS, LocationPolicy.shortAddress("R".repeat(200), "B", null)!!.length)
+    }
+
+    @Test
+    fun theAddressWaitsOnlyForWhatIsLeftOfTheFixTimeout() {
+        assertEquals(7_000L, LocationPolicy.addressBudget(startMillis = now, nowMillis = now + 3_000))
+        assertEquals(0L, LocationPolicy.addressBudget(startMillis = now, nowMillis = now + 10_000))
+        assertEquals(0L, LocationPolicy.addressBudget(startMillis = now, nowMillis = now + 12_000))
+    }
+
+    @Test
+    fun aFailingAddressServiceNeverCostsThePoint() = runBlocking {
+        // Any failure of the address service (a revoked permission, a dead binder) gives no address; the point still goes
+        assertNull(LocationPolicy.addressOrNull { throw SecurityException("revoked") })
+        assertNull(LocationPolicy.addressOrNull { throw IllegalStateException("binder") })
+        assertNull(LocationPolicy.addressOrNull { throw java.io.IOException("offline") })
+        assertEquals("Rua Ficticia", LocationPolicy.addressOrNull { "Rua Ficticia" })
+        // A cancelled read stays cancelled
+        try {
+            LocationPolicy.addressOrNull { throw kotlinx.coroutines.CancellationException("stop") }
+            fail("the cancellation was swallowed")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // expected
+        }
     }
 
     @Test
@@ -105,6 +151,7 @@ class CaptureLocationTest {
             latitude = point.latitude, longitude = point.longitude, accuracyMeters = point.accuracyMeters, locatedAtMillis = point.locatedAtMillis,
         )
         assertEquals(point, row.toItem().location)
+        assertEquals("Rua Ficticia", row.copy(locationAddress = "Rua Ficticia").toItem().location?.address)
         val without = row.copy(latitude = null, longitude = null, accuracyMeters = null, locatedAtMillis = null)
         assertNull(without.toItem().location)
     }

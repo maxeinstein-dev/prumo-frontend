@@ -1,23 +1,60 @@
 package dev.maxsueleinstein.prumo.capture
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * P46: where the phone was when a bank notice arrived (the "local da captura", not the address of the shop). Never logged:
  * like the text of a notification, it only travels to the server.
  *
  * @param accuracyMeters radius of 68% confidence, null when the system did not give one.
  * @param locatedAtMillis when the system took the fix (not when the notice arrived).
+ * @param address street and neighborhood resolved on the phone ([LocationPolicy.shortAddress]), null when none came.
  */
 data class CaptureLocation(
     val latitude: Double,
     val longitude: Double,
     val accuracyMeters: Float?,
     val locatedAtMillis: Long,
+    val address: String? = null,
 )
 
 /** The pure rules of the location of a capture; the Android reading is in [CaptureLocationReader]. */
 object LocationPolicy {
     /** How long the reader waits for a fresh fix before giving up; also the most a send waits for the location. */
     const val FIX_TIMEOUT_MS = 10_000L
+
+    /** The address is a short line ("Rua X, Bairro Y"), never the full postal address. */
+    const val ADDRESS_MAX_CHARS = 80
+
+    /**
+     * The address of the point: the street and the neighborhood (the city when there is no neighborhood). No house number:
+     * the line says where the phone was, not the door. The city alone says nothing, so it gives null (the screen shows
+     * "Ver no mapa").
+     */
+    fun shortAddress(street: String?, neighborhood: String?, city: String?): String? {
+        val road = street?.trim()?.takeIf { it.isNotEmpty() }
+        val area = neighborhood?.trim()?.takeIf { it.isNotEmpty() }
+        if (road == null && area == null) return null
+        val town = city?.trim()?.takeIf { it.isNotEmpty() }
+        val parts = if (road != null) listOfNotNull(road, area ?: town) else listOfNotNull(area, town)
+        return parts.joinToString(", ").take(ADDRESS_MAX_CHARS)
+    }
+
+    /**
+     * Runs the address lookup and turns any failure of it into "no address": a broken address service never costs the
+     * point. A cancellation (the read was stopped) is passed on.
+     */
+    suspend fun addressOrNull(lookup: suspend () -> String?): String? =
+        try {
+            lookup()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+
+    /** The address is resolved within the same limit as the fix: it gets only what is left of it, so the send never waits more. */
+    fun addressBudget(startMillis: Long, nowMillis: Long): Long = (startMillis + FIX_TIMEOUT_MS - nowMillis).coerceAtLeast(0L)
 
     /** A last known point older than this says where the phone was before, not where it is. */
     const val LAST_KNOWN_MAX_AGE_MS = 120_000L

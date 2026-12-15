@@ -1021,6 +1021,8 @@
   "captureFormTitle": "Post capture",
   "captureFormIntro": "Check the fields. Only what you confirm becomes a transaction.",
   "captureFormMap": "See on the map",
+  "captureFormNear": "Near: {address}",
+  "captureFormAccuracy": "±{meters} m",
   "captureFormType": "Type",
   "captureFormIncome": "Income",
   "captureFormExpense": "Expense",
