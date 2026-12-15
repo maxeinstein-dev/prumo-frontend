@@ -32,4 +32,10 @@ check('followsSystem is the negation of chosen', () => {
   assert.equal(T.followsSystem(true), false);
 });
 
+check('the system bars follow the theme of the app, not the one of the phone: light theme, dark icons', () => {
+  // 15/12/2026: on the A55 (phone in dark mode) the light theme left white icons on a white bar
+  assert.equal(T.systemBarsStyleFor('light'), 'LIGHT');
+  assert.equal(T.systemBarsStyleFor('dark'), 'DARK');
+});
+
 export {};
