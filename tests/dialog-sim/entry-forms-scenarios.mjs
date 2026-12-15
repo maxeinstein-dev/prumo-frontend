@@ -49,6 +49,8 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     fake.people = async (method, url) => {
       if (method === 'GET' && url === '/people') return { status: 200, body: { success: true, data: people } };
       // P37 L2: the "Dividir" dialog opened after an edit reads the stored shares of the purchase
+      // P46 #04: the read of the edited entry (its capture location); `globalThis.__entryRead` programs what it answers
+      if (method === 'GET' && /^\/transactions\/[^/]+$/.test(url)) return { status: 200, body: { success: true, data: globalThis.__entryRead ?? {} } };
       if (method === 'GET' && /\/transactions\/[^/]+\/shares$/.test(url)) return { status: 200, body: { success: true, data: globalThis.__sharesOfEdited ?? { transactionId: 'tx-1', transactionAmount: 140, shares: [], myPart: 140 } } };
       return { status: 200, body: { success: true, data: {} } };
     };
@@ -574,6 +576,37 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await click(btn(/^Cancelar$/));
     assert.equal(closes.n, 0);
     assert.ok(confirmShown(), 'a changed amount asks');
+  });
+
+  // ---- P46 #04: an entry confirmed from a capture keeps where the phone was ----
+  const mapLinks = () => all('a').filter((a) => a.textContent.trim() === 'Ver no mapa');
+  const entryReads = () => fake.calls.filter((c) => c.method === 'GET' && /^\/transactions\/[^/]+$/.test(c.url));
+
+  as('P46-04a editing an entry born from a capture with a location shows "Ver no mapa", opening the map at the point', async () => {
+    globalThis.__entryRead = { ...STORED, captureLocation: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: '2026-12-05T12:00:04.000Z' } };
+    try {
+      await mountModal({ transaction: STORED });
+      assert.deepEqual(entryReads().map((c) => c.url), ['/transactions/tx-1'], 'the entry is read once');
+      const links = mapLinks();
+      assert.equal(links.length, 1, 'the map link is shown');
+      assert.equal(links[0].getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=-10.123456%2C-30.654321');
+      assert.equal(links[0].getAttribute('target'), '_blank');
+      assert.match(links[0].getAttribute('rel') || '', /noopener/);
+    } finally { globalThis.__entryRead = undefined; }
+  });
+
+  as('P46-04b an entry without a capture location shows nothing about it, and a new entry never reads one', async () => {
+    for (const captureLocation of [null, undefined]) {
+      globalThis.__entryRead = { ...STORED, captureLocation };
+      try {
+        await mountModal({ transaction: STORED });
+        assert.equal(mapLinks().length, 0);
+        await unmount();
+      } finally { globalThis.__entryRead = undefined; }
+    }
+    await mountModal();
+    assert.equal(entryReads().length, 0, 'a new entry has nothing to read');
+    assert.equal(mapLinks().length, 0);
   });
 
   // ---- P37 L2: editing the amount of a split purchase ----

@@ -8,6 +8,7 @@ import { formatDateForAPI } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
 import type { InvoiceForecastDto } from '../../utils/invoiceStatement';
 import type { TransactionUpdateOutcome } from '../../types';
+import type { CaptureLocation } from '../../utils/captureLocation';
 
 export interface TransactionSplit {
   id: string;
@@ -38,6 +39,7 @@ export interface Transaction {
   relatedEntityId?: string; // For ALLOCATION (credit card ID)
   date: string;
   paid: boolean;
+  captureLocation?: CaptureLocation | null; // P46: where the phone was for an entry born from a capture (GET /transactions/:id only)
   isSplit?: boolean; // Indicates if transaction is split between members
   splits?: TransactionSplit[]; // Array of splits when isSplit is true
   recurringTransactionId?: string;
