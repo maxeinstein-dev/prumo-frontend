@@ -12,10 +12,11 @@ class CaptureLocationTest {
     private val point = CaptureLocation(latitude = -10.123456, longitude = -30.654321, accuracyMeters = 23.75f, locatedAtMillis = now - 1_000)
 
     @Test
-    fun onlyTheNubankAppReadsWhereThePhoneIs() {
+    fun onlyTheAppsOfTheBanksUsedForPurchasesReadWhereThePhoneIs() {
         assertTrue(LocationPolicy.readsLocation("com.nu.production"))
-        // Mercado Pago comes in ticket 03; e-mail and the broker never: the notice arrives later and the place would be another.
-        assertFalse(LocationPolicy.readsLocation("com.mercadopago.wallet"))
+        assertTrue(LocationPolicy.readsLocation("com.mercadopago.wallet"))
+        // E-mail and the broker never: the notice arrives later and the place would be another.
+        assertFalse(LocationPolicy.readsLocation("com.mercadopago.wallet.fake"))
         assertFalse(LocationPolicy.readsLocation("com.google.android.gm"))
         assertFalse(LocationPolicy.readsLocation("br.com.xp.carteira"))
         assertFalse(LocationPolicy.readsLocation(null))
@@ -93,7 +94,7 @@ class CaptureLocationTest {
         assertTrue(LocationPolicy.shouldRead("com.nu.production", precise = true, background = true))
         assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = true, background = false))
         assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = false, background = true))
-        assertFalse(LocationPolicy.shouldRead("com.mercadopago.wallet", precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.google.android.gm", precise = true, background = true))
     }
 
     @Test
