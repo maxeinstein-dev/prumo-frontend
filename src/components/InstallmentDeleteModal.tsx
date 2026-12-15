@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useRef } from 'react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../context/I18nContext';
 import { useCurrency } from '../context/CurrencyContext';
@@ -32,6 +33,10 @@ const InstallmentDeleteModal = ({
 }: InstallmentDeleteModalProps) => {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
+  // A window like the others (P47 #22): announced as one, focus in and back, Tab kept inside, Esc closes
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useDialogFocus(isOpen, panelRef, onClose);
   const tag = installmentTag(installmentNumber, totalInstallments);
   const scopes = deleteScopes(installmentNumber, totalInstallments);
   const warningTexts = { one: t.installmentClosedInvoiceOne, many: t.installmentClosedInvoiceMany };
@@ -45,16 +50,10 @@ const InstallmentDeleteModal = ({
     const originalStyle = window.getComputedStyle(document.body).overflow;
     document.body.style.overflow = 'hidden';
     
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleEscape);
-    
     return () => {
       document.body.style.overflow = originalStyle;
-      window.removeEventListener('keydown', handleEscape);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -70,13 +69,13 @@ const InstallmentDeleteModal = ({
       {/* Scrollable Container */}
       <div className="flex min-h-full items-center justify-center p-4">
         {/* Modal Card */}
-        <div className="relative w-full sm:w-[450px] max-w-lg p-6 border shadow-2xl rounded-lg bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 animate-in fade-in zoom-in duration-200">
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="outline-none relative w-full sm:w-[450px] max-w-lg p-6 border shadow-2xl rounded-lg bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 animate-in fade-in zoom-in duration-200">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center">
               <div className="flex-shrink-0 bg-red-100 dark:bg-red-900/30 rounded-full p-2 mr-3">
                 <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+              <h3 id={titleId} className="text-xl font-bold text-gray-900 dark:text-gray-100">
                 {t.installmentDeleteTitle}
               </h3>
             </div>

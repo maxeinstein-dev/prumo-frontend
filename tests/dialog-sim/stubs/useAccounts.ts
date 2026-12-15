@@ -55,3 +55,15 @@ export const useUpdateAccount = () => useMutation({
   },
 });
 export const useDeleteAccount = useIdleMutation;
+
+// P47 #22: the debt of the cards on Cartões (same request as the real hook, minus auth).
+export function useAccountsSummary(householdId: string) {
+  return useQuery({
+    queryKey: ['accounts', 'summary', householdId],
+    enabled: !!householdId,
+    queryFn: async () => {
+      const response: any = await apiClient.get('/accounts/summary', { householdId });
+      return response.data;
+    },
+  });
+}

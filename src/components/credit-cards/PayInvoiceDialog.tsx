@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { maskMoneyText } from '../../utils/moneyField';
 import MoneyInput from '../MoneyInput';
 import { createPortal } from 'react-dom';
@@ -38,12 +39,15 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
   const [confirmingExcess, setConfirmingExcess] = useState(false);
   const cx = makeCardsTx(t);
   const tt = t as unknown as Record<string, string | undefined>;
+  // A window like the others (P47 #22): focus in and back, Tab kept inside, Esc closes
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(true, panelRef, onClose);
 
   return createPortal(
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="fixed inset-0 bg-black/40 transition-opacity" onClick={onClose} aria-hidden="true" />
       <div className="flex min-h-full items-center justify-center p-4">
-        <div role="dialog" aria-modal="true" aria-label={tt.payInvoice || cx('cardsPayInvoice')} className="relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800">
+        <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tt.payInvoice || cx('cardsPayInvoice')} className="outline-none relative w-full sm:w-96 max-w-md p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800">
           <h3 className="text-xl font-light tracking-tight text-gray-900 dark:text-white mb-4 pb-4 border-b border-gray-100 dark:border-gray-800">
             {tt.payInvoice || cx('cardsPayInvoice')}
           </h3>

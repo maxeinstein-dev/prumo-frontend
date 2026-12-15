@@ -1,6 +1,7 @@
 import { useI18n } from '../context/I18nContext';
 import { importTextFor, importTx, type ImportTextFn } from '../utils/importTexts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { createPortal } from 'react-dom';
 import { FileUp, Upload, X } from 'lucide-react';
 import { useAccounts } from '../hooks/api/useAccounts';
@@ -182,15 +183,13 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
     if (!open || run) return;
     const originalStyle = window.getComputedStyle(document.body).overflow;
     document.body.style.overflow = 'hidden';
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleEscape);
     return () => {
       document.body.style.overflow = originalStyle;
-      window.removeEventListener('keydown', handleEscape);
     };
-  }, [open, run, onClose]);
+  }, [open, run]);
+  // A window like the others (P47 #22): focus in and back, Tab kept inside, Esc closes (a flow that took over has its own)
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(open && !run, panelRef, onClose);
 
   const addFiles = useCallback(async (picked: File[]) => {
     if (picked.length === 0) return;
@@ -269,8 +268,8 @@ const ImportHubDialog = ({ open, onClose, householdId: householdIdProp, defaultA
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="fixed inset-0 bg-black/40 animate-fade-in transition-opacity duration-300 ease-out" onClick={onClose} aria-hidden="true" />
       <div className="flex min-h-full items-center justify-center p-4">
-        <div role="dialog" aria-modal="true" aria-labelledby="import-hub-title"
-          className="relative w-full sm:w-[640px] max-w-2xl p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 max-h-[90vh] overflow-y-auto min-w-0 animate-slide-in-bottom">
+        <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="import-hub-title"
+          className="outline-none relative w-full sm:w-[640px] max-w-2xl p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 max-h-[90vh] overflow-y-auto min-w-0 animate-slide-in-bottom">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center min-w-0">
               <Upload className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />

@@ -193,8 +193,7 @@ check('P30L3-r: over the limit the used limit is the real debt (the server balan
   assert.deepEqual(L.cardLimitFigures('card-a', { balance: 5600, totalLimit: 5000, availableLimit: 0 }, [pending]), f);
 });
 
-check('P30L3-s: the screens warn "acima do limite" and do not cap the percentage', () => {
-  assert.match(read('pages/CreditCards.tsx'), /overLimit/);
+check('P30L3-s: Cartões (one screen at every width, P47 #22) warns "acima do limite" and does not cap the percentage', () => {
   assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /overLimit/);
   assert.equal(AT.APP_TEXTS_PT.appOverLimit, 'Acima do limite');
   assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /appOverLimit/);

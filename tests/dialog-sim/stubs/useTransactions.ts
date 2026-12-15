@@ -75,3 +75,40 @@ export function useDashboardOverview(params: { householdId?: string; month: stri
     },
   });
 }
+
+// P47 #22: the hooks of the Cartões page, with the same requests as the real ones (minus auth); the answers are the fake
+// server's (in the scenarios of the page, the demo's).
+type InvoiceParams = { accountId?: string | null; month: string; householdId?: string | null; limit?: number; cursor?: string };
+const invoiceGet = async ({ accountId, month, householdId, limit, cursor }: InvoiceParams) => {
+  const response: any = await apiClient.get(`/transactions/credit-cards/${accountId}/invoice/${month}`, {
+    ...(householdId && { householdId }), ...(limit && { limit }), ...(cursor && { cursor }),
+  });
+  return { data: response.data, pagination: response.pagination || { nextCursor: null, hasMore: false } };
+};
+export function useCreditCardInvoice(params: InvoiceParams) {
+  return useQuery({
+    queryKey: ['transactions', 'credit-card-invoice', params.accountId, params.month, params.householdId, params.limit],
+    enabled: !!params.accountId && !!params.month,
+    queryFn: () => invoiceGet(params),
+  });
+}
+export function useLoadMoreCreditCardInvoice() {
+  return useMutation({ mutationFn: (params: InvoiceParams & { cursor: string }) => invoiceGet(params) });
+}
+export function usePayCreditCardInvoice() {
+  return useMutation({
+    mutationFn: async ({ accountId, ...body }: { accountId: string; sourceAccountId: string; amount?: number; month: string; description?: string; householdId?: string }) => {
+      const response: any = await apiClient.post(`/transactions/credit-cards/${accountId}/pay-invoice`, body);
+      return response.data;
+    },
+  });
+}
+export function useUndoCreditCardPayment() {
+  return useMutation({
+    mutationFn: async ({ accountId, transactionId }: { accountId: string; transactionId: string }) => {
+      const response: any = await apiClient.delete(`/transactions/credit-cards/${accountId}/undo-payment/${transactionId}`);
+      return response.data;
+    },
+  });
+}
+export const useDeleteInstallmentSeries = useIdleMutation;

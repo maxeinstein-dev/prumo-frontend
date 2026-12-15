@@ -140,6 +140,102 @@ export function registerCashFlowScenarios({ B, w, fake, scenario, flush, all, cl
       assert.ok(document.activeElement === opener, 'the focus did not come back');
     });
 
+    as(`P47-22g the question "Descartar o que você digitou?" starts on "Continuar editando" and gives the focus back to the field with Esc${suffix}`, async () => {
+      document.body.innerHTML = '<div id="root"></div>';
+      restore = lendDom(w);
+      globalThis.__translations = undefined;
+      const root = B.createRoot(document.getElementById('root'));
+      const render = (asking) => root.render(B.createElement('div', null,
+        B.createElement('input', { 'data-testid': 'field', 'aria-label': 'Descrição' }),
+        asking ? B.createElement(B.DiscardConfirm, { onKeep: () => render(false), onDiscard: () => {} }) : null));
+      await B.act(async () => { render(false); });
+      current = { root };
+      const field = byId('field');
+      field.focus();
+      await B.act(async () => { render(true); });
+      await flush(5);
+      const question = document.querySelector('[role="alertdialog"]');
+      assert.ok(question, 'the question did not open');
+      assert.match(document.activeElement?.textContent ?? '', /Continuar editando/, 'the question does not start on "Continuar editando"');
+      await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+      await flush(5);
+      assert.equal(document.querySelector('[role="alertdialog"]'), null, 'Esc did not answer "Continuar editando"');
+      assert.ok(document.activeElement === field, `the focus did not come back to the field (${document.activeElement?.tagName})`);
+    });
+
+    as(`P47-22h a confirmation opened by an item of a row menu gives the focus back to the menu's button${suffix}`, async () => {
+      document.body.innerHTML = '<div id="root"></div>';
+      restore = lendDom(w);
+      globalThis.__translations = undefined;
+      const root = B.createRoot(document.getElementById('root'));
+      // The row menu: its button, then its items; choosing "Excluir" closes the menu and opens the confirmation at once
+      const render = (state) => root.render(B.createElement('div', null,
+        B.createElement('button', { type: 'button', 'data-testid': 'menu-button', onClick: () => render('menu') }, 'Mais opções'),
+        // Like the Radix popover: the menu gives the focus back to its button a moment after it closed
+        state === 'menu' ? B.createElement('button', { type: 'button', 'data-testid': 'menu-delete', onClick: () => { render('confirm'); setTimeout(() => byId('menu-button')?.focus(), 0); } }, 'Excluir') : null,
+        B.createElement(B.ConfirmModal, { isOpen: state === 'confirm', onClose: () => render('none'), onConfirm: () => {}, title: 'Excluir?', message: 'Exemplo' })));
+      await B.act(async () => { render('none'); });
+      current = { root };
+      const button = byId('menu-button');
+      button.focus();
+      await click(button);
+      byId('menu-delete').focus();
+      await click(byId('menu-delete'));
+      await B.act(async () => { await new Promise((r) => setTimeout(r, 120)); });
+      await flush(5);
+      assert.ok(document.querySelector('[role="dialog"]')?.contains(document.activeElement), `the focus is not in the confirmation (${document.activeElement?.textContent})`);
+      await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+      await flush(5);
+      assert.ok(document.activeElement === button, `the focus did not come back to the menu's button (${document.activeElement?.tagName})`);
+    });
+
+    as(`P47-22j a field a window opens right away in a popover (outside the window) keeps the focus${suffix}`, async () => {
+      document.body.innerHTML = '<div id="root"></div>';
+      restore = lendDom(w);
+      globalThis.__translations = undefined;
+      const root = B.createRoot(document.getElementById('root'));
+      // Like the category picker of the form: its search field lives in a portal and takes the focus as soon as it opens
+      const render = (open) => root.render(B.createElement('div', null,
+        B.createElement('button', { type: 'button', 'data-testid': 'opener', onClick: () => { render(true); setTimeout(() => byId('popover-search')?.focus(), 10); } }, 'Abrir'),
+        open ? B.createElement('input', { 'data-testid': 'popover-search', 'aria-label': 'Buscar categoria' }) : null,
+        B.createElement(B.ConfirmModal, { isOpen: open, onClose: () => render(false), onConfirm: () => {}, title: 'Exemplo?', message: 'Exemplo' })));
+      await B.act(async () => { render(false); });
+      current = { root };
+      byId('opener').focus();
+      await click(byId('opener'));
+      await B.act(async () => { await new Promise((r) => setTimeout(r, 150)); });
+      assert.ok(document.activeElement === byId('popover-search'), `the window pulled the focus back from the field (${document.activeElement?.tagName})`);
+    });
+
+    as(`P47-22i "Excluir parcelas" is a window: focus in, Esc closes, focus back${suffix}`, async () => {
+      document.body.innerHTML = '<div id="root"></div>';
+      restore = lendDom(w);
+      globalThis.__translations = undefined;
+      const root = B.createRoot(document.getElementById('root'));
+      const render = (open) => root.render(B.createElement('div', null,
+        B.createElement('button', { type: 'button', 'data-testid': 'opener', onClick: () => render(true) }, 'Excluir'),
+        B.createElement(B.InstallmentDeleteModal, { isOpen: open, onClose: () => render(false), onDelete: () => {}, description: 'Compra de exemplo', installmentNumber: 2, totalInstallments: 5, amount: 100 })));
+      await B.act(async () => { render(false); });
+      current = { root };
+      const opener = byId('opener');
+      opener.focus();
+      await click(opener);
+      await flush(5);
+      const dialog = document.querySelector('[role="dialog"]');
+      assert.ok(dialog, '"Excluir parcelas" is not announced as a window');
+      assert.ok(dialog.contains(document.activeElement), `the focus stayed outside (${document.activeElement?.tagName})`);
+      // An Esc a select or popover inside the window already answered (defaultPrevented, as Radix does) closes only that
+      const handled = new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      handled.preventDefault();
+      await B.act(async () => { w.dispatchEvent(handled); });
+      await flush(5);
+      assert.ok(document.querySelector('[role="dialog"]'), 'an Esc already answered by a popover closed the window too');
+      await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+      await flush(5);
+      assert.equal(document.querySelector('[role="dialog"]'), null, 'Esc did not close it');
+      assert.ok(document.activeElement === opener, 'the focus did not come back');
+    });
+
     as(`P47-4f guard: Fluxo on the answers of the demo shows at most 15 values of money${suffix}`, async () => {
       await mount(wide);
       const count = countMoney(text());

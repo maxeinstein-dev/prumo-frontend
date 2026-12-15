@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -274,8 +274,8 @@ check('the Início keeps only the line of the total: one line for all the differ
 
 check('the files of each screen use only the Open Finance reads of the kinds placed on it', () => {
   const tokens: Record<string, string[]> = {
-    invoice: ['useOpenFinanceCards', 'CardsNoticeStrip'],
-    installments: ['useOpenFinanceCards', 'CardsNoticeStrip'],
+    invoice: ['useOpenFinanceCards'],
+    installments: ['useOpenFinanceCards'],
     balance: ['useOpenFinanceBalances', 'BalanceNoticeStrip'],
     portfolio: ['useOpenFinancePortfolio'],
   };
@@ -295,9 +295,10 @@ check('the files of each screen use only the Open Finance reads of the kinds pla
   }
 });
 
-check('Fluxo and Extrato draw the balance strip; Cartões on the phone no longer draws the card strip (P47 #03)', () => {
+check('Fluxo and Extrato draw the balance strip; Cartões no longer has a card strip at any width (P47 #03, #22)', () => {
   assert.ok(read('components/cashflow/MobileCashFlow.tsx').includes('<BalanceNoticeStrip'));
   assert.ok(read('components/transactions/MobileExtrato.tsx').includes('<BalanceNoticeStrip'));
   // The difference with the bank is told by the Início; the check stays in "Opções do cartão"
   assert.ok(!read('components/credit-cards/MobileCreditCards.tsx').includes('<CardsNoticeStrip'));
+  assert.ok(!existsSync(frontSrc('components/credit-cards/CardsNoticeStrip.tsx')), 'the strip of Cartões was removed with the computer branch (P47 #22)');
 });

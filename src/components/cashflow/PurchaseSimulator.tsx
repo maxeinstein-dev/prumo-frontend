@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { X } from 'lucide-react';
 import CategoryCombobox from '../CategoryCombobox';
@@ -52,15 +52,7 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
 
   useBackLayer(open, onClose);
   const panelRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(open, panelRef);
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  useDialogFocus(open, panelRef, onClose);
 
   const accounts = useMemo(
     () => (accountsQuery.data?.accounts ?? []).filter((a) => a.id && a.type !== AccountType.INVESTMENT && (a as { isActive?: boolean }).isActive !== false),

@@ -15,6 +15,12 @@ check('"Simular compra" is a centered window from 768 px up (no drawer on the ri
   assert.match(sim, /md:rounded-2xl/);
 });
 
+check('P47 #22: the "⋮" of Cartões is a centered window from 768 px up and a sheet from below on the phone', () => {
+  const cards = read('components/credit-cards/MobileCreditCards.tsx');
+  assert.match(cards, /flex items-end md:items-center md:justify-center/);
+  assert.match(cards, /rounded-t-2xl md:rounded-2xl/);
+});
+
 // The focus in, kept in and back, and the confirmation as a dialog, are behaviour: the scenarios P47-21b and P47-21c of
 // tests/dialog-sim/p47-cashflow-scenarios.mjs prove them at both widths. Only the layout, which the test DOM does not
 // measure, is pinned here.
