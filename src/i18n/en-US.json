@@ -2298,6 +2298,7 @@
   "settingsItemDetect": "Detect recurring",
   "settingsItemCategories": "Categories",
   "settingsItemCeilings": "Spending caps by category",
+  "settingsItemIncomeBase": "Income base of the percentage caps",
   "settingsItemSpendingGroups": "Spending groups",
   "settingsEntryConnectionsTitle": "Connections",
   "settingsEntryConnectionsDescription": "Banks, reader and import",

@@ -254,7 +254,7 @@ export default function Spending() {
                   const open = openRow === row.key;
                   return (
                     <li key={row.key} data-testid="spending-category">
-                      <button type="button" onClick={() => toggleRow(row.key)} aria-expanded={open} className={`${TOUCH} w-full py-2 text-left`} data-testid="spending-category-open">
+                      <button type="button" onClick={() => toggleRow(row.key)} aria-expanded={open} aria-controls={`spending-detail-${row.key}`} className={`${TOUCH} w-full py-2 text-left`} data-testid="spending-category-open">
                         <span className="flex items-baseline justify-between gap-2">
                           <span className="min-w-0 truncate text-sm font-semibold text-rc-ink">{row.name}</span>
                           <span className={`flex-none text-sm font-semibold tabular-nums ${row.kind === 'uncalculable' ? 'text-rc-amber' : row.tone === 'ok' ? 'text-rc-ink2' : row.tone === 'over' ? 'text-rc-red' : 'text-rc-amber'}`} data-testid="spending-situation">{row.short}</span>
@@ -266,7 +266,7 @@ export default function Spending() {
                         )}
                       </button>
                       {open && (
-                        <div className="pb-3" data-testid="spending-category-detail">
+                        <div id={`spending-detail-${row.key}`} className="pb-3" data-testid="spending-category-detail">
                           {row.detail && <p className="text-xs text-rc-ink2">{row.detail}</p>}
                           <div className="flex items-center justify-between gap-2">
                             <p className="min-w-0 text-xs text-rc-ink2" data-testid="spending-form">{row.formText}</p>
@@ -283,12 +283,15 @@ export default function Spending() {
                   const open = openRow === `none:${n.key}`;
                   return (
                     <li key={`none:${n.key}`} data-testid="spending-no-ceiling-row">
-                      <button type="button" onClick={() => toggleRow(`none:${n.key}`)} aria-expanded={open} className={`${TOUCH} flex w-full items-center justify-between gap-2 py-2 text-left`} data-testid="spending-no-ceiling-open">
+                      <button type="button" onClick={() => toggleRow(`none:${n.key}`)} aria-expanded={open} aria-controls={`spending-none-${n.key}`} className={`${TOUCH} flex w-full items-center justify-between gap-2 py-2 text-left`} data-testid="spending-no-ceiling-open">
                         <span className="min-w-0 truncate text-sm font-semibold text-rc-ink">{n.name}</span>
-                        <span className="flex-none rounded-full bg-rc-amberSoft px-2 py-0.5 text-xs font-semibold text-rc-amber">{px('pplSpgNoCapChip')}</span>
+                        <span className="flex flex-none items-center gap-2">
+                          <span className="rounded-full bg-rc-amberSoft px-2 py-0.5 text-xs font-semibold text-rc-amber">{px('pplSpgNoCapChip')}</span>
+                          <span className="text-sm font-semibold tabular-nums text-rc-ink">{n.spent}</span>
+                        </span>
                       </button>
                       {open && (
-                        <div className="pb-3" data-testid="spending-no-ceiling-detail">
+                        <div id={`spending-none-${n.key}`} className="pb-3" data-testid="spending-no-ceiling-detail">
                           <p className="text-xs text-rc-ink2">{n.line}</p>
                           {editable && (
                             <div className="mt-2 flex flex-wrap gap-2">
@@ -347,9 +350,13 @@ export default function Spending() {
           {(() => {
             const count = sections.cut.length + sections.renegotiate.length;
             return (
-              <button type="button" onClick={() => setCutOpen((v) => !v)} aria-expanded={cutOpen} className={`${TOUCH} mt-1 flex w-full items-center justify-between gap-2 text-left`} data-testid="spending-cut-open">
+              <button type="button" onClick={() => setCutOpen((v) => !v)} aria-expanded={cutOpen} aria-controls="spending-cut-list" className={`${TOUCH} mt-1 flex w-full items-center justify-between gap-2 text-left`} data-testid="spending-cut-open">
                 <span className="text-base font-semibold text-rc-ink" data-testid="spending-year-total">
-                  {data.totals.yearlyCents > 0 ? px('pplSpgCutSummary', { amount: reviewMoney(data.totals.yearlyCents) }) : tx('reviewDecisionsTitle')}
+                  {data.totals.yearlyCents > 0
+                    ? px('pplSpgCutSummary', { amount: reviewMoney(data.totals.yearlyCents) })
+                    : data.totals.realizedCents > 0
+                      ? tx('reviewRealizedTotal', { amount: reviewMoney(data.totals.realizedCents) })
+                      : tx('reviewDecisionsTitle')}
                 </span>
                 <span className="flex flex-none items-center gap-1 text-xs text-rc-ink2">
                   {count > 0 && (count === 1 ? px('pplSpgCutCountOne') : px('pplSpgCutCount', { count }))}
@@ -358,7 +365,7 @@ export default function Spending() {
               </button>
             );
           })()}
-          {cutOpen && (<>
+          {cutOpen && (<div id="spending-cut-list">
           {!canDecideMonth && sections.cut.length > 0 && <p className="mt-1 text-xs text-rc-ink2">{tx('reviewDecideTooOld')}</p>}
           <ul className="mt-1 divide-y divide-rc-line">
             {sections.cut.map((s) => {
@@ -368,14 +375,14 @@ export default function Spending() {
               const open = openSuggestion === key;
               return (
                 <li key={key} data-testid="spending-cut-item">
-                  <button type="button" onClick={() => setOpenSuggestion(open ? null : key)} aria-expanded={open} className={`${TOUCH} flex w-full items-baseline justify-between gap-3 py-2 text-left`} data-testid="spending-cut-item-open">
+                  <button type="button" onClick={() => setOpenSuggestion(open ? null : key)} aria-expanded={open} aria-controls={`spending-suggestion-${key}`} className={`${TOUCH} flex w-full items-baseline justify-between gap-3 py-2 text-left`} data-testid="spending-cut-item-open">
                     <span className="min-w-0 break-words text-sm font-medium text-rc-ink">{title}</span>
                     <span className="flex-none text-sm font-semibold tabular-nums text-rc-ink">
                       {amount.period === 'year' ? tx('reviewPerYear', { amount: reviewMoney(amount.cents) }) : tx('reviewOnce', { amount: reviewMoney(amount.cents) })}
                     </span>
                   </button>
                   {open && (
-                    <div className="pb-3">
+                    <div id={`spending-suggestion-${key}`} className="pb-3">
                       <p className="text-xs text-rc-ink2">{suggestionDetail(s, tx as never, reviewMoney)}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {canDecide(s) && canDecideMonth && (
@@ -438,7 +445,7 @@ export default function Spending() {
               </ul>
             </div>
           )}
-          </>)}
+          </div>)}
         </section>
       );
     }

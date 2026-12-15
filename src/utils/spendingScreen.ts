@@ -543,6 +543,8 @@ export interface NoCeilingRow {
   name: string;
   categoryName: string;
   line: string;
+  /** P47 #01: what the month spent so far, the one value on the line of the category. */
+  spent: string;
   suggestion: ReviewSuggestion;
 }
 
@@ -553,6 +555,7 @@ export function noCeilingRows(suggestions: readonly ReviewSuggestion[], category
     name: categoryLabel(s.categoryName ?? s.label),
     categoryName: s.categoryName as string,
     line: peopleTx('pplSpNoCeilingLine', { current: money(num(s.detail?.currentCents)), baseline: money(num(s.detail?.baselineCents)) }),
+    spent: money(num(s.detail?.currentCents)),
     suggestion: s,
   }));
 }

@@ -2,6 +2,7 @@
 // the month already spent (warning and "Começar em <mês seguinte>"), and the "Reduzir" dialog on a category with no average.
 // Registered by scenarios.mjs, names SP* and RD*. Every value is invented.
 import assert from 'node:assert/strict';
+import { countMoney, serveDemo } from './demo-guard.mjs';
 
 const HOUSE = 'house-sp-1';
 const USER = 'user-sp-1';
@@ -378,8 +379,6 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
 
   // ---- P47 #01: one line per category ---------------------------------------------------------------------------
   const text = () => document.querySelector('[data-testid="spending-screen"]').textContent;
-  // The money of the simulator comes from the format stub (\"R$ 1300.00\"): any \"R$\" followed by a number counts once
-  const moneyCount = (s) => (s.match(/R\$\s?\d[\d.,]*/g) ?? []).length;
 
   as('P47-1a a category is one line: name, bar and "resta"; the ceiling and "Editar teto" only after a tap', async () => {
     serve({ budgets: [ceilingRow()] });
@@ -431,17 +430,11 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   });
 
   as('P47-1f guard: Gastos on the answers of the demo shows at most 12 values of money', async () => {
-    const realNow = new Date();
-    fake.people = async (method, url, params) => {
-      const query = params && typeof params === 'object' ? (params.params ?? params) : undefined;
-      const { status, body } = B.handleDemoRequest({ method: method.toLowerCase(), url, params: query }, realNow);
-      if (status >= 400) throw Object.assign(new Error(`demo ${status}: ${url}`), { status });
-      return { status, body };
-    };
+    serveDemo(fake, B);
     await mount(B.createElement(B.SpendingPage));
     await flush(40);
     assert.ok(byId('spending-category'), 'the demo did not draw the categories');
-    const count = moneyCount(text());
+    const count = countMoney(text());
     assert.ok(count <= 12, `Gastos shows ${count} values of money (goal: at most 12)`);
   });
 

@@ -243,6 +243,7 @@ export const HOME_TEXTS_PT = {
   settingsItemDetect: 'Detectar recorrentes',
   settingsItemCategories: 'Categorias',
   settingsItemCeilings: 'Tetos por categoria',
+  settingsItemIncomeBase: 'Renda-base dos tetos por percentual',
   settingsItemSpendingGroups: 'Grupos de gasto',
   settingsEntryConnectionsTitle: 'Conexões',
   settingsEntryConnectionsDescription: 'Bancos, leitor e importação',
