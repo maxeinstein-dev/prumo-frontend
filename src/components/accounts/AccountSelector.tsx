@@ -2,7 +2,7 @@ import { Account } from '../../types';
 import { useAppTx } from '../../utils/appTexts';
 import { formatCurrency } from '../../utils/format';
 import { getAccountBalance } from '../../utils/accountBalance';
-import { CreditCard, Wallet, PiggyBank, Banknote, Plus, Share2, TrendingUp } from 'lucide-react';
+import { ChevronRight, CreditCard, Wallet, PiggyBank, Banknote, Plus, Share2, TrendingUp } from 'lucide-react';
 import { getAccountTypeLabel } from '../../constants/accountTypes';
 
 interface AccountSelectorProps {
@@ -34,86 +34,58 @@ const getAccountIcon = (type: string) => {
 
 export const AccountSelector = ({
   accounts,
-  selectedAccountId,
+  selectedAccountId: _selectedAccountId,
   onSelectAccount,
   onAddAccount,
   baseCurrency,
   selectedMonth: _selectedMonth,
-  householdMembers,
+  householdMembers: _householdMembers,
   currentUserId: _currentUserId,
   t,
 }: AccountSelectorProps) => {
   const tx = useAppTx();
+  // P47 #17: one line per account (its name and its balance); a tap opens its statement
   return (
-    <div className="flex overflow-x-auto pb-2 gap-4 scrollbar-hide">
+    <ul className="divide-y divide-gray-100 dark:divide-gray-800 rounded-lg border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
       {accounts.map((account) => {
         const balances = getAccountBalance(account);
         const isSharedAccount = (account as any).isPersonal && (account as any).accountOwnerId;
-        const accountOwnerMember = isSharedAccount && householdMembers
-          ? householdMembers.find(m => m.userId === (account as any).accountOwnerId)
-          : null;
-        
         const IconComponent = getAccountIcon(account.type);
-        
         return (
-          <button
-            key={account.id}
-            onClick={() => onSelectAccount(account.id || null)}
-            className={`flex-shrink-0 w-[200px] flex items-center p-4 rounded-lg border transition-all relative ${
-              selectedAccountId === account.id
-                ? "border-primary-500 dark:border-primary-500 bg-white dark:bg-gray-900"
-                : "border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:opacity-80"
-            }`}
-          >
-            {isSharedAccount && (
-              <div className="absolute top-2 right-2 flex items-center">
-                <Share2 className="h-3 w-3 text-blue-500 dark:text-blue-400"><title>{tx('appSharedAccount')}</title></Share2>
-              </div>
-            )}
-            <div
-              className="p-2 rounded-lg mr-3"
-              style={{
-                backgroundColor: `${account.color || "#3b82f6"}20`,
-                color: account.color || "#3b82f6",
-              }}
+          <li key={account.id}>
+            <button
+              type="button"
+              data-testid="account-row"
+              data-account={account.id}
+              onClick={() => onSelectAccount(account.id || null)}
+              aria-label={[account.name, getAccountTypeLabel(account.type as any, t), isSharedAccount ? tx('appSharedAccount') : null, formatCurrency(balances.totalBalance, baseCurrency)].filter(Boolean).join(', ')}
+              className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800/50"
             >
-              <IconComponent className="h-5 w-5" />
-            </div>
-            <div className="text-left flex-1 min-w-0">
-              <div className="text-sm font-light text-gray-900 dark:text-white truncate">
+              <span className="rounded-lg p-2" style={{ backgroundColor: `${account.color || "#3b82f6"}20`, color: account.color || "#3b82f6" }}>
+                <IconComponent className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1 break-words text-sm font-medium text-gray-900 dark:text-white">
                 {account.name}
-              </div>
-              <div className="text-xs font-light text-gray-500 dark:text-gray-400">
+                {isSharedAccount && <Share2 className="ml-1 inline h-3 w-3 text-blue-500 dark:text-blue-400" aria-hidden="true" />}
+              </span>
+              <span className={`whitespace-nowrap text-sm font-medium tabular-nums ${balances.totalBalance < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
                 {formatCurrency(balances.totalBalance, baseCurrency)}
-              </div>
-              <div className="text-[10px] font-light text-gray-400 dark:text-gray-500 mt-0.5">
-                {getAccountTypeLabel(account.type as any, t)}
-                {isSharedAccount && accountOwnerMember && (
-                  <span className="ml-1 text-blue-500">
-                    • {accountOwnerMember.user?.displayName || accountOwnerMember.user?.email?.split('@')[0] || 'Compartilhada'}
-                  </span>
-                )}
-              </div>
-            </div>
-          </button>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+            </button>
+          </li>
         );
       })}
-
-      {/* Botão para Adicionar Nova Conta */}
-      <button
-        onClick={onAddAccount}
-        className="flex-shrink-0 w-[200px] flex items-center p-4 rounded-lg border border-dashed border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:opacity-80 transition-opacity group"
-      >
-        <div className="p-2 rounded-lg mr-3 bg-gray-50 dark:bg-gray-900 text-gray-400 group-hover:text-primary-500 transition-colors">
-          <Plus className="h-5 w-5" />
-        </div>
-        <div className="text-left">
-          <div className="text-sm font-light text-gray-500 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white">
-            {t.account}
-          </div>
-          <div className="text-xs font-light text-gray-400 dark:text-gray-500">{t.newAccount}</div>
-        </div>
-      </button>
-    </div>
+      <li>
+        <button
+          type="button"
+          onClick={onAddAccount}
+          className="flex min-h-[48px] w-full items-center gap-2 px-4 text-left text-sm font-medium text-primary-600 dark:text-primary-400"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t.newAccount}
+        </button>
+      </li>
+    </ul>
   );
 };

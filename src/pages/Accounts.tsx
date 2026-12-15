@@ -1,5 +1,6 @@
 import { appTx } from '../utils/appTexts';
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { consumeNewFlag } from "../utils/firstUse";
 import { useTransactions } from "../context/TransactionsContext";
 import { useCurrency } from "../context/CurrencyContext";
@@ -35,6 +36,7 @@ import {
   Pill,
   MoreHorizontal,
   ArrowLeftRight,
+  ChevronLeft,
 } from "lucide-react";
 import DeleteAccountModal from "../components/DeleteAccountModal";
 import { AccountModal } from "../components/AccountModal";
@@ -82,8 +84,24 @@ const Accounts = () => {
     );
   }, [allAccounts]);
 
-  // ?account= (from the month close) opens the page on that account
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('account'));
+  // P47 #17: one view at a time. Without ?account= the page lists the accounts; with it, the statement of that account
+  // (the month close links there too). The account is in the address, so the back button of the phone returns to the list.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const selectedAccountId = searchParams.get('account');
+  const lastOpenedRef = useRef<string | null>(null);
+  const setSelectedAccountId = useCallback((id: string | null) => {
+    if (id) {
+      lastOpenedRef.current = id;
+      // opened from the list: "‹ Contas" goes back in the history instead of stacking the list again
+      setSearchParams({ account: id }, { state: { fromList: true } });
+    } else if ((location.state as { fromList?: boolean } | null)?.fromList) {
+      navigate(-1);
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  }, [setSearchParams, navigate, location.state]);
   const [selectedMonth, setSelectedMonth] = useState(new Date());
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isTransactionModalOpen, setIsTransactionModalOpen] = useState(false);
@@ -116,16 +134,27 @@ const Accounts = () => {
   }, []);
 
 
-  // Selecionar a primeira conta se nenhuma estiver selecionada
+  // An account that is gone (deleted, another household) goes back to the list
   useEffect(() => {
-    if (accounts.length > 0 && (!selectedAccountId || !accounts.some((a) => a.id === selectedAccountId))) {
-      setSelectedAccountId(accounts[0].id || null);
+    if (selectedAccountId && accounts.length > 0 && !accounts.some((a) => a.id === selectedAccountId)) {
+      setSearchParams({}, { replace: true });
     }
-  }, [accounts, selectedAccountId]);
+  }, [accounts, selectedAccountId, setSearchParams]);
 
   const selectedAccount = useMemo(() => {
     return accounts.find((acc) => acc.id === selectedAccountId);
   }, [accounts, selectedAccountId]);
+
+  // P47 #17: the focus follows the view: the title of the account when it opens, its row when the list comes back
+  const accountOpen = !!selectedAccount;
+  useEffect(() => {
+    if (accountOpen) {
+      document.querySelector<HTMLElement>('[data-testid="account-title"]')?.focus();
+    } else if (lastOpenedRef.current) {
+      const id = lastOpenedRef.current;
+      [...document.querySelectorAll<HTMLElement>('[data-testid="account-row"]')].find((row) => row.dataset.account === id)?.focus();
+    }
+  }, [accountOpen]);
 
   // Check if user is the owner of an account
   const isAccountOwner = useMemo(() => {
@@ -154,13 +183,14 @@ const Accounts = () => {
     const monthEnd = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 0);
     
     return {
-      householdId,
+      // nothing is fetched while the list of accounts is on the screen (or for an account that is not in it)
+      householdId: selectedAccount ? householdId : undefined,
       accountId: selectedAccountId || undefined,
       startDate: monthStart,
       endDate: monthEnd,
       limit: 25,
     };
-  }, [householdId, selectedAccountId, selectedMonth]);
+  }, [householdId, selectedAccountId, selectedAccount, selectedMonth]);
 
   // Fetch transactions with pagination
   const { data: transactionsData, isLoading: transactionsLoading, isError: transactionsError, refetch: refetchTransactions } = useTransactionsQuery(transactionsQuery);
@@ -553,14 +583,6 @@ const Accounts = () => {
     setIsTransactionModalOpen(true);
   };
 
-  const handleNewTransaction = () => {
-    if (!selectedAccountId && accounts.length > 0) {
-      setSelectedAccountId(accounts[0].id || null);
-    }
-    setEditingTransaction(null);
-    setIsTransactionModalOpen(true);
-  };
-
   const handleMarkAsPaid = async (id: string, paid: boolean): Promise<void> => {
     const transaction = transactions.find(t => t.id === id);
     if (transaction) {
@@ -634,54 +656,48 @@ const Accounts = () => {
     : null;
 
   return (
-    <div className="px-4 sm:px-6 lg:px-8 space-y-6 dashboard-fade-in">
-      <PageHeader
-        title={t.accounts}
-        description={t.accountsDescription}
-      >
-        <PageButton
-          onClick={handleNewTransaction}
-          variant="primary"
-          icon={Plus}
-        >
-          {t.newTransaction}
-        </PageButton>
-      </PageHeader>
+    <div className="px-4 sm:px-6 lg:px-8 dashboard-fade-in">
+      <div className="mx-auto max-w-2xl space-y-6">
+      {!selectedAccount ? (
+        <>
+          <PageHeader title={t.accounts} description={t.accountsDescription} />
 
-      {/* Seletor de Contas */}
-      <AccountSelector
-        accounts={accounts}
-        selectedAccountId={selectedAccountId}
-        onSelectAccount={setSelectedAccountId}
-        onAddAccount={() => {
-          setEditingAccount(null);
-          setIsModalOpen(true);
-        }}
-        baseCurrency={baseCurrency}
-        selectedMonth={selectedMonth}
-        householdMembers={householdMembers}
-        currentUserId={currentUser?.id}
-        t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
-      />
+          {/* P47 #17: the total, then the accounts, one balance each; the statement opens with a tap */}
+          <section className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4" aria-labelledby="accounts-total-label">
+            <p id="accounts-total-label" className="text-sm font-medium text-gray-500 dark:text-gray-300">{t.totalAvailableBalance}</p>
+            <p className={`mt-1 text-3xl font-light tracking-tight tabular-nums ${totalBalance >= 0 ? "text-green-500" : "text-red-500"}`}>
+              {formatCurrency(totalBalance, baseCurrency)}
+            </p>
+          </section>
 
-      {/* Resumo Consolidado */}
-      <div className="border-b border-gray-100 dark:border-gray-800 pb-6">
-        <div className="text-sm font-medium text-gray-500 dark:text-gray-300 mb-2">
-          {t.totalAvailableBalance}
-        </div>
-        <div
-          className={`text-3xl font-light tracking-tight ${
-            totalBalance >= 0 ? "text-green-500" : "text-red-500"
-          }`}
-        >
-          {formatCurrency(totalBalance, baseCurrency)}
-        </div>
-      </div>
+          <AccountSelector
+            accounts={accounts}
+            selectedAccountId={selectedAccountId}
+            onSelectAccount={setSelectedAccountId}
+            onAddAccount={() => {
+              setEditingAccount(null);
+              setIsModalOpen(true);
+            }}
+            baseCurrency={baseCurrency}
+            selectedMonth={selectedMonth}
+            householdMembers={householdMembers}
+            currentUserId={currentUser?.id}
+            t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
+          />
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            data-testid="accounts-back"
+            onClick={() => setSelectedAccountId(null)}
+            className="inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-primary-600 dark:text-primary-400"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            {t.accounts}
+          </button>
 
-      {selectedAccount && selectedAccountBalance ? (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Sidebar Stats - Card Lateral */}
-          <div className="space-y-6 order-1 xl:order-2">
+          {selectedAccountBalance && (
             <AccountSidebar
               account={selectedAccount}
               accountBalance={selectedAccountBalance}
@@ -696,135 +712,55 @@ const Accounts = () => {
               onAdjustBalance={(account) => setAdjustAccountId(account.id ?? null)}
               t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
             />
-          </div>
+          )}
 
-          {/* Lista de Transações */}
-          <div className="xl:col-span-2 space-y-6 order-2 xl:order-1">
-            <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg overflow-hidden">
-              <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  {/* The month is shown once: the navigator is the title */}
-                  <MonthNavigator
-                    selectedMonth={selectedMonth}
-                    onMonthChange={handleMonthChange}
-                    locale={locale}
-                  />
-                </div>
-              </div>
-
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-light text-gray-500 dark:text-gray-400">
-                    {t.transactions}
-                  </h3>
-                  {transactionsData?.pagination?.total && (
-                    <span className="text-xs text-gray-500">
-                      {transactions.length} {t.items} / {transactionsData.pagination.total}
-                    </span>
-                  )}
-                </div>
-
-                {transactionsFailed && transactions.length === 0 ? (
-                  <LoadFailureNotice onRetry={() => void refetchTransactions()} />
-                ) : transactionsLoading && transactions.length === 0 ? (
-                  <div className="space-y-4 animate-pulse">
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <div key={i} className="flex items-center justify-between p-3">
-                        <div className="flex items-center gap-3 flex-1">
-                          <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
-                          <div className="flex-1">
-                            <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2"></div>
-                            <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
-                          </div>
-                        </div>
-                        <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-20"></div>
-                      </div>
-                    ))}
+          <section aria-label={t.transactions} className="space-y-4">
+            {/* The month is shown once: the navigator is the title */}
+            <MonthNavigator selectedMonth={selectedMonth} onMonthChange={handleMonthChange} locale={locale} />
+            {transactionsFailed && transactions.length === 0 ? (
+              <LoadFailureNotice onRetry={() => void refetchTransactions()} />
+            ) : transactionsLoading && transactions.length === 0 ? (
+              <div className="space-y-4 animate-pulse" role="status">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center justify-between p-3">
+                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
+                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-20"></div>
                   </div>
-                ) : (
-                  <TransactionList
-                    groupedTransactions={groupedTransactions}
-                    accounts={accounts}
-                    baseCurrency={baseCurrency}
-                    customCategories={customCategories}
-                    onEdit={handleEditTransaction}
-                    onDelete={(id: string) => {
-                      const t = transactions.find((tr) => tr.id === id);
-                      if (t) {
-                        handleDeleteClick({ stopPropagation: () => {} } as React.MouseEvent, t);
-                      }
-                    }}
-                    onMarkAsPaid={handleMarkAsPaid}
-                    onConfirm={canWritePeople(household) ? confirmReceipt.request : undefined}
-                    onView={(transaction) => {
-                      setViewingTransaction(transaction);
-                      setEditingTransaction(null);
-                      setIsTransactionModalOpen(true);
-                    }}
-                    formatTransactionDescription={formatTransactionDescription}
-                    getCategoryIcon={getCategoryIcon}
-                    isTransactionSharedAndUserParticipated={isTransactionSharedAndUserParticipated}
-                    hasMore={transactionsData?.pagination?.hasMore || false}
-                    isLoadingMore={loadMoreMutation.isPending}
-                    totalCount={transactionsData?.pagination?.total}
-                    currentCount={transactions.length}
-                    onLoadMore={handleLoadMore}
-                    t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
-                  />
-                )}
+                ))}
               </div>
-            </div>
-          </div>
-        </div>
-      ) : selectedAccountId && transactionsLoading ? (
-        // Skeleton quando tem conta selecionada mas está carregando transações
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Sidebar Stats skeleton */}
-          <div className="space-y-6 order-1 xl:order-2">
-            <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-6 animate-pulse">
-              <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-32 mb-6"></div>
-              <div className="space-y-6">
-                <div>
-                  <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-24 mb-2"></div>
-                  <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Lista de transações skeleton */}
-          <div className="xl:col-span-2 space-y-6 order-2 xl:order-1">
-            <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg overflow-hidden">
-              <div className="p-6 border-b border-gray-100 dark:border-gray-800">
-                <div className="flex items-center gap-4">
-                  <div className="h-5 w-5 bg-gray-200 dark:bg-gray-700 rounded"></div>
-                  <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-                </div>
-              </div>
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-24"></div>
-                  <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-16"></div>
-                </div>
-                <div className="space-y-4">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-3 flex-1">
-                        <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
-                        <div className="flex-1">
-                          <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2"></div>
-                          <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
-                        </div>
-                      </div>
-                      <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-20"></div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+            ) : (
+              <TransactionList
+                groupedTransactions={groupedTransactions}
+                accounts={accounts}
+                baseCurrency={baseCurrency}
+                customCategories={customCategories}
+                onEdit={handleEditTransaction}
+                onDelete={(id: string) => {
+                  const t = transactions.find((tr) => tr.id === id);
+                  if (t) {
+                    handleDeleteClick({ stopPropagation: () => {} } as React.MouseEvent, t);
+                  }
+                }}
+                onMarkAsPaid={handleMarkAsPaid}
+                onConfirm={canWritePeople(household) ? confirmReceipt.request : undefined}
+                onView={(transaction) => {
+                  setViewingTransaction(transaction);
+                  setEditingTransaction(null);
+                  setIsTransactionModalOpen(true);
+                }}
+                formatTransactionDescription={formatTransactionDescription}
+                getCategoryIcon={getCategoryIcon}
+                isTransactionSharedAndUserParticipated={isTransactionSharedAndUserParticipated}
+                hasMore={transactionsData?.pagination?.hasMore || false}
+                isLoadingMore={loadMoreMutation.isPending}
+                onLoadMore={handleLoadMore}
+                t={t as unknown as Record<string, string>} // Translations only holds strings; it just lacks the index signature
+              />
+            )}
+          </section>
+        </>
+      )}
+      </div>
 
       <DeleteAccountModal
         isOpen={deleteModal.isOpen}

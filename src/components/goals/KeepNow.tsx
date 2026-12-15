@@ -95,7 +95,7 @@ export function useKeepNow(opts: { successText?: (req: KeepRequest, amount: numb
 }
 
 /** Balance, free and kept money of one account; a warning when what is kept goes past the balance. */
-export function AccountSplitPanel({ split, accountName, currency, variant = 'plain', collapsible = false }: { split: AccountSplit; accountName: string; currency: string; variant?: 'plain' | 'compact'; collapsible?: boolean }) {
+export function AccountSplitPanel({ split, accountName, currency, variant = 'plain', collapsible = false, hideBalance = false }: { split: AccountSplit; accountName: string; currency: string; variant?: 'plain' | 'compact'; collapsible?: boolean; hideBalance?: boolean }) {
   const { t } = useI18n();
   // P47 #12 (Metas): one value in sight, the kept one; the balance of the account and the free part open with a tap
   const [open, setOpen] = useState(!collapsible);
@@ -112,11 +112,14 @@ export function AccountSplitPanel({ split, accountName, currency, variant = 'pla
         </button>
       )}
       {open && (
-      <dl id={figuresId} className={`grid gap-2 ${collapsible ? 'grid-cols-2' : 'grid-cols-3'}`}>
-        <div className={`${cell} rounded-lg border border-gray-100 dark:border-gray-800`}>
-          <dt className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountBalance')}</dt>
-          <dd className="mt-1 text-sm font-medium text-gray-900 dark:text-white tabular-nums">{money(split.balanceCents)}</dd>
-        </div>
+      <dl id={figuresId} className={`grid gap-2 ${hideBalance ? 'grid-cols-1' : collapsible ? 'grid-cols-2' : 'grid-cols-3'}`}>
+        {/* P47 #17: on the statement of the account its balance is already on top */}
+        {!hideBalance && (
+          <div className={`${cell} rounded-lg border border-gray-100 dark:border-gray-800`}>
+            <dt className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountBalance')}</dt>
+            <dd className="mt-1 text-sm font-medium text-gray-900 dark:text-white tabular-nums">{money(split.balanceCents)}</dd>
+          </div>
+        )}
         <div className={`${cell} rounded-lg border ${split.negative ? 'border-red-300 dark:border-red-800' : 'border-gray-100 dark:border-gray-800'}`}>
           <dt className="text-xs font-light text-gray-500 dark:text-gray-400">{tx('goalsAccountFree')}</dt>
           <dd className={`mt-1 text-sm font-medium tabular-nums ${split.negative ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{money(split.freeCents)}</dd>

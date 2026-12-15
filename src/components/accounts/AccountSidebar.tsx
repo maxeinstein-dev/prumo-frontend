@@ -35,12 +35,13 @@ export const AccountSidebar = ({
   const goalsSummary = useSavingsGoalsSummary(householdId ?? undefined);
   const goalsSplit = account.id ? splitsByAccount(goalsSummary.data).get(account.id) : undefined;
   return (
-    <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-6">
-      <div className="flex items-center justify-between mb-6 pb-6 border-b border-gray-100 dark:border-gray-800">
-        <div className="flex-1">
-          <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white">
-            {t.account}
-          </h3>
+    <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex-1 min-w-0">
+          {/* P47 #17: the statement of one account: its name is the title */}
+          <h1 data-testid="account-title" tabIndex={-1} className="text-lg font-light tracking-tight text-gray-900 dark:text-white break-words focus:outline-none">
+            {account.name}
+          </h1>
           {(account as any).isPersonal && accountOwnerInfo && (
             <p className="text-xs font-light text-gray-500 dark:text-gray-400 mt-1">
               Compartilhada por {accountOwnerInfo.name}
@@ -56,9 +57,9 @@ export const AccountSidebar = ({
         />
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         <div>
-          <div className="text-xs font-medium text-gray-500 dark:text-gray-300 mb-2">
+          <div className="text-xs font-medium text-gray-500 dark:text-gray-300 mb-1">
             {t.currentBalance}
           </div>
           <div
@@ -73,8 +74,8 @@ export const AccountSidebar = ({
         </div>
 
         {goalsSplit && goalsSplit.allocatedCents > 0 && (
-          <div className="pt-6 border-t border-gray-100 dark:border-gray-800">
-            <AccountSplitPanel split={goalsSplit} accountName={account.name} currency={baseCurrency} variant="compact" />
+          <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
+            <AccountSplitPanel split={goalsSplit} accountName={account.name} currency={baseCurrency} variant="compact" collapsible hideBalance />
           </div>
         )}
 

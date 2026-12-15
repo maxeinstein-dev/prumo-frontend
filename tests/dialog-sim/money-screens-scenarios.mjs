@@ -368,7 +368,7 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
   const row = (over) => ({ transaction: { id: 't1', description: 'Pix para a reserva', amount: 100, type: 'TRANSFER', date: new Date(2026, 11, 3), paid: true, accountId: 'acc-1', ...over },
     accounts: ACCOUNTS, baseCurrency: 'BRL', onEdit() {}, onDelete() {}, onMarkAsPaid: async () => {}, onView() {}, formatTransactionDescription: (t) => t.description,
     getCategoryIcon: () => () => null, t: {} });
-  const amountOf = () => document.querySelector('li span.text-lg');
+  const amountOf = () => document.querySelector('li [data-testid="row-amount"]');
 
   as('MS15 a transfer row of the statement of an account shows its sign and colour: out is red with -, in is green with +', async () => {
     serve({});

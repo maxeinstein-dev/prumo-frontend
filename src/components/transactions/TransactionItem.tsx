@@ -31,7 +31,7 @@ interface TransactionItemProps {
 
 export const TransactionItem = ({
   transaction,
-  accounts,
+  accounts: _accounts,
   baseCurrency,
   customCategories,
   onEdit,
@@ -66,12 +66,13 @@ export const TransactionItem = ({
   return (
     <li 
       key={transaction.id} 
-      className="px-4 sm:px-6 py-4 hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors"
+      className="px-4 sm:px-6 py-3 hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* P47 #17: one line like the Extrato: the name and the amount side by side, at every width */}
+      <div className="flex items-center justify-between gap-3">
           <div className="flex items-start gap-3 flex-1 min-w-0">
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <p className="text-base font-light text-gray-900 dark:text-white break-words min-w-0">
                   {formatTransactionDescription(transaction)}
                 </p>
@@ -107,15 +108,18 @@ export const TransactionItem = ({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-3 text-sm">
-                <div className="flex items-center">
-                  <IconComponent className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500 mr-1.5" />
-                  <span className="text-sm font-light text-gray-500 dark:text-gray-400">
-                    {categoryDisplay}
-                  </span>
-                </div>
+                {/* P47 #17: the line of the Extrato. The category only when it says something the name does not */}
+                {String(categoryDisplay ?? '').trim().toLocaleLowerCase('pt-BR') !== String(formatTransactionDescription(transaction) ?? '').trim().toLocaleLowerCase('pt-BR') && (
+                  <div className="flex items-center">
+                    <IconComponent className="h-3.5 w-3.5 text-gray-400 dark:text-gray-500 mr-1.5" />
+                    <span className="text-sm font-light text-gray-500 dark:text-gray-400">
+                      {categoryDisplay}
+                    </span>
+                  </div>
+                )}
                 {(() => {
-                  const account = accounts.find((acc) => acc.id === transaction.accountId);
-                  const where = rowAccountOrPayer(transaction, account?.name);
+                  // On the statement of one account its name says nothing: only who paid, when another person did
+                  const where = rowAccountOrPayer(transaction, undefined);
                   if (where) {
                     return (
                       <span className="text-xs font-light text-gray-400 dark:text-gray-500">
@@ -134,12 +138,12 @@ export const TransactionItem = ({
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-between sm:justify-end gap-3 sm:ml-4">
+          <div className="flex shrink-0 items-center justify-end gap-1">
             {(() => {
               // On the statement of an account the row carries its signed effect on that account (accountAmount).
               const shown = statementAmount({ type: transaction.type, amount: transaction.amount, accountAmount: transaction.accountAmount });
               return (
-                <span className={`text-lg font-light ${shown.tone === 'in' ? 'text-green-500' : shown.tone === 'transfer' ? 'text-blue-500' : 'text-red-500'}`}>
+                <span data-testid="row-amount" className={`whitespace-nowrap text-base font-light tabular-nums ${shown.tone === 'in' ? 'text-green-500' : shown.tone === 'transfer' ? 'text-blue-500' : 'text-red-500'}`}>
                   {shown.sign}
                   {formatCurrency(shown.value, baseCurrency)}
                 </span>

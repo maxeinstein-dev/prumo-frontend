@@ -175,7 +175,8 @@ check('QP-q o extrato do celular e a lista do computador mostram "Paga por X"', 
   assert.match(read('pages/Transactions.tsx'), /rowAccountOrPayer\(tx, accountName\)/);
   // a página converte a lista por conta própria (não usa a do contexto): o nome de quem pagou tem de passar por ela
   assert.match(read('pages/Transactions.tsx'), /paidByPersonName: raw\.paidByPerson\?\.name/);
-  assert.match(read('components/transactions/TransactionItem.tsx'), /rowAccountOrPayer\(transaction, account\?\.name\)/);
+  // P47 #17: on the statement of one account the row says only who paid (the account is the screen itself)
+  assert.match(read('components/transactions/TransactionItem.tsx'), /rowAccountOrPayer\(transaction, undefined\)/);
 });
 
 // ---- demo ---------------------------------------------------------------------------------------------------------

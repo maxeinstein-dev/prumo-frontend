@@ -25,8 +25,6 @@ interface TransactionListProps {
   isTransactionSharedAndUserParticipated: (transaction: Transaction) => boolean;
   hasMore: boolean;
   isLoadingMore: boolean;
-  totalCount?: number;
-  currentCount: number;
   onLoadMore: () => Promise<void>;
   t: Record<string, string>;
 }
@@ -70,8 +68,6 @@ export const TransactionList = ({
   isTransactionSharedAndUserParticipated,
   hasMore,
   isLoadingMore,
-  totalCount,
-  currentCount,
   onLoadMore,
   t,
 }: TransactionListProps) => {
@@ -120,11 +116,11 @@ export const TransactionList = ({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       {groupedTransactions.map((group) => (
-        <div key={group.dateKey} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-md overflow-hidden mb-4">
+        <div key={group.dateKey} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-md overflow-hidden">
           {/* Cabeçalho da data */}
-          <div className="px-4 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 bg-white dark:bg-gray-900">
+          <div className="px-4 sm:px-6 py-2 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-10 bg-white dark:bg-gray-900">
             <h3 className="text-sm font-light tracking-tight text-gray-500 dark:text-gray-400">
               {formatDateHeader(group.date, tx)}
             </h3>
@@ -166,11 +162,6 @@ export const TransactionList = ({
               {t.loading || 'Carregando...'}
             </div>
           )}
-          {totalCount && (
-            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              {tx('appShowingCount', { current: currentCount, total: totalCount })}
-            </p>
-          )}
           {!isLoadingMore && (
             <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
               {tx('appScrollToLoadMore')}
@@ -179,14 +170,6 @@ export const TransactionList = ({
         </div>
       )}
       
-      {/* Mensagem quando não há mais transações */}
-      {!hasMore && totalCount && currentCount > 0 && (
-        <div className="py-6 text-center">
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {tx('appAllLoaded', { total: totalCount })}
-          </p>
-        </div>
-      )}
     </div>
   );
 };

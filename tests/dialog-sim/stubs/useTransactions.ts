@@ -112,3 +112,6 @@ export function useUndoCreditCardPayment() {
   });
 }
 export const useDeleteInstallmentSeries = useIdleMutation;
+
+// P47 #17: the statement of an account loads more pages (the fake answers one page)
+export const useLoadMoreTransactions = useIdleMutation;

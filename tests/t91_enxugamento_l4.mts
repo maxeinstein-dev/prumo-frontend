@@ -114,9 +114,10 @@ check('Accounts: the "Novidades na Tela de Contas" modal is gone (state, first-v
   }
 });
 
-check('Accounts keeps its screen: the selector, the sidebar, the new-transaction action and the description', () => {
+// P47 #17: the new-transaction action left Contas (the "+" of every screen does it, since P47 #23)
+check('Accounts keeps its screen: the selector, the sidebar and the description', () => {
   const page = read('pages/Accounts.tsx');
-  for (const kept of ['AccountSelector', 'AccountSidebar', 'handleNewTransaction', 't.accountsDescription']) {
+  for (const kept of ['AccountSelector', 'AccountSidebar', 't.accountsDescription']) {
     assert.ok(page.includes(kept), `Accounts.tsx lost ${kept}`);
   }
 });
