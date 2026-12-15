@@ -3,12 +3,13 @@
 // Economias, the Patrimônio row, and the same card debt ("fatura de <mês> R$ X · dívida total R$ Y") in the three
 // screens. Registered by scenarios.mjs, names MS*. Every value is invented.
 import assert from 'node:assert/strict';
+import { countMoney, serveDemo } from './demo-guard.mjs';
 
 const HOUSE = 'house-ms-1';
 const USER = 'user-ms-1';
 const MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
-export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bodyText, click }) {
+export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bodyText, click, all }) {
   // The Patrimônio chart measures its box.
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   let current = null;
@@ -437,5 +438,84 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     await mount(B.createElement(B.MobileCreditCards, cardProps({ cardDebt: READ_DEBT })));
     seen.push(byId('cards-debt-total').textContent);
     for (const text of seen) assert.ok(text.includes(DEBT_LINE), `a screen disagrees: ${text}`);
+  });
+
+  // ---- P47 #03: the invoice value once, the chart "Faturas" with the invoices before -------------------------------
+  const ym = (offset) => { const d = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const commitMonth = (offset, total) => ({ month: ym(offset), closingDate: `${ym(offset)}-25`, dueDate: `${ym(offset + 1)}-05`, state: 'open',
+    posted: total, postedInstallments: total, postedRecurrences: 0, postedPurchases: 0, forecast: 0, expectedTotal: total, expectedIncome: 0, incomeShare: null });
+  const COMMIT = {
+    accountId: 'card-a',
+    months: [commitMonth(0, 653.1), commitMonth(1, 172), commitMonth(2, 172), commitMonth(3, 172), commitMonth(4, 172), commitMonth(5, 172)],
+    totals: { posted: 0, postedInstallments: 0, postedRecurrences: 0, postedPurchases: 0, forecast: 0, expectedTotal: 0, expectedIncome: 0, incomeShare: null },
+    past: [
+      { month: ym(-2), closingDate: `${ym(-2)}-25`, dueDate: `${ym(-1)}-05`, state: 'paid', total: 812, past: true },
+      { month: ym(-1), closingDate: `${ym(-1)}-25`, dueDate: `${ym(0)}-05`, state: 'paid', total: 958, past: true },
+    ],
+  };
+  const commitRoute = `/transactions/credit-cards/card-a/commitment`;
+  const openView = (over = {}) => ({ state: 'open', statementTotal: 653.1, outstanding: 0, payments: 0, debtTotal: 653.1, closingLabel: '25/12', dueLabel: '05/01',
+    forecast: { applicable: true, items: [], total: 0, posted: 653.1, expectedClosingTotal: 653.1 }, ...over });
+  const oneCard = { cards: [{ id: 'card-a', name: 'Cartão Alfa', type: 'CREDIT', isActive: true }] };
+  const occurrences = (needle) => bodyText().split(needle).length - 1;
+
+  as('P47-3a with posted = expected = debt, the invoice value shows once', async () => {
+    serve({ [commitRoute]: { ...COMMIT, past: undefined, months: COMMIT.months.slice(0, 1) } });
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ ...oneCard, statementView: openView(), invoiceTotal: 653.1, purchasesCount: 6 })));
+    await flush(20);
+    assert.equal(occurrences('653.10'), 1, `the invoice value shows ${occurrences('653.10')} times`);
+  });
+
+  as('P47-3b a forecast above what is posted adds one line "+ R$ X previstos"; a debt with future installments adds "Dívida total"', async () => {
+    serve({ [commitRoute]: { ...COMMIT, past: undefined } });
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ ...oneCard, invoiceTotal: 653.1,
+      statementView: openView({ debtTotal: 1513.1, forecast: { applicable: true, items: [], total: 120, posted: 653.1, expectedClosingTotal: 773.1 } }) })));
+    await flush(20);
+    assert.match(bodyText(), /\+ R\$ 120\.00 previstos/);
+    assert.match(bodyText(), /Dívida total R\$ 1513\.10/);
+  });
+
+  as('P47-3g a closed invoice also shows its value once, with "Dívida total" as a line only when it differs', async () => {
+    serve({ [commitRoute]: { ...COMMIT, past: undefined, months: COMMIT.months.slice(0, 1) } });
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ ...oneCard, invoiceTotal: 653.1, statementView: openView({ state: 'closed', debtTotal: 900 }) })));
+    await flush(20);
+    assert.equal(occurrences('653.10'), 1, 'the value of the closed invoice shows once');
+    assert.match(bodyText(), /Dívida total R\$ 900\.00/);
+  });
+
+  as('P47-3c "Dívida dos cartões" only with two cards or more', async () => {
+    serve({});
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ ...oneCard, cardDebt: READ_DEBT })));
+    assert.equal(byId('cards-debt'), null, 'the household debt with one card');
+  });
+
+  as('P47-3d the chart "Faturas" asks for 2 invoices before and shows them apart from the current and the next ones, with a comparison', async () => {
+    serve({ [commitRoute]: COMMIT });
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ ...oneCard, statementView: openView(), invoiceTotal: 653.1 })));
+    await flush(30);
+    const asked = fake.calls.filter((c) => c.url === commitRoute).map((c) => c.payload?.past);
+    assert.ok(asked.includes(2), `the screen did not ask past=2 (asked ${JSON.stringify(asked)})`);
+    assert.equal(all('[data-kind="past"]').length, 2, 'two past columns');
+    assert.equal(all('[data-kind="current"]').length, 1, 'one current column');
+    assert.ok(all('[data-kind="next"]').length >= 1, 'next columns');
+    assert.match(bodyText(), /32% abaixo de/);
+  });
+
+  as('P47-3e an older server (no invoices before) draws the chart without past columns and without the comparison', async () => {
+    serve({ [commitRoute]: { ...COMMIT, past: undefined } });
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ ...oneCard, statementView: openView(), invoiceTotal: 653.1 })));
+    await flush(30);
+    assert.equal(all('[data-kind="past"]').length, 0);
+    assert.doesNotMatch(bodyText(), /abaixo de|acima de/);
+  });
+
+  as('P47-3f guard: the invoice of the demo card shows its value once on Cartões, and the chart draws the invoices before', async () => {
+    serveDemo(fake, B);
+    const demoCard = { id: 'demo-cartao', name: 'Cartão de crédito', type: 'CREDIT', isActive: true };
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ cards: [demoCard], selectedAccount: demoCard, householdId: 'demo-casa', statementView: openView(), invoiceTotal: 653.1 })));
+    await flush(40);
+    assert.equal(occurrences('653.10'), 1, `the value of the invoice shows ${occurrences('653.10')} times`);
+    assert.ok(all('[data-kind="past"]').length >= 1, 'the demo answered no invoice before');
+    assert.ok(countMoney(bodyText()) <= 4, `Cartões shows ${countMoney(bodyText())} values of money`);
   });
 }

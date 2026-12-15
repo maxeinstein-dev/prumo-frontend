@@ -1480,7 +1480,7 @@ if (B.AdjustDialog) {
 // ---- P36 L4: one definition of money on the Início, Economias, Cartões and Patrimônio -----------------------------------
 {
   const { registerMoneyScreensScenarios } = await import('./money-screens-scenarios.mjs');
-  registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bodyText, click });
+  registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bodyText, click, all });
 }
 
 // ---- P39 L1: Novo teto na tela Gastos, teto abaixo do gasto, Reduzir sem média -------------------------------------------

@@ -9,6 +9,8 @@ export interface CardCommitmentParams {
   accountId?: string | null;
   /** How many invoices, starting from the current month (the route accepts 1 to 12). */
   months: number;
+  /** P47 #03: how many invoices before the current one to read too (the chart "Faturas" shows 2). */
+  past?: number;
 }
 
 /**
@@ -19,10 +21,11 @@ export interface CardCommitmentParams {
 export function cardCommitmentQueryOptions(params: CardCommitmentParams) {
   const accountId = params.accountId ?? null;
   return {
-    queryKey: ['transactions', 'card-commitment', accountId, params.householdId ?? null, params.months] as const,
+    queryKey: ['transactions', 'card-commitment', accountId, params.householdId ?? null, params.months, params.past ?? 0] as const,
     queryFn: async (): Promise<CardCommitmentResponse> => {
       const query: Record<string, unknown> = { months: params.months };
       if (params.householdId) query.householdId = params.householdId;
+      if (params.past) query.past = params.past;
       const response = await apiClient.get<CardCommitmentResponse>(
         `/transactions/credit-cards/${accountId}/commitment`,
         query,

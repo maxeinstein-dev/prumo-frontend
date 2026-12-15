@@ -67,8 +67,8 @@ const portfolio = (id: string) => ({
 
 // ---- Cartões: quatro blocos ------------------------------------------------------------------------------------
 
-check('cardsBlocks: carousel, fatura do mês, compras da fatura and próximas faturas, in this order', () => {
-  assert.deepEqual(S.cardsBlocks({ hasSelected: true }), ['carousel', 'invoice', 'purchases', 'nextInvoices']);
+check('cardsBlocks: carousel, fatura do mês (with its purchases inside, P47 #03) and faturas, in this order', () => {
+  assert.deepEqual(S.cardsBlocks({ hasSelected: true }), ['carousel', 'invoice', 'nextInvoices']);
 });
 
 check('cardsBlocks: with no card selected only the carousel is drawn', () => {
@@ -295,8 +295,9 @@ check('the files of each screen use only the Open Finance reads of the kinds pla
   }
 });
 
-check('Fluxo and Extrato draw the balance strip; Cartões draws the card strip', () => {
+check('Fluxo and Extrato draw the balance strip; Cartões on the phone no longer draws the card strip (P47 #03)', () => {
   assert.ok(read('components/cashflow/MobileCashFlow.tsx').includes('<BalanceNoticeStrip'));
   assert.ok(read('components/transactions/MobileExtrato.tsx').includes('<BalanceNoticeStrip'));
-  assert.ok(read('components/credit-cards/MobileCreditCards.tsx').includes('<CardsNoticeStrip'));
+  // The difference with the bank is told by the Início; the check stays in "Opções do cartão"
+  assert.ok(!read('components/credit-cards/MobileCreditCards.tsx').includes('<CardsNoticeStrip'));
 });

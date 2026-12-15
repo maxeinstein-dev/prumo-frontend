@@ -149,3 +149,17 @@ export function buildInvoiceStatement(dto: InvoiceStatementDto | null | undefine
     forecast,
   };
 }
+
+/**
+ * P47 #03: what the open invoice adds to its one value, only when it differs from it: the forecast above what is posted
+ * ("+ R$ X previstos") and the debt with future installments ("Dívida total R$ X"). Null when equal (no line).
+ */
+export function openInvoiceLines(view: Pick<StatementView, 'statementTotal' | 'debtTotal' | 'forecast'>): { forecast: number | null; debt: number | null } {
+  const statementCents = cents(view.statementTotal);
+  const expectedCents = cents(view.forecast?.expectedClosingTotal ?? view.statementTotal);
+  const debtCents = cents(view.debtTotal);
+  return {
+    forecast: expectedCents > statementCents ? (expectedCents - statementCents) / 100 : null,
+    debt: debtCents > statementCents ? debtCents / 100 : null,
+  };
+}

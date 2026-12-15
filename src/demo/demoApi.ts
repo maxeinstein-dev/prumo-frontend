@@ -564,7 +564,7 @@ function invoice(world: DemoWorld, key: string, query: Record<string, string>): 
   return ok(data, { pagination: paged.pagination });
 }
 
-function commitment(world: DemoWorld, months: number): CardCommitmentResponse {
+function commitment(world: DemoWorld, months: number, pastCount = 0): CardCommitmentResponse {
   const subscriptions = sum(DEMO_TEMPLATES.filter((t) => SUBSCRIPTION_KEYS.includes(t.key)));
   const expectedIncome = sum(DEMO_TEMPLATES.filter((t) => t.recurring && t.type === 'INCOME'));
   const list = Array.from({ length: months }, (_, i) => {
@@ -581,8 +581,13 @@ function commitment(world: DemoWorld, months: number): CardCommitmentResponse {
   const totalOf = (field: 'posted' | 'forecast' | 'expectedTotal' | 'expectedIncome') => round2(list.reduce((s, m) => s + m[field], 0));
   const expectedTotal = totalOf('expectedTotal');
   const income = totalOf('expectedIncome');
+  // P47 #03: the invoices before the current one, from the invented purchases of those months (an empty month is no invoice)
+  const past = Array.from({ length: pastCount }, (_, i) => addMonths(world.month, i - pastCount))
+    .map((key) => ({ month: key, total: round2(sum(invoiceLines(world.transactions, key))), state: 'paid', past: true as const }))
+    .filter((p) => p.total > 0);
   return {
     accountId: DEMO_CARD_ID,
+    ...(pastCount > 0 ? { past } : {}),
     months: list,
     totals: {
       posted: totalOf('posted'), postedInstallments: 0, postedRecurrences: 0, postedPurchases: totalOf('posted'),
@@ -651,7 +656,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
   {
     pattern: '/transactions/credit-cards/:p/commitment',
     sample: `/transactions/credit-cards/${DEMO_CARD_ID}/commitment`,
-    answer: (w, q) => ok(commitment(w, Math.min(12, Math.max(1, Number(q.months) || 6)))),
+    answer: (w, q) => ok(commitment(w, Math.min(12, Math.max(1, Number(q.months) || 6)), Math.min(6, Math.max(0, Number(q.past) || 0)))),
   },
   { pattern: '/budgets', sample: '/budgets', answer: () => ok([]) },
   { pattern: '/budgets/summary', sample: '/budgets/summary', answer: (w, q) => ok(budgetSummary(w, q.month || w.month)) },

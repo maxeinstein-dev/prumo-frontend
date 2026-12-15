@@ -9,12 +9,15 @@
 /** The ceiling of section 8 of the spec: Cartões went from eight blocks to four. */
 export const CARDS_MAX_BLOCKS = 4;
 
-export type CardsBlock = 'carousel' | 'invoice' | 'purchases' | 'nextInvoices';
+export type CardsBlock = 'carousel' | 'invoice' | 'nextInvoices';
 
-/** The blocks to draw, in order: the carousel, then (with a card selected) the invoice, its purchases, the next invoices. */
+/**
+ * The blocks to draw, in order: the carousel, then (with a card selected) the invoice and the chart of the invoices. P47
+ * #03: the purchases open inside the invoice block ("N compras" beside "Pagar fatura").
+ */
 export function cardsBlocks(input: { hasSelected: boolean }): CardsBlock[] {
   const blocks: CardsBlock[] = ['carousel'];
-  if (input.hasSelected) blocks.push('invoice', 'purchases', 'nextInvoices');
+  if (input.hasSelected) blocks.push('invoice', 'nextInvoices');
   return blocks.slice(0, CARDS_MAX_BLOCKS);
 }
 
