@@ -1283,4 +1283,59 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
       assert.ok(document.querySelector('[role="dialog"][aria-labelledby="add-sheet-title"]'), 'Ctrl+K did not open the add sheet');
     });
   }
+
+  // ---- P47 #11: Recorrentes with one line per recurrence, at both widths -----------------------------------------------
+  const RECURRING = (n = 2) => [
+    { id: 'r1', description: 'Aluguel inventado', amount: 1500, categoryName: 'HOUSING', frequency: 'MONTHLY', startDate: '2026-01-10', nextRunAt: '2027-01-10', isActive: true },
+    { id: 'r2', description: 'Feira inventada', amount: 80, categoryName: 'GROCERIES', frequency: 'WEEKLY', startDate: '2026-01-03', nextRunAt: '2026-12-20', isActive: false, paidByPerson: { id: 'p-ana', name: 'Ana Teste' } },
+    ...Array.from({ length: Math.max(0, n - 2) }, (_, i) => ({ id: `rx${i}`, description: `Conta ${i + 1} inventada`, amount: 50 + i, categoryName: 'UTILITIES', frequency: 'MONTHLY', startDate: '2026-01-05', nextRunAt: '2027-01-05', isActive: true })),
+  ];
+  const recurringRow = (id) => document.querySelector(`[data-recurring="${id}"]`);
+  // What is on the screen (the screen-reader-only words "Receita" / "Despesa" by the value are not)
+  const seen = (el) => { const copy = el.cloneNode(true); copy.querySelectorAll('.sr-only').forEach((n) => n.remove()); return copy.textContent; };
+  for (const wide of [false, true]) {
+    const suffix = wide ? ' (computer)' : '';
+    as(`P47-11a one line per recurrence: name, signed value and the next date; type, category and frequency only with a tap${suffix}`, async () => {
+      w.localStorage.setItem('recurringTransactionsHelpSeen', 'true');
+      globalThis.__recurringPayload = RECURRING();
+      try {
+        await mountTree(() => B.createElement(B.RecurringTransactionsPage), { wide });
+        await flush(30);
+        const rent = recurringRow('r1');
+        assert.ok(rent, 'no line for the recurrence');
+        assert.match(rent.textContent, /Aluguel inventado/);
+        assert.match(rent.textContent, /−R\$ 1500\.00/);
+        assert.match(rent.textContent, /10\/01|01-10/, 'no next date (the stub of the format writes it as ISO)');
+        for (const hidden of [/Despesa/, /Moradia/, /Mensal/]) assert.doesNotMatch(seen(rent), hidden, `on the line: ${hidden}`);
+        assert.match(rent.textContent, /Despesa: /, 'the screen reader hears the kind by the value');
+        assert.match(recurringRow('r2').textContent, /Semanal/, 'a frequency that is not monthly says something the line does not');
+        // a paused recurrence says its state (not the verb of the action), and who pays opens with the tap
+        assert.match(recurringRow('r2').textContent, /Pausada/);
+        assert.doesNotMatch(recurringRow('r2').textContent, /Ana Teste/);
+        await click(recurringRow('r2').querySelector('[data-testid="recurring-row-toggle"]'));
+        await flush(10);
+        assert.match(recurringRow('r2').textContent, /Ana Teste/, 'who pays is not in the detail');
+        await click(rent.querySelector('[data-testid="recurring-row-toggle"]'));
+        await flush(10);
+        for (const shown of [/Despesa/, /Moradia/, /Mensal/]) assert.match(seen(rent), shown, `not after the tap: ${shown}`);
+      } finally {
+        delete globalThis.__recurringPayload;
+      }
+    });
+
+    as(`P47-11b guard: 8 recurrences take at most 70 words in the list${suffix}`, async () => {
+      w.localStorage.setItem('recurringTransactionsHelpSeen', 'true');
+      globalThis.__recurringPayload = RECURRING(8);
+      try {
+        await mountTree(() => B.createElement(B.RecurringTransactionsPage), { wide });
+        await flush(30);
+        const list = document.querySelector('[data-testid="recurring-list"]');
+        assert.ok(list, 'no list');
+        const words = (list.textContent.match(/[\p{L}\d]+/gu) ?? []).length;
+        assert.ok(words <= 70, `the list has ${words} words (goal: at most 70)`);
+      } finally {
+        delete globalThis.__recurringPayload;
+      }
+    });
+  }
 }
