@@ -51,7 +51,7 @@ const IncomeSimulator = () => {
           {tx('incomeBack')}
         </Link>
       </div>
-      <PageHeader title={tx('incomeSimulatorTitle')} description={tx('incomeSimulatorDescription')} />
+      <PageHeader title={tx('incomeSimulatorTitle')} description={tx('incomeSimulatorLine')} info={tx('incomeSimulatorDescription')} />
       <div className="max-w-2xl">{body}</div>
     </div>
   );

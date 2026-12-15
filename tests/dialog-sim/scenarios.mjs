@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #08: a descrição das telas internas no "i" ----------------------------------------------------------------------
+{
+  const { registerPageHeaderScenarios } = await import('./p47-page-header-scenarios.mjs');
+  registerPageHeaderScenarios({ B, w, scenario, flush, click });
+}
+
 // ---- P47 #07: Fechamento com uma linha e a demonstração respondendo -----------------------------------------------------
 {
   const { registerMonthCloseScenarios } = await import('./p47-month-close-scenarios.mjs');

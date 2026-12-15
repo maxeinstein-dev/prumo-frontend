@@ -6,6 +6,8 @@
 export const INVESTMENTS_TEXTS_PT = {
   invNavLabel: 'Investimentos',
   invTitle: 'Carteira',
+  // P47 #08: the warning that stays in sight under the title; the whole description opens with the "i"
+  invLine: 'É acompanhamento, não recomendação.',
   invDescription: 'Seus investimentos juntos. É acompanhamento, não recomendação.',
   invBack: 'Investimentos',
   invAccount: 'Conta de investimento',

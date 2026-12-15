@@ -243,6 +243,12 @@ import { DialogShell } from ${JSON.stringify(posix(path.join(srcRoot, 'component
 export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, CashFlowPage, MobileExtrato, DueToConfirmPanel, ConfirmModal, DiscardConfirm, MobileRowActions, DialogShell };
 `));
 
+// P47 #08: the common header of the inner screens.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import { PageHeader } from ${JSON.stringify(posix(path.join(srcRoot, 'components/PageHeader.tsx')))};
+export { PageHeader };
+`));
+
 // P47 #07: the REAL Fechamento page, served by the demo.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import MonthClosePage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/MonthClose.tsx')))};

@@ -421,16 +421,17 @@ const RecurringTransactions = () => {
     <div className="px-4 sm:px-6 lg:px-8 dashboard-fade-in">
       <PageHeader
         title={t.recurring}
+        // P47 #08: the "?" is the "i" of the header: it opens the description, and the whole help from there
         description={
-          <span>
-            {t.recurringDescription}
-            {' '}
+          <span className="block space-y-2">
+            <span className="block">{t.recurringDescription}</span>
             <button
+              type="button"
               onClick={() => setIsHelpModalOpen(true)}
-              className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-100 dark:bg-gray-900 text-gray-500 dark:text-gray-500 hover:opacity-70 transition-opacity text-xs font-light"
-              aria-label={t.recurringHelperTitle}
+              className="min-h-[44px] text-sm font-medium text-primary-600 underline-offset-2 hover:underline dark:text-primary-400"
+              data-testid="recurring-help-open"
             >
-              ?
+              {t.recurringHelperTitle}
             </button>
           </span>
         }
