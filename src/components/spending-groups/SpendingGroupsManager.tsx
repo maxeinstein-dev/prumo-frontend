@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePanelInfo } from '../PanelInfo';
 import { useLocation } from 'react-router-dom';
 import { Home, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
@@ -133,15 +134,17 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
     </li>
   );
 
+  // P47 #14: the explanation of the groups opens with the "i" of the title
+  const info = usePanelInfo(px('pplSgIntro', { other: OTHER_NAME }), px('pplSgTitle'));
+
   return (
     <div id="grupos-de-gasto" ref={sectionRef} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6 scroll-mt-20" data-testid="spending-groups">
       <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-2 flex items-center">
         <Layers className="h-5 w-5 mr-2" aria-hidden="true" />
         {px('pplSgTitle')}
+        {info.button}
       </h2>
-      <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>
-        {px('pplSgIntro', { other: OTHER_NAME })}
-      </p>
+      {info.text}
 
       {isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">{px('pplSgLoading')}</p>}
       {isError && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{px('pplSgErrLoad')}</p>}

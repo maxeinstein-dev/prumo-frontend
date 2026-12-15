@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { usePanelInfo } from '../PanelInfo';
 import { Merge, Pencil, Plus, Tag, Trash2 } from 'lucide-react';
 import { useCategories, useDeleteCategory, useSetCategoryEssential } from '../../hooks/api/useCategories';
 import { useToastContext } from '../../context/ToastContext';
@@ -101,12 +102,22 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
     }
   };
 
+  // P47 #14: the intro and the help of "essencial" open with the "i" of the title
+  const info = usePanelInfo(
+    <>
+      <p>{tx('pplCmgIntro')}</p>
+      <p>{tx('pplCmgEssentialHelp')}</p>
+    </>,
+    t.manageCategories,
+  );
+
   return (
     <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white flex items-center">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-4">
+        <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white flex items-center whitespace-nowrap">
           <Tag className="h-5 w-5 mr-2" />
           {t.manageCategories}
+          {info.button}
         </h2>
         {canEdit && (
           <button type="button" onClick={() => setForm({ category: null, type: 'EXPENSE' })} className={`${BTN_PRIMARY} gap-2 !px-3 !py-2`}>
@@ -115,9 +126,7 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
           </button>
         )}
       </div>
-      <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>
-        {tx('pplCmgIntro')}
-      </p>
+      {info.text}
 
       {isLoading && <p className={`text-sm ${MUTED_CLS}`} role="status">{tx('pplCmgLoading')}</p>}
       {isError && <p className="text-sm text-red-600 dark:text-red-400" role="alert">{tx('pplCmgErrLoad')}</p>}
@@ -125,7 +134,6 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
       {groups.map((group) => (
         <section key={group.type} className="mb-6 last:mb-0" aria-label={group.title}>
           <h3 className={`text-sm font-medium mb-2 ${group.type === 'INCOME' ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>{group.title}</h3>
-          {group.type === 'EXPENSE' && <p className={`text-xs font-light mb-2 ${MUTED_CLS}`} data-testid="category-essential-help">{tx('pplCmgEssentialHelp')}</p>}
           <ul className="space-y-2">
             {group.custom.map((c) => {
               const used = usageTotal(c.usage) > 0;
@@ -159,9 +167,6 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
                 </li>
               );
             })}
-            {group.custom.length === 0 && !isLoading && (
-              <li className={`text-sm font-light ${MUTED_CLS}`}>{group.type === 'INCOME' ? tx('pplCmgNoneIncome') : tx('pplCmgNoneExpense')}</li>
-            )}
             {group.system.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-md border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
                 <span className="flex items-center gap-2 min-w-0">

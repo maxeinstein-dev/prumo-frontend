@@ -204,9 +204,10 @@ async function key(el, k) {
 }
 
 let current = null;
-async function mountManager({ canEdit = true } = {}) {
+async function mountManager({ canEdit = true, noCustomIncome = false } = {}) {
   document.body.innerHTML = '<div id="root"></div>';
   S = fakeState();
+  if (noCustomIncome) S.custom = S.custom.filter((c) => c.type !== 'INCOME');
   globalThis.__catCalls = [];
   globalThis.__toasts = [];
   globalThis.__translations = { delete: 'Excluir', cancel: 'Cancelar', loading: 'Carregando…' };
@@ -263,7 +264,34 @@ scenario('CM1 lists Receitas and Despesas: system rows read-only with the Padrã
 scenario('CM2 a viewer sees the list but no create/edit/merge/delete', async () => {
   await mountManager({ canEdit: false });
   assert.ok(row('Teste Investimento'));
-  assert.equal(all('button').length, 0);
+  // only the "i" of the panel and the essential switches, which a viewer sees disabled
+  const actions = all('button').filter((b) => b.getAttribute('role') !== 'switch' && b.dataset.testid !== 'panel-info');
+  assert.equal(actions.length, 0, actions.map((b) => b.getAttribute('aria-label') ?? text(b)).join(', '));
+  assert.ok(all('button[role=switch]').every((b) => b.disabled), 'a viewer can toggle essential');
+  await unmount();
+});
+
+// P47 #14: the fixed paragraphs of the panel go to the "i" of its title; an empty group draws no block
+scenario('CM-P47a the intro and the help of "essencial" are not on the screen; the "i" of the title opens them', async () => {
+  await mountManager();
+  assert.ok(!bodyText().includes('As categorias padrão do Prumo não mudam'), 'the intro is a fixed paragraph');
+  assert.ok(!bodyText().includes('Marque o que não dá para cortar'), 'the help of "essencial" is a fixed paragraph');
+  const info = document.querySelector('[data-testid="panel-info"]');
+  assert.ok(info, 'no "i" on the title of the panel');
+  assert.equal(info.getAttribute('aria-expanded'), 'false');
+  await click(info);
+  assert.equal(info.getAttribute('aria-expanded'), 'true');
+  assert.ok(bodyText().includes('As categorias padrão do Prumo não mudam'));
+  assert.ok(bodyText().includes('Marque o que não dá para cortar'));
+  // the switch keeps its accessible name
+  assert.ok(all('button[role=switch]').some((b) => /essencial/i.test(b.getAttribute('aria-label') ?? '')), 'the switch lost its name');
+  await unmount();
+});
+
+scenario('CM-P47b a group with no category of the user draws no block ("Você ainda não criou...")', async () => {
+  await mountManager({ noCustomIncome: true });
+  assert.ok(!bodyText().includes('Você ainda não criou categorias de receita'), 'the empty group still draws its line');
+  assert.ok(all('section[aria-label="Receitas"]').length === 1, 'the default categories of income are gone');
   await unmount();
 });
 
