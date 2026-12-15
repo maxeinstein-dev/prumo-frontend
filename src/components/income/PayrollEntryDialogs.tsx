@@ -335,7 +335,7 @@ export function ItemValueDialog({ open, onClose, householdId, employmentId, item
         <Field id="value-amount" label={perDay ? tx('incomeFormValuePerDay') : tx('incomeFormValueFixed')} error={err('amount')}>
           <MoneyInput id="value-amount" value={form.amount} disabled={flow.saving} className={FIELD_CLS} onValueChange={(text) => setForm({ ...form, amount: text })} />
         </Field>
-        <Field id="value-start" label={tx('incomeFormStart')} error={err('startDate')} hint={tx('incomeFormStart')}>
+        <Field id="value-start" label={tx('incomeFormStart')} error={err('startDate')}>
           <input id="value-start" type="date" value={form.startDate} disabled={flow.saving} className={FIELD_CLS} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
         </Field>
         <FormError text={flow.formError} />

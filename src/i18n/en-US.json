@@ -2004,7 +2004,6 @@
   "netWorthSavingsNone": "No month in the period has realized income, so there is no rate to show.",
   "netWorthValuationTitle": "Market value of the investment",
   "netWorthValuationIntro": "Enter the value shown on the broker's statement. Returns do not become income for the month; a contribution is still a transfer to the account.",
-  "netWorthValuationNoAccount": "Add an Investment-type account to enter its value.",
   "netWorthValuationAccount": "Account",
   "netWorthValuationDate": "Value date",
   "netWorthValuationAmount": "Value",

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import NetWorthChart from '../components/networth/NetWorthChart';
 import ValuationForm from '../components/networth/ValuationForm';
@@ -68,6 +68,7 @@ const NetWorth = () => {
 
   const query = useNetWorth({ householdId, months });
   const accounts = useAccounts({ householdId: householdId ?? '' });
+  const [savingsOpen, setSavingsOpen] = useState(false);
   const investAccounts = useMemo(() => investmentAccounts(accounts.data?.accounts ?? []), [accounts.data]);
   // An account that has positions takes its value from them (Investimentos page): no typed value for it.
   const positionsOf = useAccountsWithPositions(useMemo(() => investAccounts.map((a) => a.id), [investAccounts]));
@@ -98,9 +99,19 @@ const NetWorth = () => {
     return null;
   };
 
+  // P47 #16: the formula, the note on the history and the basis of the savings open with the "i" of the header
+  const about = (
+    <div className="space-y-2">
+      <p>{tx('netWorthDescription')}</p>
+      <p>{tx('netWorthFormula')}</p>
+      <p>{tx('netWorthHistoryNotice')}</p>
+      {savings && <p>{tx('netWorthSavingsBasis', { month: monthLabel(savings.month) })}</p>}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <PageHeader title={tx('netWorthTitle')} description={tx('netWorthLine')} info={tx('netWorthDescription')}>
+      <PageHeader title={tx('netWorthTitle')} description={tx('netWorthLine')} info={about}>
         {investAccounts.length > 0 ? (
           <Link
             to={investmentsPath()}
@@ -146,7 +157,6 @@ const NetWorth = () => {
                   : tx('netWorthChangePercent', { amount: `${change.amount > 0 ? '+' : ''}${money(change.amount)}`, percent: `${change.percent > 0 ? '+' : ''}${String(change.percent).replace('.', ',')}%`, month: monthLabel(previous.month) })}
               </p>
             )}
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{tx('netWorthFormula')}</p>
             {debtLine && (
               <p className="mt-1 text-sm text-gray-700 dark:text-gray-200" data-testid="nw-card-debt">
                 <span className="font-medium">{hx('homeCardDebtToday')}:</span> <span className="tabular-nums">{debtLine}</span>
@@ -215,17 +225,29 @@ const NetWorth = () => {
           <section className={CARD_CLS} aria-labelledby="nw-chart-title">
             <h2 id="nw-chart-title" className="mb-2 text-base font-medium text-gray-900 dark:text-white">{tx('netWorthChartTitle')}</h2>
             <NetWorthChart series={series} currency={currency} label={tx('netWorthChartLabel', { amount: money(last.total) })} />
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{tx('netWorthHistoryNotice')}</p>
           </section>
 
           <section className={CARD_CLS} aria-labelledby="nw-savings-title">
             <h2 id="nw-savings-title" className="text-base font-medium text-gray-900 dark:text-white">{tx('netWorthSavingsTitle')}</h2>
             {savings ? (
               <>
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{tx('netWorthSavingsBasis', { month: monthLabel(savings.month) })}</p>
-                <p className="mt-2 text-3xl font-light tabular-nums text-gray-900 dark:text-white" data-testid="nw-rate">{rateText(savings.savings.rate)}</p>
-                <p className="text-xs text-gray-500">{tx('netWorthSavingsRate')}</p>
-                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                {/* P47 #16: the rate in sight; income, expense and surplus open with a tap */}
+                <button
+                  type="button"
+                  data-testid="nw-savings-toggle"
+                  aria-expanded={savingsOpen}
+                  aria-controls={savingsOpen ? 'nw-savings-detail' : undefined}
+                  onClick={() => setSavingsOpen((v) => !v)}
+                  className="mt-2 block min-h-[44px] w-full text-left"
+                >
+                  <span className="flex items-center gap-1">
+                    <span className="text-3xl font-light tabular-nums text-gray-900 dark:text-white" data-testid="nw-rate">{rateText(savings.savings.rate)}</span>
+                    <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${savingsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </span>
+                  <span className="block text-xs text-gray-500">{tx('netWorthSavingsRate')}</span>
+                </button>
+                {savingsOpen && (
+                <dl id="nw-savings-detail" className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <dt className="text-gray-600 dark:text-gray-300">{tx('netWorthSavingsIncome')}</dt>
                   <dd className="text-right tabular-nums text-gray-900 dark:text-white">{money(savings.savings.income)}</dd>
                   <dt className="text-gray-600 dark:text-gray-300">{tx('netWorthSavingsExpense')}</dt>
@@ -237,6 +259,7 @@ const NetWorth = () => {
                   </dt>
                   <dd className="text-right tabular-nums text-gray-900 dark:text-white">{money(savings.savings.contributed)}</dd>
                 </dl>
+                )}
               </>
             ) : (
               <p className="mt-2 text-sm text-gray-500">{tx('netWorthSavingsNone')}</p>
@@ -245,16 +268,8 @@ const NetWorth = () => {
         </>
       )}
 
-      {investAccounts.length > 0 ? (
-        valuationList.length > 0 && <ValuationForm accounts={valuationList} currency={currency} />
-      ) : (
-        accounts.data && (
-          <section className={CARD_CLS}>
-            <h2 className="text-base font-medium text-gray-900 dark:text-white">{tx('netWorthValuationTitle')}</h2>
-            <p className="mt-1 text-sm text-gray-500">{tx('netWorthValuationNoAccount')}</p>
-          </section>
-        )
-      )}
+      {/* P47 #16: the valuation block only when there is an account to value */}
+      {valuationList.length > 0 && <ValuationForm accounts={valuationList} currency={currency} />}
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { usePanelInfo } from '../PanelInfo';
 import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useAccounts } from '../../hooks/api/useAccounts';
@@ -82,11 +83,21 @@ export const fieldErrorText = (tx: IncomeTx, key?: IncomeTextKey): string | unde
 
 /** A labelled field: the label, the control and, under it, the error text when there is one. */
 export function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
+  // P47 #16: the hint of a field is no fixed line: it opens with the "i" next to the label
+  const info = usePanelInfo(hint, label, { compact: true });
+  const showHint = !!hint && !error;
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className={LABEL_CLS}>{label}</label>
+      {showHint ? (
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={id} className={LABEL_CLS}>{label}</label>
+          {info.button}
+        </div>
+      ) : (
+        <label htmlFor={id} className={LABEL_CLS}>{label}</label>
+      )}
+      {showHint && info.text}
       {children}
-      {hint && !error && <p className={`mt-1 text-xs ${MUTED_CLS}`}>{hint}</p>}
       {error && <p id={`${id}-error`} role="alert" className={`mt-1 ${ERROR_CLS}`}>{error}</p>}
     </div>
   );
