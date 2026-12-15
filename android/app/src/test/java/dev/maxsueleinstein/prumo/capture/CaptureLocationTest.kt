@@ -94,6 +94,7 @@ class CaptureLocationTest {
         assertTrue(LocationPolicy.shouldRead("com.nu.production", precise = true, background = true))
         assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = true, background = false))
         assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = false, background = true))
+        assertTrue(LocationPolicy.shouldRead("com.mercadopago.wallet", precise = true, background = true))
         assertFalse(LocationPolicy.shouldRead("com.google.android.gm", precise = true, background = true))
     }
 
