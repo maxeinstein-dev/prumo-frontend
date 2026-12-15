@@ -138,6 +138,10 @@ export interface CeilingRow {
   /** "Hoje R$ 300,00 de R$ 600,00"; null without a ceiling. */
   amounts: string | null;
   situation: string;
+  /** P47 #01: the one line of the category ("resta R$ X", "passa R$ X"); the rest opens with a tap. */
+  short: string;
+  /** P47 #01: what opens with the tap: "Gasto R$ X de R$ Y", and the situation of the Início when it flags the category. */
+  detail: string | null;
   form: LimitForm;
   formText: string;
   source: SummaryRow;
@@ -175,7 +179,7 @@ export function categoryRows(
         source: r,
       };
       if (limit === null) {
-        return { order: [2, 0], row: { ...base, kind: 'uncalculable' as const, limit: null, percent: 0, tone: 'ok' as const, amounts: null, situation: noCeilingText() } };
+        return { order: [2, 0], row: { ...base, kind: 'uncalculable' as const, limit: null, percent: 0, tone: 'ok' as const, amounts: null, situation: noCeilingText(), short: noCeilingText(), detail: null } };
       }
       const measured = limitFromApi(r.measured) ?? limitFromApi(r.spending) ?? 0;
       const pct = limitFromApi(r.percentage) ?? (limit > 0 ? (measured / limit) * 100 : 0);
@@ -183,11 +187,18 @@ export function categoryRows(
       const hit = flagged.get(r.categoryName);
       let tone: CeilingTone = over ? 'over' : pct >= 80 ? 'warn' : 'ok';
       let situation = over ? peopleTx('pplSpOver', { amount: money(toCents(measured - limit)) }) : peopleTx('pplSpLeft', { amount: money(toCents(limit - measured)) });
+      // The one line: what is left, or by how much it passes (already, or with the planned entries of the Início)
+      const forecastPast = hit && hit.state === 'forecast' ? hit.forecastCents - hit.limitCents : 0;
+      let short = over
+        ? peopleTx('pplSpgShortOver', { amount: money(toCents(measured - limit)) })
+        : peopleTx('pplSpgShortLeft', { amount: money(toCents(limit - measured)) });
+      if (!over && forecastPast > 0) short = peopleTx('pplSpgShortOver', { amount: money(forecastPast) });
       if (hit && home) {
         const view = watchView({ elapsedPercent: home.elapsedPercent, watch: { items: [], categories: [hit] } }, categoryLabel, money, homeTexts).categories[0];
         tone = view.tone;
         situation = view.text;
       }
+      const spent = peopleTx('pplSpgSpent', { spent: money(toCents(measured)), limit: money(toCents(limit)) });
       return {
         order: [over ? 0 : 1, -pct],
         row: {
@@ -198,6 +209,8 @@ export function categoryRows(
           tone,
           amounts: peopleTx('pplSpToday', { spent: money(toCents(measured)), limit: money(toCents(limit)) }),
           situation,
+          short,
+          detail: hit ? `${spent} · ${situation}` : spent,
         },
       };
     });

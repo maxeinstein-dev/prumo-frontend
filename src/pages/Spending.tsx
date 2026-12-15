@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Clock, Scissors, TrendingDown } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Scissors, TrendingDown } from 'lucide-react';
 import { ReduceCategoryDialog } from '../components/review/ReduceCategoryDialog';
 import { ReductionDoneNotice } from '../components/review/ReductionDoneNotice';
 import { CeilingDialog, type CeilingTarget } from '../components/spending/CeilingDialog';
 import { DecideDialog } from '../components/spending/DecideDialog';
-import { IncomeBaseDialog } from '../components/spending/IncomeBaseDialog';
 import { useCommandMenu } from '../context/CommandMenuContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
@@ -48,8 +47,6 @@ import {
   comparisonView,
   hasCut,
   incomeBaseAmount,
-  incomeBaseLine,
-  incomeBaseOrigin,
   noCeilingRows,
   spendingBlocks,
   spendingSections,
@@ -77,13 +74,6 @@ const TONE_BAR: Record<CeilingRow['tone'], string> = {
   ahead: 'bg-rc-amber',
   forecast: 'bg-rc-amber',
   over: 'bg-rc-red',
-};
-const TONE_CHIP: Record<CeilingRow['tone'], string> = {
-  ok: 'bg-rc-card2 text-rc-ink2',
-  warn: 'bg-rc-amberSoft text-rc-amber',
-  ahead: 'bg-rc-amberSoft text-rc-amber',
-  forecast: 'bg-rc-amberSoft text-rc-amber',
-  over: 'bg-rc-redSoft text-rc-red',
 };
 const DECISION_TONE = {
   good: 'text-rc-green',
@@ -131,6 +121,7 @@ export default function Spending() {
   const location = useLocation();
   useEffect(() => {
     if (location.hash !== '#spending-cut' || !review.data) return;
+    setCutOpen(true);
     document.getElementById('spending-cut')?.scrollIntoView({ block: 'start' });
   }, [location.hash, review.data, monthKey]);
 
@@ -168,7 +159,11 @@ export default function Spending() {
   const undecide = useUndecideSuggestion();
   const busy = dismiss.isPending || undismiss.isPending || undecide.isPending;
   const [ceilingTarget, setCeilingTarget] = useState<CeilingTarget | null>(null);
-  const [baseOpen, setBaseOpen] = useState(false);
+  // P47 #01: what is open with a tap (one category, one category without a ceiling, the cut block, one suggestion)
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const toggleRow = (key: string) => setOpenRow((current) => (current === key ? null : key));
+  const [cutOpen, setCutOpen] = useState(() => location.hash === '#spending-cut');
+  const [openSuggestion, setOpenSuggestion] = useState<string | null>(null);
   const [deciding, setDeciding] = useState<{ suggestion: ReviewSuggestion; title: string } | null>(null);
   const [reducing, setReducing] = useState<{ suggestion: ReviewSuggestion; title: string } | null>(null);
   const [reduced, setReduced] = useState<{ saved: ReductionPreview; title: string } | null>(null);
@@ -243,24 +238,6 @@ export default function Spending() {
             )}
           </div>
 
-          {(() => {
-            const text = incomeBase.isError ? px('pplSpgBaseError') : incomeBase.isPending ? px('pplSpgBaseLoading') : incomeBaseLine(incomeBase.data, monthKey, money);
-            const origin = incomeBase.isError || incomeBase.isPending ? null : incomeBaseOrigin(incomeBase.data);
-            const body = (
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-rc-ink" data-testid="spending-base-line">{text}</span>
-                {origin && <span className="block text-xs text-rc-ink2" data-testid="spending-base-origin">{origin}</span>}
-              </span>
-            );
-            return editable && !incomeBase.isPending && !incomeBase.isError ? (
-              <button type="button" onClick={() => setBaseOpen(true)} className={`${TOUCH} mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-rc-line px-3 py-2 text-left`} data-testid="spending-base-edit">
-                {body}
-                <span className="flex-none text-xs font-medium text-rc-ink2">{incomeBaseAmount(incomeBase.data) === null ? px('pplSpgSet') : px('pplSpgEdit')}</span>
-              </button>
-            ) : (
-              <div className="mt-2" data-testid="spending-base">{body}</div>
-            );
-          })()}
           {summary.isError ? (
             <div role="alert" className="mt-3 space-y-2" data-testid="spending-categories-error">
               <p className="text-sm text-rc-red">{px('pplSpgErrCaps')}</p>
@@ -272,53 +249,63 @@ export default function Spending() {
             <p className={`${MUTED} mt-3`} data-testid="spending-categories-empty">{px('pplSpgNoCapsIn', { month: monthLabel(monthKey) })}</p>
           ) : (
             <>
-              <ul className="mt-3 space-y-4">
-                {rows.map((row) => (
-                  <li key={row.key} data-testid="spending-category">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-sm font-semibold text-rc-ink">{row.name}</span>
-                      <span className="flex-none text-xs tabular-nums text-rc-ink2">{row.amounts ?? ''}</span>
-                    </div>
-                    {row.kind === 'limited' && (
-                      <span className="mt-1 block h-2 overflow-hidden rounded-full bg-rc-card2" aria-hidden="true">
-                        <span className={`block h-full rounded-full ${TONE_BAR[row.tone]}`} style={{ width: `${row.percent}%` }} />
-                      </span>
-                    )}
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${row.kind === 'uncalculable' ? 'bg-rc-amberSoft text-rc-amber' : TONE_CHIP[row.tone]}`} data-testid="spending-situation">{row.situation}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="min-w-0 text-xs text-rc-ink2" data-testid="spending-form">{row.formText}</p>
-                      {editable && (
-                        <button type="button" onClick={() => openCeiling(row)} className={`${TOUCH} flex-none px-2 text-sm font-semibold text-rc-accentInk`} data-testid="spending-edit-ceiling">{px('pplSpgEditCap')}</button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {noCeiling.length > 0 && (
-                <div className={`${rows.length > 0 ? 'mt-4 border-t border-rc-line pt-3' : 'mt-3'}`} data-testid="spending-no-ceiling">
-                  <p className="text-sm font-semibold text-rc-ink">{px('pplSpgNoCapAbove')}</p>
-                  <ul className="divide-y divide-rc-line">
-                    {noCeiling.map((n) => (
-                      <li key={n.key} className="py-3" data-testid="spending-no-ceiling-row">
-                        <p className="text-sm font-medium text-rc-ink">{n.name}</p>
-                        <p className="text-xs text-rc-ink2">{n.line}</p>
-                        {editable && (
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            <button type="button" onClick={() => { setCeilingTarget({ categoryName: n.categoryName, name: n.name, row: null }); }} className={PRIMARY_BTN} data-testid="spending-define-ceiling">{px('pplSpgDefineCap')}</button>
-                            {canReduce(n.suggestion) && (
-                              <button type="button" onClick={() => { setReduced(null); setReducing({ suggestion: n.suggestion, title: n.name }); }} disabled={busy} className={`${SMALL_BTN} inline-flex items-center gap-1.5`}>
-                                <TrendingDown className="h-4 w-4" aria-hidden="true" />{tx('reviewReduce')}
-                              </button>
+              <ul className="mt-2 divide-y divide-rc-line">
+                {rows.map((row) => {
+                  const open = openRow === row.key;
+                  return (
+                    <li key={row.key} data-testid="spending-category">
+                      <button type="button" onClick={() => toggleRow(row.key)} aria-expanded={open} className={`${TOUCH} w-full py-2 text-left`} data-testid="spending-category-open">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="min-w-0 truncate text-sm font-semibold text-rc-ink">{row.name}</span>
+                          <span className={`flex-none text-sm font-semibold tabular-nums ${row.kind === 'uncalculable' ? 'text-rc-amber' : row.tone === 'ok' ? 'text-rc-ink2' : row.tone === 'over' ? 'text-rc-red' : 'text-rc-amber'}`} data-testid="spending-situation">{row.short}</span>
+                        </span>
+                        {row.kind === 'limited' && (
+                          <span className="mt-1 block h-2 overflow-hidden rounded-full bg-rc-card2" aria-hidden="true">
+                            <span className={`block h-full rounded-full ${TONE_BAR[row.tone]}`} style={{ width: `${row.percent}%` }} />
+                          </span>
+                        )}
+                      </button>
+                      {open && (
+                        <div className="pb-3" data-testid="spending-category-detail">
+                          {row.detail && <p className="text-xs text-rc-ink2">{row.detail}</p>}
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="min-w-0 text-xs text-rc-ink2" data-testid="spending-form">{row.formText}</p>
+                            {editable && (
+                              <button type="button" onClick={() => openCeiling(row)} className={`${TOUCH} flex-none px-2 text-sm font-semibold text-rc-accentInk`} data-testid="spending-edit-ceiling">{px('pplSpgEditCap')}</button>
                             )}
                           </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+                {noCeiling.map((n) => {
+                  const open = openRow === `none:${n.key}`;
+                  return (
+                    <li key={`none:${n.key}`} data-testid="spending-no-ceiling-row">
+                      <button type="button" onClick={() => toggleRow(`none:${n.key}`)} aria-expanded={open} className={`${TOUCH} flex w-full items-center justify-between gap-2 py-2 text-left`} data-testid="spending-no-ceiling-open">
+                        <span className="min-w-0 truncate text-sm font-semibold text-rc-ink">{n.name}</span>
+                        <span className="flex-none rounded-full bg-rc-amberSoft px-2 py-0.5 text-xs font-semibold text-rc-amber">{px('pplSpgNoCapChip')}</span>
+                      </button>
+                      {open && (
+                        <div className="pb-3" data-testid="spending-no-ceiling-detail">
+                          <p className="text-xs text-rc-ink2">{n.line}</p>
+                          {editable && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <button type="button" onClick={() => { setCeilingTarget({ categoryName: n.categoryName, name: n.name, row: null }); }} className={PRIMARY_BTN} data-testid="spending-define-ceiling">{px('pplSpgDefineCap')}</button>
+                              {canReduce(n.suggestion) && (
+                                <button type="button" onClick={() => { setReduced(null); setReducing({ suggestion: n.suggestion, title: n.name }); }} disabled={busy} className={`${SMALL_BTN} inline-flex items-center gap-1.5`}>
+                                  <TrendingDown className="h-4 w-4" aria-hidden="true" />{tx('reviewReduce')}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </>
           )}
         </section>
@@ -357,31 +344,49 @@ export default function Spending() {
       return (
         <section key={block} id="spending-cut" className={CARD} aria-labelledby="spending-cut-title" data-testid="spending-block-cut">
           <h2 id="spending-cut-title" className={BLOCK_TITLE}>{px('pplSpgCutTitle')}</h2>
-          {data.totals.yearlyCents > 0 && (
-            <p className="mt-1 text-base font-semibold text-rc-ink" data-testid="spending-year-total">{tx('reviewYearTotal', { amount: reviewMoney(data.totals.yearlyCents) })}</p>
-          )}
+          {(() => {
+            const count = sections.cut.length + sections.renegotiate.length;
+            return (
+              <button type="button" onClick={() => setCutOpen((v) => !v)} aria-expanded={cutOpen} className={`${TOUCH} mt-1 flex w-full items-center justify-between gap-2 text-left`} data-testid="spending-cut-open">
+                <span className="text-base font-semibold text-rc-ink" data-testid="spending-year-total">
+                  {data.totals.yearlyCents > 0 ? px('pplSpgCutSummary', { amount: reviewMoney(data.totals.yearlyCents) }) : tx('reviewDecisionsTitle')}
+                </span>
+                <span className="flex flex-none items-center gap-1 text-xs text-rc-ink2">
+                  {count > 0 && (count === 1 ? px('pplSpgCutCountOne') : px('pplSpgCutCount', { count }))}
+                  <ChevronDown className={`h-4 w-4 transition-transform ${cutOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </span>
+              </button>
+            );
+          })()}
+          {cutOpen && (<>
           {!canDecideMonth && sections.cut.length > 0 && <p className="mt-1 text-xs text-rc-ink2">{tx('reviewDecideTooOld')}</p>}
           <ul className="mt-1 divide-y divide-rc-line">
             {sections.cut.map((s) => {
               const title = suggestionTitle(s, categoryLabel);
               const amount = suggestionAmount(s);
+              const key = `${s.kind}:${s.key}`;
+              const open = openSuggestion === key;
               return (
-                <li key={`${s.kind}:${s.key}`} className="py-3" data-testid="spending-cut-item">
-                  <div className="flex items-baseline justify-between gap-3">
+                <li key={key} data-testid="spending-cut-item">
+                  <button type="button" onClick={() => setOpenSuggestion(open ? null : key)} aria-expanded={open} className={`${TOUCH} flex w-full items-baseline justify-between gap-3 py-2 text-left`} data-testid="spending-cut-item-open">
                     <span className="min-w-0 break-words text-sm font-medium text-rc-ink">{title}</span>
                     <span className="flex-none text-sm font-semibold tabular-nums text-rc-ink">
                       {amount.period === 'year' ? tx('reviewPerYear', { amount: reviewMoney(amount.cents) }) : tx('reviewOnce', { amount: reviewMoney(amount.cents) })}
                     </span>
-                  </div>
-                  <p className="text-xs text-rc-ink2">{suggestionDetail(s, tx as never, reviewMoney)}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {canDecide(s) && canDecideMonth && (
-                      <button type="button" onClick={() => { setActionError(null); setDeciding({ suggestion: s, title }); }} disabled={busy} className={`${SMALL_BTN} inline-flex items-center gap-1.5`}>
-                        <Scissors className="h-4 w-4" aria-hidden="true" />{tx('reviewCancelled')}
-                      </button>
-                    )}
-                    <button type="button" onClick={() => void onDismiss(s, title)} disabled={busy} className={SMALL_BTN}>{tx('reviewDismiss')}</button>
-                  </div>
+                  </button>
+                  {open && (
+                    <div className="pb-3">
+                      <p className="text-xs text-rc-ink2">{suggestionDetail(s, tx as never, reviewMoney)}</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {canDecide(s) && canDecideMonth && (
+                          <button type="button" onClick={() => { setActionError(null); setDeciding({ suggestion: s, title }); }} disabled={busy} className={`${SMALL_BTN} inline-flex items-center gap-1.5`}>
+                            <Scissors className="h-4 w-4" aria-hidden="true" />{tx('reviewCancelled')}
+                          </button>
+                        )}
+                        <button type="button" onClick={() => void onDismiss(s, title)} disabled={busy} className={SMALL_BTN}>{tx('reviewDismiss')}</button>
+                      </div>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -433,6 +438,7 @@ export default function Spending() {
               </ul>
             </div>
           )}
+          </>)}
         </section>
       );
     }
@@ -449,23 +455,8 @@ export default function Spending() {
             </div>
           ) : !overview.data ? (
             <p role="status" className={`${MUTED} mt-2`}>{px('pplSpgLoading')}</p>
-          ) : v.rows.length === 0 ? (
-            <p className={`${MUTED} mt-2`}>{px('pplSpgNoMonths')}</p>
           ) : (
-            <>
-              {v.change && <p className="mt-1 text-sm font-medium text-rc-ink" data-testid="spending-change">{v.change}</p>}
-              <ul className="mt-2 space-y-2">
-                {v.rows.map((r) => (
-                  <li key={r.month} className="flex items-center gap-3" data-testid="spending-month">
-                    <span className="w-10 flex-none text-xs font-medium capitalize text-rc-ink2">{r.month}</span>
-                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-rc-card2" aria-hidden="true">
-                      <span className="block h-full rounded-full bg-rc-accent" style={{ width: `${r.percent}%` }} />
-                    </span>
-                    <span className="w-24 flex-none text-right text-xs tabular-nums text-rc-ink">{r.expense}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <p className="mt-1 text-sm font-medium text-rc-ink" data-testid="spending-change">{v.change ?? px('pplSpgNoMonths')}</p>
           )}
         </section>
       );
@@ -495,8 +486,6 @@ export default function Spending() {
         spentOf={(name) => spentInMonth(name, summaryRows, overview.data?.categoryBreakdown, summary.data?.usualMeasure)}
         usualMeasure={summary.data?.usualMeasure}
         onClose={() => setCeilingTarget(null)} onSaved={(message) => { setCeilingTarget(null); setSaved(message); }} />
-      <IncomeBaseDialog open={baseOpen} view={incomeBase.data} month={monthKey} householdId={householdId ?? undefined} money={money}
-        onClose={() => setBaseOpen(false)} onSaved={(message) => { setBaseOpen(false); setSaved(message); }} />
       <ReduceCategoryDialog target={reducing} householdId={householdId ?? undefined} month={monthKey} tx={tx} money={reviewMoney}
         onClose={() => setReducing(null)}
         onDone={(savedReduction, title) => { setReducing(null); setReduced({ saved: savedReduction, title }); }} />
