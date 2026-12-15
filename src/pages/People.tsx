@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { ListChecks, Plus, Users } from 'lucide-react';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
@@ -6,7 +6,7 @@ import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { usePeople, usePeopleBalances, useUpdatePerson } from '../hooks/api/usePeople';
 import type { Person } from '../hooks/api/usePeople';
 import { formatCurrency } from '../utils/format';
-import { balanceSentence, balanceStatus, canWritePeople, mergePeopleRows, myPerson, personMeFailureMessage, summarizeBalances } from '../utils/people';
+import { balanceStatus, canWritePeople, mergePeopleRows, moneyText, myPerson, personMeFailureMessage, summarizeBalances } from '../utils/people';
 import { useToastContext } from '../context/ToastContext';
 import { usePeopleTx } from '../utils/peopleTexts';
 import { PageHeader } from '../components/PageHeader';
@@ -72,6 +72,24 @@ const People = () => {
 
   const loading = balancesQuery.isLoading || peopleQuery.isLoading;
   const netStatus = balanceStatus(summary.netCents / 100);
+  // P47 #10: the summary is one number (the net); the two sides add something only when both are there
+  const [sidesOpen, setSidesOpen] = useState(false);
+  const bothSides = summary.owedToMeCents > 0 && summary.iOweCents > 0;
+  const netLabel = netStatus.kind === 'owes-me' ? tx('pplPageToReceive') : netStatus.kind === 'i-owe' ? tx('pplPageToPay') : tx('pplPageSettled');
+  const sidesId = useId();
+  const netFigure = (
+    <>
+      <span className={`block text-xs ${MUTED_CLS}`}>{netLabel}</span>
+      <span className={`block text-2xl font-light ${TONE[netStatus.kind]}`}>{money(Math.abs(summary.netCents))}</span>
+    </>
+  );
+  // The line of a person: the balance with her, without her name (it is beside it)
+  const rowBalance = (balance: number): string => {
+    const status = balanceStatus(balance);
+    if (status.kind === 'owes-me') return tx('pplRowOwesMe', { amount: moneyText(status.cents) });
+    if (status.kind === 'i-owe') return tx('pplRowIOwe', { amount: moneyText(status.cents) });
+    return status.label;
+  };
 
   return (
     <div className="pb-8">
@@ -99,23 +117,27 @@ const People = () => {
         </p>
       )}
 
-      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8" aria-label={tx('pplPageSummary')}>
-        <div className="p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-md">
-          <dt className={`text-xs ${MUTED_CLS}`}>{tx('pplPageTheyOweMe')}</dt>
-          <dd className="mt-1 text-xl font-light text-green-600 dark:text-green-400">{money(summary.owedToMeCents)}</dd>
-        </div>
-        <div className="p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-md">
-          <dt className={`text-xs ${MUTED_CLS}`}>{tx('pplPageIOwe')}</dt>
-          <dd className="mt-1 text-xl font-light text-red-600 dark:text-red-400">{money(summary.iOweCents)}</dd>
-        </div>
-        <div className="p-4 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-md">
-          <dt className={`text-xs ${MUTED_CLS}`}>{tx('pplPageNet')}</dt>
-          <dd className={`mt-1 text-xl font-light ${TONE[netStatus.kind]}`}>
-            {summary.netCents < 0 ? '-' : ''}{money(Math.abs(summary.netCents))}
-            <span className={`block text-xs ${MUTED_CLS}`}>{netStatus.kind === 'owes-me' ? tx('pplPageToReceive') : netStatus.kind === 'i-owe' ? tx('pplPageToPay') : tx('pplPageSettled')}</span>
-          </dd>
-        </div>
-      </dl>
+      <section aria-label={tx('pplPageSummary')} id="people-net" data-testid="people-net" className="mb-6 rounded-md border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        {bothSides ? (
+          <button type="button" onClick={() => setSidesOpen((v) => !v)} aria-expanded={sidesOpen} aria-controls={sidesOpen ? sidesId : undefined} id="people-net-toggle" data-testid="people-net-toggle" className="block min-h-[44px] w-full text-left">
+            {netFigure}
+          </button>
+        ) : (
+          <div>{netFigure}</div>
+        )}
+        {bothSides && sidesOpen && (
+          <dl id={sidesId} className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className={`text-xs ${MUTED_CLS}`}>{tx('pplPageTheyOweMe')}</dt>
+              <dd className="mt-1 text-green-600 dark:text-green-400">{money(summary.owedToMeCents)}</dd>
+            </div>
+            <div>
+              <dt className={`text-xs ${MUTED_CLS}`}>{tx('pplPageIOwe')}</dt>
+              <dd className="mt-1 text-red-600 dark:text-red-400">{money(summary.iOweCents)}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] gap-6">
         <section aria-label={tx('pplPagePeopleLabel')} className="space-y-3 min-w-0">
@@ -144,8 +166,7 @@ const People = () => {
                       <span className="text-base font-light text-gray-900 dark:text-white truncate">{row.person.name}</span>
                       {!row.person.isActive && <Chip tone="gray">{tx('pplPageInactive')}</Chip>}
                     </span>
-                    <span className={`block text-sm ${TONE[status.kind]}`}>{balanceSentence(row.person.name, row.balance?.balance ?? 0)}</span>
-                    {row.balance && <span className={`block text-xs ${MUTED_CLS}`}>{row.balance.openShares === 1 ? tx('pplPageSharesOne') : tx('pplPageSharesOther', { count: row.balance.openShares })}</span>}
+                    <span className={`block text-sm ${TONE[status.kind]}`}>{rowBalance(row.balance?.balance ?? 0)}</span>
                   </button>
                 </li>
               );
@@ -157,9 +178,7 @@ const People = () => {
           {selected ? (
             <PersonDetail key={selected.person.id} householdId={householdId} person={selected.person} balance={selected.balance} canEdit={canEdit}
               onEdit={(person) => { setEditing(person); setFormOpen(true); }} onSettle={setSettling} onDeleted={() => setSelectedId(null)} />
-          ) : (
-            !loading && rows.length > 0 && <p className={`text-sm ${MUTED_CLS}`}>{tx('pplPageChoose')}</p>
-          )}
+          ) : null}
         </div>
       </div>
 

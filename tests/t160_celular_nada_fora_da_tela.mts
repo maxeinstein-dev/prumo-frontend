@@ -11,7 +11,7 @@ console.log('\n[celular: nada fora da tela] index.css, tabelas, ToastContainer.t
 // As telas citadas no P41: prévia de importação (extrato e fatura por OFX), extrato da pessoa, detectar recorrentes e
 // a revisão das linhas sem recibo (mesma família de tabela da fatura).
 const TABLE_FILES = [
-  'components/people/PersonDetail.tsx',
+  // P47 #10: the ledger of a person is a list of one-line entries now (no table)
   'components/ImportTransactionsDialog.tsx',
   'components/ImportCardOfxDialog.tsx',
   'components/DetectRecurringDialog.tsx',
