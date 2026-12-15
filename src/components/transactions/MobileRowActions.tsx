@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { CheckCircle, Clock, Edit, Eye, Trash2, Users, X } from 'lucide-react';
 import type { RowAction } from '../../utils/extratoMobile';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useI18n } from '../../context/I18nContext';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 
@@ -45,36 +46,34 @@ interface MobileRowActionsProps {
  */
 const MobileRowActions = ({ title, actions, confirmLabel, onAction, onClose }: MobileRowActionsProps) => {
   const { t } = useI18n();
-  const closeRef = useRef<HTMLButtonElement>(null);
   // The page passes a new onClose on every render: keep the latest one, and let the listener and the focus happen once.
   const closeLatest = useRef(onClose);
   closeLatest.current = onClose;
   useBackLayer(true, onClose);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeLatest.current();
-    };
-    window.addEventListener('keydown', onKey);
-    closeRef.current?.focus();
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  // A window like the others (P47 #24): the focus starts on "close", Tab stays inside, Esc closes (the top window only),
+  // and the focus goes back to the row when it closes
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(true, panelRef, () => closeLatest.current());
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end">
+    // A sheet from below on the phone; from 768 px up a centered window
+    <div className="fixed inset-0 z-40 flex items-end md:items-center md:justify-center md:p-6">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="row-actions-title"
-        className="relative max-h-[92%] w-full overflow-y-auto overflow-x-hidden rounded-t-[26px] bg-rc-card px-4 pt-2"
+        tabIndex={-1}
+        className="relative max-h-[92%] w-full overflow-y-auto overflow-x-hidden rounded-t-[26px] bg-rc-card px-4 pt-2 outline-none md:max-w-md md:rounded-[26px]"
         style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-rc-line" aria-hidden="true" />
+        <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-rc-line md:hidden" aria-hidden="true" />
         <div className="flex items-center gap-2">
           <h2 id="row-actions-title" className="min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
           <button
-            ref={closeRef}
+            data-initial-focus
             type="button"
             onClick={onClose}
             aria-label={statementText(t, 'statementCloseActions')}

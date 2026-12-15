@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { focusBack, followFocus } from '../../hooks/useDialogFocus';
 import { I18nContext } from '../../context/i18nCore';
 import { appText } from '../../utils/appTexts';
 
@@ -112,6 +113,7 @@ export const DialogShell = ({ open, onClose, canClose, titleId, title, icon, wid
   }
 
   useEffect(() => {
+    followFocus();
     if (!open) return;
     const id = Symbol('shell');
     // Read now: by the cleanup the closing render has already reset the ref.
@@ -128,7 +130,9 @@ export const DialogShell = ({ open, onClose, canClose, titleId, title, icon, wid
       window.removeEventListener('keydown', handleEscape);
       openShells.splice(openShells.indexOf(id), 1);
       unlockScroll();
-      if (returnTo && returnTo.isConnected) returnTo.focus();
+      // P47 #24: when the control that opened it left the screen (an item of the actions of a row), the focus goes to
+      // the newest control still on it
+      focusBack(returnTo);
     };
   }, [open]);
 

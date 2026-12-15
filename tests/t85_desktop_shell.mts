@@ -16,12 +16,6 @@ const S: any = await import(pathToFileURL(frontSrc('utils/mobileShell.ts')).href
 const N: any = await import(pathToFileURL(frontSrc('utils/bankNotices.ts')).href);
 
 const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf-8');
-/** The part of a source file from a marker on (the desktop branch of a screen that has a phone branch above it). */
-const from = (source: string, marker: string): string => {
-  const at = source.indexOf(marker);
-  assert.ok(at >= 0, `marker not found: ${marker}`);
-  return source.slice(at);
-};
 
 console.log('\n[computador] utils/desktopShell.ts, Layout, Início, rotas');
 
@@ -114,6 +108,8 @@ check('desktop month selector: only screens of the phone rule, and none outside 
   assert.equal(D.desktopUsesMonthSelector('spending'), true);
   // P47 #22: Cartões is one screen at every width and reads the month of the header on the computer too
   assert.equal(D.desktopUsesMonthSelector('creditCards'), true);
+  // P47 #24: the Extrato too
+  assert.equal(D.desktopUsesMonthSelector('transactions'), true);
   for (const screen of ['cashFlow', 'savings', 'reports', 'settings', 'monthClose', 'people', 'budgets', 'review', null]) {
     assert.equal(D.desktopUsesMonthSelector(screen), false, String(screen));
   }
@@ -173,7 +169,9 @@ check('the bank notice strips of L8 appear on desktop in the screens of NOTICE_P
   // P47 #21: the Fluxo is one screen at every width; the page draws MobileCashFlow, which draws the strip
   assert.match(read('pages/CashFlow.tsx'), /<MobileCashFlow\b/);
   assert.match(read('components/cashflow/MobileCashFlow.tsx'), /<BalanceNoticeStrip\b/);
-  assert.match(from(read('pages/Transactions.tsx'), '{t.income} & {t.expense}'), /<BalanceNoticeStrip\b/);
+  // P47 #24: the Extrato is one screen at every width; MobileExtrato draws the strip
+  assert.match(read('pages/Transactions.tsx'), /<MobileExtrato\b/);
+  assert.match(read('components/transactions/MobileExtrato.tsx'), /<BalanceNoticeStrip\b/);
   assert.match(read('pages/Savings.tsx'), /savings-portfolio-warning/);
 });
 
@@ -185,4 +183,11 @@ check('the monthly recap opens from the new Início on desktop only, and no long
   const notices = read('components/home/StartupNotices.tsx');
   assert.doesNotMatch(notices, /<WhatsNewModal\b/, 'the news modal left (P32 L4)');
   assert.match(notices, /<MonthlyRecapModal\b/);
+});
+
+check('P47 #24: the page of the Extrato draws the phone screen at every width, without a computer branch of its own', () => {
+  const source = read('pages/Transactions.tsx');
+  assert.match(source, /<MobileExtrato\b/);
+  assert.doesNotMatch(source, /useIsMobileShell|isMobileShell/, 'the page still depends on the width');
+  assert.doesNotMatch(source, /<TransactionList\b|<TransactionActionsMenu\b/, 'the computer list is still on the page');
 });

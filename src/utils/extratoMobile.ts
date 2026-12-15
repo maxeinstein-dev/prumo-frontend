@@ -191,6 +191,26 @@ export function extratoRowMeta(input: { name: string; category?: string | null; 
 export const showDayTotal = (entries: number): boolean => entries >= 2;
 
 /** How many filters are on, shown on "Filtros" while it is closed. */
-export function activeFilterCount(input: { shortFilter: ShortFilter; accountId: string }): number {
-  return (input.shortFilter !== 'todos' ? 1 : 0) + (input.accountId !== 'all' ? 1 : 0);
+export function activeFilterCount(input: { shortFilter: ShortFilter; accountId: string; upcoming?: boolean }): number {
+  return (input.shortFilter !== 'todos' ? 1 : 0) + (input.accountId !== 'all' ? 1 : 0) + (input.upcoming ? 1 : 0);
+}
+
+/**
+ * The period the Extrato asks the server for (P47 #24, the same at both widths): "Próximos" is everything dated after
+ * today, of any month; else a range chosen in "Filtros"; else the month of the header.
+ */
+export function extratoPeriod(input: {
+  upcoming: boolean;
+  range: { startDate: Date | null; endDate: Date | null };
+  monthKey: string;
+  today: Date;
+}): { startDate?: Date; endDate?: Date } {
+  if (input.upcoming) {
+    const tomorrow = new Date(input.today.getFullYear(), input.today.getMonth(), input.today.getDate() + 1);
+    return { startDate: tomorrow };
+  }
+  if (input.range.startDate || input.range.endDate) {
+    return { ...(input.range.startDate && { startDate: input.range.startDate }), ...(input.range.endDate && { endDate: input.range.endDate }) };
+  }
+  return monthBounds(input.monthKey);
 }

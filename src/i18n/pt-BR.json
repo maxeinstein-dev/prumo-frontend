@@ -2124,6 +2124,7 @@
   "statementFilterOnCard": "No cartão",
   "statementMoreFilters": "Mais filtros",
   "statementFiltersButton": "Filtros",
+  "statementFilterUpcoming": "Próximos",
   "statementFiltersOn": "{count} filtros ligados",
   "statementPaidByCard": "no cartão",
   "statementExportCsv": "Exportar CSV",
