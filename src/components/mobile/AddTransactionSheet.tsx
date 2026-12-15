@@ -6,6 +6,7 @@ import { useAppTx } from '../../utils/appTexts';
 import { appLocale } from '../../utils/locale';
 import { useI18n } from '../../context/I18nContext';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useTransactions } from '../../context/TransactionsContext';
@@ -179,12 +180,16 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const reviewingRef = useRef(false);
   reviewingRef.current = reviewing !== null;
   useBackLayer(true, () => requestCloseRef.current());
+  // Focus back to the "+" when it closes, Tab kept inside (P47 #23); the amount keeps its own focus when it opens
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(true, panelRef);
 
   // Esc closes the sheet.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // With the check open, Esc answers the check (it listens too), not the sheet below.
-      if (e.key === 'Escape' && !reviewingRef.current) requestCloseRef.current();
+      // With the check open, Esc answers the check (it listens too), not the sheet below; an Esc a picker inside
+      // already answered (defaultPrevented) closes only the picker.
+      if (e.key === 'Escape' && !e.defaultPrevented && !reviewingRef.current) requestCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -336,15 +341,18 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
   const situationNow = situationPaid(state.date, new Date(), state.paidChoice);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end">
+    // A sheet from below on the phone; from 768 px up a centered window (P47 #23)
+    <div className="fixed inset-0 z-50 flex items-end md:items-center md:justify-center md:p-6">
       <div className="absolute inset-0 bg-black/50" onClick={requestClose} aria-hidden="true" />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-sheet-title"
-        className="relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-[26px] bg-rc-card pt-2"
+        tabIndex={-1}
+        className="relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-[26px] bg-rc-card pt-2 outline-none md:max-h-[90vh] md:max-w-lg md:rounded-[26px]"
       >
-        <div className="mx-auto mb-1.5 h-1 w-10 flex-none rounded-full bg-rc-line" aria-hidden="true" />
+        <div className="mx-auto mb-1.5 h-1 w-10 flex-none rounded-full bg-rc-line md:hidden" aria-hidden="true" />
         <div className="flex flex-none items-center gap-2 px-4">
           <h2 id="add-sheet-title" className="flex-1 text-lg font-semibold">{st('statementAddTitle')}</h2>
           <button

@@ -17,6 +17,7 @@ import { useDefaultHousehold } from "../hooks/useDefaultHousehold";
 import { useCapturesCount } from "../hooks/api/useCaptures";
 import { useNativeOpenRequests } from "../native/nativeOpen";
 import MobileShell from "./mobile/MobileShell";
+import AddTransactionLauncher from "./AddTransactionLauncher";
 import MonthSelector from "./mobile/MonthSelector";
 import DesktopNav from "./DesktopNav";
 import { shellText } from "../utils/shellTexts";
@@ -303,8 +304,12 @@ const Layout = () => {
           </div>
         )}
 
+        {/* P47 #23: the same "+" as the phone, above the Ctrl+K hint (from xl up); hidden during the first use, like the
+            hint. The page keeps room at its end for both: 24 + 56 px, and 80 + 56 px from xl up */}
+        {!showOnboarding && <AddTransactionLauncher className="fixed bottom-6 right-6 xl:bottom-20" />}
+
         {/* Page Content */}
-        <main id="main-content" className="flex-1 overflow-y-auto" role="main">
+        <main id="main-content" className="flex-1 overflow-y-auto pb-24 xl:pb-40" role="main">
           <DemoNotice />
           <StaleDataNotice />
           <div className="max-w-7xl mx-auto py-8 px-5 sm:px-6 xl:px-8">

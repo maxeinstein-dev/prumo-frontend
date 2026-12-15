@@ -1,15 +1,14 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, CreditCard, List, LogOut, LucideIcon, PiggyBank, Plus, RefreshCw, TrendingUp, User, X } from 'lucide-react';
+import { BarChart3, CreditCard, List, LogOut, LucideIcon, PiggyBank, RefreshCw, TrendingUp, User, X } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { useAppTx } from '../../utils/appTexts';
 import { cashFlowText } from '../../utils/cashFlowTexts';
 import { incomeText } from '../../utils/incomeTexts';
 import { shellText, shellTx } from '../../utils/shellTexts';
 import { captureText } from '../../utils/captureTexts';
-import TransactionModal, { type TransactionModalPrefill } from '../TransactionModal';
-import AddTransactionSheet from './AddTransactionSheet';
+import AddTransactionLauncher from '../AddTransactionLauncher';
 import MonthSelector from './MonthSelector';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
@@ -103,9 +102,6 @@ const MobileShell = ({
   const ax = useAppTx();
   const { pathname } = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  // The full form opened from the add sheet, with the values typed there.
-  const [fullForm, setFullForm] = useState<{ prefill: TransactionModalPrefill } | null>(null);
   const moreCloseRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const queryClient = useQueryClient();
@@ -229,34 +225,7 @@ const MobileShell = ({
         })}
       </nav>
 
-      <button
-        type="button"
-        onClick={() => setAddOpen(true)}
-        aria-label={sx('shellAddTransaction')}
-        className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-rc-accent text-rc-onAccent shadow-lg"
-        style={{ bottom: 'calc(58px + env(safe-area-inset-bottom, 0px) + 12px)' }}
-      >
-        <Plus className="h-6 w-6" strokeWidth={2.2} aria-hidden="true" />
-      </button>
-
-      {addOpen && (
-        <AddTransactionSheet
-          onClose={() => setAddOpen(false)}
-          onOpenFullForm={(prefill) => {
-            setAddOpen(false);
-            setFullForm({ prefill });
-          }}
-        />
-      )}
-
-      {fullForm && (
-        <TransactionModal
-          transaction={null}
-          onClose={() => setFullForm(null)}
-          defaultAccountId={null}
-          prefill={fullForm.prefill}
-        />
-      )}
+      <AddTransactionLauncher className="fixed right-4" style={{ bottom: 'calc(58px + env(safe-area-inset-bottom, 0px) + 12px)' }} />
 
       {moreOpen && (
         <div className="fixed inset-0 z-40 flex items-end">
