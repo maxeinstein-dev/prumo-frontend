@@ -90,8 +90,6 @@ export const PEOPLE_TEXTS_PT = {
   pplCmgInUse: 'em uso',
   pplCmgDeleteOf: 'Excluir {name}',
   pplCmgDelete: 'Excluir',
-  pplCmgNoneIncome: 'Você ainda não criou categorias de receita.',
-  pplCmgNoneExpense: 'Você ainda não criou categorias de despesa.',
   pplCmgDefaultBadge: 'Padrão',
   pplCmgNewIncome: 'Nova categoria de receita',
   pplCmgNewExpense: 'Nova categoria de despesa',

@@ -1,4 +1,5 @@
 import { useCurrency } from "../context/CurrencyContext";
+import { usePanelInfo } from '../components/PanelInfo';
 import { useI18n } from "../context/I18nContext";
 import { useTheme } from "../context/ThemeContext";
 import { useToastContext } from "../context/ToastContext";
@@ -280,6 +281,8 @@ const SettingsPage = () => {
 
   // Only inside the Android app: null in the browser and the PWA (native/liveUpdate.ts).
   const liveUpdate = getLiveUpdate();
+  // P47 #14: the sentence of the panel Tema opens with the "i" of its title
+  const themeInfo = usePanelInfo(t.themeDescription, t.appearance);
 
   function renderBlock(id: SettingsBlockId): ReactNode {
     switch (id) {
@@ -337,10 +340,9 @@ const SettingsPage = () => {
               <Sun className="h-5 w-5 mr-2" />
             )}
             {t.appearance}
+            {themeInfo.button}
           </h2>
-          <p className="text-sm font-light text-gray-500 dark:text-gray-400 mb-4">
-            {t.themeDescription}
-          </p>
+          {themeInfo.text}
           <div className="mb-4 flex items-center justify-between gap-3">
             <span className="text-sm font-medium text-gray-500 dark:text-gray-300">{t.languageLabel}:</span>
             <LanguageSwitcher />

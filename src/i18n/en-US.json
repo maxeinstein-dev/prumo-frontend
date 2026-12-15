@@ -3965,8 +3965,6 @@
   "pplCmgInUse": "in use",
   "pplCmgDeleteOf": "Delete {name}",
   "pplCmgDelete": "Delete",
-  "pplCmgNoneIncome": "You have not created any income categories yet.",
-  "pplCmgNoneExpense": "You have not created any expense categories yet.",
   "pplCmgDefaultBadge": "Default",
   "pplCmgNewIncome": "New income category",
   "pplCmgNewExpense": "New expense category",
