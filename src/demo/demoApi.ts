@@ -795,7 +795,8 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/review/reductions': 'revisão de gastos: tela fora das cinco abas',
   '/savings-goals/:p': EDIT,
   '/savings-goals/:p/contributions': 'aportes de uma meta: tela de metas fora da demonstração',
-  '/transactions/:p': EDIT,
+  // P46 #04: the detail of an entry reads it for the location of its capture; a 404 just shows no map link
+  '/transactions/:p': 'leitura de um lançamento (local da captura): os lançamentos de exemplo não têm local',
   '/transactions/:p/shares': PEOPLE,
   '/transactions/:p/splits': PEOPLE,
   '/transactions/by-category': OUTSIDE_TABS,

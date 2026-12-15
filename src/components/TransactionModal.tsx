@@ -29,6 +29,8 @@ import InstallmentPreviewNote from './transactions/InstallmentPreviewNote';
 import { amountChanged, followLastHint, recurrenceUpdatedMessage } from '../utils/recurringFollow';
 import { splitEditNotices } from '../utils/settlementScreens';
 import DivideTransactionDialog from './people/DivideTransactionDialog';
+import CaptureMapLink from './captures/CaptureMapLink';
+import { useTransaction } from '../hooks/api/useTransactions';
 import { competenceToSend, defaultReferenceMonth, isMonthKey, offsetToSend } from '../utils/referenceMonth';
 import { categoryMustBeCleared, initialFormType, refundToSend, shouldAutoAdjustType } from '../utils/refund';
 import { transferCategoryToSend } from '../utils/investmentContribution';
@@ -132,6 +134,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const st = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
 
   // P44: who paid ("Eu" = null, with the account). A stored row opens with its own payer; a new one with the sheet's choice.
+  // P46 #04: an entry born from a capture keeps where the phone was; only the read of one entry carries it (not the list)
+  const storedEntry = useTransaction(transaction?.id ?? '');
   const storedPayer = transaction?.paidByPersonId ?? null;
   const [payerId, setPayerId] = useState<string | null>(transaction?.paidByPersonId ?? prefill?.paidByPersonId ?? null);
   const convertPayer = useConvertPayer();
@@ -1076,6 +1080,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           />
 
           <form ref={formRef} onSubmit={handleSubmit((data) => onSubmit(data, false), () => scrollToFirstError(formRef.current))} className="space-y-4 min-w-0">
+            <CaptureMapLink location={storedEntry.data?.captureLocation} />
             {!isCreditCardContext && (
               <TransactionTypeSelector
                 control={control}
