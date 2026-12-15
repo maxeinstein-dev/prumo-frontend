@@ -130,6 +130,13 @@ const SavingsGoals = () => {
   const [planTouched, setPlanTouched] = useState(false);
   // Goal whose amount is being asked for a contribution, and the typed text
   const [askingId, setAskingId] = useState<string | null>(null);
+  // P47 #12: the goals opened with a tap (saved, target, percent, deadline, account)
+  const [openGoals, setOpenGoals] = useState<Set<string>>(() => new Set());
+  const toggleGoal = (id: string) => setOpenGoals((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   const amountMask = useCurrencyMask();
   const [amountErr, setAmountErr] = useState<string | null>(null);
   const today = localToday();
@@ -426,14 +433,14 @@ const SavingsGoals = () => {
           {splitAccounts.map((accountId) => (
             <section key={accountId} aria-label={accounts.find((a) => a.id === accountId)?.name ?? ''} className="rounded-lg border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
               <h2 className="mb-3 text-sm font-medium text-gray-900 dark:text-white">{accounts.find((a) => a.id === accountId)?.name ?? t.account}</h2>
-              <AccountSplitPanel split={splits.get(accountId)!} accountName={accounts.find((a) => a.id === accountId)?.name ?? ''} currency={baseCurrency} />
+              <AccountSplitPanel split={splits.get(accountId)!} accountName={accounts.find((a) => a.id === accountId)?.name ?? ''} currency={baseCurrency} collapsible />
             </section>
           ))}
         </div>
       )}
 
       {/* Lista de metas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 items-start md:grid-cols-2 lg:grid-cols-3 gap-6">
         {savingsGoals.length === 0 && loadFailed.savingsGoals ? (
           // The request failed and there is nothing to show: not "no goals registered"
           <LoadFailureNotice className="col-span-full" onRetry={retryLoad} />
@@ -492,10 +499,17 @@ const SavingsGoals = () => {
             };
 
             const monthlySavings = calculateMonthlySavings();
+            const goalOpen = !!goal.id && openGoals.has(goal.id);
+            // The deadline shows on the card only when it is near (under 30 days) or past, and the goal is not reached
+            const dueLine = remaining <= 0 || daysRemaining === null || daysRemaining >= 30 ? null
+              : daysRemaining < 0 ? gx('goalsDuePast')
+              : daysRemaining === 0 ? gx('goalsDueToday')
+              : daysRemaining === 1 ? gx('goalsDueTomorrow')
+              : gx('goalsDueSoon', { days: daysRemaining });
 
             return (
-              <div key={goal.id} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-6">
-                <div className="flex items-center justify-between mb-6 pb-6 border-b border-gray-100 dark:border-gray-800">
+              <div key={goal.id} data-goal={goal.id} className="self-start bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-5">
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center">
                     <Target className="h-6 w-6 text-primary-600 dark:text-primary-400 mr-2" />
                     <h3 className="text-lg font-light tracking-tight text-gray-900 dark:text-white">{goal.name}</h3>
@@ -510,16 +524,42 @@ const SavingsGoals = () => {
                   />
                 </div>
 
-                <div className="mb-6">
+                {/* P47 #12: the bar and one number ("faltam R$ X", or the badge); the rest opens with a tap */}
+                <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1">
+                  <div
+                    className="bg-primary-600 dark:bg-primary-500 h-1 rounded-full transition-all"
+                    style={{ width: `${barPercent}%` }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-testid="goal-toggle"
+                  aria-expanded={goalOpen}
+                  aria-controls={goalOpen ? `goal-detail-${goal.id}` : undefined}
+                  onClick={() => goal.id && toggleGoal(goal.id)}
+                  className="mt-3 block min-h-[44px] w-full text-left"
+                >
+                  {remaining <= 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />{gx('goalsReached')}
+                    </span>
+                  ) : (
+                    <span className="block text-base font-light text-gray-900 dark:text-white">
+                      {gx('goalsRemaining', { amount: formatCurrency(remaining, baseCurrency) })}
+                      {/* a goal fed by positions with an estimated value says so on the front */}
+                      {fromPositions && (valueNotes.estimated || valueNotes.noQuote) && (
+                        <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{gx('goalsEstimatedShort')}</span>
+                      )}
+                    </span>
+                  )}
+                  {dueLine && <span className={`block text-xs ${daysRemaining !== null && daysRemaining < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}>{dueLine}</span>}
+                </button>
+                {goalOpen && (
+                <div id={`goal-detail-${goal.id}`} className="mt-3 space-y-3 text-sm" data-testid="goal-detail">
+                <div>
                   <div className="flex justify-between text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
                     <span>{formatCurrency(displayCurrentAmount, baseCurrency)}</span>
                     <span>{formatCurrency(goal.targetAmount, baseCurrency)}</span>
-                  </div>
-                  <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1">
-                    <div
-                      className="bg-primary-600 dark:bg-primary-500 h-1 rounded-full transition-all"
-                      style={{ width: `${barPercent}%` }}
-                    />
                   </div>
                   <div className="mt-2 text-sm font-light text-gray-500 dark:text-gray-400">
                     {percentLabel(progress)} {t.completed}
@@ -543,10 +583,6 @@ const SavingsGoals = () => {
                 </div>
 
                 <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="font-medium text-gray-500 dark:text-gray-300">{t.remainingAmount}</span>
-                    <span className="font-light text-gray-900 dark:text-white">{formatCurrency(remaining, baseCurrency)}</span>
-                  </div>
                   {goal.targetDate && (
                     <div className="flex justify-between">
                       <span className="font-medium text-gray-500 dark:text-gray-300">{t.deadline}</span>
@@ -578,6 +614,27 @@ const SavingsGoals = () => {
                     </div>
                   )}
                 </div>
+                {monthlySavings !== null && monthlySavings > 0 && !hasPlan(planDraftOf(goal)) && (
+                  <div>
+                    <div className="border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                      <p className="text-sm font-light text-gray-600 dark:text-gray-400">
+                        <span className="font-medium text-blue-600 dark:text-blue-400">
+                          {t.monthlySavingsNeeded}
+                        </span>
+                        {' '}
+                        <span className="font-light text-blue-500 dark:text-blue-400">
+                          {formatCurrency(monthlySavings, baseCurrency)}
+                        </span>
+                        {' '}
+                        <span className="text-gray-500 dark:text-gray-500">
+                          {t.perMonth} {t.toReachGoal}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                )}
+                </div>
+                )}
                 {(() => {
                   // A goal fed by positions takes no "guardar" and no planned contribution: the money is in the positions
                   if (!takesManualMoney(goal)) return null;
@@ -587,7 +644,7 @@ const SavingsGoals = () => {
                   const asking = askingId === goal.id;
                   const busy = keepNow.busyId === goal.id;
                   return (
-                    <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800 space-y-3" data-testid="goal-this-month">
+                    <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 space-y-3" data-testid="goal-this-month">
                       <div className="space-y-1 text-sm">
                         <p className="font-medium text-gray-500 dark:text-gray-300">
                           {gx('goalsThisMonth')}
@@ -605,9 +662,12 @@ const SavingsGoals = () => {
                           {view.status === 'pending' && (
                             <span className={`inline-flex items-center gap-1 ${view.late ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}>
                               <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                              {view.day
-                                ? gx('goalsStatusPending', { amount: formatCurrency(view.plannedCents / 100, baseCurrency), day: view.day })
-                                : gx('goalsStatusPendingNoDay', { amount: formatCurrency(view.plannedCents / 100, baseCurrency) })}
+                              {/* P47 #12: the value is in the button "Guardar agora R$ X" when it shows it; once on the card */}
+                              {contributable && view.mode === 'planned'
+                                ? (view.day ? gx('goalsStatusPendingDay', { day: view.day }) : gx('goalsStatusPendingShort'))
+                                : view.day
+                                  ? gx('goalsStatusPending', { amount: formatCurrency(view.plannedCents / 100, baseCurrency), day: view.day })
+                                  : gx('goalsStatusPendingNoDay', { amount: formatCurrency(view.plannedCents / 100, baseCurrency) })}
                               {view.late ? ` · ${gx('goalsStatusLate')}` : ''}
                             </span>
                           )}
@@ -657,7 +717,7 @@ const SavingsGoals = () => {
                             <button
                               type="button"
                               disabled={keepNow.busy}
-                              aria-label={gx('goalsKeepNowFor', { name: goal.name })}
+                              aria-label={view.mode === 'planned' && view.status !== 'done' ? gx('goalsKeepNowAmountFor', { amount: formatCurrency(view.plannedCents / 100, baseCurrency), name: goal.name }) : gx('goalsKeepNowFor', { name: goal.name })}
                               onClick={() => void startKeep(goal, view.mode)}
                               className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-primary-600 px-4 text-sm font-medium text-white disabled:opacity-60 dark:bg-primary-500"
                             >
@@ -683,25 +743,6 @@ const SavingsGoals = () => {
                     </div>
                   );
                 })()}
-                {monthlySavings !== null && monthlySavings > 0 && !hasPlan(planDraftOf(goal)) && (
-                  <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-800">
-                    <div className="border border-blue-200 dark:border-blue-800 rounded-lg p-3">
-                      <p className="text-sm font-light text-gray-600 dark:text-gray-400">
-                        <span className="font-medium text-blue-600 dark:text-blue-400">
-                          {t.monthlySavingsNeeded}
-                        </span>
-                        {' '}
-                        <span className="font-light text-blue-500 dark:text-blue-400">
-                          {formatCurrency(monthlySavings, baseCurrency)}
-                        </span>
-                        {' '}
-                        <span className="text-gray-500 dark:text-gray-500">
-                          {t.perMonth} {t.toReachGoal}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })
