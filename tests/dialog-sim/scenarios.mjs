@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #15: as Regras de conta das capturas fechadas por banco -----------------------------------------------------
+{
+  const { registerCaptureRulesScenarios } = await import('./p47-capture-rules-scenarios.mjs');
+  registerCaptureRulesScenarios({ B, w, scenario, flush, click });
+}
+
 // ---- P47 #13: a Caixa de capturas com a linha do Extrato --------------------------------------------------------------
 {
   const { registerCaptureCardScenarios } = await import('./p47-capture-card-scenarios.mjs');

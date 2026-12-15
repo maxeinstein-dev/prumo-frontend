@@ -83,3 +83,26 @@ export function useRememberCardRule(_householdId: string | undefined) {
     },
   });
 }
+
+// P47 #15: the account rules of Ajustes › Conexões. The rules come from `__captureRules`; saving records the draft in
+// `__captureRulesSaved` and answers it as the new rules.
+export function useCaptureAccountRules(householdId: string | undefined) {
+  return useQuery({
+    queryKey: ['captures', 'account-rules', householdId ?? null],
+    enabled: !!householdId,
+    queryFn: async () => JSON.parse(JSON.stringify((globalThis as any).__captureRules ?? [])),
+  });
+}
+export function useSaveCaptureAccountRules(householdId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { draft: Record<string, string> }) => {
+      (globalThis as any).__captureRulesSaved = input.draft;
+      return Object.entries(input.draft).filter(([, a]) => a).map(([k, accountId]) => {
+        const [pkg, kind] = k.split('|');
+        return { package: pkg, kind, accountId };
+      });
+    },
+    onSuccess: (rules) => { queryClient.setQueryData(['captures', 'account-rules', householdId ?? null], rules); },
+  });
+}

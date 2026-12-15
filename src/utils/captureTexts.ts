@@ -141,6 +141,8 @@ export const CAPTURE_TEXTS_PT = {
     'Escolha em qual conta cada tipo de notificação vira lançamento. Em branco, o leitor não sugere conta.',
   captureRulesReadOnly: 'Só editores podem mudar estas contas.',
   captureRulesSave: 'Salvar contas',
+  // P47 #15: each bank closed, with how many kinds have an account
+  captureRulesBankSummary: '{app} · {set} de {total} com conta',
   captureRulesSaving: 'Salvando…',
   captureRulesSaved: 'Contas das capturas salvas.',
   captureRulesFailed: 'Não foi possível salvar as contas. Confira se todas ainda estão ativas.',

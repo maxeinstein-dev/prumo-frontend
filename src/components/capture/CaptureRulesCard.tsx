@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Wallet } from 'lucide-react';
+import { usePanelInfo } from '../PanelInfo';
+import { ChevronDown, Wallet } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useAccounts } from '../../hooks/api/useAccounts';
@@ -38,7 +39,16 @@ interface CaptureRulesCardProps {
  */
 const CaptureRulesCard = ({ householdId, canEdit }: CaptureRulesCardProps) => {
   const { t } = useI18n();
-  const tx = (key: CaptureTextKey) => captureText(t, key);
+  const tx = (key: CaptureTextKey, vars?: Record<string, string | number>) =>
+    Object.entries(vars ?? {}).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), captureText(t, key));
+  // P47 #15: each bank starts closed, with a summary; its selectors open with a tap
+  const [openApps, setOpenApps] = useState<Set<string>>(() => new Set());
+  const toggleApp = (pkg: string) => setOpenApps((prev) => {
+    const next = new Set(prev);
+    if (next.has(pkg)) next.delete(pkg); else next.add(pkg);
+    return next;
+  });
+  const info = usePanelInfo(tx('captureRulesIntro'), tx('captureRulesTitle'));
   const { success, error: showError } = useToastContext();
   const rules = useCaptureAccountRules(householdId);
   const accounts = useAccounts({ householdId: householdId ?? '' });
@@ -76,8 +86,9 @@ const CaptureRulesCard = ({ householdId, canEdit }: CaptureRulesCardProps) => {
       <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-2 flex items-center">
         <Wallet className="h-5 w-5 mr-2" aria-hidden="true" />
         {tx('captureRulesTitle')}
+        {info.button}
       </h2>
-      <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>{tx('captureRulesIntro')}</p>
+      {info.text}
 
       {rules.isError && <p role="alert" className={`${ERROR_CLS} mb-3`}>{tx('captureRulesLoadError')}</p>}
       {!canEdit && <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>{tx('captureRulesReadOnly')}</p>}
@@ -85,11 +96,26 @@ const CaptureRulesCard = ({ householdId, canEdit }: CaptureRulesCardProps) => {
         <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>{tx('captureRulesNoAccounts')}</p>
       )}
 
-      <div className="space-y-6">
-        {appPairs.map(({ app, pairs }) => (
-          <section key={app.package} aria-label={app.label}>
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">{app.label}</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
+      <div className="divide-y divide-gray-100 dark:divide-gray-800">
+        {appPairs.map(({ app, pairs }) => {
+          const open = openApps.has(app.package);
+          const set = pairs.filter((pair) => !!current[ruleKey(pair.package, pair.kind)]).length;
+          const regionId = `capture-rules-${app.package.replace(/\W/g, '-')}`;
+          return (
+          <section key={app.package} aria-label={app.label} className="py-1">
+            <button
+              type="button"
+              data-testid="capture-rules-bank"
+              aria-expanded={open}
+              aria-controls={open ? regionId : undefined}
+              onClick={() => toggleApp(app.package)}
+              className={`${TOUCH} flex w-full items-center justify-between gap-2 text-left text-sm font-medium text-gray-900 dark:text-white`}
+            >
+              <span>{tx('captureRulesBankSummary', { app: app.label, set, total: pairs.length })}</span>
+              <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            {open && (
+            <div id={regionId} className="grid gap-4 pb-3 pt-1 sm:grid-cols-2">
               {pairs.map((pair) => {
                 const key = ruleKey(pair.package, pair.kind);
                 const kind = CAPTURE_KINDS.find((k) => k === pair.kind);
@@ -109,8 +135,10 @@ const CaptureRulesCard = ({ householdId, canEdit }: CaptureRulesCardProps) => {
                 );
               })}
             </div>
+            )}
           </section>
-        ))}
+          );
+        })}
       </div>
 
       {canEdit && (

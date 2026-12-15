@@ -1,4 +1,5 @@
 import { investTx, useInvestTx } from '../../utils/investTexts';
+import { usePanelInfo } from '../PanelInfo';
 import { useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
@@ -31,9 +32,6 @@ const TOUCH = 'min-h-[44px]';
 const TX = {
   get title() {
     return 'Open Finance (Meu Pluggy)';
-  },
-  get intro() {
-    return investTx('invOfIntro');
   },
   get readOnly() {
     return investTx('invOfReadOnly');
@@ -104,9 +102,6 @@ const TX = {
   },
   get replaceLabel() {
     return investTx('invOfReplaceLabel');
-  },
-  get replaceHint() {
-    return investTx('invOfReplaceHint');
   },
   get replaceButton() {
     return investTx('invOfReplaceButton');
@@ -231,13 +226,24 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
     }
   };
 
+  // P47 #15: the intro, the note on renewing and the intro of the savings open with the "i" of the title
+  const info = usePanelInfo(
+    <>
+      <p>{investTx('invOfIntro')}</p>
+      <p>{investTx('invOfReplaceHint')}</p>
+      <p>{investTx('invSavIntro')}</p>
+    </>,
+    TX.title,
+  );
+
   return (
     <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
       <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-2 flex items-center">
         <Landmark className="h-5 w-5 mr-2" aria-hidden="true" />
         {TX.title}
+        {info.button}
       </h2>
-      <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>{TX.intro}</p>
+      {info.text}
 
       {links.isError && <p role="alert" className={`${ERROR_CLS} mb-3`}>{loadErrorText(links.error)}</p>}
       {!canEdit && <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>{TX.readOnly}</p>}
@@ -288,7 +294,6 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
 
               {replacing === item.itemId && (
                 <div className="mb-4">
-                  <p className={`text-xs font-light mb-2 ${MUTED_CLS}`}>{TX.replaceHint}</p>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       aria-label={TX.replaceLabel}
