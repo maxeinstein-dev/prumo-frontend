@@ -51,7 +51,6 @@ export const NET_WORTH_TEXTS_PT = {
   netWorthValuationTitle: 'Valor de mercado do investimento',
   netWorthValuationIntro:
     'Informe o valor que aparece no extrato da corretora. O rendimento não vira renda do mês; um aporte continua sendo uma transferência para a conta.',
-  netWorthValuationNoAccount: 'Cadastre uma conta do tipo Investimento para informar o valor dela.',
   netWorthValuationAccount: 'Conta',
   netWorthValuationDate: 'Data do valor',
   netWorthValuationAmount: 'Valor',

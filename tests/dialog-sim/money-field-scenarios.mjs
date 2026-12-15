@@ -140,4 +140,17 @@ export function registerMoneyFieldScenarios({ B, w, scenario, flush, all, btn, c
     await focusAndType(item, '25000');
     assert.equal(item.value, '250,00');
   });
+
+  // P47 #16: the salary simulator has no fixed hint; each one opens with the "i" of its field
+  as('P47-16c salary simulator: no fixed hint; the hint of a field opens with its "i"', async () => {
+    await mount(B.createElement(B.SimulatorPanel, { initial: SIM }));
+    const text = () => document.body.textContent;
+    for (const hint of [/Escolhe as tabelas/, /Vazio é o mês inteiro/, /Proventos somam ao bruto/, /Os padrões são os usados/]) {
+      assert.doesNotMatch(text(), hint, `fixed hint: ${hint}`);
+    }
+    const info = document.querySelector('[data-testid="panel-info"][aria-label*="Data"]');
+    assert.ok(info, 'the date field has no "i"');
+    await click(info);
+    assert.match(text(), /Escolhe as tabelas/);
+  });
 }

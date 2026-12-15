@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { usePanelInfo } from '../PanelInfo';
 import MoneyInput from '../MoneyInput';
 import { moneyPlaceholder } from '../../utils/moneyField';
 import { useSimulateGross, useSimulateNet } from '../../hooks/api/usePayroll';
@@ -117,9 +118,8 @@ export default function SimulatorPanel({ initial, baselineGross }: SimulatorPane
         <details className="rounded-md border border-gray-200 dark:border-gray-800 p-3">
           <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-medium text-gray-900 dark:text-white">{tx('incomeSimAdvanced')}</summary>
           <div className="mt-2 space-y-4">
-            <p className={`text-xs ${MUTED}`}>{tx('incomeSimAdvancedHint')}</p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field id="sim-bracket" label={tx('incomeSimBracket')}>
+              <Field id="sim-bracket" label={tx('incomeSimBracket')} hint={tx('incomeSimAdvancedHint')}>
                 <select id="sim-bracket" value={form.bracketMethod} onChange={(e) => update({ bracketMethod: e.target.value as SimForm['bracketMethod'] })} className={FIELD_CLS}>
                   <option value="DEDUCTION">{tx('incomeSimBracketDeduction')}</option>
                   <option value="DIRECT">{tx('incomeSimBracketDirect')}</option>
@@ -170,10 +170,12 @@ function LinesEditor({
   tx: IncomeTx;
 }) {
   const patch = (key: string, change: Partial<SimLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...change } : l)));
+  // P47 #16: the hint of the items opens with the "i" of their title
+  const linesInfo = usePanelInfo(tx('incomeSimLinesHint'), tx('incomeSimLinesTitle'));
   return (
     <fieldset className="space-y-3">
-      <legend className={SECTION_TITLE_CLS}>{tx('incomeSimLinesTitle')}</legend>
-      <p className={`text-xs ${MUTED}`}>{tx('incomeSimLinesHint')}</p>
+      <legend className={`${SECTION_TITLE_CLS} flex items-center`}>{tx('incomeSimLinesTitle')}{linesInfo.button}</legend>
+      {linesInfo.text}
       {lines.length === 0 && <EmptyLine>{tx('incomeSimNoLines')}</EmptyLine>}
       {lines.map((line, index) => {
         const errors = lineErrors[line.key] ?? {};
@@ -274,11 +276,13 @@ function GrossSummary({ result, body, money, tx }: { result: SimGrossResult; bod
 
 function RaiseComparison({ current, simulated, money, tx }: { current: number; simulated: number; money: Money; tx: IncomeTx }) {
   const cmp = compareNet(current, simulated);
+  // P47 #16: the hint of the comparison opens with the "i" of its title
+  const compareInfo = usePanelInfo(tx('incomeSimCompareHint'), tx('incomeSimCompareTitle'));
   const sign = cmp.differenceCents > 0 ? '+' : '';
   return (
     <div className={`${CARD_CLS} space-y-3`}>
-      <h2 className={SECTION_TITLE_CLS}>{tx('incomeSimCompareTitle')}</h2>
-      <p className={`text-xs ${MUTED}`}>{tx('incomeSimCompareHint')}</p>
+      <h2 className={`${SECTION_TITLE_CLS} flex items-center`}>{tx('incomeSimCompareTitle')}{compareInfo.button}</h2>
+      {compareInfo.text}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Pair label={tx('incomeSimCompareCurrent')}>{money(cmp.currentCents)}</Pair>
         <Pair label={tx('incomeSimCompareSimulated')}>{money(cmp.simulatedCents)}</Pair>

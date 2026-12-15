@@ -477,6 +477,43 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     assert.ok(byId('nw-total'));
   });
 
+  // ---- P47 #16: Patrimônio and Renda without fixed notes -----------------------------------------------------------
+  const HISTORY = /Os meses anteriores são reconstruídos/;
+  as('P47-16a Patrimônio: formula, history and basis of the savings are in the "i"; the savings show the rate and open the rest; no "Avaliação" without an account', async () => {
+    serve({ '/dashboard/net-worth': NET_WORTH() });
+    await mount(B.createElement(B.NetWorthPage), '/app/net-worth-screen');
+    const text = () => document.body.textContent;
+    for (const fixed of [/Contas \+ investimentos \+ FGTS/, /sobre a renda realizada/, HISTORY]) assert.doesNotMatch(text(), fixed, `fixed note on the screen: ${fixed}`);
+    assert.doesNotMatch(text(), /Valor de mercado do investimento|Cadastre uma conta do tipo Investimento/, 'the block "Avaliação" shows with no account to value');
+    assert.ok(document.querySelector('[data-testid="nw-rate"]'), 'no rate');
+    // guard of values: total, debt, the group and its line (9 before, with income, expense, surplus and contributed on the front)
+    assert.ok(countMoney(bodyText()) <= 5, `Patrimônio shows ${countMoney(bodyText())} values of money (goal: at most 5)`);
+    assert.doesNotMatch(text(), /Renda realizada|Sobra/, 'the savings breakdown is on the front');
+    await click(document.querySelector('[data-testid="nw-savings-toggle"]'));
+    assert.match(text(), /Sobra/);
+    await click(document.querySelector('[data-testid="page-header-info"]'));
+    assert.ok(document.querySelector('[data-testid="page-header-info-text"]').textContent.length > 60, 'the notes are not in the "i"');
+  });
+
+  as('P47-16b Renda with one job: the month and the job show one number each; salary, benefits and extras open with a tap; the hint is in the "i"', async () => {
+    const world = { today, month: monthKey, transactions: [], accounts: [] };
+    serve({
+      '/payroll/employments': () => B.demoEmployments(world),
+      '/payroll/events': () => B.demoPayrollEvents(world, undefined, undefined),
+      '/people': () => B.demoPeople(),
+    });
+    await mount(B.createElement(B.IncomePage), '/app/income-screen');
+    const text = () => document.body.textContent;
+    assert.ok(text().includes('Empresa de exemplo'), `the job is not on the screen: ${text().slice(0, 300)}`);
+    assert.doesNotMatch(text(), /Benefícios|Extras/, 'the breakdown is on the front');
+    // guard of values: the month, the job and one per upcoming event (13 before, with salary and benefits twice)
+    assert.ok(countMoney(bodyText()) <= 9, `Renda shows ${countMoney(bodyText())} values of money (goal: at most 9)`);
+    const toggle = document.querySelector('[data-testid="income-month-toggle"]');
+    assert.ok(toggle, 'the total of the month does not open');
+    await click(toggle);
+    assert.match(text(), /Benefícios/);
+  });
+
   as('MS13 the three screens say the same debt', async () => {
     serve({ '/dashboard/savings': SAVINGS(), '/dashboard/net-worth': NET_WORTH() });
     const seen = [];

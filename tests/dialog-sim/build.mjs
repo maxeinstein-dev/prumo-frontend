@@ -166,6 +166,10 @@ import CaptureCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/ca
 export { CaptureCard };
 import CaptureRulesCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/capture/CaptureRulesCard.tsx')))};
 export { CaptureRulesCard };
+import IncomePage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Income.tsx')))};
+import { demoEmployments, demoPayrollEvents } from ${JSON.stringify(posix(path.join(srcRoot, 'demo/demoInner.ts')))};
+import { demoPeople } from ${JSON.stringify(posix(path.join(srcRoot, 'demo/demoMore.ts')))};
+export { IncomePage, demoEmployments, demoPayrollEvents, demoPeople };
 `));
 
 // P33 L1: the transactions context with the add-transaction request simulated (what the forms hand to addTransaction).

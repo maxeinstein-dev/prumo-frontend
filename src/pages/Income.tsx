@@ -1,8 +1,9 @@
 import { appTx } from '../utils/appTexts';
+import { usePanelInfo } from '../components/PanelInfo';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { consumeNewFlag } from '../utils/firstUse';
 import { Link, useNavigate } from 'react-router-dom';
-import { Briefcase, Plus, Users } from 'lucide-react';
+import { Briefcase, ChevronDown, Plus, Users } from 'lucide-react';
 import { PageHeader } from '../components/PageHeader';
 import { PageButton } from '../components/PageButton';
 import EmploymentFormDialog from '../components/income/EmploymentFormDialog';
@@ -55,6 +56,8 @@ const Income = () => {
   const authUser = useAuthUser();
   const myPersonId = findMyPersonId(people.data ?? [], authUser.data?.id);
   const [scope, setScope] = useState<IncomeScope>('couple');
+  const [monthOpen, setMonthOpen] = useState(false);
+  const monthInfo = usePanelInfo(tx('incomeMonthHint'), tx('incomeMonthTotalLabel'));
   const [formOpen, setFormOpen] = useState(false);
 
   // P41 L2: "Comece por aqui" opens the registration with ?new=1
@@ -141,9 +144,29 @@ const Income = () => {
         {noMine && <p className={`text-sm ${MUTED}`}>{tx('incomeScopeNoMine')}</p>}
 
         {/* Month forecast */}
+        {/* P47 #16: the total of the month in sight; salary, benefits and extras open with a tap; the hint in the "i" */}
         <section aria-label={tx('incomeMonthTotalLabel')} className={CARD_CLS}>
-          <p className={`text-xs ${MUTED}`}>{monthLabel}</p>
-          <dl className={`mt-2 grid grid-cols-1 gap-3 ${totals.extrasCents > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
+          <div className="flex items-center justify-between gap-2">
+            <p className={`text-xs ${MUTED}`}>{monthLabel}</p>
+            {monthInfo.button}
+          </div>
+          {monthInfo.text}
+          <button
+            type="button"
+            data-testid="income-month-toggle"
+            aria-expanded={monthOpen}
+            aria-controls={monthOpen ? 'income-month-detail' : undefined}
+            onClick={() => setMonthOpen((v) => !v)}
+            className="block min-h-[44px] w-full text-left"
+          >
+            <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthTotalLabel')}</span>
+            <span className="flex items-center gap-1 text-xl font-medium text-emerald-600 dark:text-emerald-400">
+              {money(totals.totalCents)}
+              <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${monthOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </span>
+          </button>
+          {monthOpen && (
+          <dl id="income-month-detail" className={`mt-2 grid grid-cols-1 gap-3 ${totals.extrasCents > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
             <div>
               <dt className={`text-xs ${MUTED}`}>{tx('incomeMonthSalary')}</dt>
               <dd className="text-base font-medium text-gray-900 dark:text-white">{money(totals.salaryCents)}</dd>
@@ -158,12 +181,8 @@ const Income = () => {
                 <dd className="text-base font-medium text-gray-900 dark:text-white">{money(totals.extrasCents)}</dd>
               </div>
             )}
-            <div>
-              <dt className={`text-xs ${MUTED}`}>{tx('incomeMonthTotalLabel')}</dt>
-              <dd className="text-xl font-medium text-emerald-600 dark:text-emerald-400">{money(totals.totalCents)}</dd>
-            </div>
           </dl>
-          <p className={`mt-2 text-xs ${MUTED}`}>{tx('incomeMonthHint')}</p>
+          )}
         </section>
 
         {/* Scope switch: only when more than one person has jobs */}
@@ -211,25 +230,10 @@ const Income = () => {
                           <StatusChip status={status} tx={tx} />
                         </span>
                         {own ? (
-                          <span className={`mt-2 grid gap-2 text-sm ${own.extrasCents > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
-                            <span className="min-w-0">
-                              <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthSalary')}</span>
-                              <span className="block text-gray-900 dark:text-white">{money(own.salaryCents)}</span>
-                            </span>
-                            <span className="min-w-0">
-                              <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthBenefits')}</span>
-                              <span className="block text-gray-900 dark:text-white">{money(own.benefitsCents)}</span>
-                            </span>
-                            {own.extrasCents > 0 && (
-                              <span className="min-w-0">
-                                <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthExtras')}</span>
-                                <span className="block text-gray-900 dark:text-white">{money(own.extrasCents)}</span>
-                              </span>
-                            )}
-                            <span className="min-w-0">
-                              <span className={`block text-xs ${MUTED}`}>{tx('incomeMonthTotalLabel')}</span>
-                              <span className="block font-medium text-emerald-600 dark:text-emerald-400">{money(own.totalCents)}</span>
-                            </span>
+                          // P47 #16: one number per job (the total); the breakdown is in the detail of the job
+                          <span className="mt-2 flex items-baseline justify-between gap-2 text-sm">
+                            <span className={`text-xs ${MUTED}`}>{tx('incomeMonthTotalLabel')}</span>
+                            <span className="font-medium text-emerald-600 dark:text-emerald-400">{money(own.totalCents)}</span>
                           </span>
                         ) : (
                           <span className={`mt-2 block text-sm ${MUTED}`}>{tx('incomeInactiveNotice')}</span>
