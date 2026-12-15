@@ -55,7 +55,7 @@ export function registerCashFlowScenarios({ B, w, fake, scenario, flush, all, cl
     for (const help of HELP) assert.doesNotMatch(text(), help, `on the front: ${help}`);
     await click(byId('cash-flow-info'));
     const panel = byId('cash-flow-help').textContent;
-    for (const help of HELP.slice(0, 5)) assert.match(panel, help, `not in the "i": ${help}`);
+    for (const help of HELP) assert.match(panel, help, `not in the "i": ${help}`);
   });
 
   as('P47-4b one situation line instead of "Menor saldo" and "Primeiro dia negativo"', async () => {
@@ -72,6 +72,8 @@ export function registerCashFlowScenarios({ B, w, fake, scenario, flush, all, cl
     await click(tabs[1]);
     await flush(30);
     assert.ok(byId('cash-flow-months'), 'no list of months after choosing the tab');
+    // Inside the tab the list has no title nor fixed help of its own (the tab names it; the help is in the "i")
+    assert.doesNotMatch(byId('cash-flow-months').textContent, /Mês a mês|A fatura conta no mês em que vence/);
     assert.equal(byId('cash-flow-days'), null, 'the list of days stays mounted');
   });
 

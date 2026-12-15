@@ -117,7 +117,13 @@ export default function MobileCashFlow({
   } else {
     const notice = estimatedNotice(data.summary.estimatedCount);
     // The help of the screen behind the "i" of "Pode gastar" (the description, the estimated values, what is left out)
-    const help = [tx('cashFlowDescription'), ...(notice ? [tx(notice.key, notice.vars)] : []), tx('cashFlowNotIncluded')];
+    const help = [
+      tx('cashFlowDescription'),
+      ...(notice ? [tx(notice.key, notice.vars)] : []),
+      tx('cashFlowNotIncluded'),
+      ...(!accountId ? [tx('cashFlowMonthsHint')] : []),
+      ...(split ? [tx('cashFlowFreeBalance', { total: formatCurrency(split.total, currency), kept: formatCurrency(split.allocated, currency) })] : []),
+    ];
     const estimated = data.summary.estimatedCount;
     const showMonths = !accountId; // P45 L5: the route is for the whole household, so one account hides the list
     const dayList = (
@@ -156,21 +162,22 @@ export default function MobileCashFlow({
               })}
             />
           </div>
-          {split && <p className={`${MUTED} mt-2 text-xs tabular-nums`}>{tx('cashFlowFreeBalance', { total: formatCurrency(split.total, currency), kept: formatCurrency(split.allocated, currency) })}</p>}
         </SpendableCard>
 
         <section className={CARD} aria-label={tx('cashFlowEventsTitle')}>
           {showMonths && (
             <div role="tablist" aria-label={tx('cashFlowEventsTitle')} className="mb-2 flex gap-1 rounded-xl bg-rc-card2 p-1">
               {(['days', 'months'] as const).map((id) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                <button key={id} type="button" role="tab" aria-selected={tab === id} aria-controls="cash-flow-tabpanel" onClick={() => setTab(id)}
                   className={`${TOUCH} flex-1 rounded-lg px-2 text-sm font-medium ${tab === id ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'}`}>
                   {tx(id === 'days' ? 'cashFlowTabDays' : 'cashFlowTabMonths')}
                 </button>
               ))}
             </div>
           )}
-          {showMonths && tab === 'months' ? !accountId && <CashFlowMonthByMonth from={data.period.from.slice(0, 7)} currency={currency} /> : dayList}
+          <div id="cash-flow-tabpanel" role={showMonths ? 'tabpanel' : undefined}>
+            {showMonths && tab === 'months' ? !accountId && <CashFlowMonthByMonth from={data.period.from.slice(0, 7)} currency={currency} embedded /> : dayList}
+          </div>
         </section>
 
         {data.unassignedInvoices.length > 0 && (
