@@ -133,7 +133,9 @@ check('every key of the list is still written by the source (the list does not r
 
 
 // The other direction: every key the source writes is either an account key (cleared at logout) or listed here as kept.
-const KEPT_BY_DESIGN = ['monthlyRecapLastShown', 'recurringTransactionsHelpSeen', 'theme', 'theme-chosen', 'prumo_locale', 'prumo_auth_mode', 'demo-blur-enabled', 'prumo_last_user', 'prumo.csvMappings.v1'];
+const KEPT_BY_DESIGN = ['monthlyRecapLastShown', 'recurringTransactionsHelpSeen', 'theme', 'theme-chosen', 'prumo_locale', 'prumo_auth_mode', 'demo-blur-enabled', 'prumo_last_user', 'prumo.csvMappings.v1',
+  // P46 #05: the answer to the location notice is about this phone, not the account: logging out does not ask again
+  'prumo.captureLocation.offerAnswered'];
 const KEPT_PREFIXES = ['prumo.liveUpdate.'];
 // sessionStorage (one tab, emptied by endSession): not account data in the localStorage sense.
 const TAB_ONLY = ['pendingTransactionType'];

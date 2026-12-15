@@ -7,6 +7,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
@@ -95,10 +96,23 @@ object CaptureLocationReader {
         return suspendCancellableCoroutine { continuation ->
             val signal = CancellationSignal()
             continuation.invokeOnCancellation { signal.cancel() }
-            manager.getCurrentLocation(name, signal, executor) { location ->
-                if (continuation.isActive) continuation.resume(location)
+            val deliver = { location: Location? -> if (continuation.isActive) continuation.resume(location) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Without a request Android 12+ answers in the balanced mode (Wi-Fi and cell): ask for the GPS
+                manager.getCurrentLocation(name, highAccuracyRequest(), signal, executor) { deliver(it) }
+            } else {
+                manager.getCurrentLocation(name, signal, executor) { deliver(it) }
             }
         }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
+    private fun highAccuracyRequest(): LocationRequest {
+        val wanted = LocationPolicy.fixRequest()
+        return LocationRequest.Builder(0L)
+            .setQuality(if (wanted.highAccuracy) LocationRequest.QUALITY_HIGH_ACCURACY else LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
+            .setDurationMillis(wanted.durationMillis)
+            .build()
     }
 
     @Suppress("MissingPermission")

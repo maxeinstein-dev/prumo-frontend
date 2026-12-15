@@ -42,6 +42,7 @@ class CaptureListenerService : NotificationListenerService() {
             val readsLocation = LocationPolicy.shouldRead(
                 item.packageName,
                 item.title,
+                enabled = CaptureLocationSettings(appContext).enabled,
                 precise = CaptureLocationReader.hasPrecise(appContext),
                 background = CaptureLocationReader.hasBackground(appContext),
             )

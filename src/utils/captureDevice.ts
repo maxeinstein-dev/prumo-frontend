@@ -8,6 +8,8 @@
  */
 
 /** A device token as the backend issues it ("rdt_" + base64url). Loose on purpose; the server is the judge. */
+import type { CaptureLocationPlugin } from './captureLocationPermission';
+
 export const DEVICE_TOKEN_SHAPE = /^rdt_[A-Za-z0-9_-]{20,128}$/;
 
 /** The longest device name POST /devices accepts. */
@@ -35,8 +37,8 @@ export interface QueueState {
   authBlocked: boolean;
 }
 
-/** The methods of the native `CaptureReader` plugin. */
-export interface CaptureReaderPlugin {
+/** The methods of the native `CaptureReader` plugin (the location ones, P46 #05, only in a recent APK). */
+export interface CaptureReaderPlugin extends CaptureLocationPlugin {
   configure(options: { apiUrl: string; token: string; deviceId?: string | null }): Promise<void>;
   clearLink(): Promise<void>;
   getLinkState(): Promise<LinkState>;

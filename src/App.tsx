@@ -26,6 +26,7 @@ import { publicHomeTarget } from './utils/landingRoute';
 
 // Lazy load pages for better code splitting and initial bundle size
 import { isNativeApp } from './native/captureReader';
+import CaptureLocationOffer from './components/capture/CaptureLocationOffer';
 const Login = lazy(() => import('./pages/Login'));
 const Apresentacao = lazy(() => import('./pages/Apresentacao'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -178,6 +179,8 @@ const PrivateRoutesWrapper = ({ children }: { children: ReactNode }) => {
       <TransactionsProvider>
         <OfflineCardPrefetch />
         <OfflineEconomiasPrefetch />
+        {/* P46 #05: the one-time notice about the location of the captures (Android app only) */}
+        <CaptureLocationOffer />
         {children}
       </TransactionsProvider>
     </OfflineCacheBoundary>

@@ -18,6 +18,8 @@ import {
 } from '../../utils/captureDevice';
 import type { DiagnosticsSnapshot, HealthIssueCode } from '../../utils/captureDevice';
 import { captureText } from '../../utils/captureTexts';
+import { readLocationState, type CaptureLocationState } from '../../utils/captureLocationPermission';
+import CaptureLocationSection from './CaptureLocationSection';
 import type { CaptureTextKey } from '../../utils/captureTexts';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, MUTED_CLS } from '../people/ui';
 
@@ -59,14 +61,18 @@ const CaptureDiagnosticsPanel = () => {
   const [busy, setBusy] = useState<'link' | 'unlink' | 'send' | null>(null);
   const [unlinkFailed, setUnlinkFailed] = useState(false);
   const [noticesEnabled, setNoticesEnabled] = useState<boolean | null>(null);
+  // P46 #05: null in an older APK (no location methods): the section is not drawn
+  const [location, setLocation] = useState<CaptureLocationState | null>(null);
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
     const next = await readDiagnostics(CaptureReader);
     const notices = await CaptureReader.getNoticeState().catch(() => null);
+    const locationState = await readLocationState(CaptureReader);
     if (mounted.current) {
       setSnapshot(next);
       setNoticesEnabled(notices ? notices.enabled : null);
+      setLocation(locationState);
     }
   }, []);
 
@@ -293,6 +299,8 @@ const CaptureDiagnosticsPanel = () => {
             </button>
           )}
         </div>
+
+        {location && <CaptureLocationSection location={location} tx={tx} onChange={refresh} />}
 
         <div className="py-3">
           <div className={ROW_CLS}>
