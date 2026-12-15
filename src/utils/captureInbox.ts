@@ -8,6 +8,7 @@
  */
 import { accountLabels } from './accountLabels';
 import type { CaptureInvestment } from './captureInvestment';
+import type { CaptureLocation } from './captureLocation';
 
 /** The apps the phone reads. The package names are the ones confirmed on the device (android/ capture plugin). */
 export const CAPTURE_APPS = [
@@ -50,6 +51,8 @@ export interface CaptureItem {
   transferPair?: { captureId: string; side: 'out' | 'in'; partnerAccountId: string | null } | null;
   /** An outflow whose value is a combination of bills of the month (GET /captures, PENDING only): no one-tap confirm. */
   mayPayBills?: boolean;
+  /** P46: where the phone was when the notice of an outflow arrived; null or absent otherwise (older API, older phone). */
+  location?: CaptureLocation | null;
 }
 
 /** The form state of a capture. `amount` is null while empty; `date` is YYYY-MM-DD in the device's zone. */

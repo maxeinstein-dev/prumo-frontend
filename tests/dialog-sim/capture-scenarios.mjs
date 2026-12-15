@@ -99,6 +99,26 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     } finally { await view.cleanup(); }
   });
 
+  scenario('P46-1 a capture with a location shows "Ver no mapa", opening the map at the point in a new tab', async () => {
+    const view = await open({ ...capture(), location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: '2026-12-07T12:00:04.000Z' } });
+    try {
+      const link = all('a').find((a) => a.textContent.trim() === 'Ver no mapa');
+      assert.ok(link, 'the map link is shown');
+      assert.equal(link.getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=-10.123456%2C-30.654321');
+      assert.equal(link.getAttribute('target'), '_blank');
+      assert.match(link.getAttribute('rel') || '', /noopener/);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P46-2 a capture without a location shows nothing about it (an older phone, an income, no permission)', async () => {
+    for (const location of [undefined, null]) {
+      const view = await open({ ...capture(), location });
+      try {
+        assert.equal(all('a').filter((a) => a.textContent.trim() === 'Ver no mapa').length, 0);
+      } finally { await view.cleanup(); }
+    }
+  });
+
   scenario('P31-C3 no installments read: Parcelada em opens at "À vista" and the confirm sends one purchase', async () => {
     const view = await open(capture({ read: null }));
     try {
