@@ -58,7 +58,9 @@ const pxIn = (expr: string): number => [...expr.matchAll(/(\d+(?:\.\d+)?)px/g)].
 check('MobileShell: o fim do conteúdo fica acima do "+" com folga de 16 px (o "+" mede 56 px e está a 12 px da barra)', () => {
   const shell = read('components/mobile/MobileShell.tsx');
   assert.ok(shell.includes(`bottom: 'calc(${NAV}px + env(safe-area-inset-bottom, 0px) + ${FAB_GAP}px)'`), 'o "+" mudou de lugar: ajustar as constantes desta guarda');
-  assert.ok(/h-14 w-14/.test(shell), 'o "+" mudou de tamanho: ajustar as constantes desta guarda');
+  // P47 #23: the "+" is the launcher shared by both shells; the shell places it, the launcher sizes it
+  assert.ok(shell.includes('<AddTransactionLauncher'), 'o "+" saiu da casca do celular');
+  assert.ok(/h-14 w-14/.test(read('components/AddTransactionLauncher.tsx')), 'o "+" mudou de tamanho: ajustar as constantes desta guarda');
   // pb-N (N x 4 px) ou pb-[...] no contêiner do conteúdo, que fica ACIMA da barra (a main termina onde a barra começa).
   const pad = /className="px-4 (pb-(\d+)|pb-\[([^\]]+)\]) pt-4">\{children\}/.exec(shell);
   assert.ok(pad, 'o contêiner do conteúdo (px-4 pb-N pt-4) mudou: ajustar esta guarda');

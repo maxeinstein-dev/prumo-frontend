@@ -21,6 +21,29 @@ check('P47 #22: the "⋮" of Cartões is a centered window from 768 px up and a 
   assert.match(cards, /rounded-t-2xl md:rounded-2xl/);
 });
 
+check('P47 #23: the computer shell has the same "+" as the phone (one launcher for both), hidden during the first use', () => {
+  const layout = read('components/Layout.tsx');
+  const desktop = layout.slice(layout.indexOf('if (isMobile) {'));
+  assert.match(desktop, /<AddTransactionLauncher\b/, 'the computer shell has no "+"');
+  assert.match(desktop, /!showOnboarding && \(?\s*<AddTransactionLauncher/, 'the "+" shows during the first use');
+  assert.match(read('components/mobile/MobileShell.tsx'), /<AddTransactionLauncher\b/);
+  // Room at the end of the page: the "+" (56 px) above the Ctrl+K hint ends 136 px from the bottom on xl
+  assert.match(desktop, /xl:pb-40/);
+  const sheet = read('components/mobile/AddTransactionSheet.tsx');
+  assert.match(sheet, /flex items-end md:items-center md:justify-center/, 'the add sheet is not centered from 768 px up');
+});
+
+check('P47 #23: Ctrl+K "Nova transação" opens the sheet where it was asked (it used to only go to the Extrato)', () => {
+  const menu = read('components/CommandMenu.tsx');
+  const handler = menu.slice(menu.indexOf('const handleNewTransaction'), menu.indexOf('};', menu.indexOf('const handleNewTransaction')));
+  assert.doesNotMatch(handler, /navigate\(/, 'the command still leaves the screen');
+  assert.match(read('components/AddTransactionLauncher.tsx'), /registerHandler\('newTransaction'/);
+  // Only the "+" answers it: a screen that registered the same key took it over and, leaving, erased it (the Extrato did)
+  for (const rel of ['pages/Transactions.tsx', 'pages/CreditCards.tsx', 'pages/Dashboard.tsx']) {
+    assert.doesNotMatch(read(rel), /registerHandler\(\s*['"]newTransaction['"]/, `${rel} takes Ctrl+K "Nova transação" from the "+"`);
+  }
+});
+
 // The focus in, kept in and back, and the confirmation as a dialog, are behaviour: the scenarios P47-21b and P47-21c of
 // tests/dialog-sim/p47-cashflow-scenarios.mjs prove them at both widths. Only the layout, which the test DOM does not
 // measure, is pinned here.

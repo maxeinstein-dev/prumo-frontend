@@ -21,7 +21,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   let originalScroll;
   let originalMatchMedia;
 
-  async function mountTree(buildElement, { recent = {}, householdLate = false, people = [], shared = false } = {}) {
+  async function mountTree(buildElement, { recent = {}, householdLate = false, people = [], shared = false, wide = false } = {}) {
     document.body.innerHTML = '<div id="root"></div>';
     w.localStorage.clear();
     for (const [key, value] of Object.entries(recent)) w.localStorage.setItem(`prumo.addSheet.recent.h1.${key}`, JSON.stringify(value));
@@ -30,7 +30,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     // A phone width (375 px): useBackLayer only arms a layer below 768 px.
     originalMatchMedia = w.matchMedia;
     w.matchMedia = (query) => ({
-      matches: query.includes('max-width: 767px'), media: query, onchange: null,
+      matches: !wide && query.includes('max-width: 767px'), media: query, onchange: null,
       addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
     });
     scrolled.length = 0;
@@ -1254,4 +1254,33 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await click(pill(/^Eu$/));
     assert.match(document.body.textContent ?? '', /Dividir com/);
   });
+
+  // ---- P47 #23: the "+" of a new launch, the same at both widths -----------------------------------------------------
+  for (const wide of [false, true]) {
+    const suffix = wide ? ' (computer)' : '';
+    as(`P47-23a the "+" opens the add sheet; Esc closes it and the focus comes back to the "+"${suffix}`, async () => {
+      assert.ok(B.AddTransactionLauncher, 'no launcher of the "+" to mount');
+      await mountTree(() => B.createElement(B.AddTransactionLauncher, { className: 'fixed' }), { wide });
+      const plus = document.querySelector('button[aria-label="Adicionar lançamento"]');
+      assert.ok(plus, 'no "+" named "Adicionar lançamento"');
+      plus.focus();
+      await click(plus);
+      await flush(20);
+      const sheet = document.querySelector('[role="dialog"][aria-labelledby="add-sheet-title"]');
+      assert.ok(sheet, 'the "+" did not open the add sheet');
+      await B.act(async () => { w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+      await flush(20);
+      assert.equal(document.querySelector('[aria-labelledby="add-sheet-title"]'), null, 'Esc did not close the sheet');
+      assert.ok(document.activeElement === plus, `the focus did not come back to the "+" (${document.activeElement?.tagName})`);
+    });
+
+    as(`P47-23b Ctrl+K "Nova transação" opens the same add sheet, on the screen where it was asked${suffix}`, async () => {
+      await mountTree(() => B.createElement(B.AddTransactionLauncher, { className: 'fixed' }), { wide });
+      const open = globalThis.__handlers?.newTransaction;
+      assert.equal(typeof open, 'function', 'the "+" did not give Ctrl+K a way to open the sheet');
+      await B.act(async () => { open(); });
+      await flush(20);
+      assert.ok(document.querySelector('[role="dialog"][aria-labelledby="add-sheet-title"]'), 'Ctrl+K did not open the add sheet');
+    });
+  }
 }

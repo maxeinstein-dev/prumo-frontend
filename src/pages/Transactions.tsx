@@ -2,7 +2,6 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { consumeNewFlag } from '../utils/firstUse';
 import type React from 'react';
 import { useTransactions as useTransactionsContext } from '../context/TransactionsContext';
-import { useCommandMenu } from '../context/CommandMenuContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
 import { useSearchParams } from 'react-router-dom';
@@ -70,7 +69,6 @@ const Transactions = () => {
   const { exportToCSV, accounts, deleteTransaction, updateTransaction, customCategories } = useTransactionsContext();
   const { baseCurrency } = useCurrency();
   const { t, locale } = useI18n();
-  const { registerHandler, unregisterHandler } = useCommandMenu();
   const { householdId, household } = useDefaultHousehold();
   // Dividing writes shares: EDITOR or more.
   const canSplitShares = canWritePeople(household);
@@ -383,8 +381,9 @@ const Transactions = () => {
       setEditingTransaction(null);
       setIsModalOpen(true);
     };
-    registerHandler('newTransaction', handleNewTransaction);
-    
+    // P47 #23: Ctrl+K "Nova transação" is the "+" of the shell (one sheet on every screen); this page keeps only the
+    // event of the first use, which opens its own form with the type chosen there
+
     // Escuta eventos do onboarding
     const handleTriggerCommand = (event: CustomEvent) => {
       if (event.detail?.handlerKey === 'newTransaction') {
@@ -418,10 +417,8 @@ const Transactions = () => {
     }
     
     return () => {
-      unregisterHandler('newTransaction');
       window.removeEventListener('triggerCommandHandler', handleTriggerCommand as EventListener);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredTransactions = useMemo(() => {

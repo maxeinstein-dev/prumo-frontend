@@ -196,9 +196,10 @@ export { MoneyFieldHarness, SimulatorPanel };
 // P33 L4: the mobile add sheet (suggested account, footer, confirm before closing); the full form is imported above.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import AddTransactionSheet from ${JSON.stringify(posix(path.join(srcRoot, 'components/mobile/AddTransactionSheet.tsx')))};
+import AddTransactionLauncher from ${JSON.stringify(posix(path.join(srcRoot, 'components/AddTransactionLauncher.tsx')))};
 import RecurringTransactionsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/RecurringTransactions.tsx')))};
 import OccurrenceActionDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/recurring/OccurrenceActionDialog.tsx')))};
-export { AddTransactionSheet, RecurringTransactionsPage, OccurrenceActionDialog };
+export { AddTransactionSheet, AddTransactionLauncher, RecurringTransactionsPage, OccurrenceActionDialog };
 `));
 
 // P44 L7: the baixa of an occurrence that has a payer (who paid this month).

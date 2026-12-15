@@ -107,19 +107,6 @@ const CommandMenu = ({
     command();
   };
 
-  const handleNewTransaction = () => {
-    const currentPath = window.location.pathname;
-    if (currentPath !== '/transactions') {
-      // Navega para a página de transações
-      navigate('/app/transactions');
-      // Aguarda a navegação e então chama o handler
-      setTimeout(() => {
-        onNewTransaction();
-      }, 200);
-    } else {
-      onNewTransaction();
-    }
-  };
 
   const handleNewRecurring = () => {
     const currentPath = window.location.pathname;
@@ -200,7 +187,9 @@ const CommandMenu = ({
 
           <Command.Group heading={t.commandMenuTransactionsGroup} className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
             <Command.Item 
-              onSelect={() => runCommand(handleNewTransaction)}
+              // P47 #23: the "+" of the shell answers it on every screen, so the sheet opens where it was asked (no detour by
+              // the Extrato, which never opened anything)
+              onSelect={() => runCommand(onNewTransaction)}
               className="flex items-center px-2 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 aria-selected:bg-primary-50 dark:aria-selected:bg-primary-900/30 aria-selected:text-primary-700 dark:aria-selected:text-primary-400"
             >
               <Plus className="mr-2 h-4 w-4" />
