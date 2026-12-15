@@ -73,14 +73,15 @@ check('texts: the new keys exist in the texts file, in pt-BR.json and in en-US.j
   assert.equal(CT.CASH_FLOW_TEXTS_PT.cashFlowMonthsTitle, 'Mês a mês');
 });
 
-check('screens: the web page and the mobile Fluxo draw the month by month (all accounts only), from the month route with 6 months', () => {
+check('screens: the Fluxo (one screen at every width) draws the month by month (all accounts only), from the month route with 6 months', () => {
   const list = read('components/cashflow/CashFlowMonthByMonth.tsx');
   assert.match(list, /useMonthForecast\(/);
   assert.match(list, /MONTH_BY_MONTH_COUNT/);
   assert.ok(list.includes('data-testid="cash-flow-months"'));
-  assert.match(read('pages/CashFlow.tsx'), /<CashFlowMonthByMonth /);
+  // P47 #21: one Fluxo screen for every width (the page draws MobileCashFlow)
+  assert.match(read('pages/CashFlow.tsx'), /<MobileCashFlow\b/);
   assert.match(read('components/cashflow/MobileCashFlow.tsx'), /<CashFlowMonthByMonth /);
-  for (const file of ['pages/CashFlow.tsx', 'components/cashflow/MobileCashFlow.tsx']) {
+  for (const file of ['components/cashflow/MobileCashFlow.tsx']) {
     assert.match(read(file), /!accountId && <CashFlowMonthByMonth /, `${file}: the route is for the whole household, so a single account hides the list`);
   }
 });

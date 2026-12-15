@@ -19,11 +19,11 @@ export function registerCashFlowScenarios({ B, w, fake, scenario, flush, all, cl
   let restore = null;
   let originalMatchMedia;
 
-  async function mount() {
+  async function mount(wide = false) {
     document.body.innerHTML = '<div id="root"></div>';
     restore = lendDom(w);
     originalMatchMedia = w.matchMedia;
-    w.matchMedia = (query) => ({ matches: /max-width/.test(query), media: query, onchange: null,
+    w.matchMedia = (query) => ({ matches: !wide && /max-width/.test(query), media: query, onchange: null,
       addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
     globalThis.__currentUser = { uid: 'demo-user' };
     globalThis.__defaultHousehold = 'demo-casa';
@@ -49,51 +49,62 @@ export function registerCashFlowScenarios({ B, w, fake, scenario, flush, all, cl
   const text = () => document.body.textContent ?? '';
   const byId = (id) => document.querySelector(`[data-testid="${id}"]`);
 
-  as('P47-4a none of the six help texts is on the front; they open with the "i"', async () => {
-    await mount();
-    assert.ok(byId('spendable-card'), 'the Fluxo of the demo did not draw "Pode gastar"');
-    for (const help of HELP) assert.doesNotMatch(text(), help, `on the front: ${help}`);
-    await click(byId('cash-flow-info'));
-    const panel = byId('cash-flow-help').textContent;
-    for (const help of HELP) assert.match(panel, help, `not in the "i": ${help}`);
-  });
+  // P47 #21: the same screen on the computer (768 px and up): every scenario runs at both widths
+  for (const wide of [false, true]) {
+    const suffix = wide ? ' (computer)' : '';
+    as(`P47-4a none of the six help texts is on the front; they open with the "i"${suffix}`, async () => {
+      await mount(wide);
+      assert.ok(byId('spendable-card'), 'the Fluxo of the demo did not draw "Pode gastar"');
+      for (const help of HELP) assert.doesNotMatch(text(), help, `on the front: ${help}`);
+      await click(byId('cash-flow-info'));
+      const panel = byId('cash-flow-help').textContent;
+      for (const help of HELP) assert.match(panel, help, `not in the "i": ${help}`);
+    });
 
-  as('P47-4b one situation line instead of "Menor saldo" and "Primeiro dia negativo"', async () => {
-    await mount();
-    assert.doesNotMatch(text(), /Menor saldo\b|Primeiro dia negativo/);
-    assert.match(byId('cash-flow-situation').textContent, /Nenhum dia negativo|Fica negativo em/);
-  });
+    as(`P47-4b one situation line instead of "Menor saldo" and "Primeiro dia negativo"${suffix}`, async () => {
+      await mount(wide);
+      assert.doesNotMatch(text(), /Menor saldo\b|Primeiro dia negativo/);
+      assert.match(byId('cash-flow-situation').textContent, /Nenhum dia negativo|Fica negativo em/);
+    });
 
-  as('P47-4c "Por dia" and "Por mês" are tabs: only one list is mounted at a time', async () => {
-    await mount();
-    const tabs = all('[role="tab"]');
-    assert.deepEqual(tabs.map((t) => t.textContent.trim()), ['Por dia', 'Por mês']);
-    assert.equal(byId('cash-flow-months'), null, 'the list of months is mounted before choosing the tab');
-    await click(tabs[1]);
-    await flush(30);
-    assert.ok(byId('cash-flow-months'), 'no list of months after choosing the tab');
-    // Inside the tab the list has no title nor fixed help of its own (the tab names it; the help is in the "i")
-    assert.doesNotMatch(byId('cash-flow-months').textContent, /Mês a mês|A fatura conta no mês em que vence/);
-    assert.equal(byId('cash-flow-days'), null, 'the list of days stays mounted');
-  });
+    as(`P47-4c "Por dia" and "Por mês" are tabs: only one list is mounted at a time${suffix}`, async () => {
+      await mount(wide);
+      const tabs = all('[role="tab"]');
+      assert.deepEqual(tabs.map((t) => t.textContent.trim()), ['Por dia', 'Por mês']);
+      assert.equal(byId('cash-flow-months'), null, 'the list of months is mounted before choosing the tab');
+      await click(tabs[1]);
+      await flush(30);
+      assert.ok(byId('cash-flow-months'), 'no list of months after choosing the tab');
+      // Inside the tab the list has no title nor fixed help of its own (the tab names it; the help is in the "i")
+      assert.doesNotMatch(byId('cash-flow-months').textContent, /Mês a mês|A fatura conta no mês em que vence/);
+      assert.equal(byId('cash-flow-days'), null, 'the list of days stays mounted');
+    });
 
-  as('P47-4d a day item is one line; the balance at the end of the day shows with a tap', async () => {
-    await mount();
-    assert.doesNotMatch(text(), /Saldo no fim do dia/);
-    const item = all('[data-testid="cash-flow-day-item"]')[0];
-    assert.ok(item, 'no day item');
-    await click(item.querySelector('button'));
-    assert.match(text(), /Saldo no fim do dia/);
-  });
+    as(`P47-4d a day item is one line; the balance at the end of the day shows with a tap${suffix}`, async () => {
+      await mount(wide);
+      assert.doesNotMatch(text(), /Saldo no fim do dia/);
+      const item = all('[data-testid="cash-flow-day-item"]')[0];
+      assert.ok(item, 'no day item');
+      await click(item.querySelector('button'));
+      assert.match(text(), /Saldo no fim do dia/);
+    });
 
-  as('P47-4e "Simular compra" is still on the screen', async () => {
-    await mount();
-    assert.ok(byId('spendable-card-simulate'));
-  });
+    as(`P47-4e "Simular compra" is still on the screen${suffix}`, async () => {
+      await mount(wide);
+      assert.ok(byId('spendable-card-simulate'));
+    });
 
-  as('P47-4f guard: Fluxo on the answers of the demo shows at most 15 values of money', async () => {
-    await mount();
-    const count = countMoney(text());
-    assert.ok(count <= 15, `Fluxo shows ${count} values of money (goal: at most 15)`);
-  });
+    as(`P47-4f guard: Fluxo on the answers of the demo shows at most 15 values of money${suffix}`, async () => {
+      await mount(wide);
+      const count = countMoney(text());
+      assert.ok(count <= 15, `Fluxo shows ${count} values of money (goal: at most 15)`);
+    });
+
+    as(`P47-21a today's balance and the balance at the end of the period open with the "i"${suffix}`, async () => {
+      await mount(wide);
+      await click(byId('cash-flow-info'));
+      assert.match(byId('cash-flow-help').textContent, /Saldo de hoje/);
+      assert.match(byId('cash-flow-help').textContent, /Saldo em \d{2}\/\d{2}/);
+    });
+  }
 }

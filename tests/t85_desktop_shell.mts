@@ -161,7 +161,9 @@ check('the bank notice strips of L8 appear on desktop in the screens of NOTICE_P
   const placed = new Set(Object.values(N.NOTICE_PLACE).flat());
   assert.ok(placed.has('cards') && placed.has('cashFlow') && placed.has('extrato') && placed.has('savings'));
   assert.match(from(read('pages/CreditCards.tsx'), 'if (loading) return <AccountsSkeleton />;'), /<CardsNoticeStrip\b/);
-  assert.match(from(read('pages/CashFlow.tsx'), 'let body: ReactNode;'), /<BalanceNoticeStrip\b/);
+  // P47 #21: the Fluxo is one screen at every width; the page draws MobileCashFlow, which draws the strip
+  assert.match(read('pages/CashFlow.tsx'), /<MobileCashFlow\b/);
+  assert.match(read('components/cashflow/MobileCashFlow.tsx'), /<BalanceNoticeStrip\b/);
   assert.match(from(read('pages/Transactions.tsx'), '{t.income} & {t.expense}'), /<BalanceNoticeStrip\b/);
   assert.match(read('pages/Savings.tsx'), /savings-portfolio-warning/);
 });

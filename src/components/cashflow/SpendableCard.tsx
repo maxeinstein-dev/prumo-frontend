@@ -12,8 +12,8 @@ interface SpendableCardProps {
   data: Pick<CashFlowResponse, 'period' | 'summary'> | null | undefined;
   currency: string;
   tx: (key: CashFlowTextKey, vars?: Record<string, string | number>) => string;
-  /** 'shell': the mobile shell (rc tokens); 'web': the desktop page (gray / dark classes). */
-  variant: 'shell' | 'web';
+  /** 'shell': the screen of every width since P47 #21 (rc tokens); the desktop variant left with the desktop page. */
+  variant: 'shell';
   testId?: string;
   /** Shows the "Simular compra" button and its panel (P20). */
   simulator?: boolean;
@@ -37,17 +37,6 @@ const STYLE = {
     detail: 'text-sm text-rc-ink2',
     note: 'text-xs text-rc-ink2',
     button: 'mt-3 min-h-[44px] w-full rounded-xl border border-rc-line bg-rc-card2 px-3 text-sm font-semibold text-rc-ink',
-  },
-  web: {
-    card: 'rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4',
-    icon: 'text-gray-500 dark:text-gray-400',
-    title: 'text-sm font-medium text-gray-900 dark:text-white',
-    value: 'text-2xl font-semibold',
-    positive: 'text-gray-900 dark:text-white',
-    zero: 'text-red-600 dark:text-red-400',
-    detail: 'text-sm font-light text-gray-600 dark:text-gray-300',
-    note: 'text-xs font-light text-gray-500 dark:text-gray-400',
-    button: 'mt-3 min-h-[44px] w-full rounded-lg border border-gray-300 dark:border-gray-700 px-3 text-sm font-medium text-gray-900 dark:text-white hover:bg-gray-50 dark:hover:bg-gray-800',
   },
 } as const;
 
