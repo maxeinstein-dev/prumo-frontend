@@ -414,11 +414,6 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                 <div className="flex gap-2">{purchasesToggle}</div>
                 {purchasesList}
               </div>
-            ) : statementView.state === 'closed' ? (
-              <div className="space-y-3">
-                <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(statementView.debtTotal, baseCurrency)}</p>
-                {payActions}
-              </div>
             ) : (
               <div className="space-y-4">
                 <OpenStatement

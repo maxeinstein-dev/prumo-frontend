@@ -442,7 +442,7 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
 
   // ---- P47 #03: the invoice value once, the chart "Faturas" with the invoices before -------------------------------
   const ym = (offset) => { const d = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-  const commitMonth = (offset, total) => ({ month: ym(offset), closingDate: `${ym(offset)}-25`, dueDate: `${ym(offset + 1)}-05`, state: offset === 0 ? 'open' : 'open',
+  const commitMonth = (offset, total) => ({ month: ym(offset), closingDate: `${ym(offset)}-25`, dueDate: `${ym(offset + 1)}-05`, state: 'open',
     posted: total, postedInstallments: total, postedRecurrences: 0, postedPurchases: 0, forecast: 0, expectedTotal: total, expectedIncome: 0, incomeShare: null });
   const COMMIT = {
     accountId: 'card-a',
@@ -473,6 +473,14 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     await flush(20);
     assert.match(bodyText(), /\+ R\$ 120\.00 previstos/);
     assert.match(bodyText(), /Dívida total R\$ 1513\.10/);
+  });
+
+  as('P47-3g a closed invoice also shows its value once, with "Dívida total" as a line only when it differs', async () => {
+    serve({ [commitRoute]: { ...COMMIT, past: undefined, months: COMMIT.months.slice(0, 1) } });
+    await mount(B.createElement(B.MobileCreditCards, cardProps({ ...oneCard, invoiceTotal: 653.1, statementView: openView({ state: 'closed', debtTotal: 900 }) })));
+    await flush(20);
+    assert.equal(occurrences('653.10'), 1, 'the value of the closed invoice shows once');
+    assert.match(bodyText(), /Dívida total R\$ 900\.00/);
   });
 
   as('P47-3c "Dívida dos cartões" only with two cards or more', async () => {
