@@ -22,11 +22,14 @@ object LocationPolicy {
     /** A last known point older than this says where the phone was before, not where it is. */
     const val LAST_KNOWN_MAX_AGE_MS = 120_000L
 
+    private val PURCHASE_BANK_APPS = setOf(AllowedPackages.NUBANK, AllowedPackages.MERCADO_PAGO)
+
     /**
-     * Only the apps of the banks used for purchases read where the phone is (ticket 01: Nubank; Mercado Pago in ticket 03).
-     * E-mails (Google Pay, Mercado Pago) and the broker never: they arrive later and the place would be another.
+     * Only the apps of the banks used for purchases read where the phone is: Nubank and Mercado Pago. The phone reads it
+     * for every notice of these apps; the server keeps it only for outflows (purchases, Pix sent). E-mails (Google Pay, Mercado Pago) and the broker never: they
+     * arrive later and the place would be another.
      */
-    fun readsLocation(packageName: String?): Boolean = packageName == AllowedPackages.NUBANK
+    fun readsLocation(packageName: String?): Boolean = packageName in PURCHASE_BANK_APPS
 
     /**
      * Whether to hold a capture for its location: an app that reads it, with precise location granted "all the time". The
