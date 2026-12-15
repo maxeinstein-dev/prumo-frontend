@@ -319,6 +319,11 @@ export const APP_TEXTS_PT = {
   appOverLimit: 'Acima do limite',
   // P47 #07: the "i" by the title of a screen, which opens its explanation
   appAboutScreen: 'Sobre esta tela',
+  // P47 #11: the line of a recurrence
+  appRecurringPaused: 'Pausada',
+  appRecurringBenefitOffset: 'mês de referência diferente do benefício',
+  appRecurringIncome: 'Receita',
+  appRecurringExpense: 'Despesa',
   appAboutNamedScreen: 'Sobre {title}',
   appPayingLabel: 'Conta que paga a fatura',
   appPayingHint: 'A fatura sai desta conta no vencimento: o Fluxo e o "Pode gastar" descontam o valor dela.',
