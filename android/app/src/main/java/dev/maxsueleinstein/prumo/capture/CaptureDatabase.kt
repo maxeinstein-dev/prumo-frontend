@@ -44,6 +44,8 @@ data class CapturedNotificationEntity(
     val accuracyMeters: Float? = null,
     val locatedAtMillis: Long? = null,
     val locationUntilMillis: Long? = null,
+    // P46 #02: the short address resolved on the phone
+    val locationAddress: String? = null,
 ) {
     fun toItem() = CaptureItem(packageName, title, text, postedAtMillis, location())
 
@@ -51,7 +53,7 @@ data class CapturedNotificationEntity(
         val lat = latitude ?: return null
         val lon = longitude ?: return null
         val at = locatedAtMillis ?: return null
-        return CaptureLocation(lat, lon, accuracyMeters, at)
+        return CaptureLocation(lat, lon, accuracyMeters, at, locationAddress)
     }
 }
 
@@ -71,9 +73,9 @@ interface CaptureDao {
     /** P46: stores where the phone was and releases the row for sending. */
     @Query(
         "UPDATE captured_notifications SET latitude = :latitude, longitude = :longitude, accuracyMeters = :accuracyMeters, " +
-            "locatedAtMillis = :locatedAtMillis, locationUntilMillis = NULL WHERE dedupKey = :dedupKey",
+            "locatedAtMillis = :locatedAtMillis, locationAddress = :address, locationUntilMillis = NULL WHERE dedupKey = :dedupKey",
     )
-    suspend fun setLocation(dedupKey: String, latitude: Double, longitude: Double, accuracyMeters: Float?, locatedAtMillis: Long)
+    suspend fun setLocation(dedupKey: String, latitude: Double, longitude: Double, accuracyMeters: Float?, locatedAtMillis: Long, address: String?)
 
     /** P46: no location came; the row goes as it is. */
     @Query("UPDATE captured_notifications SET locationUntilMillis = NULL WHERE dedupKey = :dedupKey")
@@ -129,8 +131,15 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+/** Version 3 (P46 #02): the short address of the point. Additive. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE captured_notifications ADD COLUMN locationAddress TEXT")
+    }
+}
+
 // exportSchema is off; the migrations are written by hand above.
-@Database(entities = [CapturedNotificationEntity::class], version = 2, exportSchema = false)
+@Database(entities = [CapturedNotificationEntity::class], version = 3, exportSchema = false)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun dao(): CaptureDao
 
@@ -141,7 +150,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun get(context: Context): CaptureDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, CaptureDatabase::class.java, "capture-queue.db")
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }
@@ -178,7 +187,7 @@ object CaptureRepository {
         if (location == null) {
             dao.releaseLocationWait(key)
         } else {
-            dao.setLocation(key, location.latitude, location.longitude, location.accuracyMeters, location.locatedAtMillis)
+            dao.setLocation(key, location.latitude, location.longitude, location.accuracyMeters, location.locatedAtMillis, location.address)
         }
     }
 }
