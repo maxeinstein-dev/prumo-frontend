@@ -1,7 +1,7 @@
 {
   "name": "prumo",
   "private": true,
-  "version": "0.28.1",
+  "version": "0.28.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "lint": "eslint . --ext ts,tsx,js --report-unused-disable-directives",
     "lint:tests": "eslint tests scripts --ext mts,mjs,ts,js",
     "test": "tsx tests/run.mts",
-    "test:sim": "node tests/dialog-sim/build.mjs real src && node tests/dialog-sim/scenarios.mjs real && node tests/dialog-sim/household-sim.mjs && node tests/dialog-sim/category-sim.mjs",
+    "test:sim": "node tests/dialog-sim/build.mjs real src && node tests/dialog-sim/scenarios.mjs real && node tests/dialog-sim/household-sim.mjs && node tests/dialog-sim/category-sim.mjs && node tests/dialog-sim/build-confirm.mjs src && node tests/dialog-sim/confirm-scenarios.mjs && node tests/dialog-sim/build-forecast.mjs src && node tests/dialog-sim/forecast-scenarios.mjs",
     "prepare": "husky",
     "bump-version": "node scripts/bump-version.js",
     "android:sync": "node scripts/android-sync.mjs",

@@ -19,7 +19,8 @@ import * as ConfirmLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/c
 export { createElement, StrictMode, act, createRoot, ConfirmDialog, ConfirmLogic };
 `);
 
-const STUBS = { 'utils/format': 'format.ts', 'context/CurrencyContext': 'CurrencyContext.ts' };
+// Since the English of phase 4 (09/12/2026) the dialog reads the language from I18nContext: the same stub as build.mjs
+const STUBS = { 'utils/format': 'format.ts', 'context/CurrencyContext': 'CurrencyContext.ts', 'context/I18nContext': 'I18nContext.ts', 'context/i18nCore': 'I18nContext.ts' };
 const stubPlugin = {
   name: 'stubs',
   setup(build) {
