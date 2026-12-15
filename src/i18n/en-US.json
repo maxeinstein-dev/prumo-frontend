@@ -1020,6 +1020,7 @@
   "captureChangedElsewhere": "This capture changed somewhere else. The list was updated.",
   "captureFormTitle": "Post capture",
   "captureFormIntro": "Check the fields. Only what you confirm becomes a transaction.",
+  "captureFormMap": "See on the map",
   "captureFormType": "Type",
   "captureFormIncome": "Income",
   "captureFormExpense": "Expense",

@@ -1028,6 +1028,7 @@
   "captureChangedElsewhere": "Esta captura mudou em outro lugar. A lista foi atualizada.",
   "captureFormTitle": "Lançar captura",
   "captureFormIntro": "Confira os campos. Só o que você confirmar vira lançamento.",
+  "captureFormMap": "Ver no mapa",
   "captureFormType": "Tipo",
   "captureFormIncome": "Receita",
   "captureFormExpense": "Despesa",

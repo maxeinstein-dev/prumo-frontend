@@ -26,10 +26,20 @@ object CaptureBatch {
             if (item.title != null) sb.append(",\"title\":").append(quote(item.title))
             sb.append(",\"text\":").append(quote(item.text))
             sb.append(",\"postedAt\":").append(quote(isoTime(item.postedAtMillis)))
+            item.location?.let { appendLocation(sb, it) }
             sb.append('}')
         }
         sb.append("]}")
         return sb.toString()
+    }
+
+    /** P46: `"location":{"latitude","longitude","accuracyMeters"?,"locatedAt"}`; an unknown accuracy is left out. */
+    private fun appendLocation(sb: StringBuilder, location: CaptureLocation) {
+        sb.append(",\"location\":{\"latitude\":").append(location.latitude.toString())
+        sb.append(",\"longitude\":").append(location.longitude.toString())
+        location.accuracyMeters?.let { sb.append(",\"accuracyMeters\":").append(it.toString()) }
+        sb.append(",\"locatedAt\":").append(quote(isoTime(location.locatedAtMillis)))
+        sb.append('}')
     }
 
     /** JSON string literal. Lone surrogates are left alone: encoding to UTF-8 turns them into '?', never into an escape. */

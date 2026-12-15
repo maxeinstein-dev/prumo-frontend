@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,8 +36,31 @@ class CaptureListenerService : NotificationListenerService() {
 
         val appContext = applicationContext
         scope.launch {
-            CaptureRepository.enqueue(appContext, item)
-            UploadScheduler.enqueue(appContext)
+            // P46: an outflow app with the permission keeps where the phone was. The row is queued first (the capture is
+            // never lost or delayed by this), held for at most LocationPolicy.holdUntil, then released with or without it.
+            val readsLocation = LocationPolicy.shouldRead(
+                item.packageName,
+                precise = CaptureLocationReader.hasPrecise(appContext),
+                background = CaptureLocationReader.hasBackground(appContext),
+            )
+            if (!readsLocation) {
+                CaptureRepository.enqueue(appContext, item)
+                UploadScheduler.enqueue(appContext)
+                return@launch
+            }
+            val now = System.currentTimeMillis()
+            val queued = CaptureRepository.enqueue(appContext, item, now, LocationPolicy.holdUntil(now))
+            // If this process dies while reading, the row still goes: a send is already scheduled for when the hold ends.
+            UploadScheduler.enqueueAfter(appContext, LocationPolicy.FIX_TIMEOUT_MS)
+            try {
+                if (queued) CaptureRepository.settleLocation(appContext, item, CaptureLocationReader.read(appContext))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                runCatching { CaptureRepository.settleLocation(appContext, item, null) }
+            } finally {
+                UploadScheduler.enqueue(appContext)
+            }
         }
     }
 

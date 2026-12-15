@@ -105,6 +105,7 @@ export const CAPTURE_TEXTS_PT = {
 
   captureFormTitle: 'Lançar captura',
   captureFormIntro: 'Confira os campos. Só o que você confirmar vira lançamento.',
+  captureFormMap: 'Ver no mapa',
   captureFormType: 'Tipo',
   captureFormIncome: 'Receita',
   captureFormExpense: 'Despesa',

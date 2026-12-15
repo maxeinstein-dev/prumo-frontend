@@ -37,6 +37,7 @@ import { initialSelection, paymentBody, type PaymentAmounts, type PaymentMissing
 import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
 import { RefundField } from '../transactions/RefundField';
 import { categoryListType } from '../../utils/refund';
+import { captureMapUrl } from '../../utils/captureLocation';
 
 /** The touch target the phone needs (WCAG 2.5.5 and the Android guideline). */
 const TOUCH = 'min-h-[44px]';
@@ -260,6 +261,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const noAccounts = accountOptions.length === 0;
   const warning = warningText(reading.warning);
   // What the reader understood that the form has no field for: the merchant and the card ending.
+  const mapUrl = captureMapUrl(item.location);
   const readNote = [reading.merchant, reading.cardLast4 ? ax('appCcdCardEnding', { last4: reading.cardLast4 }) : null].filter(Boolean).join(' · ');
   const typeButton = (type: 'INCOME' | 'EXPENSE', label: string) => {
     const active = draft.type === type;
@@ -296,6 +298,13 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         {readNote && (
           <p className="text-sm font-light text-gray-800 dark:text-gray-200 break-words">
             <span className={MUTED_CLS}>{ax('appCcmRead')}</span>{readNote}
+          </p>
+        )}
+        {mapUrl && (
+          <p className="text-sm font-light">
+            <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="text-primary-600 dark:text-primary-400 underline underline-offset-2">
+              {tx('captureFormMap')}
+            </a>
           </p>
         )}
         {warning && (
