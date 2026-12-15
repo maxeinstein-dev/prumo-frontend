@@ -82,7 +82,7 @@ const Investments = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={invText(t, 'invTitle')} description={invText(t, 'invDescription')} />
+      <PageHeader title={invText(t, 'invTitle')} description={invText(t, 'invLine')} info={invText(t, 'invDescription')} />
       {body}
     </div>
   );

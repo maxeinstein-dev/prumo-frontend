@@ -6,8 +6,10 @@ import { useAppTx } from '../utils/appTexts';
 
 interface PageHeaderProps {
   title: string | ReactNode;
+  /** P47 #08: the explanation of the screen. It opens with the "i" by the title; it is no fixed paragraph any more. */
   description?: string | ReactNode;
-  /** P47 #07: the whole explanation of the screen, behind an "i" by the title (the description stays one line). */
+  /** P47 #07: a longer explanation behind the "i", when the screen keeps a one-line description under the title (the
+   * Fechamento). Without it, the description itself is what the "i" opens. */
   info?: string | ReactNode;
   children?: ReactNode;
 }
@@ -17,6 +19,9 @@ export const PageHeader = ({ title, description, info, children }: PageHeaderPro
   const ax = useAppTx();
   const [infoOpen, setInfoOpen] = useState(false);
   const infoId = useId();
+  // What the "i" opens, and the one line that stays under the title (only a screen that gives both keeps the line)
+  const about = info ?? description;
+  const line = info ? description : null;
   const [menuOpen, setMenuOpen] = useState(false);
   
   // Contar elementos filhos válidos
@@ -51,7 +56,7 @@ export const PageHeader = ({ title, description, info, children }: PageHeaderPro
           <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-gray-900 dark:text-white">
             {title}
           </h1>
-          {info && (
+          {about && (
             <button
               type="button"
               onClick={() => setInfoOpen((v) => !v)}
@@ -65,15 +70,15 @@ export const PageHeader = ({ title, description, info, children }: PageHeaderPro
             </button>
           )}
         </div>
-        {description && (
+        {line && (
           <p className="mt-1 text-sm font-medium text-gray-500 dark:text-gray-300">
-            {description}
+            {line}
           </p>
         )}
-        {info && infoOpen && (
-          <p id={infoId} className="mt-2 max-w-2xl text-sm text-gray-600 dark:text-gray-300" data-testid="page-header-info-text">
-            {info}
-          </p>
+        {about && infoOpen && (
+          <div id={infoId} className="mt-2 max-w-2xl text-sm text-gray-600 dark:text-gray-300" data-testid="page-header-info-text">
+            {about}
+          </div>
         )}
       </div>
       {children && (

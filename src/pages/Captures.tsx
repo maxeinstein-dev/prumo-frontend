@@ -272,7 +272,7 @@ const Captures = () => {
 
   return (
     <div>
-      <PageHeader title={tx('captureInboxTitle')} description={tx('captureInboxDescription')} />
+      <PageHeader title={tx('captureInboxTitle')} description={tx('captureInboxLine')} info={tx('captureInboxDescription')} />
 
       <div role="tablist" className="mb-4 flex gap-1 rounded-lg bg-gray-100 dark:bg-gray-800 p-1 max-w-2xl">
         {tabs.map((tab) => {

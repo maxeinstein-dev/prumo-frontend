@@ -5,6 +5,8 @@
 export const NET_WORTH_TEXTS_PT = {
   netWorthNavLabel: 'Patrimônio',
   netWorthTitle: 'Patrimônio',
+  // P47 #08: the warning that stays in sight under the title; the whole description opens with the "i"
+  netWorthLine: 'É acompanhamento, não recomendação.',
   netWorthDescription: 'Quanto você tem ao todo e como isso evolui mês a mês. É acompanhamento, não recomendação.',
   netWorthPeriodLabel: 'Período',
   netWorthMonthsUnit: 'meses',

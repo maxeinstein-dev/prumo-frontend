@@ -71,6 +71,8 @@ export const CAPTURE_TEXTS_PT = {
 
   captureNavLabel: 'Capturas',
   captureInboxTitle: 'Caixa de capturas',
+  // P47 #08: the warning that stays in sight under the title; the whole description opens with the "i"
+  captureInboxLine: 'Nada vira lançamento sem você confirmar.',
   captureInboxDescription:
     'Notificações lidas pelo aparelho, esperando a sua confirmação. Nada vira lançamento sem você confirmar.',
   captureTabPending: 'Pendentes',

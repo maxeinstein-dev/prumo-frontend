@@ -299,6 +299,8 @@ export const INCOME_TEXTS_PT = {
   incomeSimulatorLink: 'Simulador de salário',
   incomeCalendarLink: 'Calendário do ano',
   incomeSimulatorTitle: 'Simulador de salário',
+  // P47 #08: the warning that stays in sight under the title; the whole description opens with the "i"
+  incomeSimulatorLine: 'Nada é salvo.',
   incomeSimulatorDescription: 'Calcula o líquido a partir do bruto, ou o bruto que chega a um líquido. Não precisa de trabalho cadastrado e nada é salvo.',
   incomeSimModeNet: 'Bruto → líquido',
   incomeSimModeGross: 'Líquido → bruto',

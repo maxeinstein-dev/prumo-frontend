@@ -100,7 +100,7 @@ const NetWorth = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={tx('netWorthTitle')} description={tx('netWorthDescription')}>
+      <PageHeader title={tx('netWorthTitle')} description={tx('netWorthLine')} info={tx('netWorthDescription')}>
         {investAccounts.length > 0 ? (
           <Link
             to={investmentsPath()}

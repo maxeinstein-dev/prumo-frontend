@@ -545,7 +545,6 @@ const SettingsPage = () => {
               {t.settings}
             </span>
           }
-          description={t.preferences}
         />
       )}
 
