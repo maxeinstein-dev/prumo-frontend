@@ -101,6 +101,7 @@ export const HOME_TEXTS_PT = {
   homeSavingsAccumulated: 'Acumulado {amount}',
   homeSavingsNoGoal: 'Sem meta de economia neste mês',
   homeSavingsGoalHit: 'Meta do mês batida',
+  homeSavingsHitBadge: 'meta batida',
   homeSavingsOfPlanned: 'guardados de {amount} planejados',
   homeWatchDuplicate: 'Possível cobrança em dobro',
   homeWatchNew: 'Lugar novo',

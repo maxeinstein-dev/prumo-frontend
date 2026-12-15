@@ -58,6 +58,7 @@ import {
   forecastPlan,
   homeBlocks,
   homeNotice,
+  homeNoticeUrgent,
   leftoverHint,
   leftoverNote,
   leftoverTitle,
@@ -127,6 +128,8 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const [billsOpen, setBillsOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [mathOpen, setMathOpen] = useState(false);
+  // P47 #06: the amount of each account opens with a tap on "Nas contas"
+  const [accountsOpen, setAccountsOpen] = useState(false);
 
   const overview = useDashboardOverview({ householdId: householdId || undefined, month: monthKey });
   const accountsQuery = useAccounts({ householdId: householdId ?? '' });
@@ -188,6 +191,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     }, hx),
     hx,
   );
+  const noticeUrgent = notice ? homeNoticeUrgent(notice) : false;
   const waiting = capturesLine(
     captures.data ?? 0,
     (captureList.data?.pages ?? []).flatMap((p) => p.data).map((c) => ({ type: c.suggestion?.type ?? null, amount: c.suggestion?.amount ?? null })),
@@ -269,9 +273,14 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
                     <ChevronDown className={`h-4 w-4 transition-transform ${mathOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </span>
                 </span>
-                <span className="mt-1 block text-sm text-rc-ink2">{leftoverHint(leftover, money, hx)}</span>
-                {note && <span className="mt-1 block text-xs text-rc-ink2" data-testid="home-leftover-note">{note}</span>}
               </button>
+              {/* P47 #06: the sentences of the leftover open with "Ver a conta", with the math */}
+              {mathOpen && (
+                <div className="mt-1 space-y-1">
+                  <p className="text-sm text-rc-ink2">{leftoverHint(leftover, money, hx)}</p>
+                  {note && <p className="text-xs text-rc-ink2" data-testid="home-leftover-note">{note}</p>}
+                </div>
+              )}
               {mathOpen && projected && (
                 <dl id="home-leftover-math" className="mt-2 space-y-1 rounded-xl bg-rc-card2 p-3 text-sm" data-testid="home-leftover-math">
                   {leftoverWorking(projected, money, hx).map((row) => (
@@ -286,13 +295,17 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
           )}
 
           {totalInAccountsCents !== null && (
-            <p className="mt-4 flex items-baseline justify-between gap-3 text-sm text-rc-ink2" data-testid="home-total-accounts">
+            <button type="button" onClick={() => setAccountsOpen((open) => !open)} aria-expanded={accountsOpen} aria-controls="home-balance-row"
+              className={`${TOUCH} mt-3 flex w-full items-center justify-between gap-3 text-left text-sm text-rc-ink2`} data-testid="home-total-accounts">
               <span>{hx('homeInAccounts')}</span>
-              <span className={`font-semibold tabular-nums ${totalInAccountsCents < 0 ? 'text-rc-red' : 'text-rc-ink'}`}>{money(totalInAccountsCents)}</span>
-            </p>
+              <span className="flex items-center gap-1">
+                <span className={`font-semibold tabular-nums ${totalInAccountsCents < 0 ? 'text-rc-red' : 'text-rc-ink'}`}>{money(totalInAccountsCents)}</span>
+                <ChevronDown className={`h-4 w-4 transition-transform ${accountsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </span>
+            </button>
           )}
-          {cells.length > 0 && (
-            <div role="group" aria-label={hx('homeBalancesGroup')} className={`${totalInAccountsCents !== null ? 'mt-2' : 'mt-4'} grid grid-cols-3 gap-2`} data-testid="home-balance-row">
+          {cells.length > 0 && (accountsOpen || totalInAccountsCents === null) && (
+            <div id="home-balance-row" role="group" aria-label={hx('homeBalancesGroup')} className={`${totalInAccountsCents !== null ? 'mt-2' : 'mt-4'} grid grid-cols-3 gap-2`} data-testid="home-balance-row">
               {cells.map((cell) => {
                 const name = cell.kind === 'account' ? cell.name : homeCount(hx, 'homeMoreAccounts', cell.count);
                 return (
@@ -355,7 +368,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
                   <span key={bill.key} className="flex items-center justify-between gap-3 py-2" data-testid="home-bill">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-rc-ink">{billName(bill, hx)}</span>
-                      <span className={`block truncate text-xs ${bill.overdue ? 'text-rc-red' : 'text-rc-ink2'}`}>{billSituation(bill, false, hx).label} · {billDetail(bill, hx)}</span>
+                      <span className={`block truncate text-xs ${bill.overdue ? 'text-rc-red' : 'text-rc-ink2'}`}>{bill.overdue ? `${billSituation(bill, false, hx).label} · ` : ''}{billDetail(bill, hx)}</span>
                     </span>
                     <span className={`flex-none text-sm font-semibold tabular-nums ${bill.overdue ? 'text-rc-red' : 'text-rc-ink'}`}>{billAmountText(bill, money)}</span>
                   </span>
@@ -400,10 +413,12 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
                   <span className={`block h-full rounded-full ${view.done ? 'bg-rc-green' : 'bg-rc-accent'}`} style={{ width: `${view.percent}%` }} />
                 </span>
               )}
-              <span className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-rc-ink2">
-                <span>{view.line}</span>
-                <span className="tabular-nums">{view.accumulated}</span>
-              </span>
+              {/* P47 #06: a badge when the goal was hit; the accumulated left the front (it is in Economias) */}
+              {view.done ? (
+                <span className="mt-2 inline-block rounded-full bg-rc-greenSoft px-2 py-0.5 text-xs font-semibold text-rc-green" data-testid="home-goal-hit">{hx('homeSavingsHitBadge')}</span>
+              ) : (
+                <span className="mt-2 block text-sm text-rc-ink2">{view.line}</span>
+              )}
             </>
           )}
         </button>
@@ -437,9 +452,9 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
           <span className={`block space-y-3 ${w.items.length > 0 ? 'mt-2 border-t border-rc-line pt-3' : 'mt-2'}`}>
             {w.categories.map((c) => (
               <span key={c.key} className="block" data-testid="home-watch-category">
+                {/* P47 #06: one value per category (how much passes); spent and ceiling are in Gastos */}
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-sm font-semibold text-rc-ink">{c.name}</span>
-                  <span className="flex-none text-xs tabular-nums text-rc-ink2">{c.amounts}</span>
                 </span>
                 <span className="mt-1 block h-2 overflow-hidden rounded-full bg-rc-card2" aria-hidden="true">
                   <span className={`block h-full rounded-full ${c.tone === 'over' ? 'bg-rc-red' : 'bg-rc-amber'}`} style={{ width: `${c.percent}%` }} />
@@ -453,29 +468,41 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     );
   };
 
+  // One notice: red on top when urgent (a balance), a discreet line at the end otherwise (P47 #06)
+  const noticeNode = notice ? (
+    <button
+      type="button"
+      onClick={() => (notice.to ? navigate(notice.to) : setNoticesOpen(true))}
+      data-testid="home-notice"
+      className={noticeUrgent
+        ? `flex w-full ${TOUCH} items-center gap-3 rounded-2xl bg-rc-redSoft p-3 text-left`
+        : `flex w-full ${TOUCH} items-center gap-2 rounded-2xl border border-rc-line px-3 text-left text-sm text-rc-ink2`}
+    >
+      <AlertTriangle className={noticeUrgent ? 'h-5 w-5 flex-none text-rc-red' : 'h-4 w-4 flex-none text-rc-amber'} aria-hidden="true" />
+      {noticeUrgent ? (
+        <span className="min-w-0 flex-1 text-sm text-rc-ink">
+          <b className="block font-semibold">{notice.title}</b>
+          <span className="block text-rc-ink2">{notice.subtitle}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{notice.title}</span>
+      )}
+      <ChevronRight className="h-4 w-4 flex-none text-rc-ink2" aria-hidden="true" />
+    </button>
+  ) : null;
+
   return (
     <div className={wide ? 'mx-auto w-full max-w-5xl space-y-4' : 'space-y-4'} data-testid="mobile-home">
       <h1 className="sr-only">{hx('homeScreenTitle')}</h1>
 
-      {notice && (
-        <button
-          type="button"
-          onClick={() => (notice.to ? navigate(notice.to) : setNoticesOpen(true))}
-          data-testid="home-notice"
-          className={`flex w-full ${TOUCH} items-center gap-3 rounded-2xl bg-rc-redSoft p-3 text-left`}
-        >
-          <AlertTriangle className="h-5 w-5 flex-none text-rc-red" aria-hidden="true" />
-          <span className="min-w-0 flex-1 text-sm text-rc-ink">
-            <b className="block font-semibold">{notice.title}</b>
-            <span className="block text-rc-ink2">{notice.subtitle}</span>
-          </span>
-          <ChevronRight className="h-4 w-4 flex-none text-rc-ink2" aria-hidden="true" />
-        </button>
-      )}
+      {noticeUrgent && noticeNode}
 
       {firstUse.steps && <FirstUseGuide steps={firstUse.steps} onNoCard={firstUse.dismissCard} />}
 
       {wide ? <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2" data-testid="home-grid">{blocks.map(renderBlock)}</div> : blocks.map(renderBlock)}
+
+      {/* P47 #06: a difference with the bank that is not about a balance is a discreet line at the end */}
+      {!noticeUrgent && noticeNode}
 
       <HomeSheet open={billsOpen} onClose={() => setBillsOpen(false)} title={hx('homeSheetBills')} testId="home-bills-sheet" closeLabel={hx('homeClose')}>
         <BillsCard

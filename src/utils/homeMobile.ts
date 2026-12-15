@@ -486,6 +486,14 @@ export function homeNotice(strips: readonly WarningStrip[], tx: HomeTx = homeTex
   };
 }
 
+/**
+ * P47 #06: a notice stays red on top only when it is about a balance (or is not a difference with the bank); the
+ * differences of a card, its installments or the portfolio go to a discreet line at the end of the screen.
+ */
+export function homeNoticeUrgent(notice: Pick<HomeNotice, 'items'>): boolean {
+  return notice.items.some((s) => !/^(card|installments|portfolio):/.test(s.id));
+}
+
 /** GET /dashboard/home (P27 L2). */
 export interface HomeSummaryData {
   month: string;
