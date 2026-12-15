@@ -20,6 +20,8 @@ const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf-8');
 const TODAY_BLOCKS = [
   'profile', 'theme', 'captureDiagnostics', 'captureRules', 'captureReader', 'captureDevices', 'openFinance',
   'categories', 'spendingGroups', 'resetAccount', 'deleteAccount', 'appInfo',
+  // P47 #01: the income base left the top of Gastos and is edited here
+  'incomeBase',
 ];
 
 type Item = { id: string; label: string; to?: string; blocks?: string[]; action?: string };
@@ -39,7 +41,7 @@ check('five entries, in the order of the spec', () => {
 check('each entry has the items of the table in section 10 of the spec, in order', () => {
   const labels = (id: string) => entry(id).items.map((i) => i.label);
   assert.deepEqual(labels('accounts'), ['Contas', 'Ajustar saldo', 'Cartões: limite, datas e janela da fatura', 'Metas e cofrinhos']);
-  assert.deepEqual(labels('recurring'), ['Recorrentes', 'Detectar recorrentes', 'Categorias', 'Tetos por categoria', 'Grupos de gasto']);
+  assert.deepEqual(labels('recurring'), ['Recorrentes', 'Detectar recorrentes', 'Categorias', 'Tetos por categoria', 'Renda-base dos tetos por percentual', 'Grupos de gasto']);
   assert.deepEqual(labels('connections'), ['Open Finance', 'Leitor de notificações', 'Regras de conta das capturas', 'Aparelhos vinculados', 'Importar planilha, OFX ou CSV', 'Capturas descartadas e em estudo']);
   assert.deepEqual(labels('appearance'), ['Tema', 'Perfil']);
   assert.deepEqual(labels('advanced'), ['Diagnóstico do leitor', 'Resetar a conta', 'Excluir a conta', 'Sobre o app']);
@@ -96,9 +98,18 @@ check('Settings.tsx draws exactly the blocks of the inventory (a new block must 
 
 check('where each block went: connections, recurring, advanced and appearance take the pieces of the spec', () => {
   assert.deepEqual(blocksOf(entry('connections')).sort(), ['captureDevices', 'captureReader', 'captureRules', 'openFinance']);
-  assert.deepEqual(blocksOf(entry('recurring')).sort(), ['categories', 'spendingGroups']);
+  assert.deepEqual(blocksOf(entry('recurring')).sort(), ['categories', 'incomeBase', 'spendingGroups']);
   assert.deepEqual(blocksOf(entry('advanced')).sort(), ['appInfo', 'captureDiagnostics', 'deleteAccount', 'resetAccount']);
   assert.deepEqual(blocksOf(entry('appearance')).sort(), ['profile', 'theme']);
+});
+
+check('P47 #01: the income base is edited in Ajustes › Recorrentes e tetos, with the dialog that left Gastos', () => {
+  const item = entry('recurring').items.find((i) => i.id === 'income-base');
+  assert.ok(item, 'no item for the income base');
+  assert.deepEqual(item.blocks, ['incomeBase']);
+  const src = read('pages/Settings.tsx');
+  const block = src.slice(src.indexOf("case 'incomeBase':"), src.indexOf("case 'incomeBase':") + 600);
+  assert.match(block, /IncomeBaseCard|IncomeBaseDialog/, 'the block does not open the dialog of the income base');
 });
 
 check('the entry of a block is found by id', () => {

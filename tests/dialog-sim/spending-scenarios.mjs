@@ -2,6 +2,7 @@
 // the month already spent (warning and "Começar em <mês seguinte>"), and the "Reduzir" dialog on a category with no average.
 // Registered by scenarios.mjs, names SP* and RD*. Every value is invented.
 import assert from 'node:assert/strict';
+import { countMoney, serveDemo } from './demo-guard.mjs';
 
 const HOUSE = 'house-sp-1';
 const USER = 'user-sp-1';
@@ -92,6 +93,16 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     }
   }
   const categorySelect = () => document.querySelector('[role=dialog] select');
+  // P47 #01: the ceiling, its origin and "Editar teto" open with a tap on the category
+  async function openCategory(index = 0) {
+    const button = all('[data-testid="spending-category-open"]')[index];
+    assert.ok(button, 'no category to open');
+    await click(button);
+  }
+  async function editCeiling() {
+    await openCategory();
+    await click(byId('spending-edit-ceiling'));
+  }
 
   async function openNewCeiling() {
     const button = byId('spending-new-ceiling');
@@ -183,7 +194,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   as('SP7 editing a ceiling below its own spending warns too, and starting next month leaves this month as it is', async () => {
     serve({ budgets: [ceilingRow({ categoryName: 'FOOD', budgetId: 'b-food', monthlyLimit: 900, spending: 750, measured: 750 })] });
     await mount(B.createElement(B.SpendingPage));
-    await click(byId('spending-edit-ceiling'));
+    await editCeiling();
     assert.ok(document.querySelector('[role=dialog]'));
     await typeMoney(byId('ceiling-field'), '60000');
     assert.ok(byId('ceiling-below-spent'), 'no warning on an edit');
@@ -231,7 +242,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   as('SP10 editing a ceiling that comes from an earlier month keeps its measure in the new one', async () => {
     serve({ usualMeasure: 'WHOLE', budgets: [ceilingRow({ categoryName: 'FOOD', budgetId: 'b-food', monthlyLimit: 900, month: '2020-01', measure: 'OWN_SHARE' })] });
     await mount(B.createElement(B.SpendingPage));
-    await click(byId('spending-edit-ceiling'));
+    await editCeiling();
     await typeMoney(byId('ceiling-field'), '80000');
     await click(byId('ceiling-save'));
     await flush(20);
@@ -296,7 +307,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   as('SP14 editing a ceiling lets the measure change and the end be set and taken away', async () => {
     serve({ budgets: [ceilingRow({ categoryName: 'FOOD', budgetId: 'b-food', monthlyLimit: 900, endMonth: monthAfter(2), measure: 'WHOLE' })] });
     await mount(B.createElement(B.SpendingPage));
-    await click(byId('spending-edit-ceiling'));
+    await editCeiling();
     await openMore();
     assert.equal(byId('ceiling-measure-WHOLE').checked, true);
     assert.equal(byId('ceiling-end').value, monthAfter(2), 'the saved end is not shown');
@@ -310,7 +321,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   as('SP15 apagar teto: a ceiling that starts in the month is deleted, after a confirmation', async () => {
     serve({ budgets: [ceilingRow({ budgetId: 'b-del' })] });
     await mount(B.createElement(B.SpendingPage));
-    await click(byId('spending-edit-ceiling'));
+    await editCeiling();
     await click(byId('ceiling-delete'));
     assert.equal(fake.calls.filter((c) => c.kind === 'delete-budget').length, 0, 'deleted without asking');
     await click(byId('ceiling-delete-confirm'));
@@ -323,7 +334,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   as('SP16 "Voltar" in the confirmation deletes nothing', async () => {
     serve({ budgets: [ceilingRow({ budgetId: 'b-del' })] });
     await mount(B.createElement(B.SpendingPage));
-    await click(byId('spending-edit-ceiling'));
+    await editCeiling();
     await click(byId('ceiling-delete'));
     await click(byId('ceiling-delete-back'));
     await flush(10);
@@ -334,7 +345,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
   as('SP17 apagar a ceiling that comes from an earlier month ends it in the month before this one (the past keeps it)', async () => {
     serve({ budgets: [ceilingRow({ budgetId: 'b-old', month: '2020-01' })] });
     await mount(B.createElement(B.SpendingPage));
-    await click(byId('spending-edit-ceiling'));
+    await editCeiling();
     await click(byId('ceiling-delete'));
     await click(byId('ceiling-delete-confirm'));
     await flush(20);
@@ -346,7 +357,7 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     serve({ budgets: [ceilingRow({ budgetId: 'b-del' })] });
     fake.deleteBudgetFails = true;
     await mount(B.createElement(B.SpendingPage));
-    await click(byId('spending-edit-ceiling'));
+    await editCeiling();
     await click(byId('ceiling-delete'));
     await click(byId('ceiling-delete-confirm'));
     await flush(20);
@@ -363,6 +374,68 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     await B.act(async () => { handler(); });
     await flush(20);
     assert.match(document.querySelector('[role=dialog]')?.textContent ?? '', /Novo teto/);
+  });
+
+
+  // ---- P47 #01: one line per category ---------------------------------------------------------------------------
+  const text = () => document.querySelector('[data-testid="spending-screen"]').textContent;
+
+  as('P47-1a a category is one line: name, bar and "resta"; the ceiling and "Editar teto" only after a tap', async () => {
+    serve({ budgets: [ceilingRow()] });
+    await mount(B.createElement(B.SpendingPage));
+    const row = byId('spending-category');
+    assert.match(row.textContent, /resta R\$ 200\.00/);
+    assert.doesNotMatch(text(), /R\$ 300\.00/, 'the ceiling is on screen before the tap');
+    assert.equal(byId('spending-edit-ceiling'), null, '"Editar teto" before the tap');
+    await openCategory();
+    assert.match(byId('spending-category-detail').textContent, /Gasto R\$ 100\.00 de R\$ 300\.00/);
+    assert.ok(byId('spending-edit-ceiling'), 'no "Editar teto" after the tap');
+  });
+
+  as('P47-1b a category past its ceiling says "passa R$ X" on its line', async () => {
+    serve({ budgets: [ceilingRow({ spending: 350, measured: 350, remaining: -50, percentage: 117, isOverBudget: true })] });
+    await mount(B.createElement(B.SpendingPage));
+    assert.match(byId('spending-category').textContent, /passa R\$ 50\.00/);
+  });
+
+  as('P47-1c the income base left the top of Gastos (it stays in the category by share and in Ajustes)', async () => {
+    serve({ budgets: [ceilingRow()] });
+    await mount(B.createElement(B.SpendingPage));
+    assert.equal(byId('spending-base-line'), null);
+    assert.equal(byId('spending-base-edit'), null);
+  });
+
+  as('P47-1d "Onde cortar" starts closed with the total and the count; the list and its actions open with taps', async () => {
+    const cut = (key, monthly) => ({ kind: 'FIXED', key, label: `Assinatura ${key}`, monthlyCents: monthly, yearlyCents: monthly * 12, period: 'year', accountName: 'Cartão Teste', categoryName: 'ENTERTAINMENT' });
+    serve({ routes: { '/review': { ...REVIEW, suggestions: [cut('a', 3990), cut('b', 2190)], totals: { yearlyCents: 74160, onceCents: 0, realizedCents: 0 } } } });
+    await mount(B.createElement(B.SpendingPage));
+    const open = byId('spending-cut-open');
+    assert.ok(open, 'no closed "Onde cortar"');
+    assert.match(open.textContent, /R\$ 741\.60/);
+    assert.match(open.textContent, /2 sugestões/);
+    assert.equal(byId('spending-cut-item'), null, 'the list is open before the tap');
+    await click(open);
+    assert.equal(all('[data-testid="spending-cut-item"]').length, 2);
+    assert.ok(!all('button').some((b) => /Dispensar/.test(b.textContent ?? '')), 'actions before tapping the suggestion');
+    await click(all('[data-testid="spending-cut-item-open"]')[0]);
+    assert.ok(all('button').some((b) => /Dispensar/.test(b.textContent ?? '')), 'no actions after tapping the suggestion');
+  });
+
+  as('P47-1e "Gastos dos últimos meses" is one line, without a row per month', async () => {
+    const months = [{ month: '2026-10', income: 0, expense: 4780.65 }, { month: '2026-11', income: 0, expense: 5029.65 }, { month: '2026-12', income: 0, expense: 4095.95 }];
+    serve({ routes: { '/dashboard/overview': { ...overview(), monthlyComparison: months } } });
+    await mount(B.createElement(B.SpendingPage));
+    assert.equal(all('[data-testid="spending-month"]').length, 0);
+    assert.ok(byId('spending-change'), 'no comparison line');
+  });
+
+  as('P47-1f guard: Gastos on the answers of the demo shows at most 12 values of money', async () => {
+    serveDemo(fake, B);
+    await mount(B.createElement(B.SpendingPage));
+    await flush(40);
+    assert.ok(byId('spending-category'), 'the demo did not draw the categories');
+    const count = countMoney(text());
+    assert.ok(count <= 12, `Gastos shows ${count} values of money (goal: at most 12)`);
   });
 
   // ---- Reduzir sem média ----------------------------------------------------------------------------------------------

@@ -231,7 +231,8 @@ fs.appendFileSync(entryPath, dropMissingImports(`
 import SpendingPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Spending.tsx')))};
 import { ReduceCategoryDialog } from ${JSON.stringify(posix(path.join(srcRoot, 'components/review/ReduceCategoryDialog.tsx')))};
 import { reviewText } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/reviewTexts.ts')))};
-export { SpendingPage, ReduceCategoryDialog, reviewText };
+import { handleDemoRequest } from ${JSON.stringify(posix(path.join(srcRoot, 'demo/demoApi.ts')))};
+export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest };
 `));
 
 const stubPlugin = {

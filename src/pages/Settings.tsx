@@ -42,6 +42,7 @@ import { canWritePeople } from "../utils/people";
 import ImportHubDialog from "../components/ImportHubDialog";
 import { useOpenFinanceLinks } from "../hooks/api/useOpenFinance";
 import { useIncomeBase } from "../hooks/api/useBudgets";
+import { IncomeBaseCard } from "../components/spending/IncomeBaseCard";
 import { useIsMobileShell } from "../hooks/useIsMobileShell";
 import { useReaderStatus } from "../hooks/useReaderStatus";
 import { formatCurrency } from "../utils/format";
@@ -394,6 +395,10 @@ const SettingsPage = () => {
     case 'categories':
       return (
         <CategoryManager householdId={householdId ?? undefined} canEdit={canWritePeople(household)} />
+      );
+    case 'incomeBase':
+      return (
+        <IncomeBaseCard householdId={householdId ?? undefined} month={monthKeyOf(new Date())} canEdit={canWritePeople(household)} />
       );
     case 'spendingGroups':
       return (

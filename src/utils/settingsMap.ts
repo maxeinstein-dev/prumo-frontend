@@ -16,6 +16,7 @@ const E = (title: HomeTextKey, description: HomeTextKey) => ({ title: HOME_TEXTS
 
 /** The blocks of Settings.tsx, by stable id (renderBlock in the page draws each one). */
 export type SettingsBlockId =
+  | 'incomeBase'
   | 'profile'
   | 'theme'
   | 'captureDiagnostics'
@@ -75,6 +76,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
       { id: 'detect', ...L('settingsItemDetect'), to: '/app/recurring' },
       { id: 'categories', ...L('settingsItemCategories'), blocks: ['categories'] },
       { id: 'ceilings', ...L('settingsItemCeilings'), to: '/app/spending' },
+      { id: 'income-base', ...L('settingsItemIncomeBase'), blocks: ['incomeBase'] },
       { id: 'spending-groups', ...L('settingsItemSpendingGroups'), blocks: ['spendingGroups'] },
     ],
   },
