@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { check, checkAsync, frontSrc } from './harness.mts';
+import { check, frontSrc } from './harness.mts';
 
-// Página de apresentação: quem abre a raiz do site sem ter entrado vê o que é o Prumo, com prints da demonstração,
-// "Ver demonstração" (/demo) e "Entrar" (/login). No app Android a raiz segue indo para o login.
-// A demonstração aceita abrir direto numa tela do app: /demo?tela=/app/transactions (só rotas /app).
+// Raiz do site e atalhos da demonstração. A demonstração aceita abrir direto numa tela do app:
+// /demo?tela=/app/transactions (só rotas /app); a página de produto do portfólio usa esses atalhos.
 
-console.log('\n[apresentação] raiz do site e atalhos da demonstração');
+console.log('\n[raiz] página de produto no portfólio e atalhos da demonstração');
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,49 +41,22 @@ check('demonstração: /demo?tela= abre direto numa tela do app; fora de /app, a
   }
 });
 
-check('a página existe, leva à demonstração e ao login, e os prints que ela usa estão em public/', () => {
-  const src = readFileSync(frontSrc('pages/Apresentacao.tsx'), 'utf8');
-  assert.match(src, /to="\/demo"|href="\/demo"/, 'sem o link para /demo');
-  assert.match(src, /to="\/login"|href="\/login"/, 'sem o link para /login');
-  const images = [...src.matchAll(/["'`](\/apresentacao\/[^"'`]+)["'`]/g)].map((m) => m[1]);
-  assert.ok(images.length >= 3, `poucos prints: ${images.join(', ')}`);
-  for (const img of images) assert.ok(existsSync(root + 'public' + img), `print ausente: ${img}`);
-  // Cada print vem com um texto alternativo de verdade nos dois idiomas, e a imagem usa esse texto.
-  for (const img of images) {
-    const key = new RegExp(`image: '${img}', alt: t\\.([A-Za-z]+)`).exec(src)?.[1];
-    assert.ok(key, `print sem texto alternativo: ${img}`);
-    for (const lang of ['pt-BR', 'en-US']) {
-      const text = JSON.parse(readFileSync(frontSrc(`i18n/${lang}.json`), 'utf8'))[key];
-      assert.ok(typeof text === 'string' && text.length >= 20, `${key} curto ou ausente em ${lang}`);
-    }
-  }
-  assert.match(src, /alt=\{f\.alt\}/, 'a imagem não usa o texto alternativo');
-});
+// 15/12/2026: a página de produto saiu daqui e foi para o portfólio (maxsueleinstein.dev/prumo/, no mesmo visual
+// dele). Quem não entrou e abre a raiz do site vai para lá; quem entrou segue para /app, o app Android para /login, e
+// /demo e /login ficam como estão. O redirect é no navegador, não no Cloudflare: lá não se sabe quem está logado.
 
-// Em inglês os prints eram as telas em português. Cada print tem a versão em inglês em public/apresentacao/en/, e a
-// página escolhe pelo idioma em vigor.
-await checkAsync('os prints seguem o idioma: em inglês vêm de /apresentacao/en/, em português ficam como estão', async () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const R: any = await import(pathToFileURL(frontSrc('utils/landingRoute.ts')).href);
-  assert.equal(R.presentationShot('/apresentacao/inicio.webp', 'en-US'), '/apresentacao/en/inicio.webp');
-  assert.equal(R.presentationShot('/apresentacao/inicio.webp', 'pt-BR'), '/apresentacao/inicio.webp');
-  const src = readFileSync(frontSrc('pages/Apresentacao.tsx'), 'utf8');
-  for (const img of [...src.matchAll(/["'`](\/apresentacao\/[^"'`]+)["'`]/g)].map((m) => m[1])) {
-    assert.ok(existsSync(root + 'public' + R.presentationShot(img, 'en-US')), `print em inglês ausente: ${img}`);
-  }
-  assert.match(src, /src=\{presentationShot\(f\.image, locale\)\}/, 'a imagem não escolhe o print pelo idioma');
-});
-
-check('App.tsx: a raiz mostra a apresentação quando publicHomeTarget pede', () => {
+check('App.tsx: a raiz manda quem não entrou para a página de produto no portfólio, trocando o endereço', () => {
   const app = readFileSync(frontSrc('App.tsx'), 'utf8');
-  assert.match(app, /=== 'presentation'/);
-  assert.match(app, /<Apresentacao \/>/);
+  const home = /const HomeRedirect = [\s\S]*?\n\};/.exec(app)?.[0] ?? '';
+  assert.match(home, /=== 'product-page'/, 'a raiz não trata a página de produto');
+  assert.match(app, /window\.location\.replace\(PRODUCT_PAGE_URL\)/, 'sem o replace para a página de produto');
+  assert.doesNotMatch(app, /Apresentacao/, 'a página antiga ainda é carregada');
 });
 
-check('os links para a demonstração recarregam a página (o demo liga na carga, não numa troca de rota)', () => {
-  const src = readFileSync(frontSrc('pages/Apresentacao.tsx'), 'utf8');
-  assert.doesNotMatch(src, /<Link[^>]*to=\{?["'`]?\/demo/, 'um Link do roteador para /demo não liga o demo');
-  assert.doesNotMatch(src, /<Link[^>]*to=\{f\.demo\}/, 'os atalhos de cada tela usam Link');
-  assert.match(src, /<a[^>]*href="\/demo"/);
-  assert.match(src, /<a[^>]*href=\{f\.demo\}/);
+check('a página antiga, os prints e os textos dela saíram do site', () => {
+  assert.ok(!existsSync(frontSrc('pages/Apresentacao.tsx')), 'pages/Apresentacao.tsx ainda existe');
+  assert.ok(!existsSync(root + 'public/apresentacao'), 'public/apresentacao ainda existe');
+  for (const file of ['i18n/pt-BR.json', 'i18n/en-US.json', 'context/I18nContext.tsx']) {
+    assert.doesNotMatch(readFileSync(frontSrc(file), 'utf8'), /presentation[A-Z]/, `textos da página antiga em ${file}`);
+  }
 });

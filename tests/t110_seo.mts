@@ -3,14 +3,15 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { check, checkAsync } from './harness.mts';
 
-// SEO e prévia de link (LinkedIn, WhatsApp, X). O mesmo index.html serve a raiz (apresentação) e o /demo, então as
-// tags valem para os dois, com canonical e og:url na raiz. O título cabe no card (o LinkedIn corta perto de 60).
+// SEO e prévia de link (LinkedIn, WhatsApp, X). O mesmo index.html serve o /demo, o login e o app, então as tags
+// valem para todos. O título cabe no card (o LinkedIn corta perto de 60).
 
 console.log('\n[seo] index.html, imagem de prévia, robots e sitemap');
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 const SITE = 'https://prumo.maxsueleinstein.dev';
+const PRODUCT_PAGE = 'https://maxsueleinstein.dev/prumo/';
 const html = read('index.html');
 
 const meta = (attr: 'name' | 'property', key: string): string | null => {
@@ -55,9 +56,12 @@ await checkAsync('o título da aba segue o idioma: o do index.html em inglês, "
   assert.match(read('src/context/I18nContext.tsx'), /document\.title = appText\(translations\[locale\], 'appDocTitle'\)/);
 });
 
-check('canonical e og:url apontam para a raiz do site', () => {
-  assert.match(html, new RegExp(`<link rel="canonical" href="${SITE}/"`));
-  assert.equal(meta('property', 'og:url'), `${SITE}/`);
+// A página de produto saiu do site e foi para o portfólio (maxsueleinstein.dev/prumo/); a raiz manda quem não entrou
+// para lá. O index.html serve /demo, /login e o app: sem canonical (o /demo segue indexável por conta própria), e a
+// prévia de link aponta para a página de produto.
+check('sem canonical; og:url e o JSON-LD apontam para a página de produto no portfólio', () => {
+  assert.doesNotMatch(html, /<link rel="canonical"/);
+  assert.equal(meta('property', 'og:url'), PRODUCT_PAGE);
 });
 
 check('Open Graph completo, com a imagem de 1200x630 e texto alternativo', () => {
@@ -89,7 +93,7 @@ check('JSON-LD SoftwareApplication válido (aplicativo de finanças, web e Andro
   assert.equal(data.name, 'Prumo');
   assert.equal(data.applicationCategory, 'FinanceApplication');
   assert.equal(data.operatingSystem, 'Web, Android');
-  assert.equal(data.url, `${SITE}/`);
+  assert.equal(data.url, PRODUCT_PAGE);
   assert.equal(data.author['@type'], 'Person');
   assert.equal(data.author.url, 'https://maxsueleinstein.dev');
   assert.equal(String(data.offers.price), '0');
@@ -111,9 +115,9 @@ check('robots.txt libera o site, fecha o app logado e o login, e aponta o sitema
   assert.match(robots, new RegExp(`^Sitemap: ${SITE}/sitemap.xml$`, 'm'));
 });
 
-check('sitemap.xml lista a raiz e a demonstração, e nada do app logado', () => {
+check('sitemap.xml lista só a demonstração (a raiz leva ao portfólio), e nada do app logado', () => {
   const sitemap = read('public/sitemap.xml');
   const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.deepEqual(urls.sort(), [`${SITE}/`, `${SITE}/demo`].sort());
+  assert.deepEqual(urls, [`${SITE}/demo`]);
   assert.match(sitemap, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
 });

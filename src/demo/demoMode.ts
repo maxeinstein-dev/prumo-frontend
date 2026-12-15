@@ -71,7 +71,7 @@ export function installDemo(win: DemoWindow, options: { apiBaseUrl: string; now?
   } catch {
     // Storage blocked: the demo lasts while the page is open.
   }
-  // The language picked on the presentation page (real storage) carries into the demo; nothing else is read.
+  // The language picked on the site (real storage) carries into the demo; nothing else is read.
   let chosenLocale: string | null = null;
   try {
     chosenLocale = win.localStorage.getItem(LOCALE_STORAGE_KEY);

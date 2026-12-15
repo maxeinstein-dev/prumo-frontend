@@ -4,9 +4,9 @@ import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
 // Inglês, fase 1 (specs/estudo-ingles.md): o idioma deixa de ser fixo. Vale o que a pessoa escolheu no seletor; sem
-// escolha, o navegador decide (pt* → português, o resto → inglês). A apresentação e o demo saem nos dois idiomas.
+// escolha, o navegador decide (pt* → português, o resto → inglês). O demo sai nos dois idiomas.
 
-console.log('\n[idioma] escolha, seletor, apresentação e demonstração');
+console.log('\n[idioma] escolha, seletor e demonstração');
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const L: any = await import(pathToFileURL(frontSrc('utils/locale.ts')).href);
@@ -51,20 +51,17 @@ check('o provedor de idioma não fixa mais o português: usa a escolha salva e o
   assert.match(src, /documentElement\.lang/, 'o <html lang> acompanha o idioma');
 });
 
-check('o seletor de idioma aparece na apresentação, na faixa do demo e em Ajustes', () => {
-  for (const rel of ['pages/Apresentacao.tsx', 'demo/DemoNotice.tsx', 'pages/Settings.tsx']) {
+check('o seletor de idioma aparece na faixa do demo e em Ajustes', () => {
+  for (const rel of ['demo/DemoNotice.tsx', 'pages/Settings.tsx']) {
     assert.match(read(rel), /<LanguageSwitcher\b/, rel);
   }
 });
 
-check('apresentação e faixa do demo vêm das traduções (nada de texto fixo em português)', () => {
-  const pres = read('pages/Apresentacao.tsx');
-  for (const fixed of ['Ver demonstração', 'O mês de uma vez', 'Como é feito']) assert.ok(!pres.includes(fixed), `texto fixo: ${fixed}`);
-  assert.match(pres, /useI18n\(\)/);
+check('a faixa do demo vem das traduções (nada de texto fixo em português)', () => {
   const notice = read('demo/DemoNotice.tsx');
   assert.ok(!notice.includes('Sair da demonstração'), 'texto fixo na faixa do demo');
   assert.match(notice, /useI18n\(\)/);
-  for (const key of ['presentationHeadline', 'presentationSeeDemo', 'demoNoticeText', 'demoNoticeLeave']) {
+  for (const key of ['demoNoticeText', 'demoNoticeLeave']) {
     assert.ok(json('pt-BR')[key] && json('en-US')[key], `chave ${key} faltando`);
   }
 });
@@ -85,7 +82,7 @@ check('o demo responde no idioma pedido: transações e recusa de gravação', (
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const M: any = await import(pathToFileURL(frontSrc('demo/demoMode.ts')).href);
 
-check('o demo leva junto o idioma escolhido na apresentação (só essa chave sai do armazenamento real)', () => {
+check('o demo leva junto o idioma escolhido no site (só essa chave sai do armazenamento real)', () => {
   const store = (seed: Record<string, string>) => {
     const map = new Map(Object.entries(seed));
     return { get length() { return map.size; }, key: (i: number) => [...map.keys()][i] ?? null, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, removeItem: (k: string) => { map.delete(k); }, clear: () => map.clear() } as Storage;

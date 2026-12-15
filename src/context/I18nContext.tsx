@@ -19,37 +19,10 @@ import arSA from '../i18n/ar-SA.json';
 export type Locale = 'pt-BR' | 'en-US' | 'es-ES' | 'ja-JP' | 'ru-RU' | 'zh-CN' | 'fr-FR' | 'ar-SA';
 
 export interface Translations {
-  // Language selector, presentation page and demo strip (English phase 1)
+  // Language selector and demo strip (English phase 1)
   languageLabel: string;
   languagePortuguese: string;
   languageEnglish: string;
-  presentationSignIn: string;
-  presentationHeadline: string;
-  presentationIntro: string;
-  presentationSeeDemo: string;
-  presentationDemoNote: string;
-  presentationFeaturesLabel: string;
-  presentationOpenInDemo: string;
-  presentationHomeTitle: string;
-  presentationHomeText: string;
-  presentationHomeAlt: string;
-  presentationStatementTitle: string;
-  presentationStatementText: string;
-  presentationStatementAlt: string;
-  presentationCardsTitle: string;
-  presentationCardsText: string;
-  presentationCardsAlt: string;
-  presentationFlowTitle: string;
-  presentationFlowText: string;
-  presentationFlowAlt: string;
-  presentationHowBuilt: string;
-  presentationStackFrontend: string;
-  presentationStackAndroid: string;
-  presentationStackKotlin: string;
-  presentationStackApi: string;
-  presentationStackOpenFinance: string;
-  presentationStackTests: string;
-  presentationFooter: string;
   demoNoticeText: string;
   demoNoticeLeave: string;
   // Navigation
