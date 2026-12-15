@@ -30,3 +30,41 @@ check('P46-c o texto "Ver no mapa" existe em português e em inglês, traduzido'
   assert.equal(pt.captureFormMap, 'Ver no mapa');
   assert.equal(en.captureFormMap, 'See on the map');
 });
+
+// P46 ticket 02: a linha mostra "Perto de: rua, bairro" quando o celular resolveu o endereço e "±N m" quando a precisão é
+// pior que 100 m. captureLocationLine decide o que mostrar; o texto fica com a tela.
+check('P46-d com endereço, a linha traz o endereço e o mesmo link do mapa', () => {
+  const line = L.captureLocationLine({ ...point, address: ' Rua Ficticia, Bairro Inventado ' });
+  assert.equal(line.address, 'Rua Ficticia, Bairro Inventado');
+  assert.equal(line.url, L.captureMapUrl(point));
+});
+
+check('P46-e sem endereço (ausente, vazio ou não texto) a linha não traz endereço', () => {
+  for (const address of [undefined, null, '', '   ', 42]) {
+    assert.equal(L.captureLocationLine({ ...point, address }).address, null, String(address));
+  }
+});
+
+check('P46-f a precisão só aparece quando é pior que 100 m, em metros inteiros', () => {
+  const accuracy = (accuracyMeters: unknown) => L.captureLocationLine({ ...point, accuracyMeters }).accuracyMeters;
+  assert.equal(accuracy(12), null);
+  assert.equal(accuracy(100), null);
+  assert.equal(accuracy(100.4), null);
+  assert.equal(accuracy(101), 101);
+  assert.equal(accuracy(250.6), 251);
+  assert.equal(accuracy(null), null);
+  assert.equal(accuracy('300'), null);
+});
+
+check('P46-g sem um ponto válido não há linha', () => {
+  for (const value of [null, undefined, {}, { ...point, latitude: 90.5 }]) assert.equal(L.captureLocationLine(value), null);
+});
+
+check('P46-h "Perto de" e a precisão existem em português e em inglês', () => {
+  const pt = JSON.parse(readFileSync(frontSrc('i18n/pt-BR.json'), 'utf8'));
+  const en = JSON.parse(readFileSync(frontSrc('i18n/en-US.json'), 'utf8'));
+  assert.equal(pt.captureFormNear, 'Perto de: {address}');
+  assert.equal(en.captureFormNear, 'Near: {address}');
+  assert.equal(pt.captureFormAccuracy, '±{meters} m');
+  assert.equal(en.captureFormAccuracy, '±{meters} m');
+});

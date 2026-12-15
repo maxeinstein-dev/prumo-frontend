@@ -119,6 +119,25 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     }
   });
 
+  scenario('P46-3 with an address the line reads "Perto de: rua, bairro", still opening the map at the point', async () => {
+    const view = await open({ ...capture(), location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: null, address: 'Rua Ficticia, Bairro Inventado' } });
+    try {
+      const link = all('a').find((a) => a.textContent.trim() === 'Perto de: Rua Ficticia, Bairro Inventado');
+      assert.ok(link, 'the address is the link');
+      assert.equal(link.getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=-10.123456%2C-30.654321');
+      assert.equal(all('a').filter((a) => a.textContent.trim() === 'Ver no mapa').length, 0, 'no second link');
+      assert.doesNotMatch(document.body.textContent ?? '', /±/, 'a good accuracy is not shown');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P46-4 an accuracy worse than 100 m is shown next to the line ("±250 m")', async () => {
+    const view = await open({ ...capture(), location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 250, locatedAt: null } });
+    try {
+      assert.ok(all('a').find((a) => a.textContent.trim() === 'Ver no mapa'), 'without an address the link reads "Ver no mapa"');
+      assert.match(document.body.textContent ?? '', /±250 m/);
+    } finally { await view.cleanup(); }
+  });
+
   scenario('P31-C3 no installments read: Parcelada em opens at "À vista" and the confirm sends one purchase', async () => {
     const view = await open(capture({ read: null }));
     try {
