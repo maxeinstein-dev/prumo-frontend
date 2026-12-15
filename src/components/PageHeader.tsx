@@ -1,16 +1,22 @@
-import { ReactNode, Children, useState, isValidElement } from 'react';
-import { MoreVertical } from 'lucide-react';
+import { ReactNode, Children, useId, useState, isValidElement } from 'react';
+import { Info, MoreVertical } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
 import { useI18n } from '../context/I18nContext';
+import { useAppTx } from '../utils/appTexts';
 
 interface PageHeaderProps {
   title: string | ReactNode;
   description?: string | ReactNode;
+  /** P47 #07: the whole explanation of the screen, behind an "i" by the title (the description stays one line). */
+  info?: string | ReactNode;
   children?: ReactNode;
 }
 
-export const PageHeader = ({ title, description, children }: PageHeaderProps) => {
+export const PageHeader = ({ title, description, info, children }: PageHeaderProps) => {
   const { t } = useI18n();
+  const ax = useAppTx();
+  const [infoOpen, setInfoOpen] = useState(false);
+  const infoId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   
   // Contar elementos filhos válidos
@@ -41,12 +47,32 @@ export const PageHeader = ({ title, description, children }: PageHeaderProps) =>
   return (
     <div className="mb-4 sm:mb-12 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-4">
       <div className="min-w-0 flex-shrink">
-        <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-gray-900 dark:text-white">
-          {title}
-        </h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-2xl sm:text-3xl font-light tracking-tight text-gray-900 dark:text-white">
+            {title}
+          </h1>
+          {info && (
+            <button
+              type="button"
+              onClick={() => setInfoOpen((v) => !v)}
+              aria-expanded={infoOpen}
+              aria-controls={infoOpen ? infoId : undefined}
+              aria-label={typeof title === 'string' ? ax('appAboutNamedScreen', { title }) : ax('appAboutScreen')}
+              data-testid="page-header-info"
+              className="flex h-11 w-11 flex-none items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              <Info className="h-5 w-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {description && (
           <p className="mt-1 text-sm font-medium text-gray-500 dark:text-gray-300">
             {description}
+          </p>
+        )}
+        {info && infoOpen && (
+          <p id={infoId} className="mt-2 max-w-2xl text-sm text-gray-600 dark:text-gray-300" data-testid="page-header-info-text">
+            {info}
           </p>
         )}
       </div>

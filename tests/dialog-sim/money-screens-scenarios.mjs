@@ -272,12 +272,14 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     assert.equal(where(), '/app/net-worth');
   });
 
-  as('MS7 Economias tells the invoice of the month and the total debt', async () => {
+  // P47 #07: one value, the total debt of today (the invoice of the month is on Cartões)
+  as('MS7 Economias tells the total debt of today as one value', async () => {
     serve({ '/dashboard/savings': SAVINGS() });
     await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
     const row = byId('savings-row-debt');
     assert.ok(row, 'no debt row');
-    assert.ok(row.textContent.includes(`Hoje · ${DEBT_LINE}`), `debt row says: ${row.textContent}`);
+    assert.match(row.textContent, /Hoje/, `debt row says: ${row.textContent}`);
+    assert.equal((row.textContent.match(/R\$/g) ?? []).length, 1, `more than one value: ${row.textContent}`);
     assert.match(row.textContent, /R\$ -1500\.00/);
   });
 
@@ -340,15 +342,17 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
   as('MS14 Economias opened on a past month: the debt line is the debt of today, with no month of the screen', async () => {
     serve({ '/dashboard/savings': SAVINGS({ month: '2026-03' }) });
     await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
+    // P47 #07: one value (the debt of today), no month of the screen and no invoice repeated
     const row = byId('savings-row-debt').textContent;
-    assert.ok(row.includes(`Hoje · ${DEBT_LINE}`), row);
-    assert.doesNotMatch(row, /março/i);
+    assert.match(row, /Hoje/, row);
+    assert.ok(row.includes('1500.00'), row);
+    assert.doesNotMatch(row, /março|Faturas atuais|Fatura de/i);
     serve({ '/dashboard/savings': SAVINGS({ month: '2026-03', cardDebt: OLD_DEBT }) });
     await unmount();
     await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
     const old = byId('savings-row-debt').textContent;
-    assert.ok(old.includes(`Fatura de ${monthName} R$ 300.00`), old);
-    assert.doesNotMatch(old, /março/i);
+    assert.ok(old.includes('1500.00'), old);
+    assert.doesNotMatch(old, /março|Fatura de/i);
   });
 
   as('MS14b Economias tells which goals are kept in an investment', async () => {
@@ -477,7 +481,9 @@ export function registerMoneyScreensScenarios({ B, w, fake, scenario, flush, bod
     serve({ '/dashboard/savings': SAVINGS(), '/dashboard/net-worth': NET_WORTH() });
     const seen = [];
     await mount(B.createElement(B.SavingsPage), '/app/savings-screen');
-    seen.push(byId('savings-row-debt').textContent);
+    // P47 #07: Economias shows the debt as one value; it is the same total the other screens tell
+    const savingsRow = byId('savings-row-debt').textContent;
+    assert.ok(savingsRow.includes('1500.00'), `Economias disagrees: ${savingsRow}`);
     await unmount();
     await mount(B.createElement(B.NetWorthPage), '/app/net-worth-screen');
     seen.push(byId('nw-card-debt').textContent);

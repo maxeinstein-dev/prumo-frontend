@@ -14,7 +14,8 @@ export function serveDemo(fake, B, now = new Date()) {
 
 /** The values of money on a text. The simulator formats with the stub ("R$ 1300.00"): any "R$" and a number counts once. */
 export function countMoney(text) {
-  return ((text ?? '').match(/R\$\s?\d[\d.,]*/g) ?? []).length;
+  // A negative value too: the stub writes "R$ -1500.00" (P47 #07: the debt of Economias was not counted)
+  return ((text ?? '').match(/R\$\s?[-−]?\d[\d.,]*/g) ?? []).length;
 }
 
 /**

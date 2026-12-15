@@ -40,6 +40,7 @@ import type { ReviewResponse, ReviewSuggestion } from '../utils/review';
 import type { CashFlowEvent } from '../utils/cashFlow';
 import type { CaptureItem } from '../utils/captureInbox';
 import type { ForecastLine, MonthForecast, MonthForecastResponse } from '../utils/monthForecast';
+import type { MonthCloseResponse } from '../utils/monthClose';
 import { CategoryName, RecurrenceFrequency } from '../lib/enums';
 import {
   DEMO_PORTFOLIO_VALUE,
@@ -275,6 +276,33 @@ function home(world: DemoWorld, key: string): HomeSummaryData {
     return { categoryName, state, paidCents, forecastCents, limitCents, pacePercent };
   }).filter((c) => c.state !== 'ahead' || (c.pacePercent ?? 0) > 100);
   return { month: key, elapsedPercent: Math.round(share * 100), savings: savingsOf(world, key), watch: { items: [], categories }, moneyInAccountsCents: demoMoneyInAccountsCents(world), cardDebt: demoCardDebt(world) };
+}
+
+/**
+ * The Fechamento of a month (P47 #07): the cash accounts with their balance, the card with its invoice, and a few pending
+ * items to show what the screen is for (an entry waiting for its baixa, the open invoice, a capture to confirm). Nothing
+ * is conferred in the demo. Every value is invented.
+ */
+function monthCloseScreen(world: DemoWorld, month: string): MonthCloseResponse {
+  const card = world.accounts.find((a) => a.id === DEMO_CARD_ID);
+  const invoice = round2(sum(invoiceLines(world.transactions, month)));
+  const accounts = world.accounts
+    .filter((a) => DEMO_CASH_ACCOUNT_IDS.includes(String(a.id)))
+    .map((a) => {
+      // The entries of the month still waiting for their baixa, as the server counts them (count and amount)
+      const pending = world.transactions.filter((t) => t.accountId === a.id && !t.paid && inMonth(t, month) && t.date <= world.today);
+      const blockers = pending.length > 0 ? [{ code: 'pending_entries' as const, count: pending.length, amount: round2(sum(pending)) }] : [];
+      return { accountId: String(a.id), name: String(a.name), type: String(a.type), systemBalance: Number(a.balance), ok: blockers.length === 0, blockers, closing: null };
+    });
+  return {
+    month,
+    accounts,
+    cards: card
+      ? [{ accountId: DEMO_CARD_ID, name: String(card.name), invoiceTotal: invoice, state: 'open', reviewQueueCount: 0, ok: false, blockers: [{ code: 'invoice_open', count: 1 }], closing: null }]
+      : [],
+    general: { ok: false, blockers: [{ code: 'pending_captures', count: 1 }] },
+    ok: false,
+  };
 }
 
 function savingsScreen(world: DemoWorld, key: string): SavingsScreenData {
@@ -724,6 +752,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { pattern: '/dashboard/overview', sample: '/dashboard/overview', answer: (w, q, _p, locale) => ok(overview(w, q.month || w.month, locale)) },
   { pattern: '/dashboard/home', sample: '/dashboard/home', answer: (w, q) => ok(home(w, q.month || w.month)) },
   { pattern: '/dashboard/savings', sample: '/dashboard/savings', answer: (w, q) => ok(savingsScreen(w, q.month || w.month)) },
+  { pattern: '/dashboard/month-close', sample: '/dashboard/month-close', answer: (w, q) => ok(monthCloseScreen(w, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month ?? '') ? q.month : w.month)) },
   {
     pattern: '/dashboard/cash-flow',
     sample: '/dashboard/cash-flow',
@@ -773,7 +802,6 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/categories/:p/stats': OUTSIDE_TABS,
   '/category-groups': 'grupos de categorias: tela de categorias fora da demonstração',
   '/dashboard/income-split': OUTSIDE_TABS,
-  '/dashboard/month-close': 'fechamento do mês: tela fora das cinco abas',
   '/dashboard/net-worth': 'patrimônio: tela fora das cinco abas',
   '/dashboard/spending-by-method': 'gastos por forma de pagamento: tela fora das cinco abas',
   '/devices': NO_DEVICE,

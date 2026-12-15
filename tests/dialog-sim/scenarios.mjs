@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #07: Fechamento com uma linha e a demonstração respondendo -----------------------------------------------------
+{
+  const { registerMonthCloseScenarios } = await import('./p47-month-close-scenarios.mjs');
+  registerMonthCloseScenarios({ B, w, fake, scenario, flush, click });
+}
+
 // ---- P47 #22: Cartões no computador com a mesma tela do celular, servido pelo /demo ----------------------------------------
 {
   const { registerCardsPageScenarios } = await import('./p47-cards-scenarios.mjs');

@@ -317,6 +317,9 @@ export const APP_TEXTS_PT = {
   appCancelInvite: 'Cancelar convite',
   appExitConfirm: 'Toque em voltar de novo para sair',
   appOverLimit: 'Acima do limite',
+  // P47 #07: the "i" by the title of a screen, which opens its explanation
+  appAboutScreen: 'Sobre esta tela',
+  appAboutNamedScreen: 'Sobre {title}',
   appPayingLabel: 'Conta que paga a fatura',
   appPayingHint: 'A fatura sai desta conta no vencimento: o Fluxo e o "Pode gastar" descontam o valor dela.',
   appPayingNone: 'Nenhuma',

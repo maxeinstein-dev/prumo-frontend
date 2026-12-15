@@ -96,3 +96,15 @@ check('o teto do tsc não aceita erro de tipo em src/demo (é ali que o formato 
     assert.match(api, new RegExp(`\\b${type}\\b`), `demoApi.ts não tipa a resposta com ${type}`);
   }
 });
+
+// P47 #07: the demo answers the Fechamento (it opened with "Não foi possível conferir o mês")
+check('o demo responde ao Fechamento com contas, cartão e pendências inventadas', () => {
+  const r = A.handleDemoRequest({ method: 'get', url: '/dashboard/month-close', params: { householdId: A.DEMO_HOUSEHOLD_ID, month: '2026-11' } }, new Date('2026-12-08T15:00:00Z'));
+  assert.equal(r.status, 200);
+  const data = r.body.data;
+  assert.equal(data.month, '2026-11');
+  assert.ok(data.accounts.length >= 1, 'no account');
+  assert.ok(data.cards.length >= 1, 'no card');
+  const blockers = [...data.accounts.flatMap((a: any) => a.blockers), ...data.cards.flatMap((c: any) => c.blockers), ...data.general.blockers];
+  assert.ok(blockers.length >= 1, 'no pending item to show');
+});

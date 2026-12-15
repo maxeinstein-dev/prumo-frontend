@@ -240,7 +240,7 @@ const MonthClose = () => {
 
   return (
     <div>
-      <PageHeader title={tx('monthCloseTitle')} description={tx('monthCloseDescription')} />
+      <PageHeader title={tx('monthCloseTitle')} description={tx('monthCloseLine')} info={tx('monthCloseDescription')} />
       <div className="mb-4 flex max-w-2xl items-center justify-between gap-2" role="group" aria-label={tx('monthCloseTitle')}>
         <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label={tx('monthClosePrevious')} className={`${BTN_CLS} w-11 px-0`}>
           <ChevronLeft className="mx-auto h-5 w-5" aria-hidden="true" />

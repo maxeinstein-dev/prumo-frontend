@@ -243,6 +243,12 @@ import { DialogShell } from ${JSON.stringify(posix(path.join(srcRoot, 'component
 export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, CashFlowPage, MobileExtrato, DueToConfirmPanel, ConfirmModal, DiscardConfirm, MobileRowActions, DialogShell };
 `));
 
+// P47 #07: the REAL Fechamento page, served by the demo.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import MonthClosePage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/MonthClose.tsx')))};
+export { MonthClosePage };
+`));
+
 // P47 #22: the REAL Cartões page (one screen at every width), served by the demo.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import CreditCardsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/CreditCards.tsx')))};
