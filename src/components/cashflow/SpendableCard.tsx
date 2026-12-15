@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Wallet } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Info, Wallet } from 'lucide-react';
 import PurchaseSimulator from './PurchaseSimulator';
 import { formatCurrency } from '../../utils/format';
 import type { CashFlowResponse } from '../../utils/cashFlow';
@@ -17,6 +17,13 @@ interface SpendableCardProps {
   testId?: string;
   /** Shows the "Simular compra" button and its panel (P20). */
   simulator?: boolean;
+  /**
+   * P47 #04: the help of the screen goes behind an "i" next to the title, with the detail and the note of the card;
+   * given, nothing of it stays on the front. Absent: the card shows its detail and note as before (desktop).
+   */
+  infoHelp?: string[];
+  /** P47 #04: drawn inside the card, under the value (the situation line and the chart of the Fluxo). */
+  children?: ReactNode;
 }
 
 const STYLE = {
@@ -48,8 +55,9 @@ const STYLE = {
  * "Pode gastar até DD/MM: R$ X" (P07): the lowest free balance until the next known income, as the server computed it.
  * Without an income in the period it says so instead of a number; with an older backend it is not shown at all.
  */
-export default function SpendableCard({ data, currency, tx, variant, testId = 'spendable-card', simulator = false }: SpendableCardProps) {
+export default function SpendableCard({ data, currency, tx, variant, testId = 'spendable-card', simulator = false, infoHelp, children }: SpendableCardProps) {
   const [simulating, setSimulating] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const { t } = useI18n();
   const view = spendableView(data);
   if (!view) return null;
@@ -61,14 +69,31 @@ export default function SpendableCard({ data, currency, tx, variant, testId = 's
       <div className="flex items-center gap-2">
         <Wallet className={`h-4 w-4 flex-none ${s.icon}`} aria-hidden="true" />
         <h2 id={titleId} className={s.title}>{lines.title}</h2>
+        {infoHelp && (
+          <button type="button" onClick={() => setHelpOpen((open) => !open)} aria-expanded={helpOpen} aria-controls={`${testId}-help`}
+            aria-label={tx('cashFlowInfoLabel')} className={`ml-auto flex h-11 w-11 flex-none items-center justify-center rounded-full ${s.icon}`} data-testid="cash-flow-info">
+            <Info className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
       {lines.value !== null && (
         <p className={`mt-1 tabular-nums ${s.value} ${view.kind === 'amount' && view.zero ? s.zero : s.positive}`} data-testid={`${testId}-value`}>
           {lines.value}
         </p>
       )}
-      <p className={`mt-1 break-words ${s.detail}`}>{lines.detail}</p>
-      <p className={`mt-1 ${s.note}`}>{lines.note}</p>
+      {infoHelp ? (
+        helpOpen && (
+          <div id={`${testId}-help`} className={`mt-2 space-y-1 rounded-xl bg-rc-card2 p-3 ${s.note}`} data-testid="cash-flow-help">
+            {[lines.detail, lines.note, ...infoHelp].map((line) => <p key={line} className="break-words">{line}</p>)}
+          </div>
+        )
+      ) : (
+        <>
+          <p className={`mt-1 break-words ${s.detail}`}>{lines.detail}</p>
+          <p className={`mt-1 ${s.note}`}>{lines.note}</p>
+        </>
+      )}
+      {children}
       {simulator && (
         <>
           <button type="button" onClick={() => setSimulating(true)} className={s.button} data-testid={`${testId}-simulate`}>
