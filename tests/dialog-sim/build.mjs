@@ -170,6 +170,8 @@ import IncomePage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Income.t
 import { demoEmployments, demoPayrollEvents } from ${JSON.stringify(posix(path.join(srcRoot, 'demo/demoInner.ts')))};
 import { demoPeople } from ${JSON.stringify(posix(path.join(srcRoot, 'demo/demoMore.ts')))};
 export { IncomePage, demoEmployments, demoPayrollEvents, demoPeople };
+import AccountsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Accounts.tsx')))};
+export { AccountsPage };
 `));
 
 // P33 L1: the transactions context with the add-transaction request simulated (what the forms hand to addTransaction).

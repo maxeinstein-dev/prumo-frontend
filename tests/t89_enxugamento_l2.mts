@@ -77,9 +77,10 @@ check('AccountSidebar keeps the rest of the card: balance, owner menu (edit, del
   }
 });
 
-check('Accounts.tsx keeps the selector, the adjust dialog, the sidebar and the new-transaction action (the help modal left in P32 L4)', () => {
+// P47 #17: the new-transaction action left Contas (the "+" of every screen does it, since P47 #23)
+check('Accounts.tsx keeps the selector, the adjust dialog and the sidebar (the help modal left in P32 L4)', () => {
   const page = read('pages/Accounts.tsx');
-  for (const kept of ['AccountSelector', 'AdjustBalanceDialog', 'AccountSidebar', 'handleNewTransaction']) {
+  for (const kept of ['AccountSelector', 'AdjustBalanceDialog', 'AccountSidebar']) {
     assert.ok(page.includes(kept), `Accounts.tsx lost ${kept}`);
   }
 });
