@@ -16,3 +16,21 @@ export function serveDemo(fake, B, now = new Date()) {
 export function countMoney(text) {
   return ((text ?? '').match(/R\$\s?\d[\d.,]*/g) ?? []).length;
 }
+
+/**
+ * P47 #25: runs a measure at a phone width or at a computer width (768 px and up): the window's matchMedia answers the
+ * max-width queries as the width would, and is given back afterwards. Every guard of values measures both widths.
+ */
+export async function atWidth(w, wide, fn) {
+  const original = w.matchMedia;
+  // A phone is 375 px wide, a computer 1280 px: each (max-width: N) and (min-width: N) query is answered for that width
+  const width = wide ? 1280 : 375;
+  const answers = (query) => {
+    const max = /max-width:\s*(\d+)/.exec(query);
+    const min = /min-width:\s*(\d+)/.exec(query);
+    return (!max || width <= Number(max[1])) && (!min || width >= Number(min[1])) && !!(max || min);
+  };
+  w.matchMedia = (query) => ({ matches: answers(query), media: query, onchange: null,
+    addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
+  try { return await fn(); } finally { w.matchMedia = original; }
+}

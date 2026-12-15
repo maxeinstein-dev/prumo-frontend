@@ -2,7 +2,7 @@
 // the month already spent (warning and "Começar em <mês seguinte>"), and the "Reduzir" dialog on a category with no average.
 // Registered by scenarios.mjs, names SP* and RD*. Every value is invented.
 import assert from 'node:assert/strict';
-import { countMoney, serveDemo } from './demo-guard.mjs';
+import { atWidth, countMoney, serveDemo } from './demo-guard.mjs';
 
 const HOUSE = 'house-sp-1';
 const USER = 'user-sp-1';
@@ -429,14 +429,20 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     assert.ok(byId('spending-change'), 'no comparison line');
   });
 
-  as('P47-1f guard: Gastos on the answers of the demo shows at most 12 values of money', async () => {
-    serveDemo(fake, B);
-    await mount(B.createElement(B.SpendingPage));
-    await flush(40);
-    assert.ok(byId('spending-category'), 'the demo did not draw the categories');
-    const count = countMoney(text());
-    assert.ok(count <= 12, `Gastos shows ${count} values of money (goal: at most 12)`);
-  });
+  // P47 #25: the same ceiling at both widths (one screen for every width)
+  for (const wide of [false, true]) {
+    as(`P47-1f guard: Gastos on the answers of the demo shows at most 12 values of money${wide ? ' (computer)' : ''}`, async () => {
+      await atWidth(w, wide, async () => {
+        serveDemo(fake, B);
+        await mount(B.createElement(B.SpendingPage));
+        await flush(40);
+        assert.ok(byId('spending-category'), 'the demo did not draw the categories');
+        const count = countMoney(text());
+        assert.ok(count <= 12, `Gastos shows ${count} values of money (goal: at most 12)`);
+        await unmount();
+      });
+    });
+  }
 
   // ---- Reduzir sem média ----------------------------------------------------------------------------------------------
   const zeroPreview = { categoryName: 'SHOPPING', percent: 10, baselineCents: 0, baselineMonths: [], limitCents: 0, startMonth: monthKey, currentLimitCents: null, higherThanCurrent: false, laterBudgetMonth: null, noBaseline: true, budgetId: null };
