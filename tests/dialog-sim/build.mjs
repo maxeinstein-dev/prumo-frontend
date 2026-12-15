@@ -164,6 +164,8 @@ import CaptureConfirmModal from ${JSON.stringify(posix(path.join(srcRoot, 'compo
 export { CaptureConfirmModal };
 import CaptureCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/captures/CaptureCard.tsx')))};
 export { CaptureCard };
+import CaptureRulesCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/capture/CaptureRulesCard.tsx')))};
+export { CaptureRulesCard };
 `));
 
 // P33 L1: the transactions context with the add-transaction request simulated (what the forms hand to addTransaction).

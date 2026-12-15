@@ -1053,6 +1053,7 @@
   "captureRulesIntro": "Choose the account each kind of notification posts to. Left blank, the reader suggests no account.",
   "captureRulesReadOnly": "Only editors can change these accounts.",
   "captureRulesSave": "Save accounts",
+  "captureRulesBankSummary": "{app} · {set} of {total} with an account",
   "captureRulesSaving": "Saving…",
   "captureRulesSaved": "Capture accounts saved.",
   "captureRulesFailed": "Could not save the accounts. Check that they are all still active.",

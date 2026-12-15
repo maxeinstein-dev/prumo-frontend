@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePanelInfo } from '../PanelInfo';
 import { Smartphone } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
@@ -33,13 +34,17 @@ const CaptureDevicesCard = () => {
 
   const list = devices.data ?? [];
 
+  // P47 #15: the intro of the panel opens with the "i" of its title
+  const info = usePanelInfo(tx('captureDevicesIntro'), tx('captureDevicesTitle'));
+
   return (
     <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
       <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-2 flex items-center">
         <Smartphone className="h-5 w-5 mr-2" aria-hidden="true" />
         {tx('captureDevicesTitle')}
+        {info.button}
       </h2>
-      <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>{tx('captureDevicesIntro')}</p>
+      {info.text}
 
       {devices.isPending && <p role="status" className={`text-sm font-light ${MUTED_CLS}`}>…</p>}
       {devices.isError && <p role="alert" className={ERROR_CLS}>{tx('captureDevicesLoadError')}</p>}

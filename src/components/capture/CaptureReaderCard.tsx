@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePanelInfo } from '../PanelInfo';
 import { useAppTx, type AppTextFn } from '../../utils/appTexts';
 import { Link } from 'react-router-dom';
 import { CreditCard, Plus, RefreshCw, Trash2 } from 'lucide-react';
@@ -95,21 +96,26 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
     }
   };
 
+  // P47 #15: the intro and the help of the two parts open with the "i" of the title; "Reprocessar" is said once (the button)
+  const info = usePanelInfo(
+    <>
+      <p>{tx('appRdrIntro')}</p>
+      <p>{tx('appRdrReparseHelp')}</p>
+      <p>{tx('appRdrByCardHelp')}</p>
+    </>,
+    tx('appRdrTitle'),
+  );
+
   return (
     <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg p-4 sm:p-6 mb-4 sm:mb-6">
       <h2 className="text-lg sm:text-xl font-light tracking-tight text-gray-900 dark:text-white mb-2 flex items-center">
         <CreditCard className="h-5 w-5 mr-2" aria-hidden="true" />
         {tx('appRdrTitle')}
+        {info.button}
       </h2>
-      <p className={`text-sm font-light mb-4 ${MUTED_CLS}`}>
-        {tx('appRdrIntro')}
-      </p>
+      {info.text}
 
-      <section aria-labelledby="capture-reparse-title" className="mb-6">
-        <h3 id="capture-reparse-title" className="text-sm font-medium text-gray-900 dark:text-white mb-1">{tx('appRdrReparse')}</h3>
-        <p className={`text-sm font-light mb-3 ${MUTED_CLS}`}>
-          {tx('appRdrReparseHelp')}
-        </p>
+      <section aria-label={tx('appRdrReparse')} className="mb-6">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <button
             type="button"
@@ -136,9 +142,6 @@ const CaptureReaderCard = ({ householdId, canEdit }: CaptureReaderCardProps) => 
         <h3 id="capture-card-rules-title" className="text-sm font-medium text-gray-900 dark:text-white mb-1">
           {tx('appRdrByCardTitle')}
         </h3>
-        <p className={`text-sm font-light mb-3 ${MUTED_CLS}`}>
-          {tx('appRdrByCardHelp')}
-        </p>
         {rules.isError && <p role="alert" className={`${ERROR_CLS} mb-3`}>{tx('appRdrLoadFail')}</p>}
         {!canEdit && <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>{tx('appRdrViewerOnly')}</p>}
 

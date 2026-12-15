@@ -1061,6 +1061,7 @@
   "captureRulesIntro": "Escolha em qual conta cada tipo de notificação vira lançamento. Em branco, o leitor não sugere conta.",
   "captureRulesReadOnly": "Só editores podem mudar estas contas.",
   "captureRulesSave": "Salvar contas",
+  "captureRulesBankSummary": "{app} · {set} de {total} com conta",
   "captureRulesSaving": "Salvando…",
   "captureRulesSaved": "Contas das capturas salvas.",
   "captureRulesFailed": "Não foi possível salvar as contas. Confira se todas ainda estão ativas.",

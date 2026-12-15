@@ -12,9 +12,6 @@ const TX = {
   get title() {
     return investTx('invSavTitle');
   },
-  get intro() {
-    return investTx('invSavIntro');
-  },
   get name() {
     return investTx('invSavName');
   },
@@ -92,7 +89,6 @@ const OpenFinanceSavingsSection = ({ householdId, canEdit }: { householdId?: str
         <PiggyBank className="h-4 w-4 mr-2" aria-hidden="true" />
         {TX.title}
       </h3>
-      <p className={`text-xs font-light mb-4 ${MUTED_CLS}`}>{TX.intro}</p>
       {savings.isError && <p role="alert" className={`${ERROR_CLS} mb-3`}>{TX.loadError}</p>}
       {savings.isSuccess && rows.length === 0 && <p className={`text-sm font-light mb-3 ${MUTED_CLS}`}>{TX.empty}</p>}
 
