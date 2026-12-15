@@ -82,6 +82,15 @@ const RecurringTransactions = () => {
     recurringId: null,
   });
   const [togglingRecurringId, setTogglingRecurringId] = useState<string | null>(null);
+  // P47 #11: the recurrences opened with a tap (their type, category, frequency and the rest)
+  const [openRecurring, setOpenRecurring] = useState<Set<string>>(() => new Set());
+  const toggleRecurring = (id: string) => setOpenRecurring((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const frequencyLabel = (frequency: string): string =>
+    frequency === 'daily' ? t.daily : frequency === 'weekly' ? t.weekly : frequency === 'biweekly' ? t.biweekly : frequency === 'monthly' ? t.monthly : t.yearly;
   const [isHelpModalOpen, setIsHelpModalOpen] = useState<boolean>(false);
   // P34 L3: "Já paguei" / "Pular este mês" on the next occurrence of a recurrence
   const [occurrence, setOccurrence] = useState<OccurrenceTarget | null>(null);
@@ -459,7 +468,8 @@ const RecurringTransactions = () => {
         </PageButton>
       </PageHeader>
 
-      {canWrite && <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} onlyRecurring />}
+      {/* P47 #11: "A confirmar" in the one-line form of the Extrato (ticket 05) */}
+      {canWrite && <DueToConfirmPanel householdId={householdId ?? undefined} onConfirm={confirmReceipt.request} onlyRecurring compact />}
 
       {/* Lista de transações recorrentes */}
       <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 overflow-hidden sm:rounded-md">
@@ -468,124 +478,132 @@ const RecurringTransactions = () => {
             {t.recurring} {t.none}
           </div>
         ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-            {recurringTransactions.map((recurring) => (
-              <li key={recurring.id} className="px-4 sm:px-6 py-4 hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-2">
-                      <h3 className="text-base sm:text-lg font-light tracking-tight text-gray-900 dark:text-white">{recurring.description}</h3>
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border ${
-                        recurring.type === TransactionType.INCOME
-                          ? 'border-green-300 dark:border-green-700 text-green-600 dark:text-green-400'
-                          : 'border-red-300 dark:border-red-700 text-red-600 dark:text-red-400'
-                      }`}>
-                        {recurring.type === TransactionType.INCOME ? t.income : t.expense}
+          // P47 #11: one line per recurrence (name, signed value, next date); type, category, frequency and the rest with a tap
+          <ul className="divide-y divide-gray-100 dark:divide-gray-800" data-testid="recurring-list">
+            {recurringTransactions.map((recurring) => {
+              const open = !!recurring.id && openRecurring.has(recurring.id);
+              const isIncome = recurring.type === TransactionType.INCOME;
+              const amount = formatCurrency(forecastOf(recurring)?.amount ?? recurring.amount, baseCurrency);
+              return (
+              <li key={recurring.id} data-recurring={recurring.id} className={`px-4 sm:px-6 py-2 hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors ${recurring.isActive ? '' : 'opacity-60'}`}>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="recurring-row-toggle"
+                    aria-expanded={open}
+                    aria-controls={open ? `recurring-detail-${recurring.id}` : undefined}
+                    onClick={() => recurring.id && toggleRecurring(recurring.id)}
+                    className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-base font-light text-gray-900 dark:text-white">{recurring.description}</span>
+                      <span className="block text-xs font-light text-gray-500 dark:text-gray-400">
+                        {t.next} {formatDate(recurring.nextDueDate)}
+                        {recurring.frequency !== 'monthly' && ` · ${frequencyLabel(recurring.frequency)}`}
+                        {!recurring.isActive && ` · ${tx('appRecurringPaused')}`}
                       </span>
-                      {defaultSplitSummary(recurring.defaultShares) && (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-primary-300 dark:border-primary-700 text-primary-700 dark:text-primary-300">
-                          {defaultSplitSummary(recurring.defaultShares)}
-                        </span>
-                      )}
-                      {!recurring.isActive && (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400">
-                          {t.pause}
-                        </span>
-                      )}
-                      {benefitOffsetWarning(recurring.competenceOffsetMonths, recurring.linkedBenefit) && (
-                        <span data-testid="benefit-offset-chip" title={benefitOffsetWarning(recurring.competenceOffsetMonths, recurring.linkedBenefit) ?? undefined} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400">
-                          mês de referência diferente do benefício
-                        </span>
-                      )}
-                      {recurrenceChip(recurring.competenceOffsetMonths) && (
-                        <span data-testid="recurrence-chip" className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400">
-                          {recurrenceChip(recurring.competenceOffsetMonths)}
-                        </span>
-                      )}
-                      {recurring.earlyDiscountDay != null && recurring.earlyDiscountValue != null && (
-                        <span
-                          data-testid="early-discount-chip"
-                          className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400"
-                        >
-                          {earlyDiscountText(t, 'recurrenceDiscountChip', { day: recurring.earlyDiscountDay })}
-                        </span>
-                      )}
-                      {recurring.forecastStrategy && recurring.forecastStrategy !== 'LAST' && (
-                        <span
-                          data-testid="forecast-chip"
-                          className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400"
-                        >
-                          {STRATEGY_LABEL[recurring.forecastStrategy].toLowerCase()}
-                        </span>
-                      )}
-                      {recurring.followLastAmount && (
-                        <span
-                          title={FOLLOW_LAST_HELP()}
-                          className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400"
-                        >
-                          {FOLLOW_LAST_BADGE()}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-light text-gray-500 dark:text-gray-400">
-                      <span>{formatCurrency(forecastOf(recurring)?.amount ?? recurring.amount, baseCurrency)}</span>
-                      <span className="hidden sm:inline">•</span>
-                      <span>{recurring.category}</span>
-                      <span className="hidden sm:inline">•</span>
-                      <span>
-                        {recurring.frequency === 'daily' ? t.daily :
-                         recurring.frequency === 'weekly' ? t.weekly :
-                         recurring.frequency === 'biweekly' ? t.biweekly :
-                         recurring.frequency === 'monthly' ? t.monthly : t.yearly}
-                      </span>
-                      <span className="hidden sm:inline">•</span>
-                      <span>{t.next} {formatDate(recurring.nextDueDate)}</span>
-                    </div>
-                    {skippedHistoryText(recurring.skippedDates) && (
-                      <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="skipped-history">
-                        {skippedHistoryText(recurring.skippedDates)}
-                        {(() => {
-                          const undoable = recurring.id ? latestUndoableSkip(recurring.skippedDates, dayOf(recurring.nextDueDate), recurring.frequency, recurring.startDate ? Number(dayOf(recurring.startDate).slice(8, 10)) : undefined) : null;
-                          return undoable && recurring.id ? (
-                            <button
-                              type="button"
-                              className="ml-2 min-h-[44px] px-1 text-xs font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400"
-                              disabled={undoSkip.isPending}
-                              onClick={() =>
-                                undoSkip.mutate(
-                                  { recurringId: recurring.id as string, dueDate: undoable },
-                                  { onSuccess: () => success(tx('appOccSkipUndone')), onError: (err) => showError(err instanceof Error && err.message ? err.message : tx('appOccUndoSkipFail')) },
-                                )
-                              }
-                            >
-                              {tx('appOccUndoSkip')}
-                            </button>
-                          ) : null;
-                        })()}
-                      </p>
-                    )}
-                    {recurringPayerLabel(recurring) && (
-                      <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="recurring-payer">{recurringPayerLabel(recurring)}</p>
-                    )}
-                    {forecastLine(recurring) && (
-                      <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="forecast-line">{forecastLine(recurring)}</p>
-                    )}
-                  </div>
-                  <RecurringTransactionsActionsMenu
-                    recurring={recurring}
-                    onEdit={(recurring) => {
-                      setEditingRecurring(recurring);
-                      setIsModalOpen(true);
-                    }}
-                    onDelete={handleDelete}
-                    onToggleActive={handleToggleActive}
-                    isToggling={togglingRecurringId === recurring.id || toggleActiveOperation.loading}
-                    onMarkPaid={canWrite && canActOnNext(recurring) ? (r) => openOccurrence('paid', r) : undefined}
-                    onSkip={canWrite && canActOnNext(recurring) ? (r) => openOccurrence('skip', r) : undefined}
-                  />
+                    </span>
+                    <span className={`flex-none tabular-nums text-sm ${isIncome ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'}`}>
+                      <span className="sr-only">{tx(isIncome ? 'appRecurringIncome' : 'appRecurringExpense')}: </span>
+                      <span aria-hidden="true">{isIncome ? '+' : '−'}</span>{amount}
+                    </span>
+                  </button>
+                    <RecurringTransactionsActionsMenu
+                      recurring={recurring}
+                      onEdit={(recurring) => {
+                        setEditingRecurring(recurring);
+                        setIsModalOpen(true);
+                      }}
+                      onDelete={handleDelete}
+                      onToggleActive={handleToggleActive}
+                      isToggling={togglingRecurringId === recurring.id || toggleActiveOperation.loading}
+                      onMarkPaid={canWrite && canActOnNext(recurring) ? (r) => openOccurrence('paid', r) : undefined}
+                      onSkip={canWrite && canActOnNext(recurring) ? (r) => openOccurrence('skip', r) : undefined}
+                    />
+
                 </div>
+                {open && (
+                  <div id={`recurring-detail-${recurring.id}`} className="mt-1 space-y-1 pb-2" data-testid="recurring-row-detail">
+                    <p className="text-sm font-light text-gray-500 dark:text-gray-400">
+                      {isIncome ? t.income : t.expense} · {recurring.category} · {frequencyLabel(recurring.frequency)}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                            {defaultSplitSummary(recurring.defaultShares) && (
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-primary-300 dark:border-primary-700 text-primary-700 dark:text-primary-300">
+                                {defaultSplitSummary(recurring.defaultShares)}
+                              </span>
+                            )}
+                            {benefitOffsetWarning(recurring.competenceOffsetMonths, recurring.linkedBenefit) && (
+                              <span data-testid="benefit-offset-chip" title={benefitOffsetWarning(recurring.competenceOffsetMonths, recurring.linkedBenefit) ?? undefined} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-400">
+                                {tx('appRecurringBenefitOffset')}
+                              </span>
+                            )}
+                            {recurrenceChip(recurring.competenceOffsetMonths) && (
+                              <span data-testid="recurrence-chip" className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400">
+                                {recurrenceChip(recurring.competenceOffsetMonths)}
+                              </span>
+                            )}
+                            {recurring.earlyDiscountDay != null && recurring.earlyDiscountValue != null && (
+                              <span
+                                data-testid="early-discount-chip"
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400"
+                              >
+                                {earlyDiscountText(t, 'recurrenceDiscountChip', { day: recurring.earlyDiscountDay })}
+                              </span>
+                            )}
+                            {recurring.forecastStrategy && recurring.forecastStrategy !== 'LAST' && (
+                              <span
+                                data-testid="forecast-chip"
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400"
+                              >
+                                {STRATEGY_LABEL[recurring.forecastStrategy].toLowerCase()}
+                              </span>
+                            )}
+                            {recurring.followLastAmount && (
+                              <span
+                                title={FOLLOW_LAST_HELP()}
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-light border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400"
+                              >
+                                {FOLLOW_LAST_BADGE()}
+                              </span>
+                            )}
+
+                    </div>
+                      {skippedHistoryText(recurring.skippedDates) && (
+                        <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="skipped-history">
+                          {skippedHistoryText(recurring.skippedDates)}
+                          {(() => {
+                            const undoable = recurring.id ? latestUndoableSkip(recurring.skippedDates, dayOf(recurring.nextDueDate), recurring.frequency, recurring.startDate ? Number(dayOf(recurring.startDate).slice(8, 10)) : undefined) : null;
+                            return undoable && recurring.id ? (
+                              <button
+                                type="button"
+                                className="ml-2 min-h-[44px] px-1 text-xs font-medium text-blue-600 underline-offset-2 hover:underline dark:text-blue-400"
+                                disabled={undoSkip.isPending}
+                                onClick={() =>
+                                  undoSkip.mutate(
+                                    { recurringId: recurring.id as string, dueDate: undoable },
+                                    { onSuccess: () => success(tx('appOccSkipUndone')), onError: (err) => showError(err instanceof Error && err.message ? err.message : tx('appOccUndoSkipFail')) },
+                                  )
+                                }
+                              >
+                                {tx('appOccUndoSkip')}
+                              </button>
+                            ) : null;
+                          })()}
+                        </p>
+                      )}
+                      {recurringPayerLabel(recurring) && (
+                        <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="recurring-payer">{recurringPayerLabel(recurring)}</p>
+                      )}
+                      {forecastLine(recurring) && (
+                        <p className="mt-1 text-sm font-light text-gray-500 dark:text-gray-400" data-testid="forecast-line">{forecastLine(recurring)}</p>
+                      )}
+
+                  </div>
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>
