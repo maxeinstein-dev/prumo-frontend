@@ -62,19 +62,23 @@ object LocationPolicy {
     private val PURCHASE_BANK_APPS = setOf(AllowedPackages.NUBANK, AllowedPackages.MERCADO_PAGO)
 
     /**
-     * Only the apps of the banks used for purchases read where the phone is: Nubank and Mercado Pago. The phone reads it
-     * for every notice of these apps; the server keeps it only for outflows (purchases, Pix sent). E-mails (Google Pay, Mercado Pago) and the broker never: they
-     * arrive later and the place would be another.
+     * Who reads where the phone is: the apps of the banks used for purchases (Nubank and Mercado Pago) and the e-mail of
+     * Mercado Pago, whose Pix sent comes only by e-mail, a few minutes later (decided on 15/12/2026: the place is where
+     * the phone was when the e-mail arrived, almost always the same). The phone reads it for every notice of these; the
+     * server keeps it only for outflows (purchases, Pix sent). The other e-mails (Google Pay) and the broker never.
+     *
+     * @param title the title of the notification: for an e-mail, the sender.
      */
-    fun readsLocation(packageName: String?): Boolean = packageName in PURCHASE_BANK_APPS
+    fun readsLocation(packageName: String?, title: CharSequence? = null): Boolean =
+        packageName in PURCHASE_BANK_APPS || (packageName == AllowedPackages.GMAIL && AllowedPackages.isMercadoPagoEmail(title))
 
     /**
-     * Whether to hold a capture for its location: an app that reads it, with precise location granted "all the time". The
-     * notice arrives with the app closed, and without the background permission the system gives nothing: waiting for it
-     * would only delay the notice.
+     * Whether to hold a capture for its location: a notice that reads it, with precise location granted "all the time".
+     * The notice arrives with the app closed, and without the background permission the system gives nothing: waiting
+     * for it would only delay the notice.
      */
-    fun shouldRead(packageName: String?, precise: Boolean, background: Boolean): Boolean =
-        readsLocation(packageName) && precise && background
+    fun shouldRead(packageName: String?, title: CharSequence?, precise: Boolean, background: Boolean): Boolean =
+        readsLocation(packageName, title) && precise && background
 
     /** A fresh fix wins; without one, the last known point serves while it is at most two minutes old. */
     fun choose(fresh: CaptureLocation?, last: CaptureLocation?, nowMillis: Long): CaptureLocation? {

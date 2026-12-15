@@ -36,10 +36,12 @@ class CaptureListenerService : NotificationListenerService() {
 
         val appContext = applicationContext
         scope.launch {
-            // P46: an outflow app with the permission keeps where the phone was. The row is queued first (the capture is
-            // never lost or delayed by this), held for at most LocationPolicy.holdUntil, then released with or without it.
+            // P46: a notice that reads it (LocationPolicy.readsLocation), with the permission, keeps where the phone was.
+            // The row is queued first (the capture is never lost or delayed by this), held for at most
+            // LocationPolicy.holdUntil, then released with or without it.
             val readsLocation = LocationPolicy.shouldRead(
                 item.packageName,
+                item.title,
                 precise = CaptureLocationReader.hasPrecise(appContext),
                 background = CaptureLocationReader.hasBackground(appContext),
             )
