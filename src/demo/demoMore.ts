@@ -218,7 +218,8 @@ export function demoBenchmarks(w: DemoWorld): BenchmarksData {
 
 /* ---------- Pessoas ---------- */
 
-const ME: Person = { id: 'demo-pessoa-eu', householdId: DEMO_HOUSEHOLD_ID, name: 'Visitante', aliases: [], userId: DEMO_USER_ID, isActive: true, isMe: true };
+export const DEMO_ME_ID = 'demo-pessoa-eu';
+const ME: Person = { id: DEMO_ME_ID, householdId: DEMO_HOUSEHOLD_ID, name: 'Visitante', aliases: [], userId: DEMO_USER_ID, isActive: true, isMe: true };
 const JULIA: Person = { id: DEMO_PAYER.id, householdId: DEMO_HOUSEHOLD_ID, name: DEMO_PAYER.name, aliases: [], userId: null, isActive: true };
 const TIAGO: Person = { id: 'demo-pessoa-tiago', householdId: DEMO_HOUSEHOLD_ID, name: 'Tiago (exemplo)', aliases: [], userId: null, isActive: true };
 
