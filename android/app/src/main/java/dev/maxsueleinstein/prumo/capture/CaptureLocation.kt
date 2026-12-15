@@ -1,0 +1,58 @@
+package dev.maxsueleinstein.prumo.capture
+
+/**
+ * P46: where the phone was when a bank notice arrived (the "local da captura", not the address of the shop). Never logged:
+ * like the text of a notification, it only travels to the server.
+ *
+ * @param accuracyMeters radius of 68% confidence, null when the system did not give one.
+ * @param locatedAtMillis when the system took the fix (not when the notice arrived).
+ */
+data class CaptureLocation(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Float?,
+    val locatedAtMillis: Long,
+)
+
+/** The pure rules of the location of a capture; the Android reading is in [CaptureLocationReader]. */
+object LocationPolicy {
+    /** How long the reader waits for a fresh fix before giving up; also the most a send waits for the location. */
+    const val FIX_TIMEOUT_MS = 10_000L
+
+    /** A last known point older than this says where the phone was before, not where it is. */
+    const val LAST_KNOWN_MAX_AGE_MS = 120_000L
+
+    /**
+     * Only the apps of the banks used for purchases read where the phone is (ticket 01: Nubank; Mercado Pago in ticket 03).
+     * E-mails (Google Pay, Mercado Pago) and the broker never: they arrive later and the place would be another.
+     */
+    fun readsLocation(packageName: String?): Boolean = packageName == AllowedPackages.NUBANK
+
+    /**
+     * Whether to hold a capture for its location: an app that reads it, with precise location granted "all the time". The
+     * notice arrives with the app closed, and without the background permission the system gives nothing: waiting for it
+     * would only delay the notice.
+     */
+    fun shouldRead(packageName: String?, precise: Boolean, background: Boolean): Boolean =
+        readsLocation(packageName) && precise && background
+
+    /** A fresh fix wins; without one, the last known point serves while it is at most two minutes old. */
+    fun choose(fresh: CaptureLocation?, last: CaptureLocation?, nowMillis: Long): CaptureLocation? {
+        if (fresh != null && isOnTheGlobe(fresh)) return fresh
+        if (last != null && isOnTheGlobe(last) && nowMillis - last.locatedAtMillis <= LAST_KNOWN_MAX_AGE_MS) return last
+        return null
+    }
+
+    /** Until when a row is held back from sending while its location is read. */
+    fun holdUntil(nowMillis: Long): Long = nowMillis + FIX_TIMEOUT_MS
+
+    /**
+     * Whether a pending row may be sent now. Mirrors the query of [CaptureDao.pending]; change both together. The hold has
+     * a deadline, so a reading that never finishes (the process died) only delays the notice, never loses it.
+     */
+    fun isSendable(locationUntilMillis: Long?, nowMillis: Long): Boolean =
+        locationUntilMillis == null || locationUntilMillis <= nowMillis
+
+    private fun isOnTheGlobe(point: CaptureLocation): Boolean =
+        point.latitude in -90.0..90.0 && point.longitude in -180.0..180.0
+}

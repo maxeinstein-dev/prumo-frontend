@@ -65,6 +65,21 @@ object UploadScheduler {
             .enqueueUniqueWork(UNIQUE_NOW, ExistingWorkPolicy.REPLACE, request)
     }
 
+    /**
+     * P46: a send after [delayMillis], for a row held while its location is read. Same unique work as [enqueue]: the send
+     * that follows the reading replaces it; it only runs when the reading never finished (the process died).
+     */
+    fun enqueueAfter(context: Context, delayMillis: Long) {
+        val request = OneTimeWorkRequestBuilder<UploadWorker>()
+            .setConstraints(needsNetwork)
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .setInputData(workDataOf(UploadWorker.KEY_MANUAL to false))
+            .build()
+        WorkManager.getInstance(context.applicationContext)
+            .enqueueUniqueWork(UNIQUE_NOW, ExistingWorkPolicy.REPLACE, request)
+    }
+
     /** Safety net: once an hour, with network, resend whatever is still queued (after a process death, a new link...). */
     fun schedulePeriodic(context: Context) {
         val request = PeriodicWorkRequestBuilder<UploadWorker>(1, TimeUnit.HOURS)

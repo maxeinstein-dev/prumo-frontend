@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** Row states. PENDING rows are resent until the server answers 2xx; REJECTED rows were refused by the server and are kept. */
 object QueueStatus {
@@ -36,8 +38,21 @@ data class CapturedNotificationEntity(
     val lastError: String? = null,
     val createdAtMillis: Long,
     val sentAtMillis: Long? = null,
+    // P46: where the phone was, and until when the row waits for it (null = not waiting)
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val accuracyMeters: Float? = null,
+    val locatedAtMillis: Long? = null,
+    val locationUntilMillis: Long? = null,
 ) {
-    fun toItem() = CaptureItem(packageName, title, text, postedAtMillis)
+    fun toItem() = CaptureItem(packageName, title, text, postedAtMillis, location())
+
+    private fun location(): CaptureLocation? {
+        val lat = latitude ?: return null
+        val lon = longitude ?: return null
+        val at = locatedAtMillis ?: return null
+        return CaptureLocation(lat, lon, accuracyMeters, at)
+    }
 }
 
 @Dao
@@ -46,8 +61,23 @@ interface CaptureDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(row: CapturedNotificationEntity): Long
 
-    @Query("SELECT * FROM captured_notifications WHERE status = 'PENDING' ORDER BY postedAtMillis ASC, id ASC LIMIT :limit")
-    suspend fun pending(limit: Int): List<CapturedNotificationEntity>
+    /** Rows waiting for their location are held until the deadline: mirrored in [LocationPolicy.isSendable]. */
+    @Query(
+        "SELECT * FROM captured_notifications WHERE status = 'PENDING' " +
+            "AND (locationUntilMillis IS NULL OR locationUntilMillis <= :now) ORDER BY postedAtMillis ASC, id ASC LIMIT :limit",
+    )
+    suspend fun pending(limit: Int, now: Long): List<CapturedNotificationEntity>
+
+    /** P46: stores where the phone was and releases the row for sending. */
+    @Query(
+        "UPDATE captured_notifications SET latitude = :latitude, longitude = :longitude, accuracyMeters = :accuracyMeters, " +
+            "locatedAtMillis = :locatedAtMillis, locationUntilMillis = NULL WHERE dedupKey = :dedupKey",
+    )
+    suspend fun setLocation(dedupKey: String, latitude: Double, longitude: Double, accuracyMeters: Float?, locatedAtMillis: Long)
+
+    /** P46: no location came; the row goes as it is. */
+    @Query("UPDATE captured_notifications SET locationUntilMillis = NULL WHERE dedupKey = :dedupKey")
+    suspend fun releaseLocationWait(dedupKey: String)
 
     @Query("UPDATE captured_notifications SET status = 'SENT', sentAtMillis = :now, attempts = attempts + 1, lastError = NULL WHERE id IN (:ids)")
     suspend fun markSent(ids: List<Long>, now: Long)
@@ -88,8 +118,19 @@ object CaptureRetention {
     }
 }
 
-// exportSchema is off: there is a single version. Turn it on (and set room.schemaLocation) with the first migration.
-@Database(entities = [CapturedNotificationEntity::class], version = 1, exportSchema = false)
+/** Version 2 (P46): the location columns. Additive, so a queue of version 1 keeps its rows. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE captured_notifications ADD COLUMN latitude REAL")
+        db.execSQL("ALTER TABLE captured_notifications ADD COLUMN longitude REAL")
+        db.execSQL("ALTER TABLE captured_notifications ADD COLUMN accuracyMeters REAL")
+        db.execSQL("ALTER TABLE captured_notifications ADD COLUMN locatedAtMillis INTEGER")
+        db.execSQL("ALTER TABLE captured_notifications ADD COLUMN locationUntilMillis INTEGER")
+    }
+}
+
+// exportSchema is off; the migrations are written by hand above.
+@Database(entities = [CapturedNotificationEntity::class], version = 2, exportSchema = false)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun dao(): CaptureDao
 
@@ -100,6 +141,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun get(context: Context): CaptureDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(context.applicationContext, CaptureDatabase::class.java, "capture-queue.db")
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { instance = it }
             }
@@ -107,8 +149,16 @@ abstract class CaptureDatabase : RoomDatabase() {
 }
 
 object CaptureRepository {
-    /** Queues one captured notification. Returns false when it was already queued. */
-    suspend fun enqueue(context: Context, item: CaptureItem, nowMillis: Long = System.currentTimeMillis()): Boolean {
+    /**
+     * Queues one captured notification. Returns false when it was already queued. [locationUntilMillis] holds the row back
+     * from sending while its location is read (P46); null sends it as soon as the uploader runs.
+     */
+    suspend fun enqueue(
+        context: Context,
+        item: CaptureItem,
+        nowMillis: Long = System.currentTimeMillis(),
+        locationUntilMillis: Long? = null,
+    ): Boolean {
         val row = CapturedNotificationEntity(
             dedupKey = NotificationFilter.dedupKey(item),
             packageName = item.packageName,
@@ -116,7 +166,19 @@ object CaptureRepository {
             text = item.text,
             postedAtMillis = item.postedAtMillis,
             createdAtMillis = nowMillis,
+            locationUntilMillis = locationUntilMillis,
         )
         return CaptureDatabase.get(context).dao().insert(row) != -1L
+    }
+
+    /** P46: stores the location of a queued notification (or releases it without one). */
+    suspend fun settleLocation(context: Context, item: CaptureItem, location: CaptureLocation?) {
+        val dao = CaptureDatabase.get(context).dao()
+        val key = NotificationFilter.dedupKey(item)
+        if (location == null) {
+            dao.releaseLocationWait(key)
+        } else {
+            dao.setLocation(key, location.latitude, location.longitude, location.accuracyMeters, location.locatedAtMillis)
+        }
     }
 }

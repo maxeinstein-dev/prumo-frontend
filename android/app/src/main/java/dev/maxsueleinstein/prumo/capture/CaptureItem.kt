@@ -2,12 +2,16 @@ package dev.maxsueleinstein.prumo.capture
 
 import java.security.MessageDigest
 
-/** One notification as it is queued and sent. Raw text only: parsing is done by the server. */
+/**
+ * One notification as it is queued and sent. Raw text only: parsing is done by the server. [location] is where the phone
+ * was (P46); it is not part of the identity of the notification ([NotificationFilter.dedupKey]).
+ */
 data class CaptureItem(
     val packageName: String,
     val title: String?,
     val text: String,
     val postedAtMillis: Long,
+    val location: CaptureLocation? = null,
 )
 
 /** Limits of POST /captures (captures.schema.ts); the strings are cut to them here so one long text never fails a batch. */

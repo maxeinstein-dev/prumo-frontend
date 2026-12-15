@@ -105,7 +105,7 @@ object CaptureUploader {
         var result = UploadResult.DONE
         var batches = 0
         while (batches < MAX_BATCHES_PER_RUN) {
-            val rows = dao.pending(CaptureBatch.MAX_ITEMS)
+            val rows = dao.pending(CaptureBatch.MAX_ITEMS, System.currentTimeMillis())
             if (rows.isEmpty()) break
             batches += 1
             val step = sendRows(context, rows, url, token, dao, config, transport)

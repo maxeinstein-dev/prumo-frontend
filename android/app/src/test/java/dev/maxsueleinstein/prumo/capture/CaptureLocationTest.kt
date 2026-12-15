@@ -1,0 +1,109 @@
+package dev.maxsueleinstein.prumo.capture
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** P46 ticket 01: where the phone was when a bank notice arrived. Points are fictitious (the middle of the Atlantic). */
+class CaptureLocationTest {
+    private val now = 1_700_000_000_000L // 2023-11-14T22:13:20Z
+    private val point = CaptureLocation(latitude = -10.123456, longitude = -30.654321, accuracyMeters = 23.75f, locatedAtMillis = now - 1_000)
+
+    @Test
+    fun onlyTheNubankAppReadsWhereThePhoneIs() {
+        assertTrue(LocationPolicy.readsLocation("com.nu.production"))
+        // Mercado Pago comes in ticket 03; e-mail and the broker never: the notice arrives later and the place would be another.
+        assertFalse(LocationPolicy.readsLocation("com.mercadopago.wallet"))
+        assertFalse(LocationPolicy.readsLocation("com.google.android.gm"))
+        assertFalse(LocationPolicy.readsLocation("br.com.xp.carteira"))
+        assertFalse(LocationPolicy.readsLocation(null))
+        assertFalse(LocationPolicy.readsLocation("com.nu.production.fake"))
+    }
+
+    @Test
+    fun aFreshFixWins() {
+        val last = point.copy(latitude = -11.0, locatedAtMillis = now - 30_000)
+        assertEquals(point, LocationPolicy.choose(fresh = point, last = last, nowMillis = now))
+    }
+
+    @Test
+    fun withoutAFreshFixTheLastKnownPointServesWhileItIsAtMostTwoMinutesOld() {
+        val recent = point.copy(locatedAtMillis = now - 120_000)
+        assertEquals(recent, LocationPolicy.choose(fresh = null, last = recent, nowMillis = now))
+        val old = point.copy(locatedAtMillis = now - 120_001)
+        assertNull(LocationPolicy.choose(fresh = null, last = old, nowMillis = now))
+        assertNull(LocationPolicy.choose(fresh = null, last = null, nowMillis = now))
+    }
+
+    @Test
+    fun aPointOffTheGlobeIsNeverUsed() {
+        assertNull(LocationPolicy.choose(fresh = point.copy(latitude = 91.0), last = null, nowMillis = now))
+        assertNull(LocationPolicy.choose(fresh = null, last = point.copy(longitude = -181.0), nowMillis = now))
+        assertNull(LocationPolicy.choose(fresh = point.copy(latitude = Double.NaN), last = null, nowMillis = now))
+    }
+
+    @Test
+    fun theBodyCarriesTheLocationWhenThereIsOne() {
+        val item = CaptureItem("com.nu.production", "Compra", "Compra aprovada", now, location = point)
+        val expected =
+            """{"items":[{"package":"com.nu.production","title":"Compra","text":"Compra aprovada","postedAt":"2023-11-14T22:13:20Z",""" +
+                """"location":{"latitude":-10.123456,"longitude":-30.654321,"accuracyMeters":23.75,"locatedAt":"2023-11-14T22:13:19Z"}}]}"""
+        assertEquals(expected, CaptureBatch.toJson(listOf(item)))
+    }
+
+    @Test
+    fun anUnknownAccuracyIsLeftOutOfTheBody() {
+        val item = CaptureItem("com.nu.production", null, "x", now, location = point.copy(accuracyMeters = null))
+        val body = CaptureBatch.toJson(listOf(item))
+        assertTrue(body.contains(""""location":{"latitude":-10.123456,"longitude":-30.654321,"locatedAt":"2023-11-14T22:13:19Z"}"""))
+        assertFalse(body.contains("accuracyMeters"))
+    }
+
+    @Test
+    fun aCaptureWithoutLocationKeepsTheBodyOfBefore() {
+        val body = CaptureBatch.toJson(listOf(CaptureItem("com.nu.production", null, "x", now)))
+        assertEquals("""{"items":[{"package":"com.nu.production","text":"x","postedAt":"2023-11-14T22:13:20Z"}]}""", body)
+    }
+
+    @Test
+    fun theLocationIsNotPartOfTheNotificationIdentity() {
+        val plain = CaptureItem("com.nu.production", "T", "x", now)
+        assertEquals(NotificationFilter.dedupKey(plain), NotificationFilter.dedupKey(plain.copy(location = point)))
+    }
+
+    @Test
+    fun aRowWaitingForItsLocationIsHeldOnlyUntilTheDeadline() {
+        assertTrue(LocationPolicy.isSendable(locationUntilMillis = null, nowMillis = now))
+        assertFalse(LocationPolicy.isSendable(locationUntilMillis = now + 1, nowMillis = now))
+        assertTrue(LocationPolicy.isSendable(locationUntilMillis = now, nowMillis = now))
+        assertTrue(LocationPolicy.isSendable(locationUntilMillis = now - 5_000, nowMillis = now))
+    }
+
+    @Test
+    fun theSendWaitsAtMostTheFixTimeoutOfTenSeconds() {
+        assertEquals(now + 10_000, LocationPolicy.holdUntil(now))
+        assertEquals(10_000L, LocationPolicy.FIX_TIMEOUT_MS)
+    }
+
+    @Test
+    fun thePhoneOnlyWaitsForAPointItCanGet() {
+        // The notice arrives with the app closed: without "all the time" the system gives nothing, so waiting would only delay.
+        assertTrue(LocationPolicy.shouldRead("com.nu.production", precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = true, background = false))
+        assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = false, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.mercadopago.wallet", precise = true, background = true))
+    }
+
+    @Test
+    fun aQueuedRowGivesBackItsLocation() {
+        val row = CapturedNotificationEntity(
+            dedupKey = "k", packageName = "com.nu.production", title = null, text = "x", postedAtMillis = now, createdAtMillis = now,
+            latitude = point.latitude, longitude = point.longitude, accuracyMeters = point.accuracyMeters, locatedAtMillis = point.locatedAtMillis,
+        )
+        assertEquals(point, row.toItem().location)
+        val without = row.copy(latitude = null, longitude = null, accuracyMeters = null, locatedAtMillis = null)
+        assertNull(without.toItem().location)
+    }
+}
