@@ -5,6 +5,8 @@
 export const MONTH_CLOSE_TEXTS_PT = {
   monthCloseNavLabel: 'Fechamento',
   monthCloseTitle: 'Fechamento do mês',
+  // P47 #07: the one line under the title; the whole explanation (monthCloseDescription) opens with the "i"
+  monthCloseLine: 'Confira cada conta e cartão com o extrato.',
   monthCloseDescription: 'Confira cada conta e cartão com o extrato e veja o que ainda falta. Registrar a conferência guarda o resultado; o mês não trava e nenhum lançamento muda. Cada pendência leva à tela onde se resolve.',
   monthClosePrevious: 'Mês anterior',
   monthCloseNext: 'Próximo mês',

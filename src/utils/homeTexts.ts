@@ -171,7 +171,6 @@ export const HOME_TEXTS_PT = {
   savingsRowDebt: 'Débito a quitar',
   savingsWarnPortfolio: 'Carteira diferente do banco',
   savingsDetailEstimated: 'Valor estimado',
-  savingsProfit: 'rendeu {amount}',
   savingsAssetsOne: '{count} ativo',
   savingsAssetsOther: '{count} ativos',
   savingsNote: 'Metas e cofrinhos mais investimentos. Outros bens e débito ficam de fora.',

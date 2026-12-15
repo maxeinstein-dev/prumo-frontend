@@ -85,11 +85,12 @@ check('accumulatedBlock: five rows in order, each going to the screen that alrea
   assert.equal(rows[1].amount, 'R$ 11000,00');
 });
 
-check('accumulatedBlock (P29): the Investimentos line says what the portfolio earned and how many assets it has', () => {
+// P47 #07: one value per line: what the portfolio earned is on Investimentos, the line here says how many assets
+check('accumulatedBlock (P29): the Investimentos line says how many assets the portfolio has, with no second value', () => {
   const row = S.accumulatedBlock(acc(), money, [], { profitCents: 351105, positionsCount: 7 }).rows.find((r: { id: string }) => r.id === 'investments');
-  assert.equal(row.detail, `rendeu +${money(351105)} · 7 ativos`);
+  assert.equal(row.detail, '7 ativos');
   const est = S.accumulatedBlock(acc({ investments: { cents: 1, estimated: true } }), money, [], { profitCents: -500, positionsCount: 1 }).rows.find((r: { id: string }) => r.id === 'investments');
-  assert.equal(est.detail, `Valor estimado · rendeu ${money(-500)} · 1 ativo`);
+  assert.equal(est.detail, 'Valor estimado · 1 ativo');
   const noPortfolio = S.accumulatedBlock(acc(), money, [], null).rows.find((r: { id: string }) => r.id === 'investments');
   assert.equal(noPortfolio.detail, null);
 });
@@ -123,32 +124,34 @@ check('accumulatedBlock: the Patrimônio row leads to the Patrimônio and has no
   assert.ok(row.detail);
 });
 
-check('accumulatedBlock: the debt row tells the invoice of the month and the total debt, the same as Cartões and Patrimônio', () => {
+// P47 #07: "Débito a quitar" shows one value (the debt); the invoice and the total live on Cartões and Patrimônio
+check('accumulatedBlock: the debt row shows one value, and its line says only that it is today and the installments left', () => {
   const debt = S.accumulatedBlock(acc({ debt: { cents: 150_000, totalCents: 150_000, currentInvoiceCents: 30_000, installmentInvoices: 4, lastMonth: '2027-03' } }), money, [], null, undefined, { month: '2026-12' }).rows[3];
   assert.equal(debt.amount, '-R$ 1500,00');
-  assert.equal(debt.detail, 'Hoje · Fatura de dezembro R$ 300,00 · dívida total R$ 1500,00 · Faltam 4 parcelas');
+  assert.equal(debt.detail, 'Hoje · Faltam 4 parcelas');
+  assert.doesNotMatch(debt.detail, /R\$/, 'the line repeats a value');
 });
 
 check('accumulatedBlock: the household cardDebt of the route wins over the old debt block', () => {
   const cardDebt = { totalCents: 150_000, currentInvoiceCents: 30_000, currentInvoiceAmountCents: 40_000, previousOpenCents: 0, installmentInvoices: 4, lastMonth: '2027-03', cards: [] };
   const debt = S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12', cardDebt }).rows[3];
   assert.equal(debt.amount, '-R$ 1500,00');
-  assert.match(debt.detail, /^Hoje · Fatura de dezembro R\$ 300,00 · dívida total R\$ 1500,00/);
+  assert.equal(debt.detail, 'Hoje · Faltam 4 parcelas');
 });
 
-check('accumulatedBlock: with the new cardDebt the row says the current bills and the total, with no month name, and says it is today', () => {
+check('accumulatedBlock: with the new cardDebt the row still shows one value and says it is today', () => {
   const cardDebt = {
     totalCents: 150_000, currentInvoiceCents: 30_000, currentInvoiceAmountCents: 40_000, previousOpenCents: 0, installmentInvoices: 4, lastMonth: '2027-03',
     cards: [{ accountId: 'a', name: 'A', totalCents: 100_000, currentInvoiceCents: 20_000, currentInvoiceMonth: '2026-12', dueDate: '2026-12-12', state: 'closed' }],
   };
   const debt = S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12', cardDebt }).rows[3];
   assert.equal(debt.amount, '-R$ 1500,00');
-  assert.equal(debt.detail, 'Hoje · Faturas atuais R$ 300,00 · dívida total R$ 1500,00 · Faltam 4 parcelas');
+  assert.equal(debt.detail, 'Hoje · Faltam 4 parcelas');
 });
 
 check('accumulatedBlock: the debt line never follows the month of the screen: it is the debt of today', () => {
   const noMonth = S.accumulatedBlock(acc({ debt: { cents: 150_000, totalCents: 150_000, currentInvoiceCents: 30_000, installmentInvoices: 0, lastMonth: null } }), money, [], null, undefined, { month: '2026-12' }).rows[3];
-  assert.match(noMonth.detail, /^Hoje · /);
+  assert.equal(noMonth.detail, 'Hoje', 'the debt of today, no month named (P47 #07: and no value repeated)');
   assert.equal(S.accumulatedBlock(acc(), money, [], null, undefined, { month: '2026-12' }).rows[3].detail, 'Faltam 13 parcelas', 'no invoice known: nothing said about a month');
 });
 
@@ -262,8 +265,9 @@ check('confirmedBlock: a read that failed has no number, never zero', () => {
   assert.deepEqual(v.items, []);
 });
 
-check('hasConfirmed: drawn when there is one, or when the read failed; hidden when there is none', () => {
+// P47 #07: a block that cannot calculate is not drawn (it only said "Não foi possível calcular")
+check('hasConfirmed: drawn when there is one; hidden when there is none or when it cannot be calculated', () => {
   assert.equal(S.hasConfirmed({ realizedCents: 100, count: 1, items: [item(1)] }), true);
-  assert.equal(S.hasConfirmed(null), true);
+  assert.equal(S.hasConfirmed(null), false);
   assert.equal(S.hasConfirmed({ realizedCents: 0, count: 0, items: [] }), false);
 });
