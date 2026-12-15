@@ -35,7 +35,8 @@ function ForecastHarness({ kind = 'INCOME', frequency = 'monthly', referenceMont
 export { createElement, StrictMode, act, createRoot, ConfirmDialog, ForecastHarness };
 `);
 
-const STUBS = { 'utils/format': 'format.ts', 'context/CurrencyContext': 'CurrencyContext.ts', 'components/SelectCombobox': 'SelectCombobox.tsx' };
+// Since the English of phase 4 (09/12/2026) the dialog reads the language from I18nContext: the same stub as build.mjs
+const STUBS = { 'utils/format': 'format.ts', 'context/CurrencyContext': 'CurrencyContext.ts', 'components/SelectCombobox': 'SelectCombobox.tsx', 'context/I18nContext': 'I18nContext.ts', 'context/i18nCore': 'I18nContext.ts' };
 const stubPlugin = {
   name: 'stubs',
   setup(build) {
