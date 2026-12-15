@@ -56,6 +56,15 @@ object LocationPolicy {
     /** The address is resolved within the same limit as the fix: it gets only what is left of it, so the send never waits more. */
     fun addressBudget(startMillis: Long, nowMillis: Long): Long = (startMillis + FIX_TIMEOUT_MS - nowMillis).coerceAtLeast(0L)
 
+    /** How the fresh fix is asked: [highAccuracy] (GPS) and for at most [durationMillis]. */
+    data class FixRequest(val highAccuracy: Boolean, val durationMillis: Long)
+
+    /**
+     * The fix is asked at the highest accuracy, within the limit: the default request of Android 12+ is the balanced mode
+     * (Wi-Fi and cell, about 100 m, often a cached point), seen on the A55 on 15/12/2026.
+     */
+    fun fixRequest() = FixRequest(highAccuracy = true, durationMillis = FIX_TIMEOUT_MS)
+
     /** A last known point older than this says where the phone was before, not where it is. */
     const val LAST_KNOWN_MAX_AGE_MS = 120_000L
 

@@ -124,6 +124,14 @@ class CaptureLocationTest {
     }
 
     @Test
+    fun theFixIsAskedAtTheHighestAccuracyWithinTheLimit() {
+        // "Quanto mais exato melhor": the GPS, not the balanced mode (Wi-Fi and cell, about 100 m), and never past the limit
+        val request = LocationPolicy.fixRequest()
+        assertTrue(request.highAccuracy)
+        assertEquals(LocationPolicy.FIX_TIMEOUT_MS, request.durationMillis)
+    }
+
+    @Test
     fun anUnknownAccuracyIsLeftOutOfTheBody() {
         val item = CaptureItem("com.nu.production", null, "x", now, location = point.copy(accuracyMeters = null))
         val body = CaptureBatch.toJson(listOf(item))
