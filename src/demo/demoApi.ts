@@ -38,6 +38,7 @@ import type { BudgetSummary } from '../hooks/api/useBudgets';
 import type { IncomeBaseView } from '../utils/spendingScreen';
 import type { ReviewResponse, ReviewSuggestion } from '../utils/review';
 import type { CashFlowEvent } from '../utils/cashFlow';
+import type { CaptureItem } from '../utils/captureInbox';
 import type { ForecastLine, MonthForecast, MonthForecastResponse } from '../utils/monthForecast';
 import { CategoryName, RecurrenceFrequency } from '../lib/enums';
 import {
@@ -684,8 +685,8 @@ export const DEMO_ROUTES: DemoRoute[] = [
       return detail ? ok(detail) : fail(404, 'NOT_FOUND', 'Posição não encontrada');
     },
   },
-  { pattern: '/captures/count', sample: '/captures/count', answer: () => ok({ count: 0 }) },
-  { pattern: '/captures', sample: '/captures', answer: () => ok([], { pagination: { nextCursor: null, hasMore: false } }) },
+  { pattern: '/captures/count', sample: '/captures/count', answer: (w, q) => ok({ count: demoCaptures(w, q).length }) },
+  { pattern: '/captures', sample: '/captures', answer: (w, q) => ok(demoCaptures(w, q), { pagination: { nextCursor: null, hasMore: false } }) },
   { pattern: '/open-finance/balances', sample: '/open-finance/balances', answer: () => ok({ balances: [] }) },
   {
     pattern: '/open-finance/cards',
@@ -837,6 +838,31 @@ function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): Demo
     if (match) return route.answer(world, query, match.slice(1), locale);
   }
   return fail(404, 'DEMO_NOT_AVAILABLE', 'Esta parte não está na demonstração.');
+}
+
+/**
+ * P46 #06: one pending capture of example, a purchase with an invented location ("Perto de: Rua de Exemplo, Centro"),
+ * so the visitor sees what the location of a capture is. The point is in the middle of the Atlantic: never a real place.
+ * The pending tab (and a list without a status) has it; the other tabs stay empty. Confirming it is refused like every
+ * write of the demo.
+ */
+function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
+  if (q.status && q.status !== 'PENDING') return [];
+  const postedAt = `${w.today}T12:00:00.000Z`;
+  return [{
+    id: 'demo-captura-padaria',
+    package: 'com.nu.production',
+    title: 'Compra no crédito aprovada',
+    text: 'Compra de R$ 23,75 APROVADA em PADARIA EXEMPLO para o cartão com final 0000.',
+    postedAt,
+    status: 'PENDING',
+    parsed: null,
+    transactionId: null,
+    suggestion: { type: 'EXPENSE', accountId: DEMO_CARD_ID, categoryName: CategoryName.FOOD, amount: 23.75, description: 'Padaria Exemplo', date: postedAt },
+    transferPair: null,
+    mayPayBills: false,
+    location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: postedAt, address: 'Rua de Exemplo, Centro' },
+  }];
 }
 
 /** The axios adapter of the demo: the same answers, shaped as an axios response; errors carry it as `response`. */

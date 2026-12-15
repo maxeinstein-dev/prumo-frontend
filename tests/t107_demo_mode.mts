@@ -206,9 +206,25 @@ check('cartão: a fatura soma as compras, e o compromisso devolve os meses pedid
   assert.equal(commitment.accountId, card.id);
 });
 
-check('rotas de apoio respondem vazio, sem erro: capturas, Open Finance e contagem', () => {
-  assert.equal(body('/captures/count', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data.count, 0);
-  assert.deepEqual(body('/captures', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data, []);
+check('P46 #06: a caixa de capturas traz uma captura de exemplo com local inventado (nenhuma coordenada real)', () => {
+  assert.equal(body('/captures/count', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data.count, 1);
+  const list = body('/captures', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data;
+  assert.equal(list.length, 1);
+  const [capture] = list;
+  assert.equal(capture.status, 'PENDING');
+  assert.equal(capture.suggestion.type, 'EXPENSE');
+  assert.deepEqual(capture.location, { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: capture.postedAt, address: 'Rua de Exemplo, Centro' });
+  // As outras abas da caixa seguem vazias
+  assert.deepEqual(body('/captures', { status: 'DISMISSED', householdId: A.DEMO_HOUSEHOLD_ID }).data, []);
+  assert.equal(body('/captures/count', { status: 'DISMISSED', householdId: A.DEMO_HOUSEHOLD_ID }).data.count, 0);
+  // Confirmar ou descartar a captura de exemplo não grava nada: a demonstração recusa a escrita
+  for (const url of [`/captures/${capture.id}/confirm`, `/captures/${capture.id}/dismiss`]) {
+    const res = A.handleDemoRequest({ method: 'post', url, data: {} }, NOW);
+    assert.equal(res.status, 403, url);
+  }
+});
+
+check('rotas de apoio respondem sem erro: Open Finance e contagem', () => {
   assert.deepEqual(body(`/open-finance/balances?householdId=${A.DEMO_HOUSEHOLD_ID}`).data.balances, []);
   // 14/12/2026: o cartão de exemplo traz uma parcela só no banco (inventada), para mostrar o botão "Ignorar"
   const cards = body(`/open-finance/cards?householdId=${A.DEMO_HOUSEHOLD_ID}`).data.cards;
