@@ -60,7 +60,7 @@ check('AnalyticsTracker: no page name for "/" (the landing page is gone)', () =>
   assert.ok(!tracker.includes("'landing'"), 'the landing name is still in AnalyticsTracker');
 });
 
-// public/sitemap.xml came back with the presentation page and the demo: tests/t110_seo.mts pins what it lists.
+// public/sitemap.xml lists the demo only (the product page lives on the portfolio): tests/t110_seo.mts pins it.
 
 check('no translation key of the landing page, the login back link or the Google signup text is left in the interface or the eight locale files', () => {
   const dir = frontSrc('i18n');
@@ -95,14 +95,14 @@ check('no source of the landing page is left in analytics; the PWA modal file is
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const R: any = await import(pathToFileURL(frontSrc('utils/landingRoute.ts')).href);
 
-check('publicHomeTarget: signed in goes to /app; signed out sees the presentation on the site and the login in the app', () => {
+check('publicHomeTarget: signed in goes to /app; signed out goes to the product page on the portfolio on the site and to the login in the app', () => {
   assert.equal(R.publicHomeTarget({ signedIn: true, native: false }), '/app');
   assert.equal(R.publicHomeTarget({ signedIn: true, native: true }), '/app');
-  assert.equal(R.publicHomeTarget({ signedIn: false, native: false }), 'presentation');
+  assert.equal(R.publicHomeTarget({ signedIn: false, native: false }), 'product-page');
   assert.equal(R.publicHomeTarget({ signedIn: false, native: true }), '/login');
 });
 
-check('App.tsx: "/" asks publicHomeTarget (the presentation page is the only page it renders itself)', () => {
+check('App.tsx: "/" asks publicHomeTarget (it renders no page of its own: the product page lives on the portfolio)', () => {
   const app = read('App.tsx');
   assert.ok(app.includes('publicHomeTarget('), 'the root route uses publicHomeTarget');
   assert.ok(app.includes('<Route path="/" element={<HomeRedirect />} />'), 'the root route is the redirect');

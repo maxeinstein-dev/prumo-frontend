@@ -2,7 +2,10 @@
 
 Frontend do Prumo, gerenciador de finanças pessoais com suporte a casa compartilhada: site em React e app Android (Capacitor).
 
-- Site: https://prumo.maxsueleinstein.dev
+- Product page: https://maxsueleinstein.dev/prumo/ (on the portfolio since 15/12/2026)
+- Site: https://prumo.maxsueleinstein.dev — the app, the login (`/login`) and the public demo with fictitious data
+  (`/demo`, or `/demo?tela=/app/...` to open on one screen). Signed out, the root (`/`) sends the browser to the product
+  page; signed in, it opens the app; in the Android app it opens the login (`src/utils/landingRoute.ts`).
 - API: [prumo-backend](https://github.com/maxeinstein-dev/prumo-backend) (Node.js/Fastify)
 
 ## Tech stack
@@ -93,16 +96,19 @@ Output is in `dist/`. Serve with any static server (Nginx, Vercel, etc.) and set
 
 ## Tests
 
-Measured on the CI of `main` on 08/12/2026 (run 48103337567, commit `244ccdf`): **2,319 tests** in this repository.
+Measured locally on 15/12/2026 (Prumo test count on the portfolio: "9,300+"):
 
-| CI step | Command | Tests |
-|---------|---------|-------|
-| Testes de lógica | `npm test` | 1,973 passed |
-| Simulação dos diálogos | `npm run test:sim` | 346 passed (2 pending) |
+| Suite | Where | Command | Tests |
+|-------|-------|---------|-------|
+| Logic | this repository, CI | `npm test` | 2,566 passed |
+| Dialog simulation | this repository, CI | `npm run test:sim` | 703 passed (2 pending) |
+| Android app (Kotlin, JVM) | `android/`, not in CI | `./gradlew testDebugUnitTest` (JDK 21, after `npx cap sync android`) | 89 passed |
+| API | [prumo-backend](https://github.com/maxeinstein-dev/prumo-backend) `2d56c17` | `npx vitest run` with `TEST_DATABASE_ADMIN_URL` | 5,936 passed |
+| Ops scripts | [prumo-ops](https://github.com/maxeinstein-dev/prumo-ops) `77891da` | `bash tests/*.test.sh` | 33 passed |
 
-With the API ([prumo-backend](https://github.com/maxeinstein-dev/prumo-backend), 5,013), Prumo has 7,332 automated tests.
-To measure again, run both commands (or open the latest CI run) and read the `passed` line each one prints last.
-The presentation page (`src/pages/Apresentacao.tsx`) says "mais de 7 mil": update it if the total drops below that.
+Total: 9,327 automated tests. There are no end-to-end tests and no coverage measurement.
+To measure again, run each command and read the `passed` line it prints last (for Gradle, the XML results in
+`android/app/build/test-results/testDebugUnitTest`). The portfolio says "9,300+": update it if the total drops below that.
 
 ## Android app updates
 

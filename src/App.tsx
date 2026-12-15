@@ -1,6 +1,6 @@
 import { loginUrl, postLoginTarget } from './utils/loginFlow';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { lazy, Suspense, ReactNode, Component, ErrorInfo, ReactElement } from 'react';
+import { lazy, Suspense, ReactNode, Component, ErrorInfo, ReactElement, useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { TransactionsProvider } from './context/TransactionsContext';
@@ -22,13 +22,12 @@ import { LoadingSpinner } from './components/LoadingSpinner';
 import { VersionUpdatePrompt } from './components/VersionUpdatePrompt';
 import { MaintenanceModal } from './components/MaintenanceModal';
 import { useMaintenanceMode } from './hooks/useMaintenanceMode';
-import { publicHomeTarget } from './utils/landingRoute';
+import { PRODUCT_PAGE_URL, publicHomeTarget } from './utils/landingRoute';
 
 // Lazy load pages for better code splitting and initial bundle size
 import { isNativeApp } from './native/captureReader';
 import CaptureLocationOffer from './components/capture/CaptureLocationOffer';
 const Login = lazy(() => import('./pages/Login'));
-const Apresentacao = lazy(() => import('./pages/Apresentacao'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Transactions = lazy(() => import('./pages/Transactions'));
 const RecurringTransactions = lazy(() => import('./pages/RecurringTransactions'));
@@ -157,12 +156,22 @@ class LazyLoadErrorBoundary extends Component<
   }
 }
 
-// "/" goes to the login, or to the app when signed in (P32 L3: the marketing page left the app).
+// "/" goes to the app when signed in, to the login in the Android app, and to the product page on the portfolio
+// otherwise (utils/landingRoute.ts).
 const HomeRedirect = () => {
   const { currentUser } = useAuth();
   const target = publicHomeTarget({ signedIn: !!currentUser, native: isNativeApp() });
-  if (target === 'presentation') return <Apresentacao />;
+  if (target === 'product-page') return <LeaveForProductPage />;
   return <Navigate to={target} replace />;
+};
+
+// Signed out on the site: the product page lives on the portfolio. replace() keeps "/" out of the history, so Back
+// does not bounce between the two.
+const LeaveForProductPage = () => {
+  useEffect(() => {
+    window.location.replace(PRODUCT_PAGE_URL);
+  }, []);
+  return <PageLoader />;
 };
 
 // Legacy route redirect component that preserves query strings

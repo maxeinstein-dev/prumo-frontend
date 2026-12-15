@@ -358,7 +358,7 @@ check('service worker: /app/reports is out of SENSITIVE_ENDPOINTS; the screens t
 
 // ---- marketing que sobrou (revisão independente): index.html só com o que o app e o PWA precisam -----------------------
 
-// The presentation page brought the share preview back (og, twitter, canonical, JSON-LD): tests/t110_seo.mts pins it.
+// The share preview (og, twitter, JSON-LD) is pinned by tests/t110_seo.mts.
 check('index.html: no old marketing left (FAQ, keywords); title, short description, icons and manifest stay', () => {
   const html = readFileSync(join(import.meta.dirname, '..', 'index.html'), 'utf8');
   for (const gone of ['FAQPage', 'name="keywords"']) {
