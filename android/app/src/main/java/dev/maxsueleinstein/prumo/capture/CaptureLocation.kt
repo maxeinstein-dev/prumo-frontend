@@ -80,10 +80,6 @@ object LocationPolicy {
     fun shouldRead(packageName: String?, title: CharSequence?, precise: Boolean, background: Boolean): Boolean =
         readsLocation(packageName, title) && precise && background
 
-    /** [shouldRead] for a notice without a title. */
-    fun shouldRead(packageName: String?, precise: Boolean, background: Boolean): Boolean =
-        shouldRead(packageName, null, precise, background)
-
     /** A fresh fix wins; without one, the last known point serves while it is at most two minutes old. */
     fun choose(fresh: CaptureLocation?, last: CaptureLocation?, nowMillis: Long): CaptureLocation? {
         if (fresh != null && isOnTheGlobe(fresh)) return fresh

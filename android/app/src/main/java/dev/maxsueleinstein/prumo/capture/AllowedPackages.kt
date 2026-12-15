@@ -14,6 +14,9 @@ object AllowedPackages {
     /** Gmail, for the e-mails of Google Pay and the banks only (see [isAllowedGmailSender]). */
     const val GMAIL = "com.google.android.gm"
 
+    /** The sender of the e-mails of Mercado Pago (the title of the Gmail notification). */
+    private const val MERCADO_PAGO_SENDER = "Mercado Pago"
+
     val ALLOWED: Set<String> = setOf(NUBANK, MERCADO_PAGO, XP, GMAIL)
 
     /**
@@ -24,7 +27,7 @@ object AllowedPackages {
      */
     val GMAIL_SENDERS: Set<String> = setOf(
         "Google Pay",
-        "Mercado Pago",
+        MERCADO_PAGO_SENDER,
     ).map(::normalizeSender).toSet()
 
     /** Exact match on the package name; null, blank or a look-alike id is refused. */
@@ -33,9 +36,8 @@ object AllowedPackages {
     fun isAllowedGmailSender(title: CharSequence?): Boolean = title != null && normalizeSender(title.toString()) in GMAIL_SENDERS
 
     /** An e-mail of Mercado Pago (P46: its Pix sent comes only by e-mail, so it keeps where the phone was). */
-    fun isMercadoPagoEmail(title: CharSequence?): Boolean = title != null && normalizeSender(title.toString()) == MERCADO_PAGO_SENDER
-
-    private val MERCADO_PAGO_SENDER = normalizeSender("Mercado Pago")
+    fun isMercadoPagoEmail(title: CharSequence?): Boolean =
+        title != null && normalizeSender(title.toString()) == normalizeSender(MERCADO_PAGO_SENDER)
 
     private fun normalizeSender(raw: String): String = raw.trim().replace(Regex("\\s+"), " ").lowercase()
 }

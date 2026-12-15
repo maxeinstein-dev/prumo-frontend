@@ -142,10 +142,10 @@ class CaptureLocationTest {
     @Test
     fun thePhoneOnlyWaitsForAPointItCanGet() {
         // The notice arrives with the app closed: without "all the time" the system gives nothing, so waiting would only delay.
-        assertTrue(LocationPolicy.shouldRead("com.nu.production", precise = true, background = true))
-        assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = true, background = false))
-        assertFalse(LocationPolicy.shouldRead("com.nu.production", precise = false, background = true))
-        assertTrue(LocationPolicy.shouldRead("com.mercadopago.wallet", precise = true, background = true))
+        assertTrue(LocationPolicy.shouldRead("com.nu.production", null, precise = true, background = true))
+        assertFalse(LocationPolicy.shouldRead("com.nu.production", null, precise = true, background = false))
+        assertFalse(LocationPolicy.shouldRead("com.nu.production", null, precise = false, background = true))
+        assertTrue(LocationPolicy.shouldRead("com.mercadopago.wallet", null, precise = true, background = true))
         assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Google Pay", precise = true, background = true))
         assertTrue(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", precise = true, background = true))
         assertFalse(LocationPolicy.shouldRead("com.google.android.gm", "Mercado Pago", precise = true, background = false))
