@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useRe
 import { useAuth } from './AuthContext';
 import { useUser, useUpdateUserPreferences } from '../hooks/api/useUsers';
 import { resolveTheme, followsSystem, THEME_CHOSEN_KEY, THEME_STORAGE_KEY } from '../utils/themeChoice';
+import { applySystemBarsTheme } from '../native/systemBars';
 
 export type Theme = 'light' | 'dark';
 
@@ -58,6 +59,8 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     } else {
       root.classList.remove('dark');
     }
+    // The Android bars follow the theme of the app, not the one of the phone (utils/themeChoice.systemBarsStyleFor)
+    applySystemBarsTheme(theme);
   }, [theme]);
 
   // Sem escolha neste aparelho, o tema acompanha o sistema quando ele muda (utils/themeChoice).
