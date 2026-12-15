@@ -1,5 +1,7 @@
 import { appTx } from '../utils/appTexts';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import { makeCardsTx } from '../utils/cardsTexts';
 import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -41,6 +43,9 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
   const { accounts, addAccount, updateAccount } = useTransactions();
   const payingAccounts = useMemo(() => payingAccountOptions(accounts, account?.id), [accounts, account?.id]);
   const { t } = useI18n();
+  // A window like the others (P47 #22): announced as one, focus in and back, Tab kept inside, Esc closes
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(true, panelRef, onClose);
   const { success, error: showError } = useToastContext();
   const { householdId: currentHouseholdId } = useDefaultHousehold();
   const { data: households } = useHouseholds();
@@ -212,7 +217,14 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
           className="fixed inset-0 bg-black/50 transition-opacity"
           onClick={onClose}
         />
-        <div className="relative z-50 w-full max-w-md transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-xl transition-all">
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={account ? (t.editCreditCard || makeCardsTx(t)('cardsEditCreditCard')) : (t.newCreditCard || makeCardsTx(t)('cardsNewCreditCard'))}
+          tabIndex={-1}
+          className="outline-none relative z-50 w-full max-w-md transform overflow-hidden rounded-lg bg-white dark:bg-gray-800 shadow-xl transition-all"
+        >
           <CreditCardModalHeader isEditing={!!account} onClose={onClose} />
 
           <div className="p-6">

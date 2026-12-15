@@ -32,7 +32,7 @@ const ConfirmModal = ({
   useBackLayer(isOpen, onClose);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  useDialogFocus(isOpen, panelRef);
+  useDialogFocus(isOpen, panelRef, onClose);
 
   // Handler para fechar com ESC e prevenir scroll do body
   useEffect(() => {
@@ -42,18 +42,10 @@ const ConfirmModal = ({
     const originalStyle = window.getComputedStyle(document.body).overflow;
     document.body.style.overflow = 'hidden';
     
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleEscape);
-    
     return () => {
       document.body.style.overflow = originalStyle;
-      window.removeEventListener('keydown', handleEscape);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

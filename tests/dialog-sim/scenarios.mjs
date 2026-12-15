@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #22: Cartões no computador com a mesma tela do celular, servido pelo /demo ----------------------------------------
+{
+  const { registerCardsPageScenarios } = await import('./p47-cards-scenarios.mjs');
+  registerCardsPageScenarios({ B, w, fake, scenario, flush, all, click });
+}
+
 // ---- P47 #05: Extrato com busca e filtros numa linha e uma linha por lançamento -------------------------------------------
 {
   const { registerExtratoScenarios } = await import('./p47-extrato-scenarios.mjs');

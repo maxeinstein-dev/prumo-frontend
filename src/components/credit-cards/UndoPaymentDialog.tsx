@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { createPortal } from 'react-dom';
 import { AlertCircle } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
@@ -22,10 +23,13 @@ export default function UndoPaymentDialog({ payments, pending, onConfirm, onClos
   const tt = t as unknown as Record<string, string | undefined>;
   const [selectedId, setSelectedId] = useState<string>(() => defaultUndoPayment(payments)?.id ?? '');
   const several = payments.length > 1;
+  // A window like the others (P47 #22): focus in and back, Tab kept inside, Esc closes
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(true, panelRef, onClose);
 
   return createPortal(
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div role="dialog" aria-modal="true" aria-label="Desfazer pagamento" className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg w-full max-w-md p-6">
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Desfazer pagamento" className="outline-none bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg w-full max-w-md p-6">
         <div className="flex items-center gap-3 text-red-500 mb-6 pb-6 border-b border-gray-100 dark:border-gray-800">
           <AlertCircle className="h-6 w-6" />
           <h3 className="text-xl font-light tracking-tight text-gray-900 dark:text-white">{tt.undoInvoicePayment || 'Desfazer pagamento'}</h3>

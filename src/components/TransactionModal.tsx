@@ -1,5 +1,6 @@
 import { useAppTx } from '../utils/appTexts';
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -252,6 +253,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     return undefined;
   };
   const requestCloseRef = useRef(requestClose);
+  // A window like the others (P47 #22): focus in and back, Tab kept inside; Esc asks to close (the guard of unsaved data)
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(true, panelRef, () => requestCloseRef.current());
   requestCloseRef.current = requestClose;
   // Mobile only (below 768 px): the Android back button closes this modal before it leaves the screen.
   useBackLayer(true, () => requestCloseRef.current());
@@ -380,16 +384,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     const originalStyle = window.getComputedStyle(document.body).overflow;
     document.body.style.overflow = 'hidden';
     
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        requestCloseRef.current();
-      }
-    };
-    window.addEventListener('keydown', handleEscape);
-    
     return () => {
       document.body.style.overflow = originalStyle;
-      window.removeEventListener('keydown', handleEscape);
       // Limpar timeout ao desmontar
       const timeoutId = recalcRef.current;
       if (timeoutId) {
@@ -1071,7 +1067,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       
       {/* Scrollable Container */}
       <div className="flex min-h-full items-center justify-center p-4">
-        <div role="dialog" aria-modal="true" aria-labelledby="transaction-modal-title" className="relative w-full sm:w-[450px] max-w-lg p-4 sm:p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 max-h-[90vh] overflow-y-auto min-w-0 animate-slide-in-bottom">
+        <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="transaction-modal-title" className="outline-none relative w-full sm:w-[450px] max-w-lg p-4 sm:p-6 border rounded-lg bg-white dark:bg-gray-900 border-gray-100 dark:border-gray-800 max-h-[90vh] overflow-y-auto min-w-0 animate-slide-in-bottom">
           <TransactionModalHeader
             titleId="transaction-modal-title"
             title={readOnly ? t.viewDetails : (transaction ? t.editTransaction : t.newTransaction)}

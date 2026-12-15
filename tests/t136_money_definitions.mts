@@ -196,10 +196,9 @@ check('card and house lines in English', () => {
 
 // ---- Cartões no computador ---------------------------------------------------------------------------------------
 
-check('Cartões (computador): the tile of each card and the lines above read cardDebt, and the old estimate stays as the reserve', () => {
-  const src = readFileSync(frontSrc('pages/CreditCards.tsx'), 'utf8');
-  assert.match(src, /useAccountsSummary\(householdId/);
-  assert.match(src, /cardDebtOf\(cardDebt, card\.id\)/);
-  assert.match(src, /tileDebt\s*\?\s*tileDebt\.totalCents \/ 100/);
-  assert.match(src, /creditCardsInvoices\[card\.id/);
+check('Cartões (one screen at every width, P47 #22): the debt lines read cardDebt from the summary of the accounts', () => {
+  const page = readFileSync(frontSrc('pages/CreditCards.tsx'), 'utf8');
+  assert.match(page, /useAccountsSummary\(householdId/);
+  assert.match(page, /cardDebt=\{cardDebt\}/);
+  assert.match(readFileSync(frontSrc('components/credit-cards/MobileCreditCards.tsx'), 'utf8'), /cardDebtOf\(cardDebt, selectedAccount\.id\)/);
 });

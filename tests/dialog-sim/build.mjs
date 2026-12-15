@@ -236,7 +236,15 @@ import CashFlowPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/CashFl
 import MobileExtrato from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/MobileExtrato.tsx')))};
 import { DueToConfirmPanel } from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/DueToConfirmPanel.tsx')))};
 import ConfirmModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/ConfirmModal.tsx')))};
-export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, CashFlowPage, MobileExtrato, DueToConfirmPanel, ConfirmModal };
+import DiscardConfirm from ${JSON.stringify(posix(path.join(srcRoot, 'components/DiscardConfirm.tsx')))};
+export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, CashFlowPage, MobileExtrato, DueToConfirmPanel, ConfirmModal, DiscardConfirm };
+`));
+
+// P47 #22: the REAL Cartões page (one screen at every width), served by the demo.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import CreditCardsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/CreditCards.tsx')))};
+import { useSelectedMonth } from ${JSON.stringify(posix(path.join(srcRoot, 'context/SelectedMonthContext.tsx')))};
+export { CreditCardsPage, useSelectedMonth };
 `));
 
 const stubPlugin = {

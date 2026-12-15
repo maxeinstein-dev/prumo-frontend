@@ -112,6 +112,8 @@ check('desktop month selector: only screens of the phone rule, and none outside 
   for (const screen of D.DESKTOP_MONTH_SELECTOR_SCREENS) assert.ok(S.MONTH_SELECTOR_SCREENS.has(screen), `${screen} is not in the rule`);
   assert.equal(D.desktopUsesMonthSelector('home'), true);
   assert.equal(D.desktopUsesMonthSelector('spending'), true);
+  // P47 #22: Cartões is one screen at every width and reads the month of the header on the computer too
+  assert.equal(D.desktopUsesMonthSelector('creditCards'), true);
   for (const screen of ['cashFlow', 'savings', 'reports', 'settings', 'monthClose', 'people', 'budgets', 'review', null]) {
     assert.equal(D.desktopUsesMonthSelector(screen), false, String(screen));
   }
@@ -140,27 +142,34 @@ check('the desktop Início is the phone Início (same component, same homeBlocks
 
 // ---- Cartões: importação no computador ---------------------------------------------------------------------------
 
-check('Cartões on desktop opens the import with the selected card, by the same words as the phone', () => {
+check('Cartões (one screen at every width, P47 #22) opens the import with the selected card, by the same words as the phone', () => {
   assert.equal(D.DESKTOP_CARD_IMPORT_LABEL, 'Importar a fatura deste cartão');
   assert.match(read('components/credit-cards/MobileCreditCards.tsx'), /cx\('cardsImportInvoice'\)/);
   const source = read('pages/CreditCards.tsx');
-  const desktop = from(source, 'if (loading) return <AccountsSkeleton />;');
-  // English phase 3: the button reads the translations; desktop and phone say the same in both languages.
-  assert.match(desktop, /shellText\(t, 'shellCardImport'\)/);
   for (const lang of ['pt-BR', 'en-US']) {
     const dict = JSON.parse(read(`i18n/${lang}.json`));
     assert.equal(dict.shellCardImport, dict.cardsImportInvoice, lang);
   }
-  assert.match(desktop, /setIsImportOpen\(true\)/);
+  assert.match(source, /onImport=\{\(\) => setIsImportOpen\(true\)\}/);
   assert.match(source, /defaultAccountId=\{selectedAccountId \|\| null\}/);
+});
+
+check('P47 #22: the page of Cartões draws the phone screen at every width, without a computer branch of its own', () => {
+  const source = read('pages/CreditCards.tsx');
+  assert.match(source, /<MobileCreditCards\b/);
+  assert.doesNotMatch(source, /useIsMobileShell|isMobileShell/, 'the page still depends on the width');
+  for (const gone of ['MonthNavigator', 'CreditCardCommitmentPanel', 'CardsNoticeStrip']) {
+    assert.doesNotMatch(source, new RegExp(`\\b${gone}\\b`), `the page still uses ${gone}`);
+  }
 });
 
 // ---- faixas do banco no computador -------------------------------------------------------------------------------
 
 check('the bank notice strips of L8 appear on desktop in the screens of NOTICE_PLACE', () => {
   const placed = new Set(Object.values(N.NOTICE_PLACE).flat());
-  assert.ok(placed.has('cards') && placed.has('cashFlow') && placed.has('extrato') && placed.has('savings'));
-  assert.match(from(read('pages/CreditCards.tsx'), 'if (loading) return <AccountsSkeleton />;'), /<CardsNoticeStrip\b/);
+  assert.ok(placed.has('cashFlow') && placed.has('extrato') && placed.has('savings'));
+  // P47 #22: Cartões no longer draws the strip at any width (the Início tells the difference with the bank)
+  assert.doesNotMatch(read('pages/CreditCards.tsx'), /<CardsNoticeStrip\b/);
   // P47 #21: the Fluxo is one screen at every width; the page draws MobileCashFlow, which draws the strip
   assert.match(read('pages/CashFlow.tsx'), /<MobileCashFlow\b/);
   assert.match(read('components/cashflow/MobileCashFlow.tsx'), /<BalanceNoticeStrip\b/);

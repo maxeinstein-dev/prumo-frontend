@@ -42,6 +42,7 @@ import { TransactionType } from '../../lib/enums';
 import { TransactionActionsMenu } from '../TransactionActionsMenu';
 import CardBankCheck from './CardBankCheck';
 import { useBackLayer } from '../../hooks/useBackLayer';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
 import { cardOptionsSections } from '../../utils/cardsScreen';
@@ -782,6 +783,9 @@ function OptionsSheet({
   const ax = useAppTx();
   const cx = makeCardsTx(t);
   const titleId = useId();
+  // A window like the others (P47 #22): the focus goes in and comes back, Esc closes it
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(true, panelRef, onClose);
   const { householdId } = useDefaultHousehold();
   const checks = useOpenFinanceCards(householdId ?? undefined);
   const hasBankLink = !!selectedAccount?.id && (checks.data ?? []).some((c) => c.prumoAccountId === selectedAccount.id);
@@ -795,12 +799,15 @@ function OptionsSheet({
     { label: cx('cardsDeleteCard'), onClick: onDeleteCard, show: hasSelected, danger: true },
   ];
   return (
-    <div className="fixed inset-0 z-[55] flex items-end bg-black/40" onClick={onClose}>
+    // A sheet from below on the phone; from 768 px up a centered window (P47 #22)
+    <div className="fixed inset-0 z-[55] flex items-end md:items-center md:justify-center md:p-6 bg-black/40" onClick={onClose}>
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl bg-rc-card p-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
+        tabIndex={-1}
+        className="max-h-[88vh] w-full overflow-y-auto rounded-t-2xl md:rounded-2xl md:max-w-md bg-rc-card p-4 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] md:pb-4 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between">
