@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { createPeopleServer } from './people-fake.mjs';
 import { registerOrganizeScenarios } from './organize-scenarios.mjs';
+import { atWidth, countMoney } from './demo-guard.mjs';
 
 export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
   const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -750,7 +751,9 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     mountWith(server, (cb) => B.createElement(B.PersonDetail, {
       householdId: 'h1', person, balance: server.balanceOf(person.id), canEdit, onEdit: cb.onEdit, onSettle: cb.onSettle, onDeleted: cb.onDeleted,
     }));
-  const ledgerRows = () => all('tr[data-entry]');
+  const ledgerRows = () => all('li[data-entry]');
+  // P47 #10: the running balance is the small line under the amount of each entry
+  const runningBalance = (row) => row.querySelector('[data-balance]')?.textContent ?? null;
   const ledgerCalls = () => calls('GET', /\/ledger$/);
   const day = (i) => `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`;
 
@@ -761,8 +764,8 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.equal(ledgerRows().length, 25);
     assert.match(bodyText(), /Mostrando 25 de 60 lançamentos/);
     assert.deepEqual(ledgerCalls().map((c) => [c.payload.limit, c.payload.cursor]), [[25, undefined]]);
-    assert.equal(ledgerRows()[0].children[4].textContent, '-R$ 60,00', 'newest first (the server default): the current balance on top');
-    assert.equal(ledgerRows()[24].children[4].textContent, '-R$ 36,00', 'the running balance is chronological: the 25th newest is the 36th oldest');
+    assert.equal(runningBalance(ledgerRows()[0]), '-R$ 60,00', 'newest first (the server default): the current balance on top');
+    assert.equal(runningBalance(ledgerRows()[24]), '-R$ 36,00', 'the running balance is chronological: the 25th newest is the 36th oldest');
     const gate = server.gate((m, u) => m === 'GET' && /ledger$/.test(u));
     await click(btn(/^Carregar mais$/));
     await flush(5);
@@ -776,7 +779,7 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.deepEqual(ledgerCalls().map((c) => c.payload.cursor), [undefined, 'c25', 'c50']);
     assert.ok(!btn(/^Carregar mais$/), 'no more pages');
     assert.match(bodyText(), /Mostrando 60 de 60 lançamentos/);
-    assert.equal(ledgerRows()[59].children[4].textContent, '-R$ 1,00', 'the oldest entry ends the list');
+    assert.equal(runningBalance(ledgerRows()[59]), '-R$ 1,00', 'the oldest entry ends the list');
   });
 
   ps('P-L2 the ledger shows shares and settlements with their labels, amounts and the balance sentence', async () => {
@@ -786,9 +789,13 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     await mountDetail(server);
     const rows = ledgerRows();
     assert.equal(rows.length, 2);
-    assert.match(rows[1].textContent, /03\/10\/2026.*Mercado Central.*de R\$ 100\.00.*Parte dela.*\+R\$ 30,00.*\+R\$ 30,00/);
-    assert.match(rows[0].textContent, /10\/10\/2026.*Acerto.*Ela te pagou.*-R\$ 10,00.*\+R\$ 20,00/);
+    // P47 #10: one line per entry: the name, then the date and the kind; the amount and, small, the balance after it
+    assert.match(rows[1].textContent, /Mercado Central.*03\/10\/2026.*Parte dela.*\+R\$ 30,00.*\+R\$ 30,00/);
+    assert.match(rows[0].textContent, /Acerto.*10\/10\/2026.*Ela te pagou.*-R\$ 10,00.*\+R\$ 20,00/);
     assert.match(bodyText(), /Ana te deve R\$ 20,00/);
+    // the four values of the person open with a tap on the balance
+    assert.equal(dd('Partes dela'), null, 'the four values are on the front');
+    await click(document.querySelector('[data-testid="person-balance-toggle"]'));
     assert.deepEqual(['Partes dela', 'Suas partes', 'Ela te pagou', 'Você pagou'].map((l) => dd(l)), ['R$ 30.00', 'R$ 0.00', 'R$ 10.00', 'R$ 0.00']);
   });
 
@@ -803,8 +810,9 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     const rows = ledgerRows();
     const tv = rows.find((r) => /Loja de Eletro/.test(r.textContent));
     const market = rows.find((r) => /Mercado Central/.test(r.textContent));
-    assert.match(tv.children[1].textContent, /Loja de Eletro.*2\/3/);
-    assert.doesNotMatch(market.children[1].textContent, /\d+\/\d+/);
+    // P47 #10: the name is the first line of the entry
+    assert.match(tv.querySelector('p').textContent, /Loja de Eletro.*2\/3/);
+    assert.doesNotMatch(market.querySelector('p').textContent, /\d+\/\d+/);
   });
 
   ps('P-L3 undo a settlement: asks first, deletes only the settlement, refreshes the ledger', async () => {
@@ -1126,14 +1134,14 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     server.addShare('t-super', 'p-ana', 30);
     server.addShare('t-pizza', 'p-bia', 10, 'I_OWE_THEM');
     await mountPage(server);
+    // P47 #10: the summary is one number (the net); the two sides open with a tap
+    assert.match(byId('people-net').textContent, /a receberR\$ 20\.00/);
+    await click(byId('people-net-toggle'));
     assert.equal(dd('Elas me devem'), 'R$ 30.00');
     assert.equal(dd('Eu devo'), 'R$ 10.00');
-    assert.match(document.querySelector('dl[aria-label="Resumo dos saldos"]').textContent, /LíquidoR\$ 20\.00a receber/);
-    assert.deepEqual(personCards().map((b) => b.textContent), [
-      'AnaAna te deve R$ 30,001 parte cadastrada', 'BiaVocê deve R$ 10,00 a Bia1 parte cadastrada', 'CaioQuite com Caio0 partes cadastradas',
-    ]);
+    assert.deepEqual(personCards().map((b) => b.textContent), ['Anate deve R$ 30,00', 'Biavocê deve R$ 10,00', 'Caioquite']);
     assert.ok(!personCards().some((b) => /Dora/.test(b.textContent)), 'inactive and settled: hidden');
-    assert.match(bodyText(), /Escolha uma pessoa para ver o extrato/);
+    assert.doesNotMatch(bodyText(), /Escolha uma pessoa|partes? cadastradas?/);
     await toggle(byId('people-show-inactive'));
     await flush(20);
     assert.ok(personCards().some((b) => /Dora/.test(b.textContent) && /inativa/.test(b.textContent)));
@@ -1141,7 +1149,7 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     await click(personCards()[0]);
     await flush(20);
     assert.ok(document.querySelector('section[aria-label="Extrato de Ana"]'));
-    assert.equal(all('tr[data-entry]').length, 1);
+    assert.equal(all('li[data-entry]').length, 1);
   });
 
   ps('P-G2 register a settlement from the page: the dialog starts from the balance and the page balances refresh after it', async () => {
@@ -1158,9 +1166,9 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     await flush(40);
     assert.equal(calls('POST', /\/settlements$/).length, 1);
     assert.ok(!byId('settle-amount'), 'dialog closed');
-    assert.equal(dd('Elas me devem'), 'R$ 0.00');
-    assert.match(personCards()[0].textContent, /Quite com Ana/);
-    assert.equal(all('tr[data-entry]').length, 2, 'the ledger of the open person refetched');
+    assert.match(byId('people-net').textContent, /quite/);
+    assert.match(personCards()[0].textContent, /^Anaquite$/);
+    assert.equal(all('li[data-entry]').length, 2, 'the ledger of the open person refetched');
   });
 
   ps('P-G3 a new person from the page is selected at once; editing opens the form with her data', async () => {
@@ -1182,7 +1190,7 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     await click(personCards()[0]);
     await flush(20);
     for (const label of [/^Nova pessoa/, /^Organizar divisões/, /^Registrar acerto$/, /^Editar$/, /^Excluir$/]) assert.ok(!btn(label), String(label));
-    assert.equal(all('tr[data-entry]').length, 1);
+    assert.equal(all('li[data-entry]').length, 1);
     await unmount();
     await mountPage(server, 'EDITOR');
     assert.ok(btn(/^Nova pessoa/) && btn(/^Organizar divisões/), 'an editor does see them (the check above is not vacuous)');
@@ -1400,4 +1408,43 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
   });
 
   registerOrganizeScenarios(H);
+
+  // ---- P47 #10: Pessoas with the balance in one line, at both widths -------------------------------------------------
+  for (const wide of [false, true]) {
+    const suffix = wide ? ' (computer)' : '';
+    ps(`P47-10a the summary is one number; "Elas me devem" and "Eu devo" only with a tap, and only when both are not zero${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        const server = newServer();
+        server.addShare('t-super', 'p-ana', 30);
+        server.addShare('t-pizza', 'p-bia', 10, 'I_OWE_THEM');
+        await mountPage(server);
+        assert.doesNotMatch(bodyText(), /Elas me devem|Eu devo/, 'the two sides are on the front');
+        // the guard of values (goal: at most 3 with two people): the net and one balance per person
+        assert.ok(countMoney(bodyText()) <= 3, `Pessoas shows ${countMoney(bodyText())} values of money`);
+        assert.equal(byId('people-net-toggle').getAttribute('aria-expanded'), 'false');
+        await click(byId('people-net-toggle'));
+        assert.match(bodyText(), /Elas me devem.*Eu devo/);
+        await unmount();
+        const onlyOneSide = newServer();
+        onlyOneSide.addShare('t-super', 'p-ana', 30);
+        await mountPage(onlyOneSide);
+        assert.equal(byId('people-net-toggle'), null, 'a tap would only repeat the same number');
+        assert.match(byId('people-net').textContent, /a receberR\$ 30\.00/);
+      });
+    });
+
+    ps(`P47-10b one line per person (name and the balance with her, without repeating the name); the detail keeps "Registrar acerto" in sight${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        const server = newServer();
+        server.addShare('t-super', 'p-ana', 30);
+        await mountPage(server);
+        assert.equal(personCards()[0].textContent, 'Anate deve R$ 30,00');
+        await click(personCards()[0]);
+        await flush(20);
+        assert.ok(btn(/^Registrar acerto$/), '"Registrar acerto" is not in sight');
+        assert.equal(dd('Partes dela'), null, 'the four values are on the front');
+        assert.equal(all('table').length, 0, 'the ledger is still a table');
+      });
+    });
+  }
 }

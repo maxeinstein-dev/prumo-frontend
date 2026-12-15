@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Pencil, Trash2, HandCoins, UserCheck } from 'lucide-react';
 import { useDeletePerson, useDeleteSettlement, usePersonLedger, usePersonSettlements, useUpdatePerson } from '../../hooks/api/usePeople';
 import type { LedgerEntry, Person, PersonBalance } from '../../hooks/api/usePeople';
@@ -10,10 +10,7 @@ import SettlementUndoPanel from './SettlementUndoPanel';
 import { usePeopleTx } from '../../utils/peopleTexts';
 import { payerLedgerLink } from '../../utils/payerExpense';
 import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
-import {
-  BOX_CLS, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, Chip, ERROR_CLS, H4_CLS, LINK_CLS, MUTED_CLS, TABLE_WRAP_CLS, TBODY_CLS, TD_CLS, TH_CLS,
-  THEAD_ROW_CLS, fmtDate, getErrorMessage,
-} from './ui';
+import { BOX_CLS, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, Chip, ERROR_CLS, H4_CLS, LINK_CLS, MUTED_CLS, fmtDate, getErrorMessage } from './ui';
 
 interface PersonDetailProps {
   householdId: string | undefined;
@@ -44,6 +41,9 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const updatePerson = useUpdatePerson();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoId, setUndoId] = useState<string | null>(null);
+  // P47 #10: the four values of the balance with her, behind the balance line
+  const [figuresOpen, setFiguresOpen] = useState(false);
+  const figuresId = useId();
   // When the undo confirmation opened: the settlements list (and the origin it carries) must be read after that
   const [undoOpenedAt, setUndoOpenedAt] = useState(0);
   const openUndo = (id: string) => {
@@ -126,7 +126,15 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
             {!person.isActive && <Chip tone="gray">{tx('pplDetInactive')}</Chip>}
             {person.aliases.map((alias) => <Chip key={alias} tone="blue" title={tx('pplDetNickname')}>{alias}</Chip>)}
           </div>
-          <p className={`mt-2 text-base ${BALANCE_TONE[status.kind]}`}>{balanceSentence(person.name, balanceValue)}</p>
+          {/* P47 #10: the balance with her in one line; the four values behind it open with a tap */}
+          {balance ? (
+            <button type="button" onClick={() => setFiguresOpen((v) => !v)} aria-expanded={figuresOpen} aria-controls={figuresOpen ? figuresId : undefined} data-testid="person-balance-toggle"
+              className={`mt-2 min-h-[44px] text-left text-base ${BALANCE_TONE[status.kind]}`}>
+              {balanceSentence(person.name, balanceValue)}
+            </button>
+          ) : (
+            <p className={`mt-2 text-base ${BALANCE_TONE[status.kind]}`}>{balanceSentence(person.name, balanceValue)}</p>
+          )}
         </div>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
@@ -161,8 +169,8 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
         </div>
       )}
 
-      {balance && (
-        <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+      {balance && figuresOpen && (
+        <dl id={figuresId} className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           {([
             [tx('pplDetTheirShares'), balance.owedToMe],
             [tx('pplDetYourShares'), balance.iOwe],
@@ -204,55 +212,40 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
           />
         )}
         {entries.length > 0 && (
-          <div className={TABLE_WRAP_CLS}>
-            <table className="stack-table w-full text-sm">
-              <thead>
-                <tr className={THEAD_ROW_CLS}>
-                  <th className={TH_CLS}>{tx('pplDetColDate')}</th>
-                  <th className={TH_CLS}>{tx('pplDetColDescription')}</th>
-                  <th className={TH_CLS}>{tx('pplDetColType')}</th>
-                  <th className={`${TH_CLS} text-right`}>{tx('pplDetColAmount')}</th>
-                  <th className={`${TH_CLS} text-right`}>{tx('pplDetColBalance')}</th>
-                  <th className={TH_CLS} aria-label={tx('pplDetColActions')} />
-                </tr>
-              </thead>
-              <tbody className={TBODY_CLS}>
-                {entries.map((entry) => {
-                  const signedCents = reaisToCents(entry.signed);
-                  const after = balanceStatus(entry.balanceAfter);
-                  return (
-                    <tr key={`${entry.kind}-${entry.id}`} data-entry={entry.id}>
-                      <td data-label={tx('pplDetColDate')} className={`${TD_CLS} whitespace-nowrap ${MUTED_CLS}`}>{fmtDate(entry.date)}</td>
-                      <td data-label={tx('pplDetColDescription')} className={`${TD_CLS} max-w-[280px]`}>
-                        <p className="truncate" title={describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}>{describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments)}</p>
-                        {entry.kind === 'share' && entry.transactionAmount !== null && (
-                          <p className={`text-xs ${MUTED_CLS}`}>{tx('pplDetOfAmount', { amount: money(reaisToCents(entry.transactionAmount)) })}</p>
-                        )}
-                        {entry.note && <p className={`text-xs ${MUTED_CLS} truncate`} title={entry.note}>{entry.note}</p>}
-                        {payerLedgerLink(entry) && <a href={payerLedgerLink(entry) ?? undefined} className={`text-xs ${LINK_CLS}`}>{tx('pplPayLedgerOpen')}</a>}
-                      </td>
-                      <td data-label={tx('pplDetColType')} className={`${TD_CLS} whitespace-nowrap`}>
-                        {ledgerKindLabel(entry)}
-                        {entry.source === 'import' && <span className="ml-1"><Chip tone="gray" title={tx('pplDetImportedTitle')}>{tx('pplDetImported')}</Chip></span>}
-                      </td>
-                      <td data-label={tx('pplDetColAmount')} className={`${TD_CLS} whitespace-nowrap text-right ${signedCents >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                        {signedMoneyText(signedCents)}
-                      </td>
-                      <td data-label={tx('pplDetColBalance')} className={`${TD_CLS} whitespace-nowrap text-right`} title={balanceSentence(person.name, entry.balanceAfter)}>
-                        <span className={BALANCE_TONE[after.kind]}>{signedMoneyText(reaisToCents(entry.balanceAfter))}</span>
-                      </td>
-                      <td data-stack-skip className={`${TD_CLS} whitespace-nowrap text-right`}>
-                        {entry.kind === 'settlement' && canEdit && undoId !== entry.id && (
-                          <button type="button" onClick={() => openUndo(entry.id)} disabled={busy} className={LINK_CLS}
-                            aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          // P47 #10: one line per entry at every width: the name, then the date and the kind; the amount and, small,
+          // the balance after it
+          <ul className="divide-y divide-gray-100 rounded-md border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+            {entries.map((entry) => {
+              const signedCents = reaisToCents(entry.signed);
+              const after = balanceStatus(entry.balanceAfter);
+              const description = describeInstallment(entry.description, entry.installmentNumber, entry.totalInstallments);
+              return (
+                <li key={`${entry.kind}-${entry.id}`} data-entry={entry.id} className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <p className="truncate text-gray-900 dark:text-white" title={description}>{description}</p>
+                    <p className={`text-xs ${MUTED_CLS}`}>
+                      {fmtDate(entry.date)} · {ledgerKindLabel(entry)}
+                      {entry.source === 'import' && <span className="ml-1"><Chip tone="gray" title={tx('pplDetImportedTitle')}>{tx('pplDetImported')}</Chip></span>}
+                    </p>
+                    {entry.note && <p className={`truncate text-xs ${MUTED_CLS}`} title={entry.note}>{entry.note}</p>}
+                    {payerLedgerLink(entry) && <a href={payerLedgerLink(entry) ?? undefined} className={`text-xs ${LINK_CLS}`}>{tx('pplPayLedgerOpen')}</a>}
+                    {entry.kind === 'settlement' && canEdit && undoId !== entry.id && (
+                      <button type="button" onClick={() => openUndo(entry.id)} disabled={busy} className={`inline-flex min-h-[44px] items-center text-xs ${LINK_CLS}`}
+                        aria-label={tx('pplDetUndoSettlementOf', { date: fmtDate(entry.date) })}>{tx('pplDetUndoSettlement')}</button>
+                    )}
+                  </div>
+                  <div className="flex-none text-right">
+                    <p className={`whitespace-nowrap ${signedCents >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                      <span className="sr-only">{tx('pplDetColAmount')}: </span>{signedMoneyText(signedCents)}
+                    </p>
+                    <p className={`whitespace-nowrap text-xs ${BALANCE_TONE[after.kind]}`} title={balanceSentence(person.name, entry.balanceAfter)}>
+                      <span className="sr-only">{tx('pplDetColBalance')}: </span><span data-balance>{signedMoneyText(reaisToCents(entry.balanceAfter))}</span>
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
         {entries.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
