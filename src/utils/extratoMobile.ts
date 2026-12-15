@@ -197,10 +197,12 @@ export function activeFilterCount(input: { shortFilter: ShortFilter; accountId: 
 
 /**
  * The period the Extrato asks the server for (P47 #24, the same at both widths): "Próximos" is everything dated after
- * today, of any month; else a range chosen in "Filtros"; else the month of the header.
+ * today, of any month; else a range chosen in "Filtros"; else, while searching, every month; else the month of the header.
  */
 export function extratoPeriod(input: {
   upcoming: boolean;
+  /** Something is typed in the search: with no range of "Filtros", the search looks at every month (15/12/2026). */
+  searching?: boolean;
   range: { startDate: Date | null; endDate: Date | null };
   monthKey: string;
   today: Date;
@@ -212,5 +214,6 @@ export function extratoPeriod(input: {
   if (input.range.startDate || input.range.endDate) {
     return { ...(input.range.startDate && { startDate: input.range.startDate }), ...(input.range.endDate && { endDate: input.range.endDate }) };
   }
+  if (input.searching) return {};
   return monthBounds(input.monthKey);
 }

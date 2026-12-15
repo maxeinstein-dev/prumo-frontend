@@ -2507,6 +2507,7 @@
   "statementMoreFilters": "More filters",
   "statementFiltersButton": "Filters",
   "statementFilterUpcoming": "Upcoming",
+  "statementSearchAllMonths": "Searching every month",
   "statementFiltersOn": "{count} filters on",
   "statementPaidByCard": "on the card",
   "statementExportCsv": "Export CSV",

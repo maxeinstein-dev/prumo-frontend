@@ -62,6 +62,8 @@ export interface MobileExtratoProps {
   /** P47 #24: "Próximos" (everything dated after today, of any month) is on, and how to turn it on or off. */
   upcoming?: boolean;
   onUpcomingChange?: (upcoming: boolean) => void;
+  /** The search is looking at every month (something typed, no range, no "Próximos"): a line under the search says so. */
+  searchAllMonths?: boolean;
 }
 
 /**
@@ -91,6 +93,7 @@ const MobileExtrato = ({
   filters,
   upcoming = false,
   onUpcomingChange,
+  searchAllMonths = false,
 }: MobileExtratoProps) => {
   const { t } = useI18n();
   const tx = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
@@ -138,6 +141,10 @@ const MobileExtrato = ({
           <ChevronDown className={`h-4 w-4 transition-transform ${moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       </div>
+
+      {searchAllMonths && (
+        <p className="mt-1.5 px-1 text-[13px] text-rc-ink3" data-testid="extrato-search-scope">{tx('statementSearchAllMonths')}</p>
+      )}
 
       {moreOpen && (
         <div id="extrato-mais-filtros" className="mt-3 space-y-3 rounded-2xl border border-rc-line bg-rc-card p-3">

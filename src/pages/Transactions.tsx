@@ -125,19 +125,21 @@ const Transactions = () => {
   
   // Build query params for API
   // Note: cursor is NOT included here - it's only used in loadMore mutation
+  // The search that counts: what was typed (after the pause of the search), without the spaces around it
+  const typedSearch = searchTerm.trim();
   const transactionsQuery = useMemo(() => {
     const params: any = {
       householdId,
       limit: 25,
       // cursor is NOT included here - it's only used in loadMore mutation
-      ...(searchTerm && { search: searchTerm }),
+      ...(typedSearch && { search: typedSearch }),
       ...(typeFilter !== 'todos' && { type: typeFilter === TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE }),
       ...(categoryFilter && categoryFilter !== 'todas' && categoryFilter !== '' && { categoryName: categoryFilter }),
       // P47 #24: the same period at both widths: "Próximos", else a range of "Filtros", else the month of the header
-      ...extratoPeriod({ upcoming: activeTab === 'scheduled', range: dateRange, monthKey, today: new Date() }),
+      ...extratoPeriod({ upcoming: activeTab === 'scheduled', searching: !!typedSearch, range: dateRange, monthKey, today: new Date() }),
     };
     return params;
-  }, [householdId, dateRange, searchTerm, typeFilter, categoryFilter, activeTab, monthKey]);
+  }, [householdId, dateRange, typedSearch, typeFilter, categoryFilter, activeTab, monthKey]);
   
   // Fetch transactions with pagination
   const { data: transactionsData, isLoading: transactionsLoading, isError: transactionsError, refetch: refetchTransactions } = useTransactions(transactionsQuery);
@@ -857,6 +859,7 @@ const Transactions = () => {
         summaryText={summaryText}
         filters={sharedFilterProps}
         upcoming={activeTab === 'scheduled'}
+        searchAllMonths={!!typedSearch && activeTab !== 'scheduled' && !dateRange.startDate && !dateRange.endDate}
         onUpcomingChange={(on) => setActiveTab(on ? 'scheduled' : 'transactions')}
       />
       {dialogs}

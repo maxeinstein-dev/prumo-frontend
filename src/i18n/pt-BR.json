@@ -2125,6 +2125,7 @@
   "statementMoreFilters": "Mais filtros",
   "statementFiltersButton": "Filtros",
   "statementFilterUpcoming": "Próximos",
+  "statementSearchAllMonths": "Procurando em todos os meses",
   "statementFiltersOn": "{count} filtros ligados",
   "statementPaidByCard": "no cartão",
   "statementExportCsv": "Exportar CSV",

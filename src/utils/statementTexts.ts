@@ -15,6 +15,8 @@ export const STATEMENT_TEXTS_PT = {
   statementFiltersButton: 'Filtros',
   // P47 #24: what has a date after today, of any month (the old "Próximos agendamentos" tab of the computer)
   statementFilterUpcoming: 'Próximos',
+  // The search looks at every month (not only the one of the header) while there is no range of "Filtros"
+  statementSearchAllMonths: 'Procurando em todos os meses',
   statementFiltersOn: '{count} filtros ligados',
   statementPaidByCard: 'no cartão',
   statementExportCsv: 'Exportar CSV',

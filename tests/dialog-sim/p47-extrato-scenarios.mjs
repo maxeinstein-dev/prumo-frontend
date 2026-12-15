@@ -136,4 +136,12 @@ export function registerExtratoScenarios({ B, scenario, flush, all, click }) {
     assert.equal(document.querySelector('[role="dialog"]'), null, 'Esc did not close it');
     assert.ok(document.activeElement === rowButton, `the focus did not come back to the row (${document.activeElement?.tagName})`);
   });
+
+  as('Extrato search: while searching every month, a line under the search says so; without a search it is not there', async () => {
+    await mount(B.createElement(B.MobileExtrato, props({ searchInput: 'farmácia', searchAllMonths: true })));
+    assert.match(byId('extrato-search-scope')?.textContent ?? '', /Procurando em todos os meses/);
+    await unmount();
+    await mount(B.createElement(B.MobileExtrato, props({ searchInput: '', searchAllMonths: false })));
+    assert.equal(byId('extrato-search-scope'), null);
+  });
 }
