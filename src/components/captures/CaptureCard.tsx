@@ -10,6 +10,8 @@ import { BTN_PRIMARY, BTN_SECONDARY, MUTED_CLS } from '../people/ui';
 import { duplicateNote } from '../../utils/captureTransfer';
 import { needsBillCheck } from '../../utils/captureBillPayment';
 import { investmentOf, investmentTitle } from '../../utils/captureInvestment';
+import { captureAmountSign, captureLineMeta } from '../../utils/extratoMobile';
+import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 
 /** Long texts start folded: three lines, with a button that opens the rest. */
 const FOLD_AFTER_CHARS = 140;
@@ -43,7 +45,10 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const { t } = useI18n();
   const tx = (key: CaptureTextKey) => captureText(t, key);
   const ax = useAppTx();
+  const st = (key: StatementTextKey, vars?: Record<string, string | number>) => statementText(t, key, vars);
   const [expanded, setExpanded] = useState(false);
+  // P47 #13: the row of the Extrato in sight; the notice, the read fields and "Editar" open with a tap
+  const [open, setOpen] = useState(false);
   const { suggestion } = item;
   const reading = readingOf(item);
   const hasAnySuggestion = reading.type !== null || reading.accountId !== null || reading.amount !== null || reading.title !== null;
@@ -62,16 +67,52 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const warning = warningText(reading.warning);
   const repeat = dismissed ? duplicateNote(item) : null;
   const investment = investmentOf(item);
+  // The two lines of the row, as the capture box of the Extrato draws them
+  const desc = investment ? investmentTitle(investment) : reading.title || item.title || appLabel(item.package);
+  const rowAmount = investment ? investment.amount : reading.amount;
+  const sign = captureAmountSign(item.suggestion.type);
+  const typeLabel = investment ? st('statementCaptureInvestment') : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
+  const accountLine = reading.cardLast4 ? st('statementCaptureCardEnding', { account: account ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : account;
+  // A capture the reader did not understand has only its text: it shows right away
+  const unread = !investment && !hasAnySuggestion;
+  const detailId = `capture-detail-${item.id}`;
 
   return (
-    <li className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-gray-900 dark:text-white break-words">{appLabel(item.package)}</p>
-        <p className={`text-xs font-light ${MUTED_CLS}`}>{formatCaptureDateTime(item.postedAt)}</p>
-      </div>
+    <li className="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 space-y-3" data-capture={item.id}>
+      <button
+        type="button"
+        data-testid="capture-toggle"
+        aria-expanded={open}
+        aria-controls={open ? detailId : undefined}
+        onClick={() => setOpen((v) => !v)}
+        className={`${TOUCH} block w-full min-w-0 text-left`}
+      >
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900 dark:text-white">{desc}</span>
+          <span className={`whitespace-nowrap text-sm font-semibold tabular-nums ${sign === '+' && rowAmount !== null ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'}`}>
+            {rowAmount === null ? '—' : `${sign}${formatCurrency(rowAmount)}`}
+          </span>
+        </span>
+        <span className={`block truncate text-xs font-light ${MUTED_CLS}`}>{captureLineMeta(typeLabel, accountLine, formatCaptureDateTime(item.postedAt))}</span>
+      </button>
 
+      {warning && (
+        <p className="flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{ax('appCcdWarnCheck', { warning })}</span>
+        </p>
+      )}
+      {invoiceCheck && !dismissed && (
+        <p role="note" className="flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{ax('appCcdBillWarn')}</span>
+        </p>
+      )}
+      {repeat && <p className={`text-xs font-light ${MUTED_CLS}`}>{repeat}</p>}
+
+      {(unread || open) && (
       <div className="min-w-0">
-        <p className={`text-xs font-light mb-1 ${MUTED_CLS}`}>{tx('captureRawText')}</p>
+        <p className={`text-xs font-light mb-1 ${MUTED_CLS}`}>{tx('captureRawText')} · {appLabel(item.package)}</p>
         <p
           className={`text-sm font-light whitespace-pre-line break-words text-gray-800 dark:text-gray-200 ${
             folded && !expanded ? 'line-clamp-3' : ''
@@ -90,7 +131,10 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
           </button>
         )}
       </div>
+      )}
 
+      {open && (
+      <div id={detailId} className="space-y-3">
       <div className="rounded-md bg-gray-50 dark:bg-gray-800/50 p-3 min-w-0">
         <p className="mb-2 text-xs font-medium text-gray-700 dark:text-gray-200">{tx('captureSuggestionTitle')}</p>
         {investment ? (
@@ -162,55 +206,45 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
                 : ax('appCcdNoticePending')}
           </p>
         )}
-        {warning && (
-          <p className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{ax('appCcdWarnCheck', { warning })}</span>
-          </p>
-        )}
-        {invoiceCheck && !dismissed && (
-          <p role="note" className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{ax('appCcdBillWarn')}</span>
-          </p>
-        )}
-        {repeat && <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{repeat}</p>}
         {!dismissed && !transfer && !investment && hasAnySuggestion && !complete && !invoiceCheck && (
           <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{tx('captureIncompleteSuggestion')}</p>
         )}
       </div>
+      {canEdit && !dismissed && !transfer && !investment && (
+        <button type="button" onClick={onEdit} disabled={busy !== null} className={`${BTN_SECONDARY} ${TOUCH} w-full`}>
+          {tx('captureEdit')}
+        </button>
+      )}
+      </div>
+      )}
 
       {!dismissed && transfer}
 
       {canEdit && !dismissed && investment && (
-        <div className="space-y-2">
-          <button type="button" onClick={onInvest} disabled={busy !== null || !onInvest} className={`${BTN_PRIMARY} ${TOUCH} w-full`}>
-            {ax('appCcdInvestBtn')}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onDismiss} disabled={busy !== null} aria-label={st('statementCaptureDismissAria', { desc })} className={`${BTN_SECONDARY} ${TOUCH}`}>
+            {busy === 'dismiss' ? tx('captureDismissing') : st('statementCaptureDismiss')}
           </button>
-          <button type="button" onClick={onDismiss} disabled={busy !== null} className={`${BTN_SECONDARY} ${TOUCH} w-full`}>
-            {busy === 'dismiss' ? tx('captureDismissing') : tx('captureDismiss')}
+          <button type="button" onClick={onInvest} disabled={busy !== null || !onInvest} aria-label={st('statementCaptureActionAria', { action: st('statementCapturePostInvestment'), desc })} className={`${BTN_PRIMARY} ${TOUCH}`}>
+            {st('statementCapturePost')}
           </button>
         </div>
       )}
 
       {canEdit && !dismissed && !transfer && !investment && (
-        <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onDismiss} disabled={busy !== null} aria-label={st('statementCaptureDismissAria', { desc })} className={`${BTN_SECONDARY} ${TOUCH}`}>
+            {busy === 'dismiss' ? tx('captureDismissing') : st('statementCaptureDismiss')}
+          </button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={busy !== null}
-            className={`${BTN_PRIMARY} ${TOUCH} w-full`}
+            aria-label={st('statementCaptureActionAria', { action: complete ? st('statementCapturePost') : st('statementCaptureComplete'), desc })}
+            className={`${BTN_PRIMARY} ${TOUCH}`}
           >
-            {busy === 'confirm' ? tx('captureConfirming') : complete ? tx('captureConfirm') : tx('captureFillAndConfirm')}
+            {busy === 'confirm' ? tx('captureConfirming') : complete ? st('statementCapturePost') : st('statementCaptureComplete')}
           </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={onEdit} disabled={busy !== null} className={`${BTN_SECONDARY} ${TOUCH}`}>
-              {tx('captureEdit')}
-            </button>
-            <button type="button" onClick={onDismiss} disabled={busy !== null} className={`${BTN_SECONDARY} ${TOUCH}`}>
-              {busy === 'dismiss' ? tx('captureDismissing') : tx('captureDismiss')}
-            </button>
-          </div>
         </div>
       )}
 
