@@ -8,9 +8,11 @@ import { formatCurrency, parseDateFromAPI } from '../../utils/format';
 import { format } from 'date-fns';
 import {
   buildCommitmentRows,
+  CHART_PAST_INVOICES,
+  invoiceColumns,
+  invoiceComparison,
   firstRiseRow,
   percentText,
-  summarizeCommitment,
   commitmentState,
   type CommitmentBadge,
   type CommitmentRow,
@@ -32,16 +34,13 @@ import {
   cardsScreenState,
   carouselIndex,
   columnHeights,
-  invoiceBars,
   usageBarWidth,
   usageTone,
 } from '../../utils/cardsMobile';
-import type { StatementView } from '../../utils/invoiceStatement';
+import { openInvoiceLines, type StatementView } from '../../utils/invoiceStatement';
 import { TransactionType } from '../../lib/enums';
 import { TransactionActionsMenu } from '../TransactionActionsMenu';
-import { CreditCardStatementPanel } from './CreditCardStatementPanel';
 import CardBankCheck from './CardBankCheck';
-import CardsNoticeStrip from './CardsNoticeStrip';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useOpenFinanceCards } from '../../hooks/api/useOpenFinance';
@@ -171,23 +170,59 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
   // Under an open or a closed invoice: pay it (an open one counts as a payment of that invoice); a partial payment leaves
   // it open, so the payments already made can still be undone.
   const invoiceAction = mobileInvoiceAction({ state: statementView?.state ?? null, isPaid, amountToPay: invoiceTotal }, cx, locale);
+  const [purchasesOpen, setPurchasesOpen] = useState(false);
+  // P47 #03: "N compras" beside "Pagar fatura"; the list opens under them
+  const purchasesToggle = (
+    <button
+      type="button"
+      onClick={() => setPurchasesOpen((open) => !open)}
+      aria-expanded={purchasesOpen}
+      aria-controls="card-purchases"
+      className={`${BTN_GHOST} flex-1`}
+      data-testid="card-purchases-toggle"
+    >
+      {cx(purchasesCount === 1 ? 'cardsPurchaseOne' : 'cardsPurchaseOther', { count: purchasesCount })}
+    </button>
+  );
+  const purchasesList = (
+    <div id="card-purchases" hidden={!purchasesOpen}>
+      {purchasesOpen && (
+        <PurchaseList
+          purchases={purchases}
+          loading={invoiceLoading}
+          hasMore={hasMorePurchases}
+          loadingMore={loadingMorePurchases}
+          onLoadMore={onLoadMorePurchases}
+          baseCurrency={baseCurrency}
+          onEdit={props.onEditTransaction}
+          onDelete={props.onDeleteTransaction}
+          onMarkAsPaid={props.onMarkAsPaid}
+          onView={props.onViewTransaction}
+          onSplitShares={props.onSplitShares}
+        />
+      )}
+    </div>
+  );
   const payActions = (
     <>
-      {invoiceAction.kind === 'pay' && (
-        <button type="button" onClick={props.onPay} className={BTN_PRIMARY}>
-          {invoiceAction.label}
-        </button>
-      )}
+      <div className="flex gap-2">
+        {invoiceAction.kind === 'pay' && (
+          <button type="button" onClick={props.onPay} className={`${BTN_PRIMARY} flex-1`}>
+            {invoiceAction.label}
+          </button>
+        )}
+        {purchasesToggle}
+      </div>
       {hasPayments && (
         <button type="button" onClick={props.onUndoPayment} className={`${BTN_GHOST} w-full text-rc-red`}>
           {cx('cardsUndoPayment')}
         </button>
       )}
+      {purchasesList}
     </>
   );
   const [index, setIndex] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [purchasesOpen, setPurchasesOpen] = useState(false);
   // The Android back button closes the three-dot menu and "Ver compras" before it leaves the screen (below 768 px).
   useBackLayer(moreOpen, () => setMoreOpen(false));
   useBackLayer(purchasesOpen, () => setPurchasesOpen(false));
@@ -223,16 +258,6 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
   };
 
   const limits = selectedAccount ? limitsOf(selectedAccount.id!) : null;
-  // The strip names a card: bring it to the middle of the carousel, select it and open its options (the check is there).
-  const openNoticeCard = (cardId: string) => {
-    const at = cards.findIndex((card) => card.id === cardId);
-    if (at >= 0 && cards[at].id !== selectedAccount?.id) {
-      (scrollerRef.current?.children[at] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      setIndex(at);
-      onSelectCard(cardId);
-    }
-    setMoreOpen(true);
-  };
   const situation = statementView
     ? cardSituation({ state: statementView.state, dueLabel: statementView.dueLabel, closingLabel: statementView.closingLabel }, cx)
     : null;
@@ -253,8 +278,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
         </button>
       </div>
 
-      {/* Aviso do banco: uma faixa para os cartões que divergem (fatura e parcelas juntas); sem divergência, nada. */}
-      <CardsNoticeStrip selectedCardId={selectedAccount?.id ?? null} onOpen={openNoticeCard} />
+      {/* P47 #03: the difference with the bank is told by the home screen; the check stays in the card options. */}
 
       {/* Carrossel: um cartão por vez, com o próximo na borda. Rola por dentro; a página não rola na horizontal. */}
       <div
@@ -342,7 +366,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
         </p>
       )}
 
-      {householdDebt && (
+      {householdDebt && cards.length > 1 && (
         // Part of the carousel block (the screen keeps its four blocks, specs/redesign-enxuto.md): a note under the cards, not a block.
         <div role="group" aria-label={hx('cardsDebtTitle')} className="rounded-2xl border border-rc-line px-4 py-3" data-testid="cards-debt">
           <p className="text-xs font-semibold uppercase tracking-wide text-rc-ink3">{hx('cardsDebtTitle')}</p>
@@ -387,6 +411,8 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                 ) : (
                   <p className="text-sm text-rc-ink2">{coveredLabel(coveredByMonths, cx, locale)}</p>
                 )}
+                <div className="flex gap-2">{purchasesToggle}</div>
+                {purchasesList}
               </div>
             ) : statementView.state === 'closed' ? (
               <div className="space-y-3">
@@ -398,7 +424,7 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                 <OpenStatement
                   view={statementView}
                   baseCurrency={baseCurrency}
-                  purchasesCount={purchasesCount}
+                  monthName={monthName}
                 />
                 {payActions}
               </div>
@@ -408,43 +434,6 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
                 {previousOpenLine(previousOpenAmount, cx)}: {money(previousOpenAmount, baseCurrency)}
               </button>
             )}
-            {/* Detalhe da fatura: o painel que a página já tem (datas, dívida, previsão de recorrências). */}
-            {statementView && !invoiceLoading && !invoiceError && (
-              <CreditCardStatementPanel view={statementView} monthName={monthName} baseCurrency={baseCurrency} className="mt-4" />
-            )}
-          </section>
-
-          {/* Compras da fatura: a mesma lista e as mesmas ações do computador. */}
-          <section aria-label={cx('cardsPurchasesAria')} data-block="purchases" className={CARD_BLOCK}>
-            <button
-              type="button"
-              onClick={() => setPurchasesOpen((open) => !open)}
-              aria-expanded={purchasesOpen}
-              aria-controls="card-purchases"
-              className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
-            >
-              <span className="text-sm font-semibold text-rc-ink">{cx('cardsViewPurchases')}</span>
-              <span className="text-xs text-rc-ink2 tabular-nums">
-                {cx(purchasesCount === 1 ? 'cardsPurchaseOne' : 'cardsPurchaseOther', { count: purchasesCount })}
-              </span>
-            </button>
-            <div id="card-purchases" hidden={!purchasesOpen}>
-              {purchasesOpen && (
-                <PurchaseList
-                  purchases={purchases}
-                  loading={invoiceLoading}
-                  hasMore={hasMorePurchases}
-                  loadingMore={loadingMorePurchases}
-                  onLoadMore={onLoadMorePurchases}
-                  baseCurrency={baseCurrency}
-                  onEdit={props.onEditTransaction}
-                  onDelete={props.onDeleteTransaction}
-                  onMarkAsPaid={props.onMarkAsPaid}
-                  onView={props.onViewTransaction}
-                  onSplitShares={props.onSplitShares}
-                />
-              )}
-            </div>
           </section>
 
           <CommitmentSection householdId={householdId} accountId={selectedAccount.id!} baseCurrency={baseCurrency} />
@@ -496,34 +485,28 @@ export default function MobileCreditCards(props: MobileCreditCardsProps) {
 function OpenStatement({
   view,
   baseCurrency,
-  purchasesCount,
+  monthName,
 }: {
   view: StatementView;
   baseCurrency: string;
-  purchasesCount: number;
+  monthName: string;
 }) {
   const { t } = useI18n();
   const cx = makeCardsTx(t);
-  const expected = view.forecast?.expectedClosingTotal ?? view.statementTotal;
-  const bars = invoiceBars(view.statementTotal, expected);
-  const estimated = !!view.forecast?.items.some((item) => item.estimated);
+  const lines = openInvoiceLines(view);
   return (
-    <div className="space-y-3">
+    <div className="space-y-1">
+      <p className="text-xs text-rc-ink2">{cx('cardsInvoiceOf', { month: monthName })}</p>
       <p className="text-2xl font-semibold tabular-nums text-rc-ink">{money(view.statementTotal, baseCurrency)}</p>
-      <p className="text-xs text-rc-ink2">{cx('cardsPostedSoFar')}</p>
-      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-rc-line" role="img" aria-label={cx('cardsPostedAria', { posted: money(view.statementTotal, baseCurrency), expected: money(expected, baseCurrency) })}>
-        <div className="h-full bg-rc-accent" style={{ width: `${bars.solid}%` }} />
-        <div className="h-full bg-rc-accentSoft" style={{ width: `${bars.rest}%` }} />
-      </div>
-      <div className="flex justify-between text-xs text-rc-ink2 tabular-nums">
-        <span>{cx('cardsPostedLine', { amount: money(view.statementTotal, baseCurrency) })}</span>
-        <span>
-          {cx('cardsForecastWord')} <b className="text-rc-ink">{approxPrefix(estimated)}{money(expected, baseCurrency)}</b>
-        </span>
-      </div>
-      <p className="text-xs text-rc-ink2">
-        {cx(purchasesCount === 1 ? 'cardsPurchaseOne' : 'cardsPurchaseOther', { count: purchasesCount })}
-      </p>
+      {lines.forecast !== null && (
+        <p className="text-sm tabular-nums text-rc-ink2" data-testid="card-forecast-line">{cx('cardsForecastExtra', { amount: money(lines.forecast, baseCurrency) })}</p>
+      )}
+      {lines.debt !== null && (
+        <p className="text-sm tabular-nums text-rc-ink2" data-testid="card-debt-line">{cx('cardsDebtTotalLine', { amount: money(lines.debt, baseCurrency) })}</p>
+      )}
+      {(view.closingLabel || view.dueLabel) && (
+        <p className="text-xs text-rc-ink3">{cx('cardsDatesLine', { closing: view.closingLabel ?? '—', due: view.dueLabel ?? '—' })}</p>
+      )}
     </div>
   );
 }
@@ -618,20 +601,21 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
   const [months, setMonths] = useState<number>(6);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const detailId = useId();
-  const query = useCardCommitment({ householdId, accountId, months });
+  const query = useCardCommitment({ householdId, accountId, months, past: CHART_PAST_INVOICES });
   const rows = useMemo(() => buildCommitmentRows(query.data), [query.data]);
+  // P47 #03: the invoices before (grey), the current one (highlighted) and the next ones (faded), and the comparison
+  const columns = useMemo(() => invoiceColumns(query.data), [query.data]);
+  const comparison = invoiceComparison(query.data);
   const state = commitmentState(rows);
-  const summary = useMemo(() => summarizeCommitment(rows), [rows]);
   const left = installmentsLeftLine(query.data?.installments);
   const rise = useMemo(() => firstRiseRow(rows), [rows]);
-  const heights = columnHeights(rows.map((row) => row.total));
+  const heights = columnHeights(columns.map((column) => column.totalCents / 100));
   const selected: CommitmentRow | undefined = rows.find((row) => row.month === selectedMonth);
   const badgeText = (badge: CommitmentBadge) => tx(badge === 'paid' ? 'cardCommitPaid' : 'cardCommitClosed');
 
   return (
     <section aria-label={cx('cardsNextInvoices')} data-block="nextInvoices" className={CARD_BLOCK}>
-      <h2 className="text-base font-semibold text-rc-ink">{cx('cardsNextInvoices')}</h2>
-      <p className="text-xs text-rc-ink2">{cx('cardsNextInvoicesDesc')}</p>
+      <h2 className="text-base font-semibold text-rc-ink">{cx('cardsInvoicesChart')}</h2>
 
       <div role="group" aria-label={cx('cardsHowManyMonths')} className="mt-3 flex gap-1 rounded-lg bg-rc-card2 p-1">
         {[3, 6, 12].map((option) => (
@@ -665,35 +649,38 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
         ) : (
           <>
             <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="group" aria-label={cx('cardsMonthsGroupAria')}>
-              {rows.map((row, i) => {
+              {columns.map((column, i) => {
+                const row = rows.find((r) => r.month === column.month);
+                const tone = column.kind === 'current' ? 'bg-rc-accent' : column.kind === 'past' ? 'bg-rc-ink3' : 'bg-rc-accentSoft';
+                const bar = (
+                  <>
+                    <span className="whitespace-nowrap text-[11px] font-medium text-rc-ink2" aria-hidden="true">{shortMonthLabel(column.month, new Date().getFullYear(), locale)}</span>
+                    <span className="flex h-20 w-full items-end justify-center" aria-hidden="true">
+                      <span className={`w-3/5 rounded-t ${tone}`} style={{ height: `${heights[i]}%` }} />
+                    </span>
+                    <span className="whitespace-nowrap text-[11px] tabular-nums text-rc-ink" aria-hidden="true">{shortAmount(column.totalCents / 100)}</span>
+                  </>
+                );
+                if (!row) {
+                  return (
+                    <div key={column.month} data-kind={column.kind} role="img" aria-label={`${monthLabel(column.month)}: ${money(column.totalCents / 100, baseCurrency)}`} className="flex min-h-[44px] min-w-[56px] flex-1 flex-col items-center gap-1 px-1 py-1">
+                      {bar}
+                    </div>
+                  );
+                }
                 const on = row.month === selectedMonth;
                 return (
                   <button
                     key={row.month}
                     type="button"
+                    data-kind={column.kind}
                     aria-pressed={on}
                     aria-controls={detailId}
                     aria-label={`${monthLabel(row.month)}: ${money(row.total, baseCurrency)}${row.badge ? ` (${badgeText(row.badge)})` : ''}`}
                     onClick={() => setSelectedMonth(on ? null : row.month)}
                     className={`flex min-h-[44px] min-w-[56px] flex-1 flex-col items-center gap-1 rounded-md px-1 py-1 ${on ? 'bg-rc-accentSoft' : ''}`}
                   >
-                    <span className="whitespace-nowrap text-[11px] font-medium text-rc-ink2" aria-hidden="true">{shortMonthLabel(row.month, new Date().getFullYear(), locale)}</span>
-                    <span className="flex h-20 w-full items-end justify-center" aria-hidden="true">
-                      <span
-                        className={`w-3/5 rounded-t ${row.heaviest ? 'bg-rc-accent' : 'bg-rc-accentSoft'}`}
-                        style={{ height: `${heights[i]}%` }}
-                      />
-                    </span>
-                    <span className="whitespace-nowrap text-[11px] tabular-nums text-rc-ink" aria-hidden="true">{shortAmount(row.total)}</span>
-                    {row.badge && (
-                      <span
-                        data-testid="commitment-badge"
-                        aria-hidden="true"
-                        className={`whitespace-nowrap text-[10px] font-semibold ${row.badge === 'paid' ? 'text-rc-green' : 'text-rc-ink2'}`}
-                      >
-                        {badgeText(row.badge)}
-                      </span>
-                    )}
+                    {bar}
                   </button>
                 );
               })}
@@ -730,18 +717,17 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
                   </p>
                   {selected.overIncome && <p className="text-xs font-semibold text-rc-red">{tx('cardCommitOverIncome')}</p>}
                 </div>
-              ) : (
-                <p className="text-xs text-rc-ink3">{cx('cardsTapMonth')}</p>
-              )}
+              ) : comparison ? (
+                <p className="text-sm font-medium text-rc-ink" data-testid="cards-comparison">
+                  {cx(comparison.direction === 'below' ? 'cardsCompareBelow' : comparison.direction === 'above' ? 'cardsCompareAbove' : 'cardsCompareSame', { percent: comparison.percent, month: monthNameOf(comparison.month, locale) })}
+                </p>
+              ) : null}
             </div>
 
             {rise && (
               <p role="note" className="mt-3 rounded-md bg-rc-amberSoft px-3 py-2 text-xs text-rc-amber">
                 {tx('cardCommitRiseWarning', { month: rise.label, amount: money(rise.total, baseCurrency), base: rows[0].label })}
               </p>
-            )}
-            {summary.heaviestLabel && (
-              <p className="mt-2 text-xs text-rc-ink2">{tx('cardCommitHeaviestMonth', { month: summary.heaviestLabel })}</p>
             )}
             {left && (
               <p data-testid="installments-left" className="mt-2 text-sm text-rc-ink">
@@ -753,6 +739,12 @@ function CommitmentSection({ householdId, accountId, baseCurrency }: { household
       </div>
     </section>
   );
+}
+
+/** "novembro", "November": the month of a 'YYYY-MM' key, for the comparison of the chart. */
+function monthNameOf(key: string, locale: string): string {
+  const date = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1);
+  return date.toLocaleDateString(locale, { month: 'long' });
 }
 
 function Line({ label, value }: { label: string; value: string }) {

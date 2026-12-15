@@ -50,6 +50,13 @@ export const CARDS_TEXTS_PT = {
   cardsNextEmpty: 'Nenhuma fatura comprometida nos próximos meses.',
   cardsMonthsGroupAria: 'Meses das próximas faturas',
   cardsInvoiceOf: 'Fatura de {month}',
+  cardsInvoicesChart: 'Faturas',
+  cardsCompareBelow: '{percent}% abaixo de {month}',
+  cardsCompareAbove: '{percent}% acima de {month}',
+  cardsCompareSame: 'Igual a {month}',
+  cardsForecastExtra: '+ {amount} previstos',
+  cardsDebtTotalLine: 'Dívida total {amount}',
+  cardsDatesLine: 'fecha {closing} · vence {due}',
   cardsTapMonth: 'Toque num mês para ver o detalhe.',
 
   // options sheet

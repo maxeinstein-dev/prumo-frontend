@@ -55,6 +55,8 @@ export interface CardCommitmentResponse {
   totals: CardCommitmentTotals;
   /** What is still owed in installments over every unpaid invoice (absent on an older backend). */
   installments?: InstallmentsLeft;
+  /** P47 #03: the invoices before the current one, oldest first (only when asked with `past`; absent on an older backend). */
+  past?: Array<{ month: string; total: number; state?: string; past: true }>;
 }
 
 /** The route accepts 1 to 12 months; the screen offers these three. */
@@ -233,4 +235,32 @@ export function firstRiseRow(rows: readonly CommitmentRow[]): CommitmentRow | nu
 export function percentText(share: number | null | undefined, locale: string): string {
   if (share === null || share === undefined || !Number.isFinite(share)) return '';
   return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(share);
+}
+
+/* ---------- P47 #03: the chart "Faturas" ---------- */
+
+/** How many invoices before the current one the chart shows. */
+export const CHART_PAST_INVOICES = 2;
+
+export type InvoiceColumnKind = 'past' | 'current' | 'next';
+
+/** The invoices before (grey), the current one (highlighted) and the next ones (faded), in order. */
+export function invoiceColumns(response: Pick<CardCommitmentResponse, 'months' | 'past'> | null | undefined): Array<{ month: string; totalCents: number; kind: InvoiceColumnKind }> {
+  const past = (response?.past ?? []).slice(-CHART_PAST_INVOICES).map((p) => ({ month: p.month, totalCents: Math.max(0, toCents(p.total)), kind: 'past' as const }));
+  const rows = buildCommitmentRows(response);
+  return [...past, ...rows.map((row, i) => ({ month: row.month, totalCents: row.totalCents, kind: (i === 0 ? 'current' : 'next') as InvoiceColumnKind }))];
+}
+
+/**
+ * The comparison of the current invoice with the one before ("32% abaixo de novembro"), rounded to whole percent; null
+ * without an invoice before (older backend, new card) or when the one before was zero.
+ */
+export function invoiceComparison(response: Pick<CardCommitmentResponse, 'months' | 'past'> | null | undefined): { percent: number; direction: 'below' | 'above' | 'same'; month: string } | null {
+  const before = response?.past?.[response.past.length - 1];
+  const current = buildCommitmentRows(response)[0];
+  if (!before || !current) return null;
+  const beforeCents = Math.max(0, toCents(before.total));
+  if (beforeCents === 0) return null;
+  const percent = Math.round(((current.totalCents - beforeCents) / beforeCents) * 100);
+  return { percent: Math.abs(percent), direction: percent < 0 ? 'below' : percent > 0 ? 'above' : 'same', month: before.month };
 }
