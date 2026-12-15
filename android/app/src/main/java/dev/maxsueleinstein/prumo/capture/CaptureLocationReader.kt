@@ -14,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
@@ -55,13 +54,9 @@ object CaptureLocationReader {
     /** Street and neighborhood of the point, or null: no address service, no time left, no answer or a failure. */
     private suspend fun address(context: Context, point: CaptureLocation, budgetMillis: Long): String? {
         if (budgetMillis <= 0 || !Geocoder.isPresent()) return null
-        return try {
-            val found = withTimeoutOrNull(budgetMillis) { geocode(Geocoder(context, Locale.getDefault()), point) } ?: return null
-            LocationPolicy.shortAddress(found.thoroughfare, found.subLocality, found.locality ?: found.subAdminArea)
-        } catch (e: IOException) {
-            null
-        } catch (e: IllegalArgumentException) {
-            null
+        return LocationPolicy.addressOrNull {
+            val found = withTimeoutOrNull(budgetMillis) { geocode(Geocoder(context, Locale.getDefault()), point) }
+            found?.let { LocationPolicy.shortAddress(it.thoroughfare, it.subLocality, it.locality ?: it.subAdminArea) }
         }
     }
 

@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.fail
 import org.junit.Test
 
 /** P46 ticket 01: where the phone was when a bank notice arrived. Points are fictitious (the middle of the Atlantic). */
@@ -80,6 +82,22 @@ class CaptureLocationTest {
         assertEquals(7_000L, LocationPolicy.addressBudget(startMillis = now, nowMillis = now + 3_000))
         assertEquals(0L, LocationPolicy.addressBudget(startMillis = now, nowMillis = now + 10_000))
         assertEquals(0L, LocationPolicy.addressBudget(startMillis = now, nowMillis = now + 12_000))
+    }
+
+    @Test
+    fun aFailingAddressServiceNeverCostsThePoint() = runBlocking {
+        // Any failure of the address service (a revoked permission, a dead binder) gives no address; the point still goes
+        assertNull(LocationPolicy.addressOrNull { throw SecurityException("revoked") })
+        assertNull(LocationPolicy.addressOrNull { throw IllegalStateException("binder") })
+        assertNull(LocationPolicy.addressOrNull { throw java.io.IOException("offline") })
+        assertEquals("Rua Ficticia", LocationPolicy.addressOrNull { "Rua Ficticia" })
+        // A cancelled read stays cancelled
+        try {
+            LocationPolicy.addressOrNull { throw kotlinx.coroutines.CancellationException("stop") }
+            fail("the cancellation was swallowed")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // expected
+        }
     }
 
     @Test

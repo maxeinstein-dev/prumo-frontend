@@ -1,5 +1,7 @@
 package dev.maxsueleinstein.prumo.capture
 
+import kotlinx.coroutines.CancellationException
+
 /**
  * P46: where the phone was when a bank notice arrived (the "local da captura", not the address of the shop). Never logged:
  * like the text of a notification, it only travels to the server.
@@ -37,6 +39,19 @@ object LocationPolicy {
         val parts = if (road != null) listOfNotNull(road, area ?: town) else listOfNotNull(area, town)
         return parts.joinToString(", ").take(ADDRESS_MAX_CHARS)
     }
+
+    /**
+     * Runs the address lookup and turns any failure of it into "no address": a broken address service never costs the
+     * point. A cancellation (the read was stopped) is passed on.
+     */
+    suspend fun addressOrNull(lookup: suspend () -> String?): String? =
+        try {
+            lookup()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
 
     /** The address is resolved within the same limit as the fix: it gets only what is left of it, so the send never waits more. */
     fun addressBudget(startMillis: Long, nowMillis: Long): Long = (startMillis + FIX_TIMEOUT_MS - nowMillis).coerceAtLeast(0L)
