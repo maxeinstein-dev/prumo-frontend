@@ -328,6 +328,61 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.equal(scrolled.length, 0);
   });
 
+  // ---- P47 #19: the full form opens with the essentials; the rest is behind "Mais opções" --------------------------------
+  const moreButton = () => document.querySelector('[data-testid="more-options-toggle"]');
+  const moreBody = () => document.querySelector('[data-testid="more-options"]');
+  const VALID = { type: 'EXPENSE', amount: 50, description: 'Conta inventada', category: 'GROCERIES', accountId: 'acc-main' };
+
+  as('P47-19a the full form opens with the essentials; reference month, refund, installments and repeat are behind "Mais opções"', async () => {
+    await mountModal({ prefill: VALID });
+    assert.ok(moreButton(), 'no "Mais opções"');
+    assert.equal(moreButton().getAttribute('aria-expanded'), 'false');
+    const ref = document.querySelector('[data-testid="reference-month-field"]');
+    assert.ok(ref && moreBody()?.contains(ref), 'the reference month is not behind "Mais opções"');
+    assert.ok(moreBody().hidden, '"Mais opções" opens on its own on a new expense');
+    await click(moreButton());
+    assert.equal(moreButton().getAttribute('aria-expanded'), 'true');
+    assert.ok(!moreBody().hidden, '"Mais opções" does not open with a tap');
+  });
+
+  as('P47-19b the body sent does not change: the same with "Mais opções" closed or opened', async () => {
+    await mountModal({ prefill: VALID });
+    await submitCreate();
+    const closedBody = JSON.stringify(fake.calls.filter((c) => c.kind === 'create-transaction').map((c) => c.payload));
+    await unmount();
+    await mountModal({ prefill: VALID });
+    await click(moreButton());
+    await submitCreate();
+    const openedBody = JSON.stringify(fake.calls.filter((c) => c.kind === 'create-transaction').map((c) => c.payload));
+    assert.ok(closedBody.length > 2, 'nothing was created');
+    assert.equal(openedBody, closedBody);
+  });
+
+  as('P47-19d a validation error in a field behind "Mais opções" (installments 0) opens it and the form scrolls to the error', async () => {
+    await mountModal({ prefill: { ...VALID, accountId: 'acc-card' } });
+    const field = document.querySelector('input[name="installments"]');
+    assert.ok(field && moreBody().contains(field), 'no installments behind "Mais opções" on a card');
+    await B.act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+      setter.call(field, '0');
+      field.dispatchEvent(new w.Event('input', { bubbles: true }));
+    });
+    await flush(5);
+    assert.ok(moreBody().hidden, 'precondition: "Mais opções" closed');
+    await submitCreate();
+    assert.ok(!moreBody().hidden, 'the error is hidden behind "Mais opções" (or the native check blocked the submit with nothing on the screen)');
+    assert.ok(scrolled.length > 0 && moreBody().contains(scrolled[scrolled.length - 1]), 'the form did not scroll to the error of the installments');
+  });
+
+  as('P47-19c editing a lançamento that uses a field of "Mais opções" (a reference month) opens it on its own', async () => {
+    await mountModal({ transaction: { ...STORED, competenceMonth: '2026-11' } });
+    assert.ok(moreBody() && !moreBody().hidden, 'the reference month in use is hidden');
+    // opened by itself, it still obeys the tap: it closes (and does not stay stuck open)
+    await click(moreButton());
+    assert.equal(moreButton().getAttribute('aria-expanded'), 'false', 'the button does nothing on a form opened by itself');
+    assert.ok(moreBody().hidden);
+  });
+
   as('P33-E16 the full form with nothing typed closes at once', async () => {
     await mountModal();
     await click(btn(/^Cancelar$/));
