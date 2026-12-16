@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { usePanelInfo } from '../PanelInfo';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { maskMoneyText } from '../../utils/moneyField';
 import MoneyInput from '../MoneyInput';
@@ -43,6 +44,9 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogFocus(true, panelRef, onClose);
 
+  // P47 #19: the hint of the amount opens with the "i" of the field
+  const amountInfo = usePanelInfo(tt.paymentAmountHint || cx('cardsAmountHint'), tt.amount || cx('cardsAmount'), { compact: true });
+
   return createPortal(
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="fixed inset-0 bg-black/40 transition-opacity" onClick={onClose} aria-hidden="true" />
@@ -52,8 +56,8 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
             {tt.payInvoice || cx('cardsPayInvoice')}
           </h3>
           <p className="text-sm font-light text-gray-600 dark:text-gray-400 mb-2">
-            {tt.payInvoiceDescription || cx('cardsPayDescription')} {monthLabel}:{' '}
-            <span className="font-light text-gray-900 dark:text-white">{formatCurrency(suggestedAmount, baseCurrency)}</span>.
+            {/* P47 #19: the amount is in the field below (filled with it): the text names the invoice only */}
+            {tt.payInvoiceDescription || cx('cardsPayDescription')} {monthLabel}.
           </p>
           {previousOpenAmount > 0 && (
             <button
@@ -78,9 +82,13 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
             </div>
 
             <div>
-              <label htmlFor="pay-invoice-amount" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
-                {tt.amount || cx('cardsAmount')}
-              </label>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <label htmlFor="pay-invoice-amount" className="block text-sm font-light text-gray-500 dark:text-gray-400">
+                  {tt.amount || cx('cardsAmount')}
+                </label>
+                {amountInfo.button}
+              </div>
+              {amountInfo.text}
               <MoneyInput
                 id="pay-invoice-amount"
                 value={text}
@@ -89,9 +97,12 @@ export default function PayInvoiceDialog({ monthLabel, suggestedAmount, previous
                 placeholder={paymentFieldText(suggestedAmount)}
                 className="block w-full px-3 py-2.5 border border-gray-200 dark:border-gray-800 rounded-md bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-primary-500 dark:focus:border-primary-500 sm:text-sm font-light tracking-tight"
               />
-              <p className="mt-1 text-[10px] font-light text-gray-400 dark:text-gray-500">
-                {tt.paymentAmountHint || cx('cardsAmountHint')}
-              </p>
+              {/* the second number only when it differs: a partial payment keeps the total of the invoice in sight */}
+              {Math.round(amount * 100) !== Math.round(suggestedAmount * 100) && (
+                <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400" data-testid="pay-invoice-total">
+                  {cx('cardsInvoiceTotalLine', { amount: formatCurrency(suggestedAmount, baseCurrency) })}
+                </p>
+              )}
             </div>
 
             {confirmingExcess && excess > 0 && (
