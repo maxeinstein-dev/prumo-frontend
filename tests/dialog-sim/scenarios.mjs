@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #20: a Carteira com cada tipo e cada ativo uma vez -----------------------------------------------------------
+{
+  const { registerPortfolioScenarios } = await import('./p47-portfolio-scenarios.mjs');
+  registerPortfolioScenarios({ B, w, fake, scenario, flush, click });
+}
+
 // ---- P47 #18: o detalhe do trabalho com uma seção por vez -------------------------------------------------------------
 {
   const { registerJobDetailScenarios } = await import('./p47-job-detail-scenarios.mjs');

@@ -311,12 +311,14 @@ check('assetsTable (one class): only that class', () => {
   assert.deepEqual(v.groups.map((g: { assetClass: string }) => g.assetClass), ['REAL_ESTATE_FUND']);
 });
 
-check('PortfolioView: two columns and the table only from lg; the phone list stays below lg', () => {
+// P47 #20: one column at every width ("Onde está" and "Evolução" as tabs, no two columns); the computer keeps the table to
+// compare the assets side by side (asked on 15/12/2026), the phone keeps one line per asset
+check('PortfolioView: one column, the table of the assets only from lg and the list of the phone below lg', () => {
   const src = readFileSync(frontSrc('components/investments/PortfolioView.tsx'), 'utf8');
-  assert.match(src, /assetsTable\(/, 'the screen builds the desktop table from assetsTable');
-  assert.match(src, /lg:grid-cols-/, 'two columns from lg');
+  assert.doesNotMatch(src, /lg:grid-cols-/, 'two columns from lg');
+  assert.match(src, /assetsTable\(/, 'the screen builds the table of the computer from assetsTable');
   assert.match(src, /<table/, 'a table for the assets');
-  assert.match(src, /hidden lg:block/, 'the table is hidden on the phone');
+  assert.match(src, /hidden overflow-x-auto lg:block/, 'the table is hidden on the phone');
   assert.match(src, /lg:hidden/, 'the phone list is hidden on the computer');
 });
 

@@ -1,7 +1,7 @@
 import { useInvestTx } from '../../utils/investTexts';
 import { Fragment, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useI18n } from '../../context/I18nContext';
 import { usePortfolio, usePortfolioBenchmarks, usePortfolioEvolution } from '../../hooks/api/usePortfolio';
@@ -78,6 +78,9 @@ export default function PortfolioView({
   const [incomeOpen, setIncomeOpen] = useState(false);
   const [earningsOpen, setEarningsOpen] = useState(false);
   const [returnsOpen, setReturnsOpen] = useState(false);
+  // P47 #20: "Quanto tenho" shows one number (the rest opens with a tap); "Onde está" and "Evolução" are tabs
+  const [headOpen, setHeadOpen] = useState(false);
+  const [view, setView] = useState<'where' | 'evolution'>('where');
   // L15: "Gerar pagamento" opens the new-lançamento form with the DARF as a planned expense; the user confirms.
   const [darfPayment, setDarfPayment] = useState<TransactionModalPrefill | null>(null);
   const categories = useCategories({ householdId, type: CategoryType.EXPENSE });
@@ -180,8 +183,8 @@ export default function PortfolioView({
             })}
           </div>
 
-          {/* Computador: Quanto tenho e Onde está à esquerda, Evolução à direita (spec seção 6). */}
-          <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-3 lg:space-y-0">
+          {/* P47 #20: one column at every width (the computer shows the screen of the phone) */}
+          <div className="space-y-3">
           <div className="min-w-0 space-y-3">
           {/* 1. Quanto tenho */}
           <section className={`${CARD} space-y-3`} aria-labelledby="pf-head" data-testid="portfolio-head">
@@ -189,8 +192,20 @@ export default function PortfolioView({
               <h2 id="pf-head" className={BLOCK_TITLE}>{head.title}</h2>
               {head.share && <span className="text-xs tabular-nums text-rc-ink2">{head.share}</span>}
             </div>
+            <button
+              type="button"
+              data-testid="portfolio-head-toggle"
+              aria-expanded={headOpen}
+              aria-controls={headOpen ? 'portfolio-head-detail' : undefined}
+              onClick={() => setHeadOpen((v) => !v)}
+              className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left"
+            >
+              <span className="text-3xl font-bold tabular-nums text-rc-ink" data-testid="portfolio-value">{head.value}</span>
+              <ChevronDown className={`h-5 w-5 flex-none text-rc-ink3 transition-transform ${headOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            {headOpen && (
+            <div id="portfolio-head-detail" className="space-y-3">
             <div>
-              <p className="text-3xl font-bold tabular-nums text-rc-ink" data-testid="portfolio-value">{head.value}</p>
               <p className={`${MUTED} tabular-nums`}>
                 {tx('invInvestedWord')} {head.invested} · <span className={`font-semibold ${TONE[head.variation.tone]}`}>{head.variation.text}</span>
                 {head.count > 0 && <> · {head.count} {head.count === 1 ? tx('invAssetOne') : tx('invAssetMany')}</>}
@@ -234,13 +249,23 @@ export default function PortfolioView({
               <ChevronRight className="h-4 w-4 flex-none text-rc-ink3" aria-hidden="true" />
             </button>
             {head.note && <p className="text-xs text-rc-ink3">{head.note}</p>}
+            </div>
+            )}
           </section>
 
-          {/* 2. Onde está */}
+          {/* 2 and 3: where the money is, or its evolution: one at a time */}
+          <div role="group" aria-label={tx('invPfViewLabel')} data-testid="portfolio-view" className="flex rounded-xl bg-rc-card2 p-1 text-sm font-semibold">
+            {(['where', 'evolution'] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-[44px] flex-1 rounded-lg px-3 ${view === v ? 'bg-rc-card text-rc-ink shadow-sm' : 'text-rc-ink2'}`}>
+                {v === 'where' ? tx('invPfWhere') : tx('invEvoTitle')}
+              </button>
+            ))}
+          </div>
+          {view === 'where' && (
           <section className={`${CARD} space-y-3`} aria-labelledby="pf-where" data-testid="portfolio-where">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 id="pf-where" className={BLOCK_TITLE}>{tx('invPfWhere')}</h2>
-              {where.mode === 'positions' && <span className="text-xs text-rc-ink2">dentro de {where.sub}</span>}
+              <h2 id="pf-where" className="sr-only">{tx('invPfWhere')}</h2>
+              {where.mode === 'positions' && <span className="text-xs text-rc-ink2">{tx('invPfWithin', { sub: where.sub })}</span>}
               {where.mode === 'groups' && !bySector && canPlan && (
                 <button type="button" onClick={() => setPlanning(true)} className="min-h-[32px] text-sm font-semibold text-rc-accentInk">
                   {p.hasPlan ? tx('invPfPlanned') : tx('invPfDefinePlan')}
@@ -287,7 +312,7 @@ export default function PortfolioView({
                 <div key={g.id} className="space-y-1">
                   <div className="flex justify-between gap-2 rounded-lg bg-rc-card2 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-rc-ink2">
                     <span>{g.label}</span>
-                    <span className="normal-case tracking-normal tabular-nums">{g.share} · {g.value}</span>
+                    <span className="normal-case tracking-normal tabular-nums">{g.share}</span>
                   </div>
                   {g.classes.map((c) => (
                     <button key={c.assetClass} type="button" onClick={() => setFilter(c.assetClass)} className="block w-full space-y-1.5 border-b border-rc-line py-2.5 text-left last:border-0">
@@ -300,7 +325,7 @@ export default function PortfolioView({
                         {c.markPct !== null && <span aria-hidden="true" className="absolute -bottom-0.5 -top-0.5 w-0.5 rounded bg-rc-ink" style={{ left: `calc(${Math.min(100, c.markPct)}% - 1px)` }} />}
                       </span>
                       <span className="flex items-center justify-between gap-2">
-                        <span className="text-xs tabular-nums text-rc-ink3">{c.detail}</span>
+                        <span className="text-xs tabular-nums text-rc-ink3">{c.planNote}</span>
                         {c.status && <span className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.below ? 'bg-rc-accentSoft text-rc-accentInk' : 'bg-rc-card2 text-rc-ink2'}`}>{c.status}</span>}
                       </span>
                     </button>
@@ -319,17 +344,18 @@ export default function PortfolioView({
                   <span className="block h-2 rounded-full bg-rc-card2">
                     <span className={`block h-full rounded-full ${CLASS_FILL[filter as AssetClass]}`} style={{ width: `${x.barPct}%`, opacity: SHADE_OPACITY[Math.min(i, SHADE_OPACITY.length - 1)] }} />
                   </span>
-                  <span className="block text-xs tabular-nums text-rc-ink3">{x.detail}</span>
                 </Link>
               ))
             )}
           </section>
+          )}
           </div>
 
-          {/* 3. Evolução */}
+          {view === 'evolution' && (
           <div className="min-w-0">
             <PortfolioEvolution scope={scope} assetClass={filter === 'all' ? undefined : (filter as AssetClass)} money={money} />
           </div>
+          )}
           </div>
 
           {/* 4. Ativos */}
@@ -340,6 +366,7 @@ export default function PortfolioView({
             </div>
             {assets.length === 0 && <p className={`${MUTED} lg:hidden`}>{tx('invNoAssetsInType')}</p>}
             {table.groups.length === 0 && <p className={`${MUTED} hidden lg:block`}>{tx('invNoAssetsInType')}</p>}
+            {/* P47 #20: the computer keeps the table to compare the assets side by side (asked on 15/12/2026); the phone, one line per asset */}
             {table.groups.length > 0 && (
               <div className="hidden overflow-x-auto lg:block" data-testid="portfolio-assets-table">
                 <table className="w-full border-collapse text-sm tabular-nums">
@@ -402,13 +429,11 @@ export default function PortfolioView({
             )}
             {assets.map((g) => (
               <div key={g.assetClass} className="lg:hidden">
-                <div className="space-y-0.5 border-b border-rc-line pb-2 pt-3">
-                  <p className="flex items-baseline justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 font-bold text-rc-ink"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[g.assetClass]}`} />{g.title} <span className="text-xs font-normal text-rc-ink3">{g.count}</span></span>
-                    <span className="font-bold tabular-nums text-rc-ink">{g.value}</span>
-                  </p>
-                  <p className="flex justify-between gap-2 text-xs tabular-nums text-rc-ink3"><span>{g.figures}</span><span>{g.share}</span></p>
-                </div>
+                {/* P47 #20: the type once: its total only when it has two assets or more (with one, the asset says it) */}
+                <p className="flex items-baseline justify-between gap-2 border-b border-rc-line pb-2 pt-3">
+                  <span className="inline-flex items-center gap-2 font-bold text-rc-ink"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${CLASS_FILL[g.assetClass]}`} />{g.title}</span>
+                  {g.positions.length > 1 && <span className="font-bold tabular-nums text-rc-ink">{g.value}</span>}
+                </p>
                 <ul>
                   {g.positions.map((x) => (
                     <li key={x.id}>
@@ -420,15 +445,9 @@ export default function PortfolioView({
                             {x.noQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfNoQuote')}</span>}
                             {x.staleQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfStaleQuote')}</span>}
                           </span>
-                          <span className="block text-xs tabular-nums text-rc-ink3">{x.sub}</span>
-                          <span className="block text-xs tabular-nums text-rc-ink3">{x.figures}</span>
-                          {x.tax && <span className="block text-xs tabular-nums text-rc-ink3">{x.tax}</span>}
-                          {x.equivalence && <span className="block text-xs tabular-nums text-rc-ink2">{x.equivalence}</span>}
                         </span>
-                        <span className="flex-none text-right">
-                          <span className="block text-sm font-semibold tabular-nums text-rc-ink">{x.value}</span>
-                          <span className="block text-xs tabular-nums text-rc-ink3">{x.share}</span>
-                        </span>
+                        {/* the line of an asset: its name and its value; variation, return, rate and share in its detail */}
+                        <span className="flex-none text-sm font-semibold tabular-nums text-rc-ink">{x.value}</span>
                         <ChevronRight className="h-4 w-4 flex-none text-rc-ink3" aria-hidden="true" />
                       </Link>
                     </li>

@@ -517,6 +517,9 @@ export const INVEST_TEXTS_PT = {
   invIncFromOpenFinance: 'Vem do Open Finance. Nada é lançado sem o seu toque.',
   invPfWhose: 'De quem é a carteira',
   invPfWhere: 'Onde está',
+  // P47 #20: the two views of the portfolio as tabs; the class a split is inside of
+  invPfViewLabel: 'Visão da carteira',
+  invPfWithin: 'dentro de {sub}',
   invPfPlanned: 'Alocação planejada',
   invPfDefinePlan: 'Definir alocação planejada',
   invPfBarNote: 'A barra é o quanto você tem; o traço é o planejado. Toque num tipo para ver só ele.',
