@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
@@ -123,10 +123,19 @@ function RowActions({ canEdit, onEdit, onDelete }: { canEdit: boolean; onEdit?: 
   );
 }
 
+/**
+ * P47 #18: a section drawn inside the fold of the detail. The fold is the card and says the title; the section draws
+ * only its content (and its add action).
+ */
+export const SectionInFold = createContext(false);
+const useSectionCard = (extra: string) => (useContext(SectionInFold) ? extra : `${CARD_CLS} ${extra}`);
+
 function SectionHeader({ title, action, onAction, canEdit }: { title: string; action?: string; onAction?: () => void; canEdit: boolean }) {
+  const inFold = useContext(SectionInFold);
+  if (inFold && !(canEdit && action && onAction)) return null;
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className={SECTION_TITLE_CLS}>{title}</h2>
+    <header className={`flex flex-wrap items-center gap-3 ${inFold ? 'justify-end' : 'justify-between'}`}>
+      {!inFold && <h2 className={SECTION_TITLE_CLS}>{title}</h2>}
       {canEdit && action && onAction && (
         <button type="button" onClick={onAction} className={BTN_ADD}>
           <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
@@ -146,13 +155,16 @@ function Note({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted
 
 export function DataSection({ ctx }: { ctx: DetailCtx }) {
   const tx = useIncomeTexts();
+  const inFoldRegion = useContext(SectionInFold);
   const money = useMoney();
   const { employment: e } = ctx;
   const thirteenth = thirteenthDays(e);
   const calendar = e.uf ? `${e.uf}${e.city ? ` · ${e.city}` : ''}` : tx('incomeCalendarNone');
+  const inFold = useContext(SectionInFold);
+  const card = useSectionCard('space-y-3');
   return (
-    <section aria-label={tx('incomeSectionData')} className={`${CARD_CLS} space-y-3`}>
-      <h2 className={SECTION_TITLE_CLS}>{tx('incomeSectionData')}</h2>
+    <section aria-label={inFoldRegion ? undefined : tx('incomeSectionData')} className={card}>
+      {!inFold && <h2 className={SECTION_TITLE_CLS}>{tx('incomeSectionData')}</h2>}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Pair label={tx('incomeFieldPerson')}>{ctx.ownerName || tx('incomeOwnerNone')}</Pair>
         <Pair label={tx('incomeFieldRegime')}>{tx('incomeRegimeClt')}</Pair>
@@ -204,13 +216,15 @@ function LaunchCompare({ ctx, recurringId, forSalary, money, expectedCents, paym
 
 export function SalarySection({ ctx }: { ctx: DetailCtx }) {
   const tx = useIncomeTexts();
+  const inFoldRegion = useContext(SectionInFold);
   const money = useMoneyCents();
   const [adding, setAdding] = useState(false);
   const remove = useRowDelete(ctx);
   const rows = [...ctx.employment.salaries].sort((a, b) => b.startDate.localeCompare(a.startDate));
   const current = salaryInForce(ctx.employment.salaries, ctx.today);
+  const card = useSectionCard('space-y-3');
   return (
-    <section aria-label={tx('incomeSectionSalary')} className={`${CARD_CLS} space-y-3`}>
+    <section aria-label={inFoldRegion ? undefined : tx('incomeSectionSalary')} className={card}>
       <SectionHeader title={tx('incomeSectionSalary')} action={tx('incomeNewSalary')} onAction={() => setAdding(true)} canEdit={ctx.canEdit} />
       <SalaryMonth ctx={ctx} />
       {rows.length === 0 ? (
@@ -280,7 +294,6 @@ function SalaryMonth({ ctx }: { ctx: DetailCtx }) {
           {view.reducedByVacation && <Note tone="warn">{tx('incomeSalaryForecastReduced', { days: view.vacationDays })}</Note>}
         </div>
       )}
-      <p className={`text-xs ${MUTED}`}>{tx('incomeSalaryForecastNote')}</p>
     </div>
   );
 }
@@ -289,12 +302,13 @@ function SalaryMonth({ ctx }: { ctx: DetailCtx }) {
 
 export function ItemsSection({ ctx }: { ctx: DetailCtx }) {
   const tx = useIncomeTexts();
+  const inFoldRegion = useContext(SectionInFold);
   const money = useMoneyCents();
   const [editing, setEditing] = useState<Item | 'new' | null>(null);
   const [valueFor, setValueFor] = useState<Item | null>(null);
   const remove = useRowDelete(ctx);
   return (
-    <section aria-label={tx('incomeSectionItems')} className="space-y-3">
+    <section aria-label={inFoldRegion ? undefined : tx('incomeSectionItems')} className="space-y-3">
       <SectionHeader title={tx('incomeSectionItems')} action={tx('incomeNewItem')} onAction={() => setEditing('new')} canEdit={ctx.canEdit} />
       {ctx.employment.items.length === 0 && <EmptyLine>{tx('incomeItemEmpty')}</EmptyLine>}
       {ctx.employment.items.map((item) => {
@@ -404,7 +418,6 @@ function BenefitMonth({ ctx, item }: { ctx: DetailCtx; item: Item }) {
       {shown && item.recurringTransactionId && (
         <LaunchCompare ctx={ctx} recurringId={item.recurringTransactionId} money={money} expectedCents={toCents(shown.amount)} paymentMonth={monthOf(shown.paymentDate)} />
       )}
-      <p className={`text-xs ${MUTED}`}>{tx('incomeCountEstimateNote')}</p>
     </div>
   );
 }
@@ -448,6 +461,7 @@ function BenefitCountBody({ event, tx, money }: { event: BenefitEvent; tx: Incom
 
 export function VacationsSection({ ctx }: { ctx: DetailCtx }) {
   const tx = useIncomeTexts();
+  const inFoldRegion = useContext(SectionInFold);
   const { locale } = useI18n();
   const [adding, setAdding] = useState(false);
   const remove = useRowDelete(ctx);
@@ -458,8 +472,9 @@ export function VacationsSection({ ctx }: { ctx: DetailCtx }) {
     if (v.startDate) return tx('incomeVacationDates', { start: shortDay(v.startDate), end: shortDay(addDayKey(v.startDate, days - 1)), days });
     return tx('incomeVacationMonth', { month: capitalize(monthNameOf(v.month ?? '', locale)), days });
   };
+  const card = useSectionCard('space-y-3');
   return (
-    <section aria-label={tx('incomeSectionVacations')} className={`${CARD_CLS} space-y-3`}>
+    <section aria-label={inFoldRegion ? undefined : tx('incomeSectionVacations')} className={card}>
       <SectionHeader title={tx('incomeSectionVacations')} action={tx('incomeNewVacation')} onAction={() => setAdding(true)} canEdit={ctx.canEdit} />
       {rows.length === 0 ? (
         <EmptyLine>{tx('incomeVacationEmpty')}</EmptyLine>
@@ -494,12 +509,12 @@ const WITHDRAWAL_KIND_KEY = { BIRTHDAY: 'incomeWithdrawalKindBirthday', TERMINAT
 
 export function FgtsSection({ ctx }: { ctx: DetailCtx }) {
   const tx = useIncomeTexts();
+  const inFoldRegion = useContext(SectionInFold);
   const { locale } = useI18n();
   const money = useMoney();
   const [dialog, setDialog] = useState<'balance' | 'withdrawal' | 'mode' | 'expected' | null>(null);
   const remove = useRowDelete(ctx);
   const fgts = ctx.events?.fgts;
-  const basis = fgts ? fgtsBasis(fgts) : null;
   const accumulated = fgts?.accumulatedToday ?? null;
   const deposit = fgts ? fgtsDepositOfMonth(fgts, ctx.today.slice(0, 7)) : 0;
   const mode = modeInForce(ctx.employment.fgtsModes, ctx.today);
@@ -508,19 +523,15 @@ export function FgtsSection({ ctx }: { ctx: DetailCtx }) {
   const balances = [...ctx.employment.fgtsBalances].sort((a, b) => b.asOfDate.localeCompare(a.asOfDate));
   const history = modeHistory(ctx.employment.fgtsModes);
   const modeText = (m: FgtsModeRecord) => (m.mode === 'BIRTHDAY' ? tx('incomeFgtsModeBirthday', { month: monthOnlyOf(m.birthdayMonth, locale) }) : tx('incomeFgtsModeTermination'));
+  const inFold = useContext(SectionInFold);
+  const card = useSectionCard('space-y-4');
   return (
-    <section aria-label={tx('incomeSectionFgts')} className={`${CARD_CLS} space-y-4`}>
-      <h2 className={SECTION_TITLE_CLS}>{tx('incomeSectionFgts')}</h2>
+    <section aria-label={inFoldRegion ? undefined : tx('incomeSectionFgts')} className={card}>
+      {!inFold && <h2 className={SECTION_TITLE_CLS}>{tx('incomeSectionFgts')}</h2>}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Pair label={tx('incomeFgtsDeposit')}>{money(deposit / 100)}</Pair>
         <Pair label={tx('incomeFgtsAccumulated')}>{accumulated === null ? '—' : money(accumulated)}</Pair>
       </dl>
-      {basis && (
-        <p className={`text-xs ${MUTED}`}>
-          {basis.informed ? tx('incomeFgtsBasisInformed', { amount: money(basis.amountCents / 100), date: longDay(basis.asOfDate) }) : tx('incomeFgtsBasisSince')}
-        </p>
-      )}
-      <p className={`text-xs ${MUTED}`}>{tx('incomeFgtsDisclaimer')}</p>
 
       {/* Mode in force and its history: a change is a new dated record */}
       <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-gray-800">
@@ -616,4 +627,49 @@ export function FgtsSection({ ctx }: { ctx: DetailCtx }) {
       {remove.modal}
     </section>
   );
+}
+
+// ---- P47 #18: the summary of each section, its notes and the net of the month ------------------------------------------
+
+/** The notes that were fixed lines of each section: they open with the "i" of its fold. */
+export function useSectionNotes(ctx: DetailCtx): Record<'salary' | 'items' | 'fgts', string[]> {
+  const tx = useIncomeTexts();
+  const money = useMoney();
+  const fgts = ctx.events?.fgts;
+  const basis = fgts ? fgtsBasis(fgts) : null;
+  return {
+    salary: [tx('incomeSalaryForecastNote')],
+    items: [tx('incomeCountEstimateNote')],
+    fgts: [
+      ...(basis ? [basis.informed ? tx('incomeFgtsBasisInformed', { amount: money(basis.amountCents / 100), date: longDay(basis.asOfDate) }) : tx('incomeFgtsBasisSince')] : []),
+      tx('incomeFgtsDisclaimer'),
+    ],
+  };
+}
+
+/** One line per section, for the closed fold. */
+export function useSectionSummaries(ctx: DetailCtx): Record<'data' | 'salary' | 'items' | 'vacations' | 'fgts', string> {
+  const tx = useIncomeTexts();
+  const money = useMoneyCents();
+  const e = ctx.employment;
+  // with only a future salary there is none in force yet: the summary names the next one
+  const current = salaryInForce(e.salaries, ctx.today) ?? [...e.salaries].sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null;
+  const marked = e.vacations.length;
+  const balances = [...e.fgtsBalances].sort((a, b) => b.asOfDate.localeCompare(a.asOfDate));
+  return {
+    data: tx('incomeFoldData', { date: longDay(e.admissionDate), day: e.payDay }),
+    salary: current ? tx('incomeFoldSalary', { amount: money(toCents(current.amount)), date: longDay(current.startDate) }) : tx('incomeSalaryEmpty'),
+    items: e.items.length === 0 ? tx('incomeItemEmpty') : e.items.map((item) => item.name).join(' · '),
+    vacations: marked === 0 ? tx('incomeVacationEmpty') : marked === 1 ? tx('incomeFoldVacationsOne') : tx('incomeFoldVacationsMany', { count: marked }),
+    fgts: balances[0] ? tx('incomeFoldFgtsInformed', { date: longDay(balances[0].asOfDate) }) : tx('incomeFoldFgtsNone'),
+  };
+}
+
+/** The net forecast of the payment that falls in the current month (or the next one), as the salary section shows it. */
+export function useNetOfMonth(ctx: DetailCtx): { netCents: number; paymentDate: string; vacationDays: number } | null {
+  const shown = salaryToShow(ctx.events?.salary ?? [], ctx.today);
+  if (!shown) return null;
+  const view = salaryBreakdown(shown);
+  // a net reduced by a vacation says so next to it (the number in sight must not hide why it is lower)
+  return { netCents: view.netCents, paymentDate: shown.paymentDate, vacationDays: view.reducedByVacation ? view.vacationDays : 0 };
 }

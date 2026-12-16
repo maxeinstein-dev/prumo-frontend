@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P47 #18: o detalhe do trabalho com uma seção por vez -------------------------------------------------------------
+{
+  const { registerJobDetailScenarios } = await import('./p47-job-detail-scenarios.mjs');
+  registerJobDetailScenarios({ B, w, fake, scenario, flush, click });
+}
+
 // ---- P47 #17: Contas com a lista primeiro e o extrato da conta no toque ------------------------------------------------
 {
   const { registerAccountsScenarios } = await import('./p47-accounts-scenarios.mjs');
