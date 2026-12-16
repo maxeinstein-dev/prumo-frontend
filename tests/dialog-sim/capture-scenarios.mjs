@@ -385,4 +385,66 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
       assert.match(loseNote()?.textContent ?? '', /a divisão/);
     } finally { await view.cleanup(); }
   });
+
+  // ---- P47 #19 (part 2): the confirm of a capture opens with the essentials; installments, settlement and split behind
+  // "Mais opções" (kept mounted, so the body sent does not change) ---------------------------------------------------------
+  const moreButton = () => document.querySelector('[data-testid="capture-more-toggle"]');
+  const moreBody = () => document.querySelector('[data-testid="capture-more"]');
+
+  scenario('P47-19e confirm of a capture: installments, settlement and split are behind "Mais opções", closed on a capture without installments', async () => {
+    const view = await open(capture({ read: null }));
+    try {
+      assert.ok(moreButton(), 'no "Mais opções"');
+      assert.equal(moreButton().getAttribute('aria-expanded'), 'false');
+      assert.ok(moreBody().contains(installmentsSelect()), 'the installments are not behind "Mais opções"');
+      assert.ok(moreBody().hidden, '"Mais opções" opens on its own');
+      await click(moreButton());
+      assert.ok(!moreBody().hidden, '"Mais opções" does not open with a tap');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P47-19f a capture read "em 3x" opens "Mais opções" on its own (the installments are in use)', async () => {
+    const view = await open(capture({ read: 3 }));
+    try {
+      assert.ok(moreBody() && !moreBody().hidden, 'the read installments are hidden');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P47-19h an amount too small for the installments opens "Mais opções" and takes the focus to the installments', async () => {
+    const view = await open(capture({ read: 3 }));
+    try {
+      const amount = document.getElementById('capture-amount');
+      await B.act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+        setter.call(amount, '0,02');
+        amount.dispatchEvent(new w.Event('input', { bubbles: true }));
+      });
+      await flush(5);
+      await click(moreButton()); // the user closes it
+      assert.ok(moreBody().hidden, 'precondition: closed');
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 0, 'R$ 0,02 in 3 installments was confirmed');
+      assert.ok(!moreBody().hidden, 'the error points at a hidden field');
+      assert.equal(document.activeElement?.id, 'capture-installments', 'the focus is not on the installments');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P47-19g the body of the confirm is the same with "Mais opções" closed or opened', async () => {
+    let closedBody;
+    let view = await open(capture({ read: null }));
+    try {
+      await click(confirmBtn());
+      await flush(20);
+      closedBody = JSON.stringify(confirmedBodies());
+    } finally { await view.cleanup(); }
+    view = await open(capture({ read: null }));
+    try {
+      await click(moreButton());
+      await click(confirmBtn());
+      await flush(20);
+      assert.ok(closedBody.length > 2, 'nothing was confirmed');
+      assert.equal(JSON.stringify(confirmedBodies()), closedBody);
+    } finally { await view.cleanup(); }
+  });
 }
