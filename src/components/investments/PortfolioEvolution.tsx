@@ -14,7 +14,6 @@ import {
 import { appLocale } from '../../utils/locale';
 
 const CARD = 'rounded-2xl border border-rc-line bg-rc-card p-4';
-const BLOCK_TITLE = 'text-xs font-semibold uppercase tracking-wide text-rc-ink3';
 const TONE: Record<Tone, string> = { up: 'text-rc-green', down: 'text-rc-red', flat: 'text-rc-ink' };
 const APPLIED = 'fill-[#257de0] dark:fill-[#338ced]';
 const GAIN = 'fill-[#84b9f3] dark:fill-[#9dc8f7]';
@@ -49,7 +48,7 @@ export default function PortfolioEvolution({ scope, assetClass, money }: { scope
   return (
     <section className={`${CARD} space-y-3`} aria-labelledby="pf-evo" data-testid="portfolio-evolution">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="pf-evo" className={BLOCK_TITLE}>{tx('invEvoTitle')}</h2>
+        <h2 id="pf-evo" className="sr-only">{tx('invEvoTitle')}</h2>
         {note && !evo?.short && <span className="text-xs text-rc-ink3">{note}</span>}
       </div>
       <div role="group" aria-label={tx('invEvoPeriod')} className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

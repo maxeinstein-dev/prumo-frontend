@@ -364,6 +364,8 @@ export function whereBlock(p: PortfolioData, filter: Filter, money: CentsFormatt
           status: planned !== null ? statusText(c.status) : null,
           below: planned !== null && c.status === 'BELOW',
           detail: `${money(c.valueCents)}${missing}${above}`,
+          // P47 #20: the screen shows the value of a class once (in the list of assets); here only what the plan says
+          planNote: `${missing}${above}`.replace(/^\s*·\s*/, ''),
         };
       }),
     }));

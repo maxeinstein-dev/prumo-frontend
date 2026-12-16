@@ -3795,6 +3795,8 @@
   "invIncFromOpenFinance": "It comes from Open Finance. Nothing is recorded without your touch.",
   "invPfWhose": "Whose portfolio it is",
   "invPfWhere": "Where it is",
+  "invPfViewLabel": "Portfolio view",
+  "invPfWithin": "within {sub}",
   "invPfPlanned": "Planned allocation",
   "invPfDefinePlan": "Set the planned allocation",
   "invPfBarNote": "The bar is how much you have; the mark is the planned amount. Tap a type to see only it.",

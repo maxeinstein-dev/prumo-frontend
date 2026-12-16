@@ -81,7 +81,8 @@ const Investments = () => {
   }
 
   return (
-    <div className="space-y-4">
+    // P47 #20: one central column; wider on the computer, where the table of the assets compares them side by side
+    <div className="mx-auto max-w-2xl space-y-4 lg:max-w-5xl">
       <PageHeader title={invText(t, 'invTitle')} description={invText(t, 'invLine')} info={invText(t, 'invDescription')} />
       {body}
     </div>
