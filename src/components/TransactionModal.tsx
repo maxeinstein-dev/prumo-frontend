@@ -1,4 +1,6 @@
 import { useAppTx } from '../utils/appTexts';
+import { flushSync } from 'react-dom';
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { createPortal } from 'react-dom';
@@ -145,6 +147,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
 
   // Estados para divisão de despesas (splits)
   const [isSplit, setIsSplit] = useState(false);
+  // P47 #19: "Mais opções" opens with a tap, and by itself when the lançamento already uses one of its fields
+  const [moreOpen, setMoreOpen] = useState(false);
+  // A validation error in a field behind "Mais opções" (the installments) opens it, then the form scrolls to the error
+  const onInvalid = (errs: Record<string, unknown>) => {
+    // opened at once (flushSync), so the error is visible before the form scrolls to it
+    if (errs.installments) flushSync(() => setMoreOpen(true));
+    scrollToFirstError(formRef.current);
+  };
   const [splits, setSplits] = useState<Array<{ userId: string; amount: number; accountId?: string }>>([]);
   // Erros de validação de saldo para cada split
   const [splitBalanceErrors, setSplitBalanceErrors] = useState<Record<string, string>>({});
@@ -265,6 +275,12 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const transactionCategory = watch('category');
   const selectedAccountId = watch('accountId');
   const transactionAmount = watch('amount') || 0;
+  // A lançamento that uses a field of "Mais opções" opens it once; after that it obeys the tap (it never closes under the finger)
+  const moreInUse = refEnabled || isRefund || isSplit || isRecurring || quickSplit !== 'mine' || Number(watch('installments')) > 1;
+  useEffect(() => {
+    if (moreInUse) setMoreOpen(true);
+  }, [moreInUse]);
+  const moreShown = moreOpen;
   // A recurrence that follows the last amount takes the value of its most recent occurrence: say so while editing it.
   const amountHint = useMemo(
     () => (transaction ? followLastHint(transaction, recurringTransactions, knownTransactions, new Date()) : null),
@@ -1075,7 +1091,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
             readOnly={readOnly}
           />
 
-          <form ref={formRef} onSubmit={handleSubmit((data) => onSubmit(data, false), () => scrollToFirstError(formRef.current))} className="space-y-4 min-w-0">
+          {/* noValidate: the schema validates (and says what is wrong); the native check of a field hidden behind the more options
+              (installments min="1") would block the submit with nothing on the screen */}
+          <form ref={formRef} noValidate onSubmit={handleSubmit((data) => onSubmit(data, false), onInvalid)} className="space-y-4 min-w-0">
             <CaptureMapLink location={storedEntry.data?.captureLocation} />
             {!isCreditCardContext && (
               <TransactionTypeSelector
@@ -1120,6 +1138,63 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               }}
             />
 
+            {payerOffered && (
+              <PayerPills
+                people={people}
+                value={payerId}
+                onChange={(personId) => setPayerId(personId)}
+                disabled={readOnly || isSubmitting}
+                current={storedPayerPerson}
+                label={isRecurring ? peopleTx('pplPayWhoPays') : undefined}
+                labelClass="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                groupClass="flex flex-wrap gap-2 py-1"
+                pillClass={(selected) =>
+                  `min-h-[44px] px-3 py-2 text-sm font-light rounded-full border transition-opacity disabled:opacity-50 ${
+                    selected
+                      ? 'border-primary-600 dark:border-primary-500 bg-primary-600 dark:bg-primary-500 text-white'
+                      : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white'
+                  }`
+                }
+              >
+                {isRecurring && payerNow && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{peopleTx('pplPayRecurringHint')}</p>}
+                {!isRecurring && (payerDirty || payerNow) && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{payerDirty ? peopleTx('pplPayEditHint') : peopleTx('pplPayHint')}</p>}
+                {payerDirty && payerPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{peopleTx('pplPayPreviewLoading')}</p>}
+                {payerDirty && payerPreview?.status === 'ready' && payerPreview.lines.map((line) => (
+                  <p key={line} data-testid="payer-preview" className="mt-1 text-sm text-primary-700 dark:text-primary-300">{line}</p>
+                ))}
+                {payerDirty && payerPreview?.status === 'failed' && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{payerPreview.message || peopleTx('pplPayPreviewFailed')}</p>}
+              </PayerPills>
+            )}
+
+            {transactionType !== TransactionType.TRANSFER && !isSplit && !singlePayer && (
+              <AccountField
+                control={control}
+                watch={watch}
+                errors={errors}
+                availableAccounts={availableAccounts as AccountWithPersonal[]}
+                isCreditCardContext={isCreditCardContext}
+                hasNoAccountsAvailable={hasNoAccountsAvailable}
+                authUser={authUser}
+                disabled={readOnly}
+              />
+            )}
+
+            {/* P47 #19: the essentials in sight; the rest (refund, reference month, split, installments, repeat) behind
+                the more options. The fields stay mounted (hidden), so the form and the body it sends do not change. */}
+            <div className="border-t border-gray-100 pt-3 dark:border-gray-800">
+              <button
+                type="button"
+                data-testid="more-options-toggle"
+                aria-expanded={moreShown}
+                aria-controls="transaction-more-options"
+                onClick={() => setMoreOpen((v) => !v)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-primary-600 dark:text-primary-400"
+              >
+                {t.moreOptions}
+                <ChevronDown className={`h-4 w-4 transition-transform ${moreShown ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+            </div>
+            <div id="transaction-more-options" data-testid="more-options" hidden={!moreShown} className="space-y-4">
             {(transactionType === TransactionType.INCOME || isCreditCardContext) && !isRecurring && (
               <RefundField
                 checked={isRefund}
@@ -1167,47 +1242,6 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                 disabled={readOnly}
                 currentUser={currentUser}
                 authUser={authUser}
-              />
-            )}
-
-            {payerOffered && (
-              <PayerPills
-                people={people}
-                value={payerId}
-                onChange={(personId) => setPayerId(personId)}
-                disabled={readOnly || isSubmitting}
-                current={storedPayerPerson}
-                label={isRecurring ? peopleTx('pplPayWhoPays') : undefined}
-                labelClass="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
-                groupClass="flex flex-wrap gap-2 py-1"
-                pillClass={(selected) =>
-                  `min-h-[44px] px-3 py-2 text-sm font-light rounded-full border transition-opacity disabled:opacity-50 ${
-                    selected
-                      ? 'border-primary-600 dark:border-primary-500 bg-primary-600 dark:bg-primary-500 text-white'
-                      : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white'
-                  }`
-                }
-              >
-                {isRecurring && payerNow && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{peopleTx('pplPayRecurringHint')}</p>}
-                {!isRecurring && (payerDirty || payerNow) && <p className="mt-1 text-xs font-light text-gray-500 dark:text-gray-400">{payerDirty ? peopleTx('pplPayEditHint') : peopleTx('pplPayHint')}</p>}
-                {payerDirty && payerPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{peopleTx('pplPayPreviewLoading')}</p>}
-                {payerDirty && payerPreview?.status === 'ready' && payerPreview.lines.map((line) => (
-                  <p key={line} data-testid="payer-preview" className="mt-1 text-sm text-primary-700 dark:text-primary-300">{line}</p>
-                ))}
-                {payerDirty && payerPreview?.status === 'failed' && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{payerPreview.message || peopleTx('pplPayPreviewFailed')}</p>}
-              </PayerPills>
-            )}
-
-            {transactionType !== TransactionType.TRANSFER && !isSplit && !singlePayer && (
-              <AccountField
-                control={control}
-                watch={watch}
-                errors={errors}
-                availableAccounts={availableAccounts as AccountWithPersonal[]}
-                isCreditCardContext={isCreditCardContext}
-                hasNoAccountsAvailable={hasNoAccountsAvailable}
-                authUser={authUser}
-                disabled={readOnly}
               />
             )}
 
@@ -1298,6 +1332,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               </>
             )}
 
+            </div>
+
             <TransactionModalFooter
               readOnly={readOnly}
               onClose={requestClose}
@@ -1305,7 +1341,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               hasErrors={isSplit && Object.keys(splitBalanceErrors).length > 0}
               isUpdate={!!transaction}
               onSaveAndCreateNew={!transaction ? () => {
-                handleSubmit((data) => onSubmit(data, true), () => scrollToFirstError(formRef.current))();
+                handleSubmit((data) => onSubmit(data, true), onInvalid)();
               } : undefined}
             />
           </form>
