@@ -2069,6 +2069,7 @@
   "cardsSelectAccount": "Selecione uma conta",
   "cardsAmount": "Valor",
   "cardsAmountHint": "Insira o valor pago (deixe como está para pagamento total)",
+  "cardsInvoiceTotalLine": "Total da fatura: {amount}",
   "cardsConfirmPayment": "Confirmar pagamento",
   "cardsPayAnyway": "Pagar mesmo assim",
   "cardsCancel": "Cancelar",

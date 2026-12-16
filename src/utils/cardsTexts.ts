@@ -100,6 +100,8 @@ export const CARDS_TEXTS_PT = {
   cardsSelectAccount: 'Selecione uma conta',
   cardsAmount: 'Valor',
   cardsAmountHint: 'Insira o valor pago (deixe como está para pagamento total)',
+  // P47 #19: the total of the invoice under the field, once another amount is typed
+  cardsInvoiceTotalLine: 'Total da fatura: {amount}',
   cardsConfirmPayment: 'Confirmar pagamento',
   cardsPayAnyway: 'Pagar mesmo assim',
   cardsCancel: 'Cancelar',

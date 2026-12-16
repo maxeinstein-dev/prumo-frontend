@@ -2453,6 +2453,7 @@
   "cardsSelectAccount": "Select an account",
   "cardsAmount": "Amount",
   "cardsAmountHint": "Enter the amount paid (leave as is to pay in full)",
+  "cardsInvoiceTotalLine": "Invoice total: {amount}",
   "cardsConfirmPayment": "Confirm payment",
   "cardsPayAnyway": "Pay anyway",
   "cardsCancel": "Cancel",

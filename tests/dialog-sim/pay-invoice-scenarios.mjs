@@ -38,14 +38,34 @@ export function registerPayInvoiceScenarios({ B, w, scenario, flush, all, btn, b
     onConfirm: () => {}, onClose: () => {}, ...over,
   });
 
-  as('PI1 the modal opens with the invoice amount in the text and in the field; the earlier open invoices are shown apart', async () => {
+  // P47 #19: the amount of the invoice is in the field only (the text names the invoice)
+  as('PI1 the modal opens with the invoice amount in the field; the earlier open invoices are shown apart', async () => {
     await mount(payDialog());
-    assert.match(bodyText(), /R\$ 764\.90/);
     assert.equal(field().value, '764,90');
     assert.match(bodyText(), /Faturas anteriores em aberto/);
     assert.match(bodyText(), /R\$ 1214\.80/);
     assert.doesNotMatch(bodyText(), /Dívida total do cartão/);
     assert.match(bodyText(), /Pagar fatura/);
+  });
+
+  // P47 #19 (part 3): the amount of the invoice once, in the field; the hint of the field in its "i"
+  as('P47-19i pay invoice: the amount once (in the field, not repeated in the text); the hint opens with the "i" of the field', async () => {
+    await mount(payDialog({ previousOpenAmount: 0 }));
+    assert.equal(field().value, '764,90');
+    assert.doesNotMatch(bodyText(), /R\$ 764\.90/, 'the amount is repeated in the text above the field');
+    assert.match(bodyText(), /novembro\/2026/, 'the text must still name the invoice');
+    assert.doesNotMatch(bodyText(), /deixe como está/, 'the hint is a fixed line');
+    const info = document.querySelector('[data-testid="panel-info"]');
+    assert.ok(info, 'the field has no "i"');
+    await click(info);
+    assert.match(bodyText(), /deixe como está/);
+  });
+
+  as('P47-19j a partial payment typed: the total of the invoice shows under the field (the second number only when it differs)', async () => {
+    await mount(payDialog({ previousOpenAmount: 0 }));
+    assert.doesNotMatch(bodyText(), /R\$ 764\.90/, 'the total repeats while the field holds it');
+    await typeReplacing(field(), '500,00');
+    assert.match(bodyText(), /R\$ 764\.90/, 'the total of the invoice is gone once another amount is typed');
   });
 
   as('PI2 no earlier-invoices line when nothing is open before', async () => {
