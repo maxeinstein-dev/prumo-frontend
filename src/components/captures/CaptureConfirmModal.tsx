@@ -1,4 +1,6 @@
 import { useAppTx, type AppTextKey } from '../../utils/appTexts';
+import { flushSync } from 'react-dom';
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
@@ -144,6 +146,15 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const accountType = (availableAccounts?.accounts ?? []).find((account) => account.id === draft.accountId)?.type ?? null;
   const canSplit = installmentsAllowed(draft.type, accountType);
   const installmentCount = canSplit ? Number(installments) : 1;
+  // P47 #19: "Mais opções" opens once when the capture already uses one of its fields (installments read, a settlement,
+  // a split chosen); after that it obeys the tap
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreInUse = installmentCount > 1 || isSettlement || split !== 'mine';
+  // the button only when the block has a field to show (installments on a card, a settlement with people, a split on an expense)
+  const moreHasFields = canSplit || (installmentCount === 1 && (draft.type === 'EXPENSE' || draft.type === 'INCOME') && people.length > 0) || draft.type === 'EXPENSE';
+  useEffect(() => {
+    if (moreInUse) setMoreOpen(true);
+  }, [moreInUse]);
   const partValue = partCurrency.numericValue > 0 ? partCurrency.numericValue : null;
   const hint = installmentHint(amountValue, installmentCount, partValue);
 
@@ -237,6 +248,9 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     const parts = withInstallments(result.body, { count: installmentCount, accountType, installmentAmount: partValue });
     if (!parts.ok) {
       setProblem(parts.reason === 'tooSmall' ? ax('appCcmTooSmall') : ax('appCcmPartZero'));
+      // the error is about a field behind "Mais opções": open it at once and take the focus there
+      flushSync(() => setMoreOpen(true));
+      document.getElementById(parts.reason === 'tooSmall' ? 'capture-installments' : 'capture-installment-amount')?.focus();
       return;
     }
     setProblem(null);
@@ -411,6 +425,48 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           </div>
         )}
 
+        {!asBills && <div>
+          <span className={LABEL_CLS}>{tx('captureFormCategory')}</span>
+          <CategoryCombobox
+            value={draft.categoryName}
+            onValueChange={(value) => set('categoryName', value)}
+            placeholder={tx('captureFormCategory')}
+            type={typeEnum}
+            householdId={householdId}
+            disabled={saving}
+            allowCreate={false}
+          />
+        </div>}
+
+        <div>
+          <label htmlFor="capture-description" className={LABEL_CLS}>{tx('captureFormDescription')}</label>
+          <input
+            id="capture-description"
+            type="text"
+            maxLength={DESCRIPTION_MAX}
+            disabled={saving}
+            value={draft.description}
+            onChange={(e) => set('description', e.target.value)}
+            className={`${INPUT_CLS} ${TOUCH}`}
+          />
+        </div>
+
+        {/* P47 #19: the essentials in sight; installments, settlement and split behind the more options. The fields stay
+            mounted (hidden), so the confirm sends the same body. */}
+        {!asBills && moreHasFields && (
+          <>
+            <button
+              type="button"
+              data-testid="capture-more-toggle"
+              aria-expanded={moreOpen}
+              aria-controls="capture-more-options"
+              onClick={() => setMoreOpen((v) => !v)}
+              className={`${TOUCH} flex w-full items-center justify-between gap-2 border-t border-gray-100 pt-2 text-left text-sm font-medium text-primary-600 dark:border-gray-800 dark:text-primary-400`}
+            >
+              {t.moreOptions}
+              <ChevronDown className={`h-4 w-4 transition-transform ${moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            <div id="capture-more-options" data-testid="capture-more" hidden={!moreOpen} className="space-y-4">
         {canSplit && !asBills && (
           <div className="space-y-2">
             <div>
@@ -445,32 +501,6 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
             {hint && <p id="capture-installments-hint" className={`text-xs font-light ${MUTED_CLS}`}>{ax('appCcmHintTail', { hint })}</p>}
           </div>
         )}
-
-        {!asBills && <div>
-          <span className={LABEL_CLS}>{tx('captureFormCategory')}</span>
-          <CategoryCombobox
-            value={draft.categoryName}
-            onValueChange={(value) => set('categoryName', value)}
-            placeholder={tx('captureFormCategory')}
-            type={typeEnum}
-            householdId={householdId}
-            disabled={saving}
-            allowCreate={false}
-          />
-        </div>}
-
-        <div>
-          <label htmlFor="capture-description" className={LABEL_CLS}>{tx('captureFormDescription')}</label>
-          <input
-            id="capture-description"
-            type="text"
-            maxLength={DESCRIPTION_MAX}
-            disabled={saving}
-            value={draft.description}
-            onChange={(e) => set('description', e.target.value)}
-            className={`${INPUT_CLS} ${TOUCH}`}
-          />
-        </div>
 
         {!asBills && installmentCount === 1 && (draft.type === 'EXPENSE' || draft.type === 'INCOME') && people.length > 0 && (
           <div className="space-y-2">
@@ -523,6 +553,10 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
               }`
             }
           />
+        )}
+
+            </div>
+          </>
         )}
 
         {problem && (
