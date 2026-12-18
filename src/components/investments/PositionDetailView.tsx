@@ -12,7 +12,6 @@ import { linkHidesStoredValue } from '../../utils/goalPositions';
 import { todayIsoDate } from '../../utils/adjustBalance';
 import {
   clearAnchorBody,
-  apiErrorParts,
   closeBody,
   formatQuantity,
   hasQuote,
@@ -99,7 +98,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
   const currentGoal = goals.find((g) => g.id === p.savingsGoalId) ?? null;
 
   /** Runs one write with the double-tap guard; the error goes to the toast (or [onError]) in Portuguese. */
-  const run = async (action: () => Promise<unknown>, context: Parameters<typeof investmentErrorText>[0], done: string, onError?: (text: string) => void) => {
+  const run = async (action: () => Promise<unknown>, done: string, onError?: (text: string) => void) => {
     if (sending.current) return false;
     sending.current = true;
     try {
@@ -107,7 +106,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
       success(done);
       return true;
     } catch (e) {
-      const text = investmentErrorText(context, apiErrorParts(e));
+      const text = investmentErrorText(e);
       if (onError) onError(text); else showError(text);
       return false;
     } finally {
@@ -122,17 +121,17 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
       setPending({ kind: 'link', goalId, goal });
       return;
     }
-    void run(() => update.mutateAsync(goalLinkBody(goalId)), 'link', goalId ? invText(t, 'invGoalLinked') : invText(t, 'invGoalUnlinked'));
+    void run(() => update.mutateAsync(goalLinkBody(goalId)), goalId ? invText(t, 'invGoalLinked') : invText(t, 'invGoalUnlinked'));
   };
 
   const confirmPending = async () => {
     if (!pending) return;
     if (pending.kind === 'delete') {
-      await run(() => del.mutateAsync(pending.movement.id), 'deleteMovement', invText(t, 'invMovementDeleted'));
+      await run(() => del.mutateAsync(pending.movement.id), invText(t, 'invMovementDeleted'));
     } else if (pending.kind === 'close') {
-      await run(() => update.mutateAsync(closeBody()), 'close', invText(t, 'invClosed'), (text) => setCloseError(text));
+      await run(() => update.mutateAsync(closeBody()), invText(t, 'invClosed'), (text) => setCloseError(text));
     } else {
-      await run(() => update.mutateAsync(goalLinkBody(pending.goalId)), 'link', invText(t, 'invGoalLinked'));
+      await run(() => update.mutateAsync(goalLinkBody(pending.goalId)), invText(t, 'invGoalLinked'));
     }
     setPending(null);
   };
@@ -197,11 +196,11 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
           kind={p.kind}
           assetClass={p.effectiveAssetClass ?? null}
           busy={busy}
-          onChangeClass={(assetClass) => void run(() => update.mutateAsync({ assetClass }), 'generic', tx('invTypeChanged'))}
+          onChangeClass={(assetClass) => void run(() => update.mutateAsync({ assetClass }), tx('invTypeChanged'))}
           sector={p.sector}
           onChooseSector={() => setDialog('sector')}
           sectorSuggestion={p.sectorSuggestion}
-          onConfirmSector={(sector) => void run(() => update.mutateAsync({ sector }), 'generic', tx('invSectorSaved'))}
+          onConfirmSector={(sector) => void run(() => update.mutateAsync({ sector }), tx('invSectorSaved'))}
         />
       )}
 
@@ -215,7 +214,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
               type="button"
               className={BTN_S}
               disabled={busy}
-              onClick={() => void run(() => update.mutateAsync(clearAnchorBody()), 'anchor', invText(t, 'invAnchorCleared'))}
+              onClick={() => void run(() => update.mutateAsync(clearAnchorBody()), invText(t, 'invAnchorCleared'))}
             >
               {invText(t, 'invAnchorClear')}
             </button>
@@ -277,7 +276,7 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
 
       <div className="space-y-2">
         {isClosed ? (
-          <button type="button" className={BTN_S} disabled={busy} onClick={() => void run(() => update.mutateAsync(reopenBody()), 'generic', invText(t, 'invReopened'))}>{invText(t, 'invReopen')}</button>
+          <button type="button" className={BTN_S} disabled={busy} onClick={() => void run(() => update.mutateAsync(reopenBody()), invText(t, 'invReopened'))}>{invText(t, 'invReopen')}</button>
         ) : (
           <button type="button" className={`${BTN_S} text-rc-red`} disabled={busy} onClick={() => { setCloseError(null); setPending({ kind: 'close' }); }}>{invText(t, 'invCloseButton')}</button>
         )}

@@ -340,13 +340,6 @@ check('quoteAction com a data de hoje: "stale" na bolsa com cotação antiga (o 
   assert.equal(I.quoteAction(fixed(), TODAY), null);
 });
 
-check('investmentErrorText da cotação (carteira L8): posição que não aceita cotação e data futura', () => {
-  assert.equal(I.investmentErrorText('quote', { status: 400, serverMessage: 'Only a stock exchange position has a quote' }), 'Só posição de bolsa aberta recebe cotação.');
-  assert.equal(I.investmentErrorText('quote', { status: 400, serverMessage: 'The position is closed' }), 'Só posição de bolsa aberta recebe cotação.');
-  assert.equal(I.investmentErrorText('quote', { status: 400, serverMessage: 'The date cannot be in the future' }), 'A data não pode ser futura.');
-  assert.equal(I.investmentErrorText('quote', { status: 403 }), 'Só quem é editor da casa pode alterar investimentos.');
-});
-
 check('corpos de ligar/desligar meta e de encerrar posição', () => {
   assert.deepEqual(I.goalLinkBody('g-trip'), { savingsGoalId: 'g-trip' });
   assert.deepEqual(I.goalLinkBody(''), { savingsGoalId: null });
@@ -371,42 +364,6 @@ check('movementEffect: compra tira dinheiro da corretora, venda e provento põem
   assert.equal(I.movementEffect('SELL'), 'in');
   assert.equal(I.movementEffect('INCOME'), 'in');
   assert.equal(I.movementEffect('OPENING'), 'none');
-});
-
-check('investmentErrorText: encerrar com cotas ou valor aplicado explica que é preciso vender ou resgatar tudo', () => {
-  const text = I.investmentErrorText('close', { status: 400, serverMessage: 'qualquer texto em inglês' });
-  assert.match(text, /vend/i);
-  assert.match(text, /resgat/i);
-  assert.doesNotMatch(text, /inglês/);
-});
-
-check('investmentErrorText: apagar movimento que sustenta uma venda posterior', () => {
-  const text = I.investmentErrorText('deleteMovement', { status: 400, serverMessage: 'Deleting this movement would leave a later sale without the holding it needs' });
-  assert.match(text, /venda posterior/i);
-});
-
-check('investmentErrorText: venda acima do que há, posição encerrada, conta inativa', () => {
-  assert.match(I.investmentErrorText('movement', { status: 400, serverMessage: 'Cannot sell more than the position holds' }), /maior do que/i);
-  assert.match(I.investmentErrorText('movement', { status: 400, serverMessage: 'Position is closed' }), /encerrada/i);
-  assert.match(I.investmentErrorText('createPosition', { status: 400, serverMessage: 'Account is inactive' }), /inativa/i);
-});
-
-check('investmentErrorText: 409 de ticker repetido e de movimento repetido', () => {
-  assert.match(I.investmentErrorText('createPosition', { status: 409, serverMessage: 'Open position with the same ticker' }), /já existe/i);
-  assert.match(I.investmentErrorText('movement', { status: 409, serverMessage: 'sourceRef' }), /já foi registrado/i);
-});
-
-check('investmentErrorText: 403 pede papel de editor; 404 diz que sumiu; sem status usa a mensagem de rede', () => {
-  assert.match(I.investmentErrorText('movement', { status: 403, serverMessage: 'Forbidden' }), /editor/i);
-  assert.match(I.investmentErrorText('link', { status: 404, serverMessage: 'Savings goal not found' }), /não existe|não foi encontrad/i);
-  assert.equal(I.investmentErrorText('movement', { message: 'Sem conexão com o servidor.' }), 'Sem conexão com o servidor.');
-  assert.match(I.investmentErrorText('movement', {}), /tente de novo/i);
-});
-
-check('investmentErrorText: 400 desconhecido nunca devolve o texto em inglês do servidor', () => {
-  const text = I.investmentErrorText('movement', { status: 400, serverMessage: 'Some brand new english validation' });
-  assert.doesNotMatch(text, /english/i);
-  assert.match(text, /confira/i);
 });
 
 check('pickInvestmentAccount: só ativa do tipo INVESTMENT; sem id a primeira; id que não existe dá null', () => {
@@ -445,12 +402,13 @@ check('investmentsPath: rota da página, da conta e da posição', () => {
   assert.equal(I.investmentsPath('acc-1', 'pos-1'), '/app/investments/acc-1/pos-1');
 });
 
-check('apiErrorParts: status, mensagem do app e frase do servidor (serverMessage, ponte do P49); qualquer outra coisa vira vazio', () => {
-  const err = Object.assign(new Error('Não foi possível concluir.'), { status: 400, serverMessage: 'Position is closed' });
-  assert.deepEqual(I.apiErrorParts(err), { status: 400, message: 'Não foi possível concluir.', serverMessage: 'Position is closed' });
-  assert.equal(I.investmentErrorText('movement', I.apiErrorParts(err)), I.investmentErrorText('movement', { status: 400, serverMessage: 'Position is closed' }));
-  assert.deepEqual(I.apiErrorParts(new Error('Sem conexão com o servidor.')), { status: undefined, message: 'Sem conexão com o servidor.' });
-  assert.deepEqual(I.apiErrorParts('texto'), {});
-  assert.deepEqual(I.apiErrorParts(null), {});
-  assert.deepEqual(I.apiErrorParts({ status: '400' }), {});
+// P49 ticket 14: investmentErrorText decide pelo código da recusa (casos por código em t196_erros_investimentos.mts).
+const A: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href); // eslint-disable-line @typescript-eslint/no-explicit-any
+check('investmentErrorText: validação sem campo conhecido e 400 sem código nunca devolvem o inglês do servidor', () => {
+  for (const err of [A.toApiError(400, { success: false, error: { code: 'VALIDATION_ERROR', message: 'Some brand new english validation', details: { ticker: ['x'] } } }),
+    A.toApiError(400, { success: false, error: { message: 'Some brand new english validation' } })]) {
+    const text = I.investmentErrorText(err);
+    assert.doesNotMatch(text, /english/i);
+    assert.match(text, /confira/i);
+  }
 });
