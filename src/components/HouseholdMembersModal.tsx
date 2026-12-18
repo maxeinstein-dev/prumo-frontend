@@ -25,6 +25,7 @@ import {
 import { saveHouseholdToLocalStorage, clearHouseholdFromLocalStorage } from '../utils/householdStorage';
 import ConfirmModal from './ConfirmModal';
 import { analyticsHelpers } from '../utils/analytics';
+import { getErrorMessage } from '../utils/apiError';
 
 interface HouseholdMembersModalProps {
   isOpen: boolean;
@@ -109,8 +110,8 @@ export function HouseholdMembersModal({
       await removeMember.mutateAsync({ householdId, memberId });
       success(t.memberRemoved);
       analyticsHelpers.logHouseholdMemberRemoved();
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorRemovingMember;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorRemovingMember);
       showError(errorMessage);
     }
   };
@@ -119,8 +120,8 @@ export function HouseholdMembersModal({
     try {
       await updatePersonalAccountAccess.mutateAsync({ householdId, allowPersonalAccountAccess: allowAccess });
       success(allowAccess ? t.personalAccountsSharedSuccess : t.personalAccountsRevoked);
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorUpdatingPermission;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorUpdatingPermission);
       showError(errorMessage);
     }
   };
@@ -138,8 +139,8 @@ export function HouseholdMembersModal({
       success(selectedAccountIds.length > 0 
         ? t.sharedAccountsUpdatedSuccess.replace('{{count}}', selectedAccountIds.length.toString())
         : t.noAccountsShared);
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorUpdatingSharedAccounts;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorUpdatingSharedAccounts);
       showError(errorMessage);
     }
   };
@@ -149,8 +150,8 @@ export function HouseholdMembersModal({
       await updateMemberRole.mutateAsync({ householdId, memberId, role: newRole });
       success(t.permissionUpdatedSuccess);
       analyticsHelpers.logHouseholdMemberRoleUpdated(newRole);
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorUpdatingPermission;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorUpdatingPermission);
       showError(errorMessage);
     }
   };
@@ -163,8 +164,8 @@ export function HouseholdMembersModal({
     try {
       await cancelInvite.mutateAsync(inviteId);
       success(t.inviteCancelled);
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorCancellingInvite;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorCancellingInvite);
       showError(errorMessage);
     }
   };
@@ -183,8 +184,8 @@ export function HouseholdMembersModal({
       success(t.householdDeleted);
       analyticsHelpers.logHouseholdDeleted();
       onClose();
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorDeletingHousehold;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorDeletingHousehold);
       showError(errorMessage);
     }
   };
@@ -203,8 +204,8 @@ export function HouseholdMembersModal({
       success(t.leftHouseholdSuccess);
       analyticsHelpers.logHouseholdLeft();
       onClose();
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorLeavingHousehold;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorLeavingHousehold);
       showError(errorMessage);
     }
   };

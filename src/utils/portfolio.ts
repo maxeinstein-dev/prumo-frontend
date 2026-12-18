@@ -1541,9 +1541,13 @@ export function studyTicker(text: string): { ok: true; ticker: string } | { ok: 
 
 export const studyLinkText = (n: number): string => (n > 0 ? investTx('invStudyListCount', { count: n }) : investTx('invStudyList'));
 
-/** What the server refused when adding to the study list, in Portuguese (the server answers in English). */
-export function studyAddError(message: string | undefined): string {
-  const m = message ?? '';
+/**
+ * What the server refused when adding to the study list, in Portuguese (the server answers in English). Reads the
+ * server's sentence of the API error (`serverMessage`, P49 bridge until ticket 15 sends a code per refusal).
+ */
+export function studyAddError(err: unknown): string {
+  const server = (err as { serverMessage?: unknown } | null)?.serverMessage;
+  const m = typeof server === 'string' ? server : '';
   if (/already held/i.test(m)) return investTx('invAlreadyHeld');
   if (/already in the study list/i.test(m)) return investTx('invAlreadyInList');
   if (/At most \d+/i.test(m)) return investTx('invListMax', { max: MAX_STUDY_ASSETS });

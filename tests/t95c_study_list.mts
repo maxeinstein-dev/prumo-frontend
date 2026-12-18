@@ -76,13 +76,14 @@ check('contributionView: an asset of the study list says "em estudo" before its 
   assert.deepEqual(v.rows[0].assets.map((a: { detail: string }) => a.detail), ['nota 8 · 1 cota', 'em estudo · nota 7 · 1 cota']);
 });
 
-check('studyAddError: what the server refused, in Portuguese', () => {
-  assert.equal(P.studyAddError('This ticker is already held'), 'Você já tem esse ativo na carteira.');
-  assert.equal(P.studyAddError('This ticker is already in the study list'), 'Esse ticker já está na lista.');
-  assert.equal(P.studyAddError('At most 20 assets in the study list'), 'A lista tem no máximo 20 ativos.');
-  assert.equal(P.studyAddError('Choose the investment account of the asset'), 'Escolha a conta de investimento.');
-  assert.equal(P.studyAddError('The study list needs an investment account of this person'), 'Cadastre uma conta de investimento antes.');
+check('studyAddError: what the server refused (its sentence in serverMessage, P49 bridge), in Portuguese', () => {
+  assert.equal(P.studyAddError({ status: 400, serverMessage: 'This ticker is already held' }), 'Você já tem esse ativo na carteira.');
+  assert.equal(P.studyAddError({ status: 400, serverMessage: 'This ticker is already in the study list' }), 'Esse ticker já está na lista.');
+  assert.equal(P.studyAddError({ status: 400, serverMessage: 'At most 20 assets in the study list' }), 'A lista tem no máximo 20 ativos.');
+  assert.equal(P.studyAddError({ status: 400, serverMessage: 'Choose the investment account of the asset' }), 'Escolha a conta de investimento.');
+  assert.equal(P.studyAddError({ status: 400, serverMessage: 'The study list needs an investment account of this person' }), 'Cadastre uma conta de investimento antes.');
   assert.equal(P.studyAddError(undefined), 'Não deu para adicionar. Tente de novo.');
+  assert.equal(P.studyAddError(Object.assign(new Error('This ticker is already held'), { status: 400 })), 'Não deu para adicionar. Tente de novo.', 'message is the app text: never read');
 });
 
 check('studyListView: the DY of 12 months on the quote, when the informes give it', () => {

@@ -259,17 +259,17 @@ check('I-o: the next birthday withdrawal is the first one from today; the basis 
 // ---- API errors and warnings ----------------------------------------------------------------------------------------
 
 check('I-p: API errors map to text keys by status and by the backend message fragment', () => {
-  assert.equal(I.incomeErrorKey({ status: 404, message: 'Employment not found' }), 'incomeErrNotFound');
-  assert.equal(I.incomeErrorKey({ status: 409, message: 'That recurrence already feeds another employment' }), 'incomeErrRecurrenceUsed');
-  assert.equal(I.incomeErrorKey({ status: 409, message: 'There is already a salary starting that day' }), 'incomeErrDateTaken');
-  assert.equal(I.incomeErrorKey({ status: 409, message: 'There is already a balance informed for that date' }), 'incomeErrDateTaken');
-  assert.equal(I.incomeErrorKey({ status: 409, message: 'Conflict' }), 'incomeErrConflict');
-  assert.equal(I.incomeErrorKey({ status: 400, message: 'The account that receives the salary cannot be a credit card' }), 'incomeErrAccountCredit');
-  assert.equal(I.incomeErrorKey({ status: 400, message: 'The linked recurrence must be an income recurrence' }), 'incomeErrRecurrenceIncome');
-  assert.equal(I.incomeErrorKey({ status: 400, message: 'Inform the start date or only the month, not both' }), 'incomeErrVacationChoose');
-  assert.equal(I.incomeErrorKey({ status: 400, message: 'days plus sold days cannot exceed 30' }), 'incomeErrVacationTotal');
-  assert.equal(I.incomeErrorKey({ status: 400, message: 'The termination mode has no birthday month or expected amount' }), 'incomeErrTerminationExtras');
-  assert.equal(I.incomeErrorKey({ status: 500, message: 'boom' }), 'incomeErrGeneric');
+  assert.equal(I.incomeErrorKey({ status: 404, serverMessage: 'Employment not found' }), 'incomeErrNotFound');
+  assert.equal(I.incomeErrorKey({ status: 409, serverMessage: 'That recurrence already feeds another employment' }), 'incomeErrRecurrenceUsed');
+  assert.equal(I.incomeErrorKey({ status: 409, serverMessage: 'There is already a salary starting that day' }), 'incomeErrDateTaken');
+  assert.equal(I.incomeErrorKey({ status: 409, serverMessage: 'There is already a balance informed for that date' }), 'incomeErrDateTaken');
+  assert.equal(I.incomeErrorKey({ status: 409, serverMessage: 'Conflict' }), 'incomeErrConflict');
+  assert.equal(I.incomeErrorKey({ status: 400, serverMessage: 'The account that receives the salary cannot be a credit card' }), 'incomeErrAccountCredit');
+  assert.equal(I.incomeErrorKey({ status: 400, serverMessage: 'The linked recurrence must be an income recurrence' }), 'incomeErrRecurrenceIncome');
+  assert.equal(I.incomeErrorKey({ status: 400, serverMessage: 'Inform the start date or only the month, not both' }), 'incomeErrVacationChoose');
+  assert.equal(I.incomeErrorKey({ status: 400, serverMessage: 'days plus sold days cannot exceed 30' }), 'incomeErrVacationTotal');
+  assert.equal(I.incomeErrorKey({ status: 400, serverMessage: 'The termination mode has no birthday month or expected amount' }), 'incomeErrTerminationExtras');
+  assert.equal(I.incomeErrorKey({ status: 500, serverMessage: 'boom' }), 'incomeErrGeneric');
   assert.equal(I.incomeErrorKey(undefined), 'incomeErrGeneric');
 });
 

@@ -93,8 +93,14 @@ const PAYER_ERRORS: ReadonlyArray<[RegExp, PeopleTextKey]> = [
   [/invoice cannot be paid by another person|card invoice mark/i, 'pplPayErrInvoice'],
 ];
 
-/** The refusal of a payer change in the language of the app; null when the message is not one of them (shown as is). */
-export function payerErrorText(message: string | null | undefined): string | null {
+/**
+ * The refusal of a payer change in the language of the app, from the API error; null when it is not one of them (the
+ * screen shows the error's own text). Reads the server's sentence (`serverMessage`, P49 bridge until ticket 03 sends
+ * PAYER_* codes); `message` is already the app's text.
+ */
+export function payerErrorText(err: unknown): string | null {
+  const server = (err as { serverMessage?: unknown } | null)?.serverMessage;
+  const message = typeof server === 'string' ? server : '';
   if (!message) return null;
   const hit = PAYER_ERRORS.find(([pattern]) => pattern.test(message));
   return hit ? peopleTx(hit[1]) : null;

@@ -37,8 +37,8 @@ export const NOTICE_BOX_CLS =
 
 export const ERROR_TOAST_MS = 10000;
 
-export const getErrorMessage = (err: unknown, fallback: string): string =>
-  err instanceof Error && err.message ? err.message : fallback;
+/** The text of a failure (moved to utils/apiError.ts in P49: the screen's sentence when the server's error is generic). */
+export { getErrorMessage } from '../../utils/apiError';
 
 /** YYYY-MM-DD -> dd/mm/yyyy without the UTC-midnight day shift. */
 export const fmtDate = (value: string): string => {

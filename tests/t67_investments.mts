@@ -341,9 +341,9 @@ check('quoteAction com a data de hoje: "stale" na bolsa com cotação antiga (o 
 });
 
 check('investmentErrorText da cotação (carteira L8): posição que não aceita cotação e data futura', () => {
-  assert.equal(I.investmentErrorText('quote', { status: 400, message: 'Only a stock exchange position has a quote' }), 'Só posição de bolsa aberta recebe cotação.');
-  assert.equal(I.investmentErrorText('quote', { status: 400, message: 'The position is closed' }), 'Só posição de bolsa aberta recebe cotação.');
-  assert.equal(I.investmentErrorText('quote', { status: 400, message: 'The date cannot be in the future' }), 'A data não pode ser futura.');
+  assert.equal(I.investmentErrorText('quote', { status: 400, serverMessage: 'Only a stock exchange position has a quote' }), 'Só posição de bolsa aberta recebe cotação.');
+  assert.equal(I.investmentErrorText('quote', { status: 400, serverMessage: 'The position is closed' }), 'Só posição de bolsa aberta recebe cotação.');
+  assert.equal(I.investmentErrorText('quote', { status: 400, serverMessage: 'The date cannot be in the future' }), 'A data não pode ser futura.');
   assert.equal(I.investmentErrorText('quote', { status: 403 }), 'Só quem é editor da casa pode alterar investimentos.');
 });
 
@@ -374,37 +374,37 @@ check('movementEffect: compra tira dinheiro da corretora, venda e provento põem
 });
 
 check('investmentErrorText: encerrar com cotas ou valor aplicado explica que é preciso vender ou resgatar tudo', () => {
-  const text = I.investmentErrorText('close', { status: 400, message: 'qualquer texto em inglês' });
+  const text = I.investmentErrorText('close', { status: 400, serverMessage: 'qualquer texto em inglês' });
   assert.match(text, /vend/i);
   assert.match(text, /resgat/i);
   assert.doesNotMatch(text, /inglês/);
 });
 
 check('investmentErrorText: apagar movimento que sustenta uma venda posterior', () => {
-  const text = I.investmentErrorText('deleteMovement', { status: 400, message: 'Deleting this movement would leave a later sale without the holding it needs' });
+  const text = I.investmentErrorText('deleteMovement', { status: 400, serverMessage: 'Deleting this movement would leave a later sale without the holding it needs' });
   assert.match(text, /venda posterior/i);
 });
 
 check('investmentErrorText: venda acima do que há, posição encerrada, conta inativa', () => {
-  assert.match(I.investmentErrorText('movement', { status: 400, message: 'Cannot sell more than the position holds' }), /maior do que/i);
-  assert.match(I.investmentErrorText('movement', { status: 400, message: 'Position is closed' }), /encerrada/i);
-  assert.match(I.investmentErrorText('createPosition', { status: 400, message: 'Account is inactive' }), /inativa/i);
+  assert.match(I.investmentErrorText('movement', { status: 400, serverMessage: 'Cannot sell more than the position holds' }), /maior do que/i);
+  assert.match(I.investmentErrorText('movement', { status: 400, serverMessage: 'Position is closed' }), /encerrada/i);
+  assert.match(I.investmentErrorText('createPosition', { status: 400, serverMessage: 'Account is inactive' }), /inativa/i);
 });
 
 check('investmentErrorText: 409 de ticker repetido e de movimento repetido', () => {
-  assert.match(I.investmentErrorText('createPosition', { status: 409, message: 'Open position with the same ticker' }), /já existe/i);
-  assert.match(I.investmentErrorText('movement', { status: 409, message: 'sourceRef' }), /já foi registrado/i);
+  assert.match(I.investmentErrorText('createPosition', { status: 409, serverMessage: 'Open position with the same ticker' }), /já existe/i);
+  assert.match(I.investmentErrorText('movement', { status: 409, serverMessage: 'sourceRef' }), /já foi registrado/i);
 });
 
 check('investmentErrorText: 403 pede papel de editor; 404 diz que sumiu; sem status usa a mensagem de rede', () => {
-  assert.match(I.investmentErrorText('movement', { status: 403, message: 'Forbidden' }), /editor/i);
-  assert.match(I.investmentErrorText('link', { status: 404, message: 'Savings goal not found' }), /não existe|não foi encontrad/i);
+  assert.match(I.investmentErrorText('movement', { status: 403, serverMessage: 'Forbidden' }), /editor/i);
+  assert.match(I.investmentErrorText('link', { status: 404, serverMessage: 'Savings goal not found' }), /não existe|não foi encontrad/i);
   assert.equal(I.investmentErrorText('movement', { message: 'Sem conexão com o servidor.' }), 'Sem conexão com o servidor.');
   assert.match(I.investmentErrorText('movement', {}), /tente de novo/i);
 });
 
 check('investmentErrorText: 400 desconhecido nunca devolve o texto em inglês do servidor', () => {
-  const text = I.investmentErrorText('movement', { status: 400, message: 'Some brand new english validation' });
+  const text = I.investmentErrorText('movement', { status: 400, serverMessage: 'Some brand new english validation' });
   assert.doesNotMatch(text, /english/i);
   assert.match(text, /confira/i);
 });
@@ -445,9 +445,10 @@ check('investmentsPath: rota da página, da conta e da posição', () => {
   assert.equal(I.investmentsPath('acc-1', 'pos-1'), '/app/investments/acc-1/pos-1');
 });
 
-check('apiErrorParts: status e mensagem do erro do cliente da API; qualquer outra coisa vira vazio', () => {
-  const err = Object.assign(new Error('Position is closed'), { status: 400 });
-  assert.deepEqual(I.apiErrorParts(err), { status: 400, message: 'Position is closed' });
+check('apiErrorParts: status, mensagem do app e frase do servidor (serverMessage, ponte do P49); qualquer outra coisa vira vazio', () => {
+  const err = Object.assign(new Error('Não foi possível concluir.'), { status: 400, serverMessage: 'Position is closed' });
+  assert.deepEqual(I.apiErrorParts(err), { status: 400, message: 'Não foi possível concluir.', serverMessage: 'Position is closed' });
+  assert.equal(I.investmentErrorText('movement', I.apiErrorParts(err)), I.investmentErrorText('movement', { status: 400, serverMessage: 'Position is closed' }));
   assert.deepEqual(I.apiErrorParts(new Error('Sem conexão com o servidor.')), { status: undefined, message: 'Sem conexão com o servidor.' });
   assert.deepEqual(I.apiErrorParts('texto'), {});
   assert.deepEqual(I.apiErrorParts(null), {});

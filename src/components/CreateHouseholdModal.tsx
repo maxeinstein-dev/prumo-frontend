@@ -8,6 +8,7 @@ import { useCreateHousehold } from '../hooks/api/useHouseholds';
 import { useToastContext } from '../context/ToastContext';
 import { useI18n } from '../context/I18nContext';
 import { analyticsHelpers } from '../utils/analytics';
+import { getErrorMessage } from '../utils/apiError';
 
 type CreateHouseholdFormData = { name: string };
 
@@ -53,8 +54,8 @@ export function CreateHouseholdModal({ isOpen, onClose }: CreateHouseholdModalPr
       
       reset();
       onClose();
-    } catch (error: any) {
-      const errorMessage = error?.response?.data?.error || error?.message || t.errorCreatingSharedHousehold;
+    } catch (error) {
+      const errorMessage = getErrorMessage(error, t.errorCreatingSharedHousehold);
       showError(errorMessage);
     }
   };
