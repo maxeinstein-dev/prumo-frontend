@@ -494,7 +494,6 @@ export const PEOPLE_TEXTS_PT = {
   pplErrAliasesMax: 'No máximo {max} apelidos.',
   pplErrAliasMax: 'Um apelido pode ter no máximo {max} caracteres.',
   pplErrNameClash: '"{clash}" já é o nome ou apelido de {other}.',
-  pplErrSelf: 'Você não pode dividir um gasto com você mesmo.',
   pplErrAlreadyLinked: 'Esta pessoa já está ligada a outro usuário.',
   pplErrUpdatePerson: 'Não foi possível atualizar a pessoa.',
   pplErrPersonExists: 'Já existe uma pessoa com este nome ou apelido.',

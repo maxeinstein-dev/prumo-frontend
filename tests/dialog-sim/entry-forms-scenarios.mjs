@@ -442,6 +442,32 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.equal(closes.n, 1);
   });
 
+  // P49 ticket 07: the purchase went in and its split was refused: the toast says it was posted and why the split was not
+  const launchWithRefusedSplit = async (code, english, params) => {
+    const prefill = await handOverFromSheet(HALF);
+    await mountModal({ prefill }, { people: [ANA] });
+    const base = fake.people;
+    fake.people = async (method, url, payload) => {
+      if (method === 'PUT' && /\/shares$/.test(url)) {
+        throw B.ApiErrorLogic.toApiError(400, { success: false, error: { code, message: english, ...(params ? { params } : {}) } });
+      }
+      return base(method, url, payload);
+    };
+    await submitCreate();
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-transaction').length, 1, 'the purchase went in');
+    return (globalThis.__toasts ?? []).map(([, m]) => m);
+  };
+
+  as('P49-07d "+" with "Metade com Ana" and the split refused (inactive person): "Lançado." and the reason, in Portuguese', async () => {
+    const shown = await launchWithRefusedSplit('SPLIT_PERSON_INACTIVE', 'Ana Teste is inactive: reactivate the person before sharing with them', { name: 'Ana Teste' });
+    assert.ok(shown.includes('Lançado. A pessoa Ana Teste está inativa: reative-a em Pessoas antes de dividir com ela.'), JSON.stringify(shown));
+  });
+
+  as('P49-07e "+" with the split refused by a code the app does not know: the posted sentence with the code', async () => {
+    const shown = await launchWithRefusedSplit('SPLIT_SOMETHING_NEW', 'Some brand new refusal written in English');
+    assert.ok(shown.includes('Lançado, mas a divisão não foi salva. Divida pelo Extrato. (código SPLIT_SOMETHING_NEW)'), JSON.stringify(shown));
+  });
+
   as('P37-L3-2 a purchase opened in the full form with no split is sent with none', async () => {
     await mountModal({ prefill: { type: 'EXPENSE', amount: 50, description: 'Conta inventada', category: 'GROCERIES', accountId: 'acc-main' } }, { people: [ANA] });
     assert.ok(pressedPills().includes('Só meu'));

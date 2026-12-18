@@ -209,6 +209,27 @@ await checkAsync('todo código da cópia do catálogo tem texto em português e 
   assert.deepEqual(problems, [], problems.join(' | '));
 });
 
+// P49 ticket 07: a placeholder of a code's text is a param the backend sends; `{x:money}` is the only format (reais)
+await checkAsync('todo {marcador} de um err_<CÓDIGO> é um params do código no catálogo (pt e en); só ":money" como formato', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const T: any = await import(pathToFileURL(frontSrc('utils/errorTexts.ts')).href);
+  const pt = T.ERROR_TEXTS_PT as Record<string, string>;
+  const paramsOf = new Map(catalog.map((c) => [c.code, new Set(c.params)]));
+  const problems: string[] = [];
+  for (const [lang, texts] of [['pt', pt], ['en', en]] as const) {
+    for (const [key, value] of Object.entries(texts)) {
+      if (!key.startsWith('err_') || typeof value !== 'string') continue;
+      const declared = paramsOf.get(key.slice(4));
+      if (!declared) continue; // only the app emits it (APP_ONLY_CODES)
+      for (const [, name, format] of value.matchAll(/\{(\w+)(?::(\w+))?\}/g)) {
+        if (!declared.has(name)) problems.push(`${key} (${lang}): {${name}} não é params do código`);
+        if (format !== undefined && format !== 'money') problems.push(`${key} (${lang}): formato :${format} desconhecido`);
+      }
+    }
+  }
+  assert.deepEqual(problems, [], problems.join(' | '));
+});
+
 check('a cópia do catálogo está em ordem e sem código repetido; os códigos só do app são emitidos pela demonstração', () => {
   const codes = catalog.map((c) => c.code);
   assert.deepEqual(codes, [...codes].sort(), 'em ordem alfabética');
