@@ -3,7 +3,7 @@ import { usePanelInfo } from '../PanelInfo';
 import MoneyInput from '../MoneyInput';
 import { moneyPlaceholder } from '../../utils/moneyField';
 import { useSimulateGross, useSimulateNet } from '../../hooks/api/usePayroll';
-import { SIM_MAX_LINES, compareNet, compositionOf, isExactNet, newSimLine, simBody, simulationErrorKey, validateSim, withGross, type SimComposition, type SimForm, type SimGrossResult, type SimLine, type SimMode, type SimNetResult, type SimValidation, type SimBody } from '../../utils/incomeSimulator';
+import { SIM_MAX_LINES, compareNet, compositionOf, isExactNet, newSimLine, simBody, simulationErrorText, validateSim, withGross, type SimComposition, type SimForm, type SimGrossResult, type SimLine, type SimMode, type SimNetResult, type SimValidation, type SimBody } from '../../utils/incomeSimulator';
 import { toCents, type ItemKind } from '../../utils/income';
 import { CHECKBOX_CLS, ERROR_CLS, MUTED_CLS, WARN_BOX_CLS } from '../people/ui';
 import { BTN_PRIMARY_TOUCH, BTN_SECONDARY_TOUCH, CARD_CLS, EmptyLine, FIELD_CLS, Field, FormError, MUTED, Pair, SECTION_TITLE_CLS, useIncomeTexts, useMoneyCents, type IncomeTx } from './shared';
@@ -63,7 +63,7 @@ export default function SimulatorPanel({ initial, baselineGross }: SimulatorPane
       }
     } catch (error: unknown) {
       setOutcome(null);
-      setFailure(tx(simulationErrorKey(error)));
+      setFailure(simulationErrorText(error, (key) => tx(key)));
     }
   };
 

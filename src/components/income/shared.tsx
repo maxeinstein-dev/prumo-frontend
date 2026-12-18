@@ -7,7 +7,7 @@ import { useRecurringTransactions } from '../../hooks/api/useRecurringTransactio
 import { useEmployments } from '../../hooks/api/usePayroll';
 import { CategoryType } from '../../lib/enums';
 import { formatCurrency } from '../../utils/format';
-import { incomeErrorKey, fromCents, recurrencesInUse } from '../../utils/income';
+import { incomeErrorText, fromCents, recurrencesInUse } from '../../utils/income';
 import { incomeText, type IncomeTextKey } from '../../utils/incomeTexts';
 import { BTN_PRIMARY, BTN_SECONDARY, ERROR_CLS, INPUT_CLS, LABEL_CLS, MUTED_CLS } from '../people/ui';
 
@@ -75,8 +75,8 @@ export function useFormSources(householdId: string) {
   return { moneyAccounts, incomeRecurrences, freeRecurrenceIds };
 }
 
-/** The text of an API error for the user (never the raw backend sentence). */
-export const errorText = (error: unknown, tx: IncomeTx): string => tx(incomeErrorKey(error));
+/** The text of an API error for the user: the text of its code (never the raw backend sentence). */
+export const errorText = (error: unknown, tx: IncomeTx): string => incomeErrorText(error, (key) => tx(key));
 
 /** The text of a field error key from a validator (undefined when the field is fine). */
 export const fieldErrorText = (tx: IncomeTx, key?: IncomeTextKey): string | undefined => (key ? tx(key) : undefined);

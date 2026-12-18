@@ -21,11 +21,7 @@ const SENTINEL = 'SERVIDOR_NAO_PODE_APARECER';
  * P49 ticket that removes them. The list only shrinks: the area ticket reads the code instead and takes its entry out;
  * ticket 21 empties it.
  */
-export const SERVER_MESSAGE_READERS: Record<string, { why: string; ticket: number }> = {
-  'utils/income.ts': { why: 'incomeErrorKey reads the English refusals of the payroll by regex', ticket: 16 },
-  'utils/incomeSimulator.ts': { why: 'simulationErrorKey reads "out of reach" in the English refusal', ticket: 16 },
-  'components/income/EmploymentFormDialog.tsx': { why: 'the SIMILAR_SALARY_RECURRENCE offer reads the candidate from details (params in ticket 16)', ticket: 16 },
-};
+export const SERVER_MESSAGE_READERS: Record<string, { why: string; ticket: number }> = {};
 
 /** Codes only the app emits (the demonstration's invented server): they have a text and are not in the backend copy. */
 export const APP_ONLY_CODES: Record<string, string> = {

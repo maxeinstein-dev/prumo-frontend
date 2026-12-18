@@ -31,10 +31,11 @@ export function registerEmploymentScenarios({ B, w, fake, scenario, flush, click
     fake.confirm = async (url, payload) => {
       // The server's rule of "looks like the salary" (the real one is tested in the backend): 409 with the candidate
       if (similar && url === '/payroll/employments' && payload.createSalaryRecurrence && !payload.ignoreSimilarRecurrence) {
-        // As the interceptor builds it (P49): the candidate travels in serverDetails, the message is the app's.
+        // As the interceptor builds it (P49 ticket 16): the candidate travels in params (details stays, for an old app).
         throw B.ApiErrorLogic.toApiError(409, { success: false, error: {
           code: 'SIMILAR_SALARY_RECURRENCE', message: 'A similar salary recurrence already exists',
           details: { id: ['rec-old'], description: ['Salário Empresa Exemplo'], amount: ['2400'] },
+          params: { id: 'rec-old', description: 'Salário Empresa Exemplo', amount: 2400 },
         } });
       }
       return { data: { id: 'emp-new' } };
