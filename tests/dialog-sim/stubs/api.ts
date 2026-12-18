@@ -82,6 +82,8 @@ export const apiClient = {
     // P33: POST /transactions (the add-transaction hook); the scenario reads the body the context sent.
     if (url === '/transactions') {
       g.__fake.calls.push({ kind: 'create-transaction', url, payload });
+      // P48 07: a scenario may make the server refuse the entry (an ApiError built by utils/apiError.ts)
+      if (g.__fake.createError) { const err = g.__fake.createError; g.__fake.createError = undefined; throw err; }
       // P34 L3: a scenario may make the server answer that the entry was linked to a recurrence
       return { data: g.__fake.createAnswer ?? { id: 't-new' } };
     }

@@ -189,6 +189,7 @@ await import('./t184_paineis_de_ajustes_no_i.mts');
 await import('./t185_simuladores_no_ci.mts');
 await import('./t183_csp_cloudflare_analytics.mts');
 await import('./t186_erros_por_codigo.mts');
+await import('./t187_lancar_da_recorrencia.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

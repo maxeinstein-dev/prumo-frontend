@@ -574,6 +574,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       ...(transaction.installmentNumber && { installmentNumber: transaction.installmentNumber }),
       ...(transaction.totalInstallments && { totalInstallments: transaction.totalInstallments }),
       ...(transaction.competenceMonth && { competenceMonth: transaction.competenceMonth }),
+      // P48 07: "Lançar a partir deste" in the Fluxo: the server links the entry and moves the recurrence on in one go
+      ...(transaction.occurrenceOf && { occurrenceOf: transaction.occurrenceOf }),
       // A refund is an income in the category of the purchase: say so, or the server reads the category as an expense.
       // An expense marked as refund is not converted: the server refuses it with its own message.
       ...(transaction.isRefund && {

@@ -78,6 +78,11 @@ export interface TransactionModalPrefill {
   split?: QuickSplitPrefill;
   /** P44: the person who paid (an expense), chosen in the quick sheet: the form opens with it and no account. */
   paidByPersonId?: string;
+  /**
+   * P48 07: "Lançar a partir deste" in the Fluxo: the new entry is this occurrence of the recurrence. Sent only by the plain
+   * creation (not when the user turns it into a recurrence, installments or a transfer).
+   */
+  occurrenceOf?: { recurringId: string; dueDate: string };
 }
 
 interface TransactionModalProps {
@@ -124,6 +129,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   // "Pago/Recebido" follows the date of a new lançamento until the user ticks or unticks it (then it is theirs)
   const todayKey = useToday();
   const paidChosen = useRef(false);
+  // P48 07: the occurrence of the prefill was already saved (a second entry from the same form is a plain one)
+  const occurrenceSent = useRef(false);
   const [refMonth, setRefMonth] = useState('');
 
   // P37 L3: the split with a person ("Metade com Ana"), as in the quick sheet; it comes from the sheet through the prefill
@@ -1008,7 +1015,10 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         }
       } else {
         // Criar transação simples
-        const { id: createdId, linked } = await addTransactionLinked(transactionData);
+        // P48 07: only the first entry saved from this form is the occurrence ("Salvar e criar outro" sends a plain one next)
+        const occurrenceOf = prefill?.occurrenceOf && !occurrenceSent.current && (data.type === TransactionType.INCOME || data.type === TransactionType.EXPENSE) ? prefill.occurrenceOf : undefined;
+        const { id: createdId, linked } = await addTransactionLinked({ ...transactionData, ...(occurrenceOf && { occurrenceOf }) });
+        if (occurrenceOf) occurrenceSent.current = true;
         if (!(await saveSplitOf(createdId, 1))) return;
         setQuickSplit('mine');
         // P34 L3: an entry the server took as the occurrence of a recurrence says so, and can be let go

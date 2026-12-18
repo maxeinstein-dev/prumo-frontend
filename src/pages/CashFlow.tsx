@@ -23,6 +23,10 @@ import {
   type CashFlowUnassignedInvoice,
 } from '../utils/cashFlow';
 import { cashFlowText, type CashFlowTextKey } from '../utils/cashFlowTexts';
+import type { CashFlowLaunch } from '../utils/cashFlow';
+import { launchPrefill, type LaunchPrefill } from '../utils/launchFromFlow';
+import { useToday } from '../hooks/useToday';
+import TransactionModal from '../components/TransactionModal';
 
 /**
  * The cash flow page: the balance of the cash accounts day by day from today, from what is already known. P47 #21: one
@@ -42,6 +46,10 @@ const CashFlow = () => {
   const pay = usePayNow();
   // "Marcar como feito" of the planned contributions of the savings goals
   const keepNow = useKeepNow();
+  // P48 07: "Lançar a partir deste": the usual form, filled with the forecast of the occurrence
+  const todayKey = useToday();
+  const [launching, setLaunching] = useState<LaunchPrefill | null>(null);
+  const openLaunch = (launch: CashFlowLaunch) => setLaunching(launchPrefill(launch, todayKey));
 
   const accounts = useAccounts({ householdId: householdId ?? '' });
   const cashList = useMemo(() => cashAccounts(accounts.data?.accounts ?? []), [accounts.data]);
@@ -87,8 +95,12 @@ const CashFlow = () => {
         tx={tx}
         pay={pay}
         payerChoice={payerChoice}
+        onLaunch={openLaunch}
       />
       {keepNow.dialog}
+      {launching && (
+        <TransactionModal transaction={null} onClose={() => setLaunching(null)} defaultAccountId={launching.accountId} prefill={launching} />
+      )}
     </div>
   );
 };

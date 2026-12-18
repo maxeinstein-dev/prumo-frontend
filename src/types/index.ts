@@ -40,6 +40,8 @@ export interface Transaction {
   paidByPersonName?: string;
   /** Statement of one account: the signed effect of the row on that account (a transfer: -amount at the origin, +amount at the destination). */
   accountAmount?: number;
+  /** P48 07: sent only on creation ("Lançar a partir deste" in the Fluxo): the entry IS this occurrence of the recurrence. */
+  occurrenceOf?: { recurringId: string; dueDate: string };
 }
 
 export interface Category {

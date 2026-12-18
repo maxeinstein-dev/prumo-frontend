@@ -25,6 +25,8 @@ import { ReserveDoneButton, type useKeepNow } from '../goals/KeepNow';
 import { reserveText } from '../../utils/savingsGoalsPlan';
 import { BalanceNoticeStrip } from '../BankNoticeStrip';
 import PayerChoice, { type PayerChoiceProps } from './PayerChoice';
+import { launchOf } from '../../utils/launchFromFlow';
+import type { CashFlowLaunch } from '../../utils/cashFlow';
 
 export interface MobileCashFlowProps {
   /** Which account pays each card that has none (P30 L3); the page builds it with usePayerChoice. */
@@ -54,6 +56,8 @@ export interface MobileCashFlowProps {
   keepNow: ReturnType<typeof useKeepNow>;
   /** Free / kept / total of today when goals keep money in the accounts; null otherwise. */
   split: { free: number; allocated: number; total: number } | null;
+  /** P48 07: "Lançar a partir deste" on the next occurrence of a recurrence (the page opens the filled form). */
+  onLaunch?: (launch: CashFlowLaunch) => void;
   tx: (key: CashFlowTextKey, vars?: Record<string, string | number>) => string;
 }
 
@@ -96,6 +100,7 @@ export default function MobileCashFlow({
   pay,
   keepNow,
   split,
+  onLaunch,
   tx,
 }: MobileCashFlowProps) {
   // P47 #04: "Por dia" and "Por mês" are tabs (only one list mounted); a day item opens with a tap
@@ -140,7 +145,7 @@ export default function MobileCashFlow({
               const key = `${event.source}:${event.sourceId}:${event.date}:${event.amount}:${event.description}`;
               return (
                 <DayItem key={key} event={event} open={openItem === key} onToggle={() => setOpenItem(openItem === key ? null : key)}
-                  endOfDay={pointByDate.get(group.date)?.balance ?? 0} currency={currency} today={data.period.from} pay={pay} keepNow={keepNow} tx={tx} />
+                  endOfDay={pointByDate.get(group.date)?.balance ?? 0} currency={currency} today={data.period.from} pay={pay} keepNow={keepNow} onLaunch={onLaunch} tx={tx} />
               );
             }),
           )
@@ -258,9 +263,9 @@ export default function MobileCashFlow({
  * P47 #04: one event of a day on one line: description, day, "≈" when estimated, signed amount (and the overdue mark, a
  * problem). The balance at the end of the day, the source and the actions open with a tap.
  */
-function DayItem({ event, open, onToggle, endOfDay, currency, today, pay, keepNow, tx }: {
+function DayItem({ event, open, onToggle, endOfDay, currency, today, pay, keepNow, onLaunch, tx }: {
   event: CashFlowEvent; open: boolean; onToggle: () => void; endOfDay: number; currency: string; today: string;
-  pay: MobileCashFlowProps['pay']; keepNow: MobileCashFlowProps['keepNow']; tx: MobileCashFlowProps['tx'];
+  pay: MobileCashFlowProps['pay']; keepNow: MobileCashFlowProps['keepNow']; onLaunch: MobileCashFlowProps['onLaunch']; tx: MobileCashFlowProps['tx'];
 }) {
   const overdue = overdueDetail(event);
   const tone = eventTone(event.amount);
@@ -290,12 +295,34 @@ function DayItem({ event, open, onToggle, endOfDay, currency, today, pay, keepNo
             {overdue && <span className={`${CHIP} bg-rc-redSoft text-rc-red`}>{tx('cashFlowOverdueFrom', { date: overdue.date })}</span>}
           </div>
           <EarlyDiscountNotice quote={event.earlyDiscount} today={today} currency={currency} variant="rc" />
-          <div>
+          <div className="flex flex-wrap gap-2">
             <PayNowButton discount={event.earlyDiscount} name={name} pay={pay} variant="rc" />
+            <LaunchButton event={event} name={name} onLaunch={onLaunch} tx={tx} />
             <ReserveDoneButton event={event} keepNow={keepNow} variant="rc" />
           </div>
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * P48 07: "Lançar a partir deste": only on the event the server marked with `launch` (the next occurrence of a recurrence).
+ * An older server sends no `launch`, so the button never shows there.
+ */
+function LaunchButton({ event, name, onLaunch, tx }: {
+  event: CashFlowEvent; name: string; onLaunch: MobileCashFlowProps['onLaunch']; tx: MobileCashFlowProps['tx'];
+}) {
+  const launch = launchOf(event);
+  if (!launch || !onLaunch) return null;
+  return (
+    <button
+      type="button"
+      aria-label={tx('cashFlowLaunchFromThisFor', { name })}
+      onClick={() => onLaunch(launch)}
+      className={`${TOUCH} mt-2 inline-flex items-center justify-center rounded-lg border border-rc-line bg-rc-card px-4 text-sm font-medium text-rc-ink`}
+    >
+      {tx('cashFlowLaunchFromThis')}
+    </button>
   );
 }

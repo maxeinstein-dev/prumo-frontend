@@ -64,6 +64,9 @@ export const CASH_FLOW_TEXTS_PT = {
   cashFlowFreeBalance: 'Livre · na conta {total}, guardado {kept}',
   cashFlowMarkReserveDone: 'Marcar como feito',
   cashFlowMarkReserveDoneFor: 'Marcar {name} como feito',
+  // P48 07: on the next occurrence of a recurrence, opens the usual form filled with the forecast
+  cashFlowLaunchFromThis: 'Lançar a partir deste',
+  cashFlowLaunchFromThisFor: 'Lançar {name} a partir deste',
   cashFlowSourceOther: 'Outra origem',
   cashFlowCertaintyConfirmed: 'Confirmado',
   cashFlowCertaintyExpected: 'Previsto',
