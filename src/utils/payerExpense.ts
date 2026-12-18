@@ -3,7 +3,7 @@
  * them" (payer-expense.ts of the backend). Pure functions: who can be chosen, what the check says, the label of the
  * list, the body of the conversion route (PUT /transactions/:id/payer) and the text of its dry-run preview.
  */
-import { peopleTx } from './peopleTexts';
+import { peopleTx, type PeopleTextKey } from './peopleTexts';
 import { withoutMe } from './defaultSplit';
 
 export interface PayerPerson {
@@ -61,14 +61,43 @@ export function payerConversionBody(target: string | null, accountId: string | u
 
 /** Whether a stored row may have its payer chosen: a plain expense, not an installment, refund, invoice payment, card purchase or split. */
 export function payerEditable(
-  tx: { type?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; isRefund?: boolean; attachmentUrl?: string; isSplit?: boolean; paidByPersonId?: string },
+  tx: { type?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; isRefund?: boolean; attachmentUrl?: string; isSplit?: boolean; paidByPersonId?: string; sourceRef?: string | null },
   accountType: string | undefined,
 ): boolean {
   if (tx.type !== 'EXPENSE') return false;
   if (tx.installmentId || tx.installmentNumber || tx.totalInstallments) return false;
   if (tx.isRefund || tx.attachmentUrl || tx.isSplit) return false;
   if (accountType === 'CREDIT') return false;
+  if (payerFromBank(tx)) return false;
   return true;
+}
+
+/**
+ * An expense that came from the bank or from a notification (ofx:, pluggy:, notif:): the money really left the account,
+ * so the server never converts it (payer-conversion.ts, cameFromTheBank). The MaxFin spreadsheet (maxfin:) is the
+ * user's own record and still converts. The screen hides "Quem pagou" and says why.
+ */
+export function payerFromBank(tx: { type?: string; sourceRef?: string | null }): boolean {
+  return tx.type === 'EXPENSE' && !!tx.sourceRef && !tx.sourceRef.startsWith('maxfin:');
+}
+
+/** The refusals of PUT /transactions/:id/payer (payer-conversion.ts and payer-expense.ts of the backend) and their text. */
+const PAYER_ERRORS: ReadonlyArray<[RegExp, PeopleTextKey]> = [
+  [/came from the bank or from a notification/i, 'pplPayErrFromBank'],
+  [/cannot go back to a credit card/i, 'pplPayErrBackToCard'],
+  [/card purchase cannot be paid by another person/i, 'pplPayErrCard'],
+  [/linked to a settlement/i, 'pplPayErrSettlement'],
+  [/split of this expense|cannot also be split/i, 'pplPayErrSplit'],
+  [/paid by another person cannot be an installment/i, 'pplPayErrInstallment'],
+  [/paid by another person cannot be a refund/i, 'pplPayErrRefund'],
+  [/invoice cannot be paid by another person|card invoice mark/i, 'pplPayErrInvoice'],
+];
+
+/** The refusal of a payer change in the language of the app; null when the message is not one of them (shown as is). */
+export function payerErrorText(message: string | null | undefined): string | null {
+  if (!message) return null;
+  const hit = PAYER_ERRORS.find(([pattern]) => pattern.test(message));
+  return hit ? peopleTx(hit[1]) : null;
 }
 
 /** Whether the choice differs from what is stored (`undefined`/null = "Eu"). */

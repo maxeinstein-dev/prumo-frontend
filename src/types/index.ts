@@ -33,6 +33,8 @@ export interface Transaction {
   competenceMonth?: string | null;
   /** Estorno: an INCOME that cancels an expense; it is not income (the totals and budgets take it off the spending). */
   isRefund?: boolean;
+  /** Where the row came from (ofx:, pluggy:, notif:, maxfin:); null = typed by hand. A bank or notification row really left the account. */
+  sourceRef?: string | null;
   /** P44: the person who paid this expense (no account; the share "I owe" is kept by the server). */
   paidByPersonId?: string;
   paidByPersonName?: string;
