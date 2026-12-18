@@ -1213,7 +1213,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
   });
 
   // P49 ticket 01: the fake answers as the interceptor builds the error (utils/apiError.ts › toApiError).
-  const refusePayer = async (code, english) => {
+  const refusePayer = async (code, english, { status = 409, params } = {}) => {
     const base = fake.people;
     await mountModal({ transaction: STORED }, { people: PEOPLE });
     programPayer({ dryRun: true, changed: true, accounts: [], share: null });
@@ -1221,7 +1221,7 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     await flush(20);
     fake.people = async (method, url, payload) => {
       if (method === 'PUT' && /\/payer$/.test(url) && !payload?.dryRun) {
-        throw B.ApiErrorLogic.toApiError(409, { success: false, error: { code, message: english } });
+        throw B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: english, ...(params ? { params } : {}) } });
       }
       return base(method, url, payload);
     };
@@ -1232,9 +1232,14 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     return globalThis.__toasts.map(([, m]) => m);
   };
 
-  as('P49-01 the server refuses "Quem pagou" in English (purchase from the bank): the screen says it in Portuguese, never the English', async () => {
-    const toasts = await refusePayer('CONFLICT', 'This expense came from the bank or from a notification: the money really left the account');
-    assert.ok(toasts.includes(ptBR.pplPayErrFromBank), JSON.stringify(toasts));
+  as('P49-01 the server refuses "Quem pagou" with PAYER_FROM_BANK (purchase from the bank): the screen says it in Portuguese by the code, never the English', async () => {
+    const toasts = await refusePayer('PAYER_FROM_BANK', 'This expense came from the bank or from a notification: the money really left the account');
+    assert.ok(toasts.includes(ptBR.err_PAYER_FROM_BANK), JSON.stringify(toasts));
+  });
+
+  as('P49-03 the server refuses "Quem pagou" for an inactive person: the screen names the person from params', async () => {
+    const toasts = await refusePayer('PAYER_PERSON_INACTIVE', 'Ana Teste is inactive: reactivate the person before choosing them as who paid', { status: 400, params: { name: 'Ana Teste' } });
+    assert.ok(toasts.includes(ptBR.err_PAYER_PERSON_INACTIVE.replace('{name}', 'Ana Teste')), JSON.stringify(toasts));
   });
 
   as('P49-02 a refusal with a code the app does not know yet: the generic sentence with the code, no English', async () => {

@@ -17,6 +17,13 @@ const PT_TEXTS: any = await import(pathToFileURL(frontSrc('utils/peopleTexts.ts'
 const A: any = await import(pathToFileURL(frontSrc('demo/demoApi.ts')).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const D: any = await import(pathToFileURL(frontSrc('demo/demoData.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const API: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ERR: any = await import(pathToFileURL(frontSrc('utils/errorTexts.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const L: any = await import(pathToFileURL(frontSrc('utils/locale.ts')).href);
+const inEn = <T,>(fn: () => T): T => { L.setActiveLocale('en-US'); try { return fn(); } finally { L.setActiveLocale('pt-BR'); } };
 const read = (rel: string): string => readFileSync(frontSrc(rel), 'utf8');
 const PTJ = JSON.parse(read('i18n/pt-BR.json')) as Record<string, string>;
 const ENJ = JSON.parse(read('i18n/en-US.json')) as Record<string, string>;
@@ -231,33 +238,45 @@ check('QP-v a lista guarda a origem (sourceRef) do lançamento que veio da API',
   assert.match(read('components/transactions/DueToConfirmPanel.tsx'), /sourceRef: t\.sourceRef \?\? null/);
 });
 
-check('QP-w a recusa da troca de pagador aparece em português, nunca a frase do servidor (lida de serverMessage, ponte do P49)', () => {
-  const fromBank = 'This expense came from the bank or from a notification: the money really left the account, so it cannot be converted';
-  const t = P.payerErrorText({ status: 409, serverMessage: fromBank });
-  assert.ok(t && !/expense|account/i.test(t), `em português: ${t}`);
-  assert.equal(t, PT_TEXTS.PEOPLE_TEXTS_PT.pplPayErrFromBank);
-  for (const msg of [
-    'A card purchase cannot be paid by another person in this version',
-    'This expense is linked to a settlement: unlink it before choosing who paid',
-    'Remove the split of this expense before choosing who paid',
-    'An expense paid by another person cannot be an installment',
-    'An expense paid by another person cannot be a refund',
-    'The payment of a card invoice cannot be paid by another person',
-    'An expense paid by another person cannot go back to a credit card in this version: choose a bank account',
-  ]) {
-    const pt = P.payerErrorText({ status: 409, serverMessage: msg });
-    assert.ok(pt && pt !== msg, `traduzida: ${msg}`);
+check('QP-w a recusa da troca de pagador vem pelo código (P49 ticket 03): texto do app em pt e en, sem ler a frase do servidor', () => {
+  const english = 'qualquer coisa que o servidor escreva';
+  const fromBank = API.toApiError(409, { success: false, error: { code: 'PAYER_FROM_BANK', message: english } });
+  assert.equal(fromBank.message, ERR.ERROR_TEXTS_PT.err_PAYER_FROM_BANK, 'português pelo código');
+  assert.equal(fromBank.specific, true);
+  assert.ok(/banco/.test(fromBank.message) && /Dividir/.test(fromBank.message), `diz por quê e o que fazer: ${fromBank.message}`);
+  const fromBankEn = inEn(() => API.toApiError(409, { success: false, error: { code: 'PAYER_FROM_BANK', message: english } }).message);
+  assert.equal(fromBankEn, ENJ.err_PAYER_FROM_BANK, 'inglês pelo código');
+  assert.ok(fromBankEn !== fromBank.message && !fromBankEn.includes(english));
+
+  const inactive = API.toApiError(400, { success: false, error: { code: 'PAYER_PERSON_INACTIVE', message: english, params: { name: 'Carla Teste' } } });
+  assert.ok(inactive.message.includes('Carla Teste') && !inactive.message.includes('{name}'), `o nome vem de params: ${inactive.message}`);
+  assert.ok(inEn(() => API.toApiError(400, { success: false, error: { code: 'PAYER_PERSON_INACTIVE', message: english, params: { name: 'Carla Teste' } } }).message).includes('Carla Teste'));
+
+  // Todo código de "Quem pagou" do catálogo do backend tem texto próprio, em pt e em en
+  const codes = (JSON.parse(readFileSync(new URL('./backend-error-codes.json', import.meta.url), 'utf8')) as Array<{ code: string }>)
+    .map((c) => c.code).filter((c) => /^(RECURRING_)?PAYER_/.test(c));
+  assert.equal(codes.length, 19, codes.join(','));
+  for (const code of codes) {
+    const key = `err_${code}`;
+    assert.ok(ERR.ERROR_TEXTS_PT[key] && PTJ[key] === ERR.ERROR_TEXTS_PT[key] && ENJ[key] && ENJ[key] !== PTJ[key], `${key} em pt e en`);
+    assert.equal(API.toApiError(400, { success: false, error: { code, message: english } }).specific, true, code);
   }
-  assert.equal(P.payerErrorText(new Error('Falha de rede')), null, 'erro que não é da troca de pagador fica como está');
-  assert.equal(P.payerErrorText(Object.assign(new Error(fromBank), { status: 409 })), null, 'a message é texto do app (P49): só serverMessage é lida');
-  for (const k of ['pplPayErrFromBank', 'pplPayFromBankHint', 'pplPayErrCard', 'pplPayErrSettlement', 'pplPayErrSplit', 'pplPayErrInstallment', 'pplPayErrRefund', 'pplPayErrInvoice', 'pplPayErrBackToCard']) {
-    assert.ok(PTJ[k] && ENJ[k] && PTJ[k] !== ENJ[k], `chave ${k} em pt e en`);
+
+  // A regex sobre a frase do servidor saiu: payerExpense.ts não lê serverMessage nem exporta payerErrorText
+  assert.equal(P.payerErrorText, undefined, 'payerErrorText não existe mais');
+  assert.doesNotMatch(read('utils/payerExpense.ts'), /serverMessage|PAYER_ERRORS|pplPayErr/);
+  for (const k of ['pplPayErrFromBank', 'pplPayErrCard', 'pplPayErrSettlement', 'pplPayErrSplit', 'pplPayErrInstallment', 'pplPayErrRefund', 'pplPayErrInvoice', 'pplPayErrBackToCard']) {
+    assert.equal(PT_TEXTS.PEOPLE_TEXTS_PT[k], undefined, `${k} virou texto do código (movido, não duplicado)`);
+    assert.equal(PTJ[k], undefined, `${k} saiu do pt-BR.json`);
+    assert.equal(ENJ[k], undefined, `${k} saiu do en-US.json`);
   }
+  assert.ok(PTJ.pplPayFromBankHint && ENJ.pplPayFromBankHint, 'o aviso que esconde "Quem pagou" continua');
 });
 
-check('QP-x a tela usa a tradução na prévia e no salvar, e explica por que a troca não aparece', () => {
+check('QP-x a tela mostra a recusa pelo código na prévia e no salvar, e explica por que a troca não aparece', () => {
   const m = read('components/TransactionModal.tsx');
-  assert.match(m, /message: payerErrorText\(err\) \?\? undefined/);
-  assert.match(m, /showError\(payerErrorText\(err\) \?\? errorMessage\)/);
+  assert.doesNotMatch(m, /payerErrorText/);
+  assert.match(m, /message: getErrorMessage\(err, peopleTx\('pplPayPreviewFailed'\)\)/);
+  assert.match(m, /showError\(err instanceof Error && err\.message \? err\.message : t\.error\)/, 'o salvar mostra a message do erro, que já é o texto do código');
   assert.match(m, /pplPayFromBankHint/);
 });

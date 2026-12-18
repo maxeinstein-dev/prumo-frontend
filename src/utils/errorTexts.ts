@@ -98,6 +98,27 @@ export const ERROR_TEXTS_PT = {
   err_INVITE_NOT_FOUND: 'Esse convite não existe mais.',
   err_SETTLEMENT_NOT_FOUND: 'Esse acerto não existe mais.',
 
+  // "Quem pagou" (P49 ticket 03: the refusals of PUT /transactions/:id/payer, the baixa and the payer of a recurrence)
+  err_PAYER_FROM_BANK: 'Esta compra veio do banco ou de uma notificação: o dinheiro saiu da sua conta, então não dá para dizer que outra pessoa pagou. Se foi para ela, use Dividir e marque que ela te deve.',
+  err_PAYER_LINKED_TO_SETTLEMENT: 'Esta despesa está ligada a um acerto: desfaça o vínculo antes de escolher quem pagou.',
+  err_PAYER_HAS_SPLIT: 'Tire a divisão desta despesa antes de escolher quem pagou ou de dar baixa.',
+  err_PAYER_SPLIT_NOT_ALLOWED: 'Despesa paga por outra pessoa não pode ser dividida também: escolha uma das duas.',
+  err_PAYER_ONLY_EXPENSE: 'Só despesa pode ser paga por outra pessoa.',
+  err_PAYER_NO_ACCOUNT: 'Despesa paga por outra pessoa não sai de nenhuma conta: deixe a conta em branco.',
+  err_PAYER_INSTALLMENT: 'Compra parcelada não pode ser paga por outra pessoa.',
+  err_PAYER_REFUND: 'Estorno não pode ser pago por outra pessoa.',
+  err_PAYER_INVOICE_PAYMENT: 'Pagamento de fatura não pode ser pago por outra pessoa.',
+  err_PAYER_CARD_PURCHASE: 'Compra no cartão ainda não pode ser paga por outra pessoa.',
+  err_PAYER_BACK_TO_CARD: 'Uma despesa paga por outra pessoa não pode voltar para um cartão: escolha uma conta.',
+  err_PAYER_ACCOUNT_REQUIRED: 'Para voltar a "Eu", escolha a conta que pagou.',
+  err_PAYER_ALREADY_SELF: 'Esta despesa já é paga por você. Para trocar a conta, edite o lançamento.',
+  err_PAYER_PERSON_INACTIVE: 'A pessoa {name} está inativa: reative-a em Pessoas antes de escolher quem pagou.',
+  err_PAYER_SETTLE_ON_CARD: 'Quando você paga, a baixa não pode ir para um cartão de crédito: escolha uma conta.',
+  err_PAYER_NOTHING_TO_SETTLE: 'Esta despesa não tem outra pessoa como pagadora, então não há baixa a dar. Atualize a tela.',
+  err_RECURRING_PAYER_ONLY_EXPENSE: 'Só recorrência de despesa pode ter alguém que paga.',
+  err_RECURRING_PAYER_WITH_DEFAULT_SPLIT: 'Recorrência paga por outra pessoa não pode ter divisão padrão: tire uma das duas.',
+  err_RECURRING_PAYER_ON_CARD: 'Recorrência paga por outra pessoa não pode usar cartão de crédito como conta de referência: escolha uma conta.',
+
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
   err_DEMO_NOT_AVAILABLE: 'Esta parte não está na demonstração.',
