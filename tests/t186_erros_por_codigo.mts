@@ -27,7 +27,6 @@ export const SERVER_MESSAGE_READERS: Record<string, { why: string; ticket: numbe
   'utils/savingsGoalsPlan.ts': { why: 'contributionErrorKey reads the refusal by regex and maxAllowedOf reads the maximum inside it', ticket: 12 },
   'utils/income.ts': { why: 'incomeErrorKey reads the English refusals of the payroll by regex', ticket: 16 },
   'utils/incomeSimulator.ts': { why: 'simulationErrorKey reads "out of reach" in the English refusal', ticket: 16 },
-  'utils/payerExpense.ts': { why: 'payerErrorText reads the English refusals of PUT /transactions/:id/payer by regex', ticket: 3 },
   'components/income/EmploymentFormDialog.tsx': { why: 'the SIMILAR_SALARY_RECURRENCE offer reads the candidate from details (params in ticket 16)', ticket: 16 },
 };
 
@@ -69,7 +68,7 @@ check('toApiError: a sentinela em qualquer lugar onde o servidor escreve texto n
   need();
   const bodies: Array<[string, number, unknown]> = [
     ['error.message', 400, env('BAD_REQUEST')],
-    ['error.message com código desconhecido', 409, env('PAYER_FROM_BANK')],
+    ['error.message com código desconhecido', 409, env('PAYER_SOMETHING_NEW')],
     ['error.message sem código', 409, { success: false, error: { message: SENTINEL } }],
     ['message na raiz', 400, { success: false, message: SENTINEL }],
     ['error como texto', 400, { success: false, error: SENTINEL }],
@@ -112,7 +111,7 @@ check('validação: até quatro campos, na ordem em que vieram, sem repetir', ()
 
 check('código desconhecido no formato aparece discreto; fora do formato ou com mais de 60 caracteres não aparece', () => {
   need();
-  assert.equal(inPt(() => A.toApiError(409, env('PAYER_FROM_BANK')).message), 'Não foi possível concluir. (código PAYER_FROM_BANK)');
+  assert.equal(inPt(() => A.toApiError(409, env('PAYER_SOMETHING_NEW')).message), 'Não foi possível concluir. (código PAYER_SOMETHING_NEW)');
   const long = 'A'.repeat(61);
   for (const bad of ['payer_from_bank', 'A B', '<b>X</b>', long, 'X']) {
     const e = inPt(() => A.toApiError(409, env(bad)));
@@ -148,7 +147,7 @@ check('5xx sem código conhecido segue com o texto de servidor de hoje', () => {
 check('getErrorMessage: erro genérico dá a frase da tela (com o código quando houver); erro específico dá a message', () => {
   need();
   const fallback = 'Não foi possível carregar a revisão';
-  assert.equal(inPt(() => A.getErrorMessage(A.toApiError(409, env('PAYER_FROM_BANK')), fallback)), 'Não foi possível carregar a revisão. (código PAYER_FROM_BANK)');
+  assert.equal(inPt(() => A.getErrorMessage(A.toApiError(409, env('PAYER_SOMETHING_NEW')), fallback)), 'Não foi possível carregar a revisão. (código PAYER_SOMETHING_NEW)');
   assert.equal(inPt(() => A.getErrorMessage(A.toApiError(400, { success: false }), fallback)), fallback);
   assert.equal(inPt(() => A.getErrorMessage(A.toApiError(409, env('payer')), `${fallback}.`)), `${fallback}.`);
   const specific = inPt(() => A.toApiError(400, env('PERSON_IS_SELF')));
@@ -169,10 +168,10 @@ check('em inglês as mesmas entradas dão texto em inglês', () => {
   const details = { amount: ['x'], 'splits.0.date': ['x'], cursor: ['y'] };
   assert.equal(inEn(() => A.toApiError(400, env('VALIDATION_ERROR', 'Validation failed', { details })).message), 'Check these fields: Amount, Date.');
   assert.equal(inEn(() => A.toApiError(400, env('VALIDATION_ERROR', 'Validation failed', { details: { cursor: ['y'] } })).message), 'Check the data and try again.');
-  assert.equal(inEn(() => A.toApiError(409, env('PAYER_FROM_BANK')).message), 'Could not complete the action. (code PAYER_FROM_BANK)');
+  assert.equal(inEn(() => A.toApiError(409, env('PAYER_SOMETHING_NEW')).message), 'Could not complete the action. (code PAYER_SOMETHING_NEW)');
   assert.equal(inEn(() => A.toApiError(409, env('a b')).message), 'Could not complete the action.');
   assert.equal(inEn(() => A.toApiError(404, env('TRANSACTION_NOT_FOUND')).message), 'This transaction no longer exists.');
-  assert.equal(inEn(() => A.getErrorMessage(A.toApiError(409, env('PAYER_FROM_BANK')), 'Could not load the review')), 'Could not load the review. (code PAYER_FROM_BANK)');
+  assert.equal(inEn(() => A.getErrorMessage(A.toApiError(409, env('PAYER_SOMETHING_NEW')), 'Could not load the review')), 'Could not load the review. (code PAYER_SOMETHING_NEW)');
   for (const m of [inEn(() => A.toApiError(409, env('CONFLICT')).message), inEn(() => A.toApiError(403, env('FORBIDDEN')).message)]) {
     assert.doesNotMatch(m, /[áàâãéêíóôõúç]|Não|não/, m);
   }
@@ -297,7 +296,7 @@ await checkAsync('categoryFailureMessage, shareFailureMessage e personMeFailureM
   const C: any = await import(pathToFileURL(frontSrc('utils/categoryManager.ts')).href);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const P: any = await import(pathToFileURL(frontSrc('utils/people.ts')).href);
-  for (const [status, code] of [[400, 'BAD_REQUEST'], [409, 'PAYER_FROM_BANK'], [400, 'x y'], [404, 'NOT_FOUND'], [400, 'PERSON_IS_SELF']] as const) {
+  for (const [status, code] of [[400, 'BAD_REQUEST'], [409, 'PAYER_SOMETHING_NEW'], [400, 'x y'], [404, 'NOT_FOUND'], [400, 'PERSON_IS_SELF']] as const) {
     const e = inPt(() => A.toApiError(status, env(code)));
     for (const text of [inPt(() => C.categoryFailureMessage(e, 'Tela')), inPt(() => P.shareFailureMessage(e, 'Tela')), inPt(() => P.personMeFailureMessage(e))]) {
       assert.doesNotMatch(text, new RegExp(SENTINEL), `${code}: ${text}`);

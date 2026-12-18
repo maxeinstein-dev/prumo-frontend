@@ -21,8 +21,9 @@ import { fullFormOffers } from '../utils/addSheet';
 import { QuickSplitPills } from './people/QuickSplitPills';
 import { usePeople, usePutTransactionShares, useConvertPayer } from '../hooks/api/usePeople';
 import { PayerPills } from './people/PayerPills';
-import { payerChanged, payerConversionBody, payerEditable, payerErrorText, payerFromBank, payerNeedsAccount, payerPreviewLines, payerRowVisible } from '../utils/payerExpense';
+import { payerChanged, payerConversionBody, payerEditable, payerFromBank, payerNeedsAccount, payerPreviewLines, payerRowVisible } from '../utils/payerExpense';
 import { peopleTx } from '../utils/peopleTexts';
+import { getErrorMessage } from '../utils/apiError';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
 import { shareFailureMessage } from '../utils/people';
 import { statementText, type StatementTextKey } from '../utils/statementTexts';
@@ -669,7 +670,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     convertPayer
       .mutateAsync({ transactionId: transaction.id, body: payerConversionBody(payerId, selectedAccountId || undefined, true) })
       .then((result) => { if (!cancelled) setPayerPreview({ status: 'ready', lines: payerPreviewLines(result, (value) => formatCurrency(value, baseCurrency)) }); })
-      .catch((err: unknown) => { if (!cancelled) setPayerPreview({ status: 'failed', lines: [], message: payerErrorText(err) ?? undefined }); });
+      .catch((err: unknown) => { if (!cancelled) setPayerPreview({ status: 'failed', lines: [], message: getErrorMessage(err, peopleTx('pplPayPreviewFailed')) }); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payerDirty, payerId, selectedAccountId, transaction?.id]);
@@ -1065,8 +1066,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         }
       }
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : t.error;
-      showError(payerErrorText(err) ?? errorMessage);
+      // The interceptor already gives the app's text of the code (PAYER_* included, P49 03); never the server's sentence
+      showError(err instanceof Error && err.message ? err.message : t.error);
     }
   };
 

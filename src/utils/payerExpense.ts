@@ -1,9 +1,10 @@
 /**
  * P44: an expense another person paid ("Quem pagou"). The expense has no account and the server keeps the share "I owe
  * them" (payer-expense.ts of the backend). Pure functions: who can be chosen, what the check says, the label of the
- * list, the body of the conversion route (PUT /transactions/:id/payer) and the text of its dry-run preview.
+ * list, the body of the conversion route (PUT /transactions/:id/payer) and the text of its dry-run preview. The refusals
+ * of that route come with their own code (PAYER_*, P49 ticket 03) and their text is in utils/errorTexts.ts.
  */
-import { peopleTx, type PeopleTextKey } from './peopleTexts';
+import { peopleTx } from './peopleTexts';
 import { withoutMe } from './defaultSplit';
 
 export interface PayerPerson {
@@ -79,31 +80,6 @@ export function payerEditable(
  */
 export function payerFromBank(tx: { type?: string; sourceRef?: string | null }): boolean {
   return tx.type === 'EXPENSE' && !!tx.sourceRef && !tx.sourceRef.startsWith('maxfin:');
-}
-
-/** The refusals of PUT /transactions/:id/payer (payer-conversion.ts and payer-expense.ts of the backend) and their text. */
-const PAYER_ERRORS: ReadonlyArray<[RegExp, PeopleTextKey]> = [
-  [/came from the bank or from a notification/i, 'pplPayErrFromBank'],
-  [/cannot go back to a credit card/i, 'pplPayErrBackToCard'],
-  [/card purchase cannot be paid by another person/i, 'pplPayErrCard'],
-  [/linked to a settlement/i, 'pplPayErrSettlement'],
-  [/split of this expense|cannot also be split/i, 'pplPayErrSplit'],
-  [/paid by another person cannot be an installment/i, 'pplPayErrInstallment'],
-  [/paid by another person cannot be a refund/i, 'pplPayErrRefund'],
-  [/invoice cannot be paid by another person|card invoice mark/i, 'pplPayErrInvoice'],
-];
-
-/**
- * The refusal of a payer change in the language of the app, from the API error; null when it is not one of them (the
- * screen shows the error's own text). Reads the server's sentence (`serverMessage`, P49 bridge until ticket 03 sends
- * PAYER_* codes); `message` is already the app's text.
- */
-export function payerErrorText(err: unknown): string | null {
-  const server = (err as { serverMessage?: unknown } | null)?.serverMessage;
-  const message = typeof server === 'string' ? server : '';
-  if (!message) return null;
-  const hit = PAYER_ERRORS.find(([pattern]) => pattern.test(message));
-  return hit ? peopleTx(hit[1]) : null;
 }
 
 /** Whether the choice differs from what is stored (`undefined`/null = "Eu"). */
