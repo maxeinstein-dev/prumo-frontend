@@ -3,6 +3,7 @@ import { useDeleteInstallmentSeries } from './api/useTransactions';
 import { useToastContext } from '../context/ToastContext';
 import { useI18n } from '../context/I18nContext';
 import { closedInvoiceCounts, deleteInstallmentScope, type InstallmentDeleteScope } from '../utils/installmentScreens';
+import { getErrorMessage } from '../utils/apiError';
 
 /** The installment the delete dialog is about: what it shows and what is needed to find the rest of the purchase. */
 export interface InstallmentDeleteTarget {
@@ -51,10 +52,10 @@ export function useInstallmentDelete(args: { householdId?: string | null; delete
         deleteSeries: (installmentId, fromNumber) => deleteSeries({ installmentId, householdId, fromNumber }),
       });
       const failure = result.error;
-      if (failure) showError(failure.message);
+      if (failure) showError(getErrorMessage(failure, t.errorDeletingTransaction));
       else success(t.transactionDeleted);
     } catch (err) {
-      showError(err instanceof Error ? err.message : t.errorDeletingTransaction);
+      showError(getErrorMessage(err, t.errorDeletingTransaction));
     }
   }, [target, householdId, deleteOne, deleteSeries, showError, success, t]);
 

@@ -115,6 +115,8 @@ export const STATEMENT_TEXTS_PT = {
   statementAddPost: 'Lançar',
   statementAddPostedSplitFailed: 'Lançado, mas a divisão não foi salva. Divida pelo Extrato.',
   statementAddPostedWithMessage: 'Lançado. {message}',
+  statementSaveFailed: 'Não foi possível salvar o lançamento.',
+  statementUnlinkFailed: 'Não foi possível desfazer o vínculo com a recorrência.',
   statementSplitNotApplied: 'A divisão com {name} não foi aplicada: o lançamento já tem outra divisão ou é recorrente. Divida pelo Extrato.',
 } as const;
 

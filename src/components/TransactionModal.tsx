@@ -1027,7 +1027,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         if (notice.undo && createdId && linked) {
           successWithAction(notice.message, {
             label: notice.undo.label,
-            onClick: () => void unlinkRecurrence(linked.id, createdId).catch((err: unknown) => showError(err instanceof Error ? err.message : t.error)),
+            onClick: () => void unlinkRecurrence(linked.id, createdId).catch((err: unknown) => showError(getErrorMessage(err, st('statementUnlinkFailed')))),
           });
         } else {
           success(notice.message);
@@ -1066,8 +1066,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         }
       }
     } catch (err: unknown) {
-      // The interceptor already gives the app's text of the code (PAYER_* included, P49 03); never the server's sentence
-      showError(err instanceof Error && err.message ? err.message : t.error);
+      // The interceptor already gives the app's text of the code (P49 03 and 04); a code the app does not know yet gives
+      // the form's own sentence with the code. Never the server's sentence.
+      showError(getErrorMessage(err, st('statementSaveFailed')));
     }
   };
 

@@ -56,6 +56,7 @@ import { categoryListType } from '../../utils/refund';
 import { usePeople, usePutTransactionShares, type Person } from '../../hooks/api/usePeople';
 import { shareFailureMessage } from '../../utils/people';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
+import { getErrorMessage } from '../../utils/apiError';
 import { quickSplitBody, quickSplitPerson, quickSplitPrefill, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
 
 /** How many category pills show before "Outra…". */
@@ -319,14 +320,15 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
       if (notice.undo && createdId && linked) {
         successWithAction(notice.message, {
           label: notice.undo.label,
-          onClick: () => void unlinkRecurrence(linked.id, createdId).catch((err: unknown) => showError(err instanceof Error ? err.message : t.error)),
+          onClick: () => void unlinkRecurrence(linked.id, createdId).catch((err: unknown) => showError(getErrorMessage(err, st('statementUnlinkFailed')))),
         });
       } else {
         success(notice.message);
       }
       onClose();
     } catch (err: unknown) {
-      showError(err instanceof Error ? err.message : t.error);
+      // The app's text of the code (P49 04); a code the app does not know yet: the sheet's sentence with the code
+      showError(getErrorMessage(err, st('statementSaveFailed')));
       setReviewing(null);
     } finally {
       submitting.current = false;

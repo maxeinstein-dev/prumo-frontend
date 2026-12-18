@@ -1242,9 +1242,55 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.ok(toasts.includes(ptBR.err_PAYER_PERSON_INACTIVE.replace('{name}', 'Ana Teste')), JSON.stringify(toasts));
   });
 
-  as('P49-02 a refusal with a code the app does not know yet: the generic sentence with the code, no English', async () => {
+  as('P49-02 a refusal with a code the app does not know yet: the sentence of the form with the code, no English', async () => {
     const toasts = await refusePayer('PAYER_SOMETHING_NEW', 'Some brand new refusal written in English by the server');
-    assert.ok(toasts.includes('Não foi possível concluir. (código PAYER_SOMETHING_NEW)'), JSON.stringify(toasts));
+    // P49 ticket 04: the save uses getErrorMessage with the form's own sentence (before: "Não foi possível concluir.")
+    assert.ok(toasts.includes(`${ptBR.statementSaveFailed} (código PAYER_SOMETHING_NEW)`), JSON.stringify(toasts));
+  });
+
+  // ---- P49 ticket 04: the refusals of creating a transaction come with their own code ----
+  const ENGLISH_04 = 'Some server sentence in English that never reaches the screen';
+  const refuseCreate = (status, code, params) => {
+    fake.createError = B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: ENGLISH_04, ...(params ? { params } : {}) } });
+  };
+  const toastMessages04 = () => globalThis.__toasts.map(([, m]) => m);
+  const noEnglish = () => {
+    const shown = toastMessages04().join(' | ') + ' ' + document.body.textContent;
+    assert.ok(!shown.includes(ENGLISH_04.slice(0, 30)), `the server's sentence reached the screen: ${shown.slice(0, 200)}`);
+  };
+
+  as('P49-04a the full form: the server refuses a refund on an expense (TRANSACTION_REFUND_ONLY_INCOME): the app text, the form stays open', async () => {
+    await mountModal({ prefill: VALID });
+    refuseCreate(400, 'TRANSACTION_REFUND_ONLY_INCOME');
+    await submitCreate();
+    assert.equal(closes.n, 0, 'the form stays open');
+    assert.ok(toastMessages04().includes(ptBR.err_TRANSACTION_REFUND_ONLY_INCOME), JSON.stringify(toastMessages04()));
+    noEnglish();
+  });
+
+  as('P49-04b the full form: a code the app does not know yet shows the sentence of the form with the code', async () => {
+    await mountModal({ prefill: VALID });
+    refuseCreate(400, 'TRANSACTION_SOMETHING_NEW');
+    await submitCreate();
+    assert.ok(toastMessages04().includes(`${ptBR.statementSaveFailed} (código TRANSACTION_SOMETHING_NEW)`), JSON.stringify(toastMessages04()));
+    noEnglish();
+  });
+
+  as('P49-04c the sheet: the server refuses a category that is gone (CATEGORY_UNAVAILABLE): the app text', async () => {
+    await mountSheet();
+    await fillExpense();
+    refuseCreate(400, 'CATEGORY_UNAVAILABLE');
+    await confirmLaunch();
+    assert.ok(toastMessages04().includes(ptBR.err_CATEGORY_UNAVAILABLE), JSON.stringify(toastMessages04()));
+    noEnglish();
+  });
+
+  as('P49-04d the sheet: a code the app does not know yet shows the sentence of the sheet with the code', async () => {
+    await mountSheet();
+    await fillExpense();
+    refuseCreate(400, 'TRANSACTION_SOMETHING_NEW');
+    await confirmLaunch();
+    assert.ok(toastMessages04().includes(`${ptBR.statementSaveFailed} (código TRANSACTION_SOMETHING_NEW)`), JSON.stringify(toastMessages04()));
   });
 
   // ---- P44 L7: the baixa of an occurrence with a payer, and "Quem paga" on a recurrence ----

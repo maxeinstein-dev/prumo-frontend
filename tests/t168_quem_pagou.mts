@@ -277,6 +277,7 @@ check('QP-x a tela mostra a recusa pelo código na prévia e no salvar, e explic
   const m = read('components/TransactionModal.tsx');
   assert.doesNotMatch(m, /payerErrorText/);
   assert.match(m, /message: getErrorMessage\(err, peopleTx\('pplPayPreviewFailed'\)\)/);
-  assert.match(m, /showError\(err instanceof Error && err\.message \? err\.message : t\.error\)/, 'o salvar mostra a message do erro, que já é o texto do código');
+  // P49 ticket 04: getErrorMessage devolve a message (o texto do código); código desconhecido, a frase do formulário
+  assert.match(m, /showError\(getErrorMessage\(err, st\('statementSaveFailed'\)\)\)/, 'o salvar mostra o texto do código pela getErrorMessage');
   assert.match(m, /pplPayFromBankHint/);
 });
