@@ -46,6 +46,7 @@ export function registerGoalsScenarios({ B, w, fake, scenario, flush, click }) {
     document.body.innerHTML = '';
     delete globalThis.__savingsGoalsPayload;
     delete globalThis.__savingsGoalsSummary;
+    delete globalThis.__contributeError;
     delete globalThis.__translations;
     restore?.();
     restore = null;
@@ -105,6 +106,45 @@ export function registerGoalsScenarios({ B, w, fake, scenario, flush, click }) {
         // the goal (faltam, Guardar agora) and the reserve (kept): three values
         const n = countMoney(document.querySelector('main, #root').textContent);
         assert.ok(n <= 3, `Metas shows ${n} values of money (goal: at most 3)`);
+      });
+    });
+
+    // P49 ticket 12: "Guardar agora" refused by the server. The toast is the app's text picked by the code, with the
+    // maximum from params.max formatted as money; the server's sentence (any, even with another number) never shows.
+    as(`P49-12a "Guardar agora" above what is missing shows the maximum from params.max, formatted${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([GOAL()]);
+        globalThis.__toasts = [];
+        globalThis.__contributeError = () => B.ApiErrorLogic.toApiError(400, { success: false, error: { code: 'GOAL_CONTRIBUTION_EXCEEDS_TARGET', message: 'This amount would exceed the target. Maximum allowed: 999', params: { max: 23.75 } } });
+        await click(card().querySelector('[data-testid="goal-this-month"] button'));
+        await flush(20);
+        const toasts = globalThis.__toasts.map(([, m]) => m);
+        assert.ok(toasts.includes(ptBR.err_GOAL_CONTRIBUTION_EXCEEDS_TARGET?.replace('{max:money}', 'R$ 23,75')), JSON.stringify(toasts));
+        assert.ok(!toasts.some((m) => /exceed|999|\{/.test(m)), JSON.stringify(toasts));
+      });
+    });
+
+    as(`P49-12b "Guardar agora" on a goal the server says has no account shows the app's text${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([GOAL()]);
+        globalThis.__toasts = [];
+        globalThis.__contributeError = () => B.ApiErrorLogic.toApiError(400, { success: false, error: { code: 'GOAL_NO_ACCOUNT', message: 'Link the goal to an account before putting money in it' } });
+        await click(card().querySelector('[data-testid="goal-this-month"] button'));
+        await flush(20);
+        const toasts = globalThis.__toasts.map(([, m]) => m);
+        assert.ok(ptBR.err_GOAL_NO_ACCOUNT && toasts.includes(ptBR.err_GOAL_NO_ACCOUNT), JSON.stringify(toasts));
+      });
+    });
+
+    as(`P49-12c the 409 of a month that already has a contribution still asks before keeping more (by status)${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([GOAL()]);
+        globalThis.__toasts = [];
+        globalThis.__contributeError = () => B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'GOAL_CONTRIBUTION_DUPLICATE', message: 'This goal already has a contribution in this month; confirm to add another' } });
+        await click(card().querySelector('[data-testid="goal-this-month"] button'));
+        await flush(20);
+        assert.match(text(), new RegExp(ptBR.goalsDuplicateTitle), 'the question did not open');
+        assert.deepEqual(globalThis.__toasts.filter(([kind]) => kind === 'error'), []);
       });
     });
   }

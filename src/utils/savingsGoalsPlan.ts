@@ -153,30 +153,11 @@ export function contributionBody(p: { amountCents?: number | null; date?: string
   return body;
 }
 
-/** The API error (utils/apiError.ts): the regex read the server's sentence (P49 bridge until ticket 12 sends codes). */
-type ErrLike = { status?: number; message?: string; serverMessage?: string } | null | undefined;
-
-/** The month already has a contribution: ask, then send again with confirmDuplicate. */
-export const isDuplicateContribution = (err: unknown): boolean => (err as ErrLike)?.status === 409;
-
-export type ContributionErrorKey = 'goalsErrExceeds' | 'goalsErrNoAccount' | 'goalsErrNothingPlanned' | 'goalsErrContribute';
-
-export function contributionErrorKey(err: unknown): ContributionErrorKey {
-  const e = err as ErrLike;
-  const msg = String(e?.serverMessage ?? '');
-  if (e?.status === 400) {
-    if (/exceed/i.test(msg)) return 'goalsErrExceeds';
-    if (/account/i.test(msg)) return 'goalsErrNoAccount';
-    if (/nothing planned/i.test(msg)) return 'goalsErrNothingPlanned';
-  }
-  return 'goalsErrContribute';
-}
-
-/** "Maximum allowed: 12.5" of the 400 that would pass the target; null when absent. */
-export function maxAllowedOf(err: unknown): number | null {
-  const m = /Maximum allowed:\s*(-?\d+(?:\.\d+)?)/.exec(String((err as ErrLike)?.serverMessage ?? ''));
-  return m ? Number(m[1]) : null;
-}
+/**
+ * The month already has a contribution (409, GOAL_CONTRIBUTION_DUPLICATE): ask, then send again with confirmDuplicate.
+ * The other refusals of "Guardar agora" are shown by their code (getErrorMessage in components/goals/KeepNow.tsx).
+ */
+export const isDuplicateContribution = (err: unknown): boolean => (err as { status?: number } | null | undefined)?.status === 409;
 
 /** Cents of a masked money text ('1.234,56', 'R$ 0,10'): its digits, the last two being the cents. */
 export function parseAmountCents(text: string): number {

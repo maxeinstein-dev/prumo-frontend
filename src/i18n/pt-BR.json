@@ -1696,8 +1696,6 @@
   "goalsDuplicateConfirm": "Guardar mais um",
   "goalsErrAmount": "Informe um valor maior que zero.",
   "goalsErrExceeds": "O valor passa da meta. O máximo é {amount}.",
-  "goalsErrNoAccount": "Ligue a meta a uma conta antes de guardar.",
-  "goalsErrNothingPlanned": "Nada planejado para este mês: informe o valor.",
   "goalsErrContribute": "Não foi possível guardar.",
   "goalsErrUndo": "Não foi possível desfazer o aporte.",
   "goalsAccountBalance": "Saldo da conta",
@@ -5132,5 +5130,15 @@
   "err_RECURRING_DAILY_RATE_MONTHLY_ONLY": "A previsão por dia útil só vale para recorrência mensal.",
   "err_RECURRING_SPLIT_PERCENT_OR_AMOUNT": "Na linha {position} da divisão padrão, informe um percentual ou um valor, só um dos dois.",
   "err_RECURRING_SPLIT_AMOUNT_INVALID": "O valor da linha {position} da divisão padrão precisa ser maior que zero.",
-  "err_RECURRING_SPLIT_MIXED_KINDS": "Na divisão padrão, use percentual para todos ou valor para todos."
+  "err_RECURRING_SPLIT_MIXED_KINDS": "Na divisão padrão, use percentual para todos ou valor para todos.",
+  "err_GOAL_PROVISION_NEEDS_DUE_MONTH": "Provisão precisa do mês de vencimento: informe o mês.",
+  "err_GOAL_NO_ACCOUNT": "Esta meta precisa de uma conta onde o dinheiro fica: escolha a conta na meta.",
+  "err_GOAL_NEEDS_CONTRIBUTION_DAY": "Informe o dia do mês do aporte.",
+  "err_GOAL_DUE_MONTH_ONLY_PROVISION": "Só provisão tem mês de vencimento: tire o mês ou troque o tipo para Provisão.",
+  "err_GOAL_CURRENT_OVER_TARGET": "O valor guardado não pode passar do valor da meta.",
+  "err_GOAL_HELD_IN_POSITIONS": "Esta meta vale o que valem as posições de investimento vinculadas a ela: não recebe aporte e o guardado não é editado à mão.",
+  "err_GOAL_CONTRIBUTION_DATE_INVALID": "A data do aporte não é válida. Confira e tente de novo.",
+  "err_GOAL_CONTRIBUTION_DUPLICATE": "Esta meta já recebeu um aporte neste mês.",
+  "err_GOAL_NOTHING_PLANNED": "Nada planejado para este mês: informe o valor.",
+  "err_GOAL_CONTRIBUTION_EXCEEDS_TARGET": "O valor passa da meta. O máximo é {max:money}."
 }

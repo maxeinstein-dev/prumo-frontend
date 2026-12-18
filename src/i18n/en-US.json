@@ -1688,8 +1688,6 @@
   "goalsDuplicateConfirm": "Keep one more",
   "goalsErrAmount": "Inform an amount above zero.",
   "goalsErrExceeds": "The amount goes past the goal. The maximum is {amount}.",
-  "goalsErrNoAccount": "Link the goal to an account before keeping money.",
-  "goalsErrNothingPlanned": "Nothing planned for this month: inform the amount.",
   "goalsErrContribute": "Could not keep the money.",
   "goalsErrUndo": "Could not undo the contribution.",
   "goalsAccountBalance": "Account balance",
@@ -5516,5 +5514,15 @@
   "err_RECURRING_DAILY_RATE_MONTHLY_ONLY": "The business-day forecast only works for a monthly recurrence.",
   "err_RECURRING_SPLIT_PERCENT_OR_AMOUNT": "In row {position} of the default split, enter a percentage or an amount, only one of the two.",
   "err_RECURRING_SPLIT_AMOUNT_INVALID": "The amount in row {position} of the default split must be above zero.",
-  "err_RECURRING_SPLIT_MIXED_KINDS": "In the default split, use a percentage for everyone or an amount for everyone."
+  "err_RECURRING_SPLIT_MIXED_KINDS": "In the default split, use a percentage for everyone or an amount for everyone.",
+  "err_GOAL_PROVISION_NEEDS_DUE_MONTH": "A provision needs its due month: enter the month.",
+  "err_GOAL_NO_ACCOUNT": "This goal needs an account the money stays in: choose the account in the goal.",
+  "err_GOAL_NEEDS_CONTRIBUTION_DAY": "Enter the day of the month for the contribution.",
+  "err_GOAL_DUE_MONTH_ONLY_PROVISION": "Only a provision has a due month: clear the month or change the kind to Provision.",
+  "err_GOAL_CURRENT_OVER_TARGET": "The kept amount cannot go past the goal amount.",
+  "err_GOAL_HELD_IN_POSITIONS": "This goal is worth the investment positions linked to it: it takes no contribution and its kept amount is not edited by hand.",
+  "err_GOAL_CONTRIBUTION_DATE_INVALID": "The contribution date is not valid. Check it and try again.",
+  "err_GOAL_CONTRIBUTION_DUPLICATE": "This goal already got a contribution this month.",
+  "err_GOAL_NOTHING_PLANNED": "Nothing planned for this month: enter the amount.",
+  "err_GOAL_CONTRIBUTION_EXCEEDS_TARGET": "The amount goes past the goal. The maximum is {max:money}."
 }

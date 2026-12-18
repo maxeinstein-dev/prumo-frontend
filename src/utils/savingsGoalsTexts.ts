@@ -55,8 +55,6 @@ export const GOALS_TEXTS_PT = {
   goalsDuplicateConfirm: 'Guardar mais um',
   goalsErrAmount: 'Informe um valor maior que zero.',
   goalsErrExceeds: 'O valor passa da meta. O máximo é {amount}.',
-  goalsErrNoAccount: 'Ligue a meta a uma conta antes de guardar.',
-  goalsErrNothingPlanned: 'Nada planejado para este mês: informe o valor.',
   goalsErrContribute: 'Não foi possível guardar.',
   goalsErrUndo: 'Não foi possível desfazer o aporte.',
 

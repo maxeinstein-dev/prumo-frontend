@@ -24,7 +24,6 @@ const SENTINEL = 'SERVIDOR_NAO_PODE_APARECER';
 export const SERVER_MESSAGE_READERS: Record<string, { why: string; ticket: number }> = {
   'utils/investments.ts': { why: 'investmentErrorText reads the English refusal by regex (sell too much, closed, inactive)', ticket: 14 },
   'utils/portfolio.ts': { why: 'studyAddError reads the English refusal of the study list by regex', ticket: 15 },
-  'utils/savingsGoalsPlan.ts': { why: 'contributionErrorKey reads the refusal by regex and maxAllowedOf reads the maximum inside it', ticket: 12 },
   'utils/income.ts': { why: 'incomeErrorKey reads the English refusals of the payroll by regex', ticket: 16 },
   'utils/incomeSimulator.ts': { why: 'simulationErrorKey reads "out of reach" in the English refusal', ticket: 16 },
   'components/income/EmploymentFormDialog.tsx': { why: 'the SIMILAR_SALARY_RECURRENCE offer reads the candidate from details (params in ticket 16)', ticket: 16 },
