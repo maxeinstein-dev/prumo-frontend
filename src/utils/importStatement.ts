@@ -3,6 +3,8 @@
  * of the file was left out and what to tell the user when a confirm fails. Pure, like statementQueue.ts, so
  * tools/fe-tests can exercise it on its own (t25_generic_import.mts).
  */
+import { getErrorMessage } from './apiError';
+import { errorText } from './errorTexts';
 import { importTx } from './importTexts';
 
 /** The shared client gives up after 30 s; a big confirm needs more because the server saves about 25 ms per new row. */
@@ -44,8 +46,9 @@ export function skippedSummary(count: number): string {
   return count === 1 ? importTx('impStatementIgnoredOne') : importTx('impStatementIgnoredMany', { count });
 }
 
+/** The text of IMPORT_ALREADY_RUNNING (P49 ticket 17): a 409 of the confirm is still read by its status. */
 export const IMPORT_BUSY_MESSAGE =
-  importTx('impStatementBusy');
+  errorText('err_IMPORT_ALREADY_RUNNING');
 
 export const IMPORT_TIMEOUT_MESSAGE =
   importTx('impStatementTimeout') +
@@ -53,11 +56,12 @@ export const IMPORT_TIMEOUT_MESSAGE =
 
 /**
  * What to tell the user when a confirm fails. A timeout does not mean nothing was imported (the server keeps going),
- * so it never reads as "0 importadas"; a 409 means another import of the account is running.
+ * so it never reads as "0 importadas"; a 409 means another import of the account is running. Any other refusal gives the
+ * text of its code, or this sentence (with the code when the app does not know it yet).
  */
 export function confirmFailureMessage(err: unknown, fallback = importTx('impCouldNotConfirm')): string {
   const failure = err as { status?: number; message?: string } | null | undefined;
   if (failure?.status === 409) return IMPORT_BUSY_MESSAGE;
   if (/timeout/i.test(failure?.message ?? '')) return IMPORT_TIMEOUT_MESSAGE;
-  return failure?.message ? failure.message : fallback;
+  return getErrorMessage(err, fallback);
 }

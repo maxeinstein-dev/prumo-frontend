@@ -444,6 +444,10 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
     };
   }
 
+  /** P49 17: a refusal as the app gets it (the real toApiError), with an English sentence the screen must never show. */
+  const refusalOf = ([status, code, params]) =>
+    B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: 'SERVER_SENTENCE_NEVER_SHOWN', ...(params ? { params } : {}) } });
+
   /**
    * Fake server for the invoices named `fatura-N.ofx`. `plans[name]` shapes the file: { payment, empty, previewError,
    * confirmError } (the errors are programmed per call number: 'first', 'always'). `log` is the order of the requests.
@@ -461,6 +465,7 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
         failed.add(`p${name}`);
         throw new Error(`Falha ao ler ${name}`);
       }
+      if (plan.previewRefusal) throw refusalOf(plan.previewRefusal);
       return { data: { data: cardPreviewFor(body.get('accountId'), fileNo(name), plan) } };
     };
     fake.cardConfirm = async (_u, payload) => {
@@ -764,6 +769,29 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
     assert.equal(progressRows()[1], 'fatura-2.ofx|Aguardando');
   });
 
+  hubScenario('P49-17a a bill the server refuses by code: the queue stops at it with the text of the app, never the server sentence', async () => {
+    await mountQueue(3, { 'fatura-2.ofx': { previewRefusal: [400, 'IMPORT_FILE_NOT_CARD_OFX'] } });
+    await click(applyBtn());
+    await flush(80);
+    assert.equal(cardConfirms().length, 1);
+    assert.match(stopBanner(), /fatura-2\.ofx: Este arquivo não é uma fatura de cartão\./);
+    assert.doesNotMatch(bodyText(), /SERVER_SENTENCE|c[óo]digo IMPORT_FILE_NOT_CARD_OFX/);
+    await unmountAll();
+    // a code the app does not know yet: the screen's own sentence with the code, not the generic one
+    await mountQueue(2, { 'fatura-2.ofx': { previewRefusal: [400, 'CARD_OFX_SOMETHING_NEW'] } });
+    await click(applyBtn());
+    await flush(80);
+    assert.match(stopBanner(), /fatura-2\.ofx: Não foi possível pré-visualizar a fatura\. \(código CARD_OFX_SOMETHING_NEW\)/);
+  });
+
+  hubScenario('P49-17b a bill with more lines than one import takes: the count and the limit from params', async () => {
+    await mountQueue(1, { 'fatura-1.ofx': { previewRefusal: [400, 'CARD_OFX_TOO_MANY_LINES', { count: 1234, max: 1000 }] } });
+    await flush(40);
+    const shown = [bodyText(), ...globalThis.__toasts.map((t) => t[1])].join(' | ');
+    assert.match(shown, /A fatura tem 1234 lançamentos e dá para importar no máximo 1000 de uma vez\./, shown);
+    assert.doesNotMatch(shown, /SERVER_SENTENCE/);
+  });
+
   hubScenario('Q8 apply stops at a confirm that failed: the file is blocked until refreshed', async () => {
     const { log } = await mountQueue(3, { 'fatura-2.ofx': { confirmError: 'first' } });
     await click(applyBtn());
@@ -870,6 +898,7 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
       const plan = plans[name] ?? {};
       if (plan.gatePreview) await new Promise((resolve) => gates.push(resolve));
       if (plan.previewError) throw new Error(`Falha ao ler ${name}`);
+      if (plan.previewRefusal) throw refusalOf(plan.previewRefusal);
       if (plan.rawPreview) return { data: { data: plan.rawPreview } };
       const flags = plan.rows ?? [false, false];
       const stmtRows = flags.map((dup, i) => ({ index: i, date: `2026-09-0${i + 1}`, description: `Linha ${i + 1} (${n})`, amount: 10 * (i + 1), type: 'EXPENSE', duplicate: dup }));
@@ -957,6 +986,15 @@ export function registerHubScenarios({ B, w, fake, scenario, flush, all, btn, bo
     assert.deepEqual(run.log, ['preview:1', 'confirm:1', 'preview:2'], 'the file that failed to preview is not previewed again');
     assert.equal(stmtConfirms().length, 1);
     assert.ok(btn(/^Pré-visualizar$/), 'try again is offered');
+  });
+
+  hubScenario('P49-17c a statement the server refuses by code (a card bill): the queue stops at it with the text of the app', async () => {
+    const run = await mountStatements(3, { 'extrato-2.ofx': { previewRefusal: [400, 'IMPORT_FILE_IS_CARD_INVOICE'] } });
+    await click(applyBtn());
+    await flush(80);
+    assert.match(stopBanner(), /extrato-2\.ofx: Este arquivo é uma fatura de cartão: importe-o como fatura/);
+    assert.doesNotMatch(bodyText(), /SERVER_SENTENCE|c[óo]digo IMPORT_FILE_IS_CARD_INVOICE/);
+    assert.deepEqual(run.log, ['preview:1', 'confirm:1', 'preview:2']);
   });
 
   hubScenario('S2c when the confirm of this statement fails nothing else runs', async () => {
