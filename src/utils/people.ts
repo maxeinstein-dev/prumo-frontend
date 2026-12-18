@@ -717,15 +717,15 @@ export function splitAfterLaunchMessage(error: unknown, texts: { withReason: (re
   return error.specific ? texts.withReason(error.message) : getErrorMessage(error, texts.failed);
 }
 
-/** Message for a failed "Este sou eu" / "Não sou eu": the 409 says the person already belongs to another user. */
+/**
+ * Message for a failed "Este sou eu" / "Não sou eu", by the code of the refusal (P49 ticket 08): PERSON_ALREADY_LINKED
+ * says the person already belongs to another user; a refusal the app has no text for gets the screen sentence with the code.
+ */
 export function personMeFailureMessage(error: unknown): string {
-  if ((error as { status?: number } | null)?.status === 409) return peopleTx('pplErrAlreadyLinked');
-  return error instanceof Error && error.message ? error.message : peopleTx('pplErrUpdatePerson');
+  return getErrorMessage(error, peopleTx('pplErrUpdatePerson'));
 }
 
-/** Message for a failed save: the server's 409 says the name or alias is taken. */
+/** Message for a failed save, by the code: PERSON_NAME_TAKEN (with the name), PERSON_NAME_TAKEN_MEANWHILE, PERSON_LIMIT_REACHED. */
 export function personSaveFailureMessage(error: unknown): string {
-  const status = (error as { status?: number } | null)?.status;
-  if (status === 409) return peopleTx('pplErrPersonExists');
-  return error instanceof Error && error.message ? error.message : peopleTx('pplErrSavePerson');
+  return getErrorMessage(error, peopleTx('pplErrSavePerson'));
 }

@@ -75,9 +75,11 @@ check('PERSON_IS_SELF has a readable message; other errors keep theirs', () => {
   assert.equal(P.shareFailureMessage(null, 'padrão'), 'padrão');
 });
 
-check('linking "you" to a person of another user (409) reads in Portuguese', () => {
-  const conflict = Object.assign(new Error('This person is linked to another user'), { status: 409 });
-  assert.match(P.personMeFailureMessage(conflict), /outro usuário/);
+check('linking "you" to a person of another user (PERSON_ALREADY_LINKED) reads in Portuguese; another 409 does not', () => {
+  const conflict = AE.toApiError(409, { success: false, error: { code: 'PERSON_ALREADY_LINKED', message: 'This person is linked to another user' } });
+  assert.equal(P.personMeFailureMessage(conflict), 'Esta pessoa já está vinculada a outro usuário.');
+  const other = AE.toApiError(409, { success: false, error: { code: 'PERSON_NAME_TAKEN_MEANWHILE', message: 'That name or alias is already used by another person' } });
+  assert.doesNotMatch(P.personMeFailureMessage(other), /outro usuário/);
   assert.equal(P.personMeFailureMessage(new Error('Falhou')), 'Falhou');
   assert.match(P.personMeFailureMessage(undefined), /Não foi possível/);
 });
