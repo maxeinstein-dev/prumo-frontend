@@ -14,6 +14,7 @@ import { useCategories } from '../../hooks/api/useCategories';
 import { useI18n } from '../../context/I18nContext';
 import { purchaseSimulatorText, type PurchaseSimulatorTextKey } from '../../utils/purchaseSimulatorTexts';
 import { formatCurrency } from '../../utils/format';
+import { getErrorMessage } from '../../utils/apiError';
 import {
   INSTALLMENT_SHORTCUTS,
   MAX_INSTALLMENTS,
@@ -171,7 +172,7 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
           </div>
 
           {formError && <p role="alert" className="text-sm text-rc-red" data-testid="sim-form-error">{formError}</p>}
-          {simulation.isError && <p role="alert" className="text-sm text-rc-red" data-testid="sim-server-error">{tx('statementSimServerError')}</p>}
+          {simulation.isError && <p role="alert" className="text-sm text-rc-red" data-testid="sim-server-error">{getErrorMessage(simulation.error, tx('statementSimServerError'))}</p>}
 
           <button type="submit" disabled={simulation.isPending || !householdId} className="min-h-[48px] w-full rounded-xl bg-rc-ink px-4 text-base font-semibold text-rc-bg disabled:opacity-60">
             {simulation.isPending ? tx('statementSimSimulating') : tx('statementSimSubmit')}
