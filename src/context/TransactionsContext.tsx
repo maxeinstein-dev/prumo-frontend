@@ -64,7 +64,7 @@ import { useCategories } from '../hooks/api/useCategories';
 import { installmentPurchaseBody } from '../utils/installmentPurchase';
 // Import parseDateFromAPI and formatDateForAPI from utils
 import { parseDateFromAPI, formatDateForAPI } from '../utils/format';
-import { CONFLICT_MESSAGE, isConflict } from '../utils/transactionConflict';
+import { conflictMessage, isConflict } from '../utils/transactionConflict';
 import { limitFromApi } from '../utils/spendingScreen';
 import { normalizeStrategy } from '../utils/forecastStrategy';
 import { linkedRecurringOf, type LinkedRecurring } from '../utils/recurrenceOccurrence';
@@ -641,8 +641,9 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     try {
       updated = await updateTransaction.mutateAsync({ id, ...updateData });
     } catch (err) {
-      // 409: another request changed the row at the same moment; say so in pt-BR (the callers show err.message).
-      if (isConflict(err)) throw Object.assign(new Error(CONFLICT_MESSAGE), { status: 409 });
+      // 409: another request changed the row at the same moment; the text of its code, or the conflict sentence (the
+      // callers show err.message or pass it to updateFailureMessage, which keeps the same text).
+      if (isConflict(err)) throw Object.assign(new Error(conflictMessage(err)), { status: 409, code: (err as { code?: string }).code, specific: true });
       throw err;
     }
 
