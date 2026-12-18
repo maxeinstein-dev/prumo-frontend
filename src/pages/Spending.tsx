@@ -20,6 +20,7 @@ import { useDashboardOverview } from '../hooks/api/useTransactions';
 import { CategoryType, getCategoryDisplayName, type CustomCategoryInfo } from '../lib/enums';
 import { getMergedCategories } from '../utils/categories';
 import { formatCurrency } from '../utils/format';
+import { getErrorMessage } from '../utils/apiError';
 import { monthOfDayKey } from '../utils/currentDay';
 import {
   canDecide,
@@ -179,8 +180,8 @@ export default function Spending() {
     try {
       await action();
       return true;
-    } catch {
-      setActionError(tx('reviewActionError'));
+    } catch (err) {
+      setActionError(getErrorMessage(err, tx('reviewActionError')));
       return false;
     }
   };

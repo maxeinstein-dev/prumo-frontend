@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Scissors } from 'lucide-react';
-import { BTN_PRIMARY, BTN_SECONDARY, CHECKBOX_CLS, DialogShell, MUTED_CLS } from '../people/ui';
+import { BTN_PRIMARY, BTN_SECONDARY, CHECKBOX_CLS, DialogShell, MUTED_CLS, getErrorMessage } from '../people/ui';
 import { useDecideSuggestion } from '../../hooks/api/useReview';
 import { offersEndRecurrence, type ReviewSuggestion } from '../../utils/review';
 import type { ReviewTextKey } from '../../utils/reviewTexts';
@@ -31,8 +31,8 @@ export function DecideDialog({ target, householdId, month, tx, onClose }: {
     try {
       await decide.mutateAsync({ householdId, kind: s.kind, key: s.key, month, endRecurrence: offersEndRecurrence(s) && endRecurrence });
       close();
-    } catch {
-      setError(tx('reviewActionError'));
+    } catch (err) {
+      setError(getErrorMessage(err, tx('reviewActionError')));
     }
   };
 

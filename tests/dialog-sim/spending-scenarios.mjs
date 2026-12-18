@@ -2,10 +2,14 @@
 // the month already spent (warning and "Começar em <mês seguinte>"), and the "Reduzir" dialog on a category with no average.
 // Registered by scenarios.mjs, names SP* and RD*. Every value is invented.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { atWidth, countMoney, serveDemo } from './demo-guard.mjs';
 
 const HOUSE = 'house-sp-1';
 const USER = 'user-sp-1';
+const ptBR = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../src/i18n/pt-BR.json'), 'utf8'));
 const MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, click }) {
@@ -473,5 +477,51 @@ export function registerSpendingScenarios({ B, w, fake, scenario, flush, all, cl
     const text = document.querySelector('[role=dialog]').textContent;
     assert.match(text, /R\$ 180\.00/);
     assert.equal(dialogBtn(/Criar o orçamento/).disabled, false);
+  });
+
+  // ---- P49 ticket 13: the refusals of the server say the reason in the app's words ------------------------------------
+  const refusal = (status, code, message, params) =>
+    B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message, ...(params ? { params } : {}) } });
+
+  for (const wide of [false, true]) {
+    as(`P49-13a "Novo teto" refused with BUDGET_EXISTS shows the app's text, not the server's sentence${wide ? ' (computer)' : ''}`, async () => {
+      await atWidth(w, wide, async () => {
+        assert.ok(ptBR.err_BUDGET_EXISTS, 'no Portuguese text for BUDGET_EXISTS');
+        serve();
+        fake.createBudgetFails = refusal(400, 'BUDGET_EXISTS', 'Budget already exists for this category and month');
+        await mount(B.createElement(B.SpendingPage));
+        await openNewCeiling();
+        await choose(categorySelect(), 'FOOD');
+        await typeMoney(byId('ceiling-field'), '60000');
+        await click(byId('ceiling-save'));
+        await flush(20);
+        assert.equal(budgetCalls().length, 1, 'the ceiling did not reach the server');
+        assert.ok(document.querySelector('[role=dialog]'), 'the dialog closed on a refusal');
+        const shown = byId('ceiling-error')?.textContent ?? '';
+        assert.equal(shown, ptBR.err_BUDGET_EXISTS);
+        assert.doesNotMatch(shown, /Budget already|código/);
+        await unmount();
+      });
+    });
+  }
+
+  as('P49-13b "Reduzir" refused because a later ceiling would take over says so, instead of "Não foi possível salvar"', async () => {
+    assert.ok(ptBR.err_REVIEW_LATER_BUDGET, 'no Portuguese text for REVIEW_LATER_BUDGET');
+    const preview = { ...zeroPreview, categoryName: 'FOOD', baselineCents: 20000, baselineMonths: ['2026-08', '2026-09', '2026-10'], limitCents: 18000, noBaseline: false };
+    await mountReduce(preview);
+    // POST /review/reductions reaches the fake's `confirm` (the stub of utils/api)
+    const before = fake.confirm;
+    fake.confirm = async (url) => {
+      assert.equal(url, '/review/reductions');
+      throw refusal(400, 'REVIEW_LATER_BUDGET', 'A budget of this category already starts in 2027-02 and would take over from then on: change that one instead', { month: '2027-02' });
+    };
+    try {
+      await click(dialogBtn(/Criar o orçamento/));
+      await flush(30);
+    } finally { fake.confirm = before; }
+    assert.ok(fake.calls.some((c) => c.kind === 'confirm' && c.url === '/review/reductions'), 'the reduction did not reach the server');
+    const text = document.querySelector('[role=dialog]').textContent;
+    assert.ok(text.includes(ptBR.err_REVIEW_LATER_BUDGET), text);
+    assert.doesNotMatch(text, /Não foi possível salvar|already starts/);
   });
 }

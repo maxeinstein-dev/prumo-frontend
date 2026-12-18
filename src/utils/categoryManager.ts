@@ -1,6 +1,7 @@
 // Pure rules of the category manager (Settings), the merge dialog and the inline "Criar" option of the category
 // combobox. No React here: the logic is tested on its own (tests/t20_categories.mts).
 
+import { getErrorMessage } from './apiError';
 import { peopleTx } from './peopleTexts';
 
 export type CategoryKind = 'INCOME' | 'EXPENSE';
@@ -212,30 +213,16 @@ export function customValue(id: string): string {
   return `${CUSTOM_PREFIX}${id}`;
 }
 
-/** Message for a failed create/rename/merge/delete, by the server's error code (the texts are the user's, never raw slugs). */
+/**
+ * Message for a failed create/rename/merge/delete. The reason of a refusal with a code (CATEGORY_NAME_TAKEN, ...) is the
+ * app's text the interceptor already put in the error (P49 ticket 13); only the cases by status stay here: a category
+ * that no longer exists (the list is read again) and no permission. A generic refusal gives `fallback`.
+ */
 export function categoryFailureMessage(error: unknown, fallback: string = peopleTx('pplCatFailDefault')): string {
-  const e = error as { code?: string; status?: number; message?: string } | null;
-  switch (e?.code) {
-    case 'CATEGORY_NAME_TAKEN':
-      return peopleTx('pplCatFailNameTaken');
-    case 'CATEGORY_IN_USE':
-      return peopleTx('pplCatFailInUse');
-    case 'CATEGORY_MERGE_SELF':
-      return peopleTx('pplCatFailMergeSelf');
-    case 'CATEGORY_MERGE_TYPE_MISMATCH':
-      return peopleTx('pplCatFailTypeMismatch');
-    case 'CATEGORY_MERGE_BUDGET_UNRESOLVABLE':
-      return peopleTx('pplCatFailBudgetUnresolvable');
-    case 'CATEGORY_MERGE_SHARE_OVER_LIMIT':
-      return peopleTx('pplCatFailShareOver');
-    case 'CATEGORY_MERGE_TARGET_INVALID':
-      return peopleTx('pplCatFailTargetInvalid');
-    default:
-      break;
-  }
-  if (e?.status === 404) return peopleTx('pplCatFail404');
-  if (e?.status === 403) return peopleTx('pplCatFail403');
-  return e?.message && !/^[A-Z_]+$/.test(e.message) ? e.message : fallback;
+  const status = (error as { status?: number } | null)?.status;
+  if (status === 404) return peopleTx('pplCatFail404');
+  if (status === 403) return peopleTx('pplCatFail403');
+  return getErrorMessage(error, fallback);
 }
 
 /** Normalizes a color typed or picked to #RRGGBB, or null when it is not one. */

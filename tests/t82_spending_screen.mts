@@ -13,6 +13,8 @@ const Shell: any = await import(pathToFileURL(frontSrc('utils/mobileShell.ts')).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Cat: any = await import(pathToFileURL(frontSrc('utils/categoryManager.ts')).href);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ApiErr: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const Home: any = await import(pathToFileURL(frontSrc('utils/homeMobile.ts')).href);
 
 console.log('\n[gastos] utils/spendingScreen.ts');
@@ -491,8 +493,10 @@ check('useIncomeBase is enabled for a real month key (the guard regex of the hoo
 // ---- merge de categorias ---------------------------------------------------------------------------------
 
 check('merge: the two new refusals of the server have a readable message, never the raw code', () => {
-  const a = Cat.categoryFailureMessage({ code: 'CATEGORY_MERGE_BUDGET_UNRESOLVABLE', message: 'CATEGORY_MERGE_BUDGET_UNRESOLVABLE' });
-  const b = Cat.categoryFailureMessage({ code: 'CATEGORY_MERGE_SHARE_OVER_LIMIT', message: 'CATEGORY_MERGE_SHARE_OVER_LIMIT' });
+  // P49 ticket 13: the refusal as the interceptor builds it (the text comes from the code)
+  const refused = (code: string) => ApiErr.toApiError(400, { success: false, error: { code, message: code } });
+  const a = Cat.categoryFailureMessage(refused('CATEGORY_MERGE_BUDGET_UNRESOLVABLE'));
+  const b = Cat.categoryFailureMessage(refused('CATEGORY_MERGE_SHARE_OVER_LIMIT'));
   assert.match(a, /renda-base/);
   assert.match(b, /100%/);
   assert.ok(!/CATEGORY_MERGE/.test(a + b));

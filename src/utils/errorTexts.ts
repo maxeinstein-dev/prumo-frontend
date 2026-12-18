@@ -285,6 +285,29 @@ export const ERROR_TEXTS_PT = {
   err_GOAL_CONTRIBUTION_DUPLICATE: 'Esta meta já recebeu um aporte neste mês.',
   err_GOAL_NOTHING_PLANNED: 'Nada planejado para este mês: informe o valor.',
   err_GOAL_CONTRIBUTION_EXCEEDS_TARGET: 'O valor passa da meta. O máximo é {max:money}.',
+  // P49 ticket 13: spending (ceilings of Gastos, spending groups and "essential" in Ajustes, the review's "Cancelei" and
+  // "Reduzir", the cash flow). A missing household is err_REQUEST_INCOMPLETE (ticket 09). params.type of
+  // BUDGET_CATEGORY_WRONG_TYPE (EXPENSE, INCOME) is translated by errParam_type_<value>; the months in params are not shown.
+  err_BUDGET_AMOUNT_OR_PERCENT: 'Informe o teto em reais ou em percentual da renda-base, só um dos dois.',
+  err_BUDGET_CATEGORY_WRONG_TYPE: 'Esta categoria não é de {type}: escolha uma categoria de {type} para este teto.',
+  err_BUDGET_EXISTS: 'Esta categoria já tem um teto neste mês: edite o teto que já existe.',
+  err_BUDGET_OWN_SHARE_ONLY_EXPENSE: 'Só teto de despesa pode contar apenas a sua parte.',
+  err_BUDGET_END_BEFORE_START: 'O último mês do teto não pode vir antes do mês em que ele começa.',
+  err_CATEGORY_GROUP_NAME_RESERVED: '"Outros" é o grupo das categorias sem grupo: escolha outro nome.',
+  err_CATEGORY_GROUP_NAME_TAKEN: 'Já existe um grupo de gastos com esse nome: escolha outro nome.',
+  err_CATEGORY_GROUP_ONLY_EXPENSE: 'Só categoria de despesa entra num grupo de gastos.',
+  err_CATEGORY_ESSENTIAL_ONLY_EXPENSE: 'Só categoria de despesa pode ser marcada como essencial.',
+  err_REVIEW_KIND_NOT_CANCELLABLE: 'Só conta fixa e gasto pequeno repetido podem ser marcados como cancelados.',
+  err_REVIEW_MONTH_OUT_OF_RANGE: 'Este mês não pode mais ser revisado: escolha um dos últimos 12 meses. Atualize a tela.',
+  err_REVIEW_ESSENTIAL_NOT_CANCELLABLE: 'Esta é uma categoria essencial: dá para renegociar, não para marcar como cancelada.',
+  err_REVIEW_NOTHING_TO_CANCEL: 'Esta sugestão não custa nada no mês: não há o que cancelar.',
+  err_REVIEW_REDUCE_ONLY_EXPENSE: 'Só categoria de despesa pode ser reduzida.',
+  err_REVIEW_LATER_BUDGET: 'Esta categoria já tem um teto que começa num mês mais à frente e passaria a valer dali em diante: mude esse teto.',
+  err_REVIEW_RAISE_NEEDS_CONFIRM: 'O teto de hoje é menor que o da redução: confirme para subir o teto.',
+  err_CASH_FLOW_ACCOUNT_NOT_CASH: 'O Fluxo é das contas de dinheiro (corrente, poupança ou carteira), não de cartão nem de investimento: escolha outra conta.',
+  err_CASH_FLOW_CURRENCIES_DIFFER: 'As contas usam moedas diferentes: escolha uma conta para ver o Fluxo.',
+  errParam_type_EXPENSE: 'despesa',
+  errParam_type_INCOME: 'receita',
 
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',

@@ -316,12 +316,14 @@ await checkAsync('categoryFailureMessage, shareFailureMessage e personMeFailureM
   const C: any = await import(pathToFileURL(frontSrc('utils/categoryManager.ts')).href);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const P: any = await import(pathToFileURL(frontSrc('utils/people.ts')).href);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const E: any = await import(pathToFileURL(frontSrc('utils/errorTexts.ts')).href);
   for (const [status, code] of [[400, 'BAD_REQUEST'], [409, 'PAYER_SOMETHING_NEW'], [400, 'x y'], [404, 'NOT_FOUND'], [400, 'PERSON_IS_SELF']] as const) {
     const e = inPt(() => A.toApiError(status, env(code)));
     for (const text of [inPt(() => C.categoryFailureMessage(e, 'Tela')), inPt(() => P.shareFailureMessage(e, 'Tela')), inPt(() => P.personMeFailureMessage(e))]) {
       assert.doesNotMatch(text, new RegExp(SENTINEL), `${code}: ${text}`);
     }
   }
-  assert.equal(inPt(() => C.categoryFailureMessage(A.toApiError(409, env('CATEGORY_NAME_TAKEN')))), inPt(() => C.categoryFailureMessage({ code: 'CATEGORY_NAME_TAKEN' })));
+  assert.equal(inPt(() => C.categoryFailureMessage(A.toApiError(409, env('CATEGORY_NAME_TAKEN')))), inPt(() => E.errorText('err_CATEGORY_NAME_TAKEN')));
   assert.equal(inPt(() => P.shareFailureMessage(A.toApiError(400, env('PERSON_IS_SELF')), 'Tela')), 'Você não pode dividir um gasto com você mesmo.');
 });

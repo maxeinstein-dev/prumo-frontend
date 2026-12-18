@@ -31,7 +31,8 @@ export function useCreateBudget() {
     mutationFn: async (data: unknown) => {
       const g = globalThis as any;
       g.__fake.calls.push({ kind: 'create-budget', url: '/budgets', payload: data });
-      if (g.__fake.createBudgetFails) throw new Error('server refused');
+      // P49 ticket 13: an error object is thrown as it is (a refusal built by toApiError), anything else as a plain Error
+      if (g.__fake.createBudgetFails) throw g.__fake.createBudgetFails instanceof Error ? g.__fake.createBudgetFails : new Error('server refused');
       return { id: 'budget-new', ...(data as object) };
     },
   });

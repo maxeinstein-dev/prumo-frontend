@@ -114,15 +114,22 @@ check('createOptionFor: offered for text that matches nothing, trimmed; not for 
 
 check('customValue: the value stored in rows', () => assert.equal(C.customValue('abc'), 'CUSTOM:abc'));
 
+// P49 ticket 13: the sentence of a code is the app's text the interceptor (toApiError) puts in the error; the function
+// keeps only the cases by status (404, 403) and the screen's sentence for a generic refusal.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const A: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+const refused = (status: number, code: string) => A.toApiError(status, { success: false, error: { code, message: 'English sentence of the server' } });
+
 check('categoryFailureMessage: one sentence per server code, never the raw code', () => {
   for (const code of ['CATEGORY_NAME_TAKEN', 'CATEGORY_IN_USE', 'CATEGORY_MERGE_SELF', 'CATEGORY_MERGE_TYPE_MISMATCH', 'CATEGORY_MERGE_TARGET_INVALID']) {
-    const text = C.categoryFailureMessage(Object.assign(new Error(code), { code }));
-    assert.ok(!text.includes(code) && /[a-z]{4}/.test(text), `${code} -> ${text}`);
+    const text = C.categoryFailureMessage(refused(400, code));
+    assert.ok(!text.includes(code) && !/English/.test(text) && /[a-z]{4}/.test(text), `${code} -> ${text}`);
   }
-  assert.match(C.categoryFailureMessage(Object.assign(new Error('Category not found'), { status: 404, code: 'NOT_FOUND' })), /não existe mais/);
-  assert.match(C.categoryFailureMessage(Object.assign(new Error('x'), { status: 403 })), /permissão/);
+  assert.match(C.categoryFailureMessage(refused(404, 'CATEGORY_NOT_FOUND')), /não existe mais/);
+  assert.match(C.categoryFailureMessage(refused(403, 'FORBIDDEN')), /permissão/);
   assert.equal(C.categoryFailureMessage(new Error('Falha de rede')), 'Falha de rede');
-  assert.equal(C.categoryFailureMessage(new Error('SOME_SLUG'), 'Padrão'), 'Padrão');
+  // a code the app does not know yet: the screen's sentence with the code, never the server's English
+  assert.equal(C.categoryFailureMessage(refused(400, 'CATEGORY_SOMETHING_NEW'), 'Padrão'), 'Padrão. (código CATEGORY_SOMETHING_NEW)');
   assert.equal(C.categoryFailureMessage(null, 'Padrão'), 'Padrão');
 });
 
