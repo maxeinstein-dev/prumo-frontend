@@ -5448,5 +5448,21 @@
   "errParam_status_confirmed": "confirmed",
   "errParam_status_dismissed": "dismissed",
   "errParam_status_ignored": "ignored",
-  "errParam_status_study": "set aside for study"
+  "errParam_status_study": "set aside for study",
+  "err_CAPTURE_BILLS_SUM_MISMATCH": "The selected bills add up to {difference:money} {direction} than the captured amount. Adjust the amounts or the selected bills.",
+  "err_CAPTURE_BILL_ALREADY_PAID": "One of the selected bills was already paid by another capture. Check the updated list.",
+  "err_CAPTURE_BILL_NOT_PAID_YET": "One of the selected bills is not paid in the app yet. Refresh the screen and select it again.",
+  "err_CAPTURE_BILL_NOT_PAYABLE": "Only an invoice or a bill of a recurrence can be paid by a capture.",
+  "err_CAPTURE_PAYMENT_NOT_OUTFLOW": "Only money that left an account, with an amount, can pay bills: a card purchase does not pay bills.",
+  "err_CAPTURE_PAYMENT_ACCOUNT_REQUIRED": "Choose the account the payment left from.",
+  "err_CAPTURE_PAYMENT_FROM_CARD": "Bills are paid from a bank account, not from a credit card: choose another account.",
+  "err_CAPTURE_XP_NOT_INVESTMENT": "This capture is not an XP investment movement.",
+  "err_CAPTURE_MOVEMENT_REMOVED": "The movement created by this capture was deleted. The capture stays confirmed and cannot be confirmed again.",
+  "err_CAPTURE_XP_POSITION_REQUIRED": "Choose an existing position or a new one, only one of the two.",
+  "err_CAPTURE_XP_INCOME_NO_QUANTITY": "An income carries only the amount, no quantity.",
+  "err_CAPTURE_XP_QUANTITY_REQUIRED": "Enter the quantity bought.",
+  "err_CAPTURE_XP_TICKER_MISMATCH": "This capture is for {ticker}: choose a position of that asset.",
+  "err_CAPTURE_XP_POSITION_CLOSED": "This position is closed: choose another one or reopen it.",
+  "errParam_direction_more": "more",
+  "errParam_direction_less": "less"
 }

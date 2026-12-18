@@ -1,9 +1,11 @@
 /**
  * The text of a failed action on a capture (confirm, link, pay bills, dismiss, restore; P49 ticket 05). A refusal with
- * its own code shows the app's text for it ("Esta captura não está mais pendente: ela está confirmada."); a refusal the
- * server still sends with a generic code (CONFLICT, BAD_REQUEST: the bill payment of ticket 06) keeps the screen's own
- * sentence, as before, because the generic text says less than the screen. The decisions by status (409 closes the
- * dialog and refreshes the list) stay with the screens.
+ * its own code shows the app's text for it ("Esta captura não está mais pendente: ela está confirmada."). The captures'
+ * own refusals all have codes now (tickets 05 and 06, the bill payment included); a generic code (CONFLICT,
+ * BAD_REQUEST) can still come from a step of another area that a capture calls (paying the occurrence of a recurrence
+ * or a card invoice, until their tickets), and then the screen keeps its own sentence, as before, because the generic
+ * text says less than the screen. The decisions by status (409 closes the dialog and refreshes the list) stay with the
+ * screens.
  */
 import { getErrorMessage } from './apiError';
 

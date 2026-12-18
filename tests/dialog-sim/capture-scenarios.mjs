@@ -504,4 +504,53 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
       assert.match(errorToasts()[0] ?? '', /Esta captura mudou em outro lugar/);
     } finally { await view.cleanup(); }
   });
+
+  // ---- P49 ticket 06: the capture as the payment of bills; the refusals come with their own code ----
+  // A capture of R$ 300,00 that the server says may pay two bills of the month (both suggested). Invented data only.
+  const billCapture = () => ({ ...capture({ read: null, accountId: 'acc-main' }), id: 'cap-p49-06', mayPayBills: true });
+  const billOptions = () => ({
+    eligible: true, day: '2026-12-02', amount: 300,
+    candidates: [
+      { key: 'recurrence:condo', kind: 'recurrence', description: 'Condomínio Inventado', date: '2026-12-10', amount: 213.17, recurringId: 'condo', accountId: 'acc-main' },
+      { key: 'recurrence:extra', kind: 'recurrence', description: 'Taxa Inventada', date: '2026-12-10', amount: 86.83, recurringId: 'extra', accountId: 'acc-main' },
+    ],
+    suggestion: ['recurrence:condo', 'recurrence:extra'],
+  });
+  async function openAsBills() {
+    globalThis.__paymentOptions = billOptions();
+    const view = await open(billCapture());
+    const toggle = [...document.querySelectorAll('input[type="checkbox"]')].find((i) => /É pagamento de contas/.test(i.closest('label')?.textContent ?? ''));
+    assert.ok(toggle, 'no "É pagamento de contas" switch');
+    await click(toggle);
+    await flush(10);
+    return view;
+  }
+  const paymentCalls = () => fake.calls.filter((c) => c.kind === 'confirm' && /\/confirm-payment$/.test(c.url));
+
+  scenario('P49-06a bills refused because the sum differs (400 CAPTURE_BILLS_SUM_MISMATCH): the dialog stays open with the difference as money', async () => {
+    const view = await openAsBills();
+    try {
+      fake.confirm = async () => { throw refusal(400, 'CAPTURE_BILLS_SUM_MISMATCH', { difference: 41.39, direction: 'more' }); };
+      await click(btn(/^Confirmar lançamento$/));
+      await flush(20);
+      assert.equal(paymentCalls().length, 1, 'the payment of bills was not sent');
+      assert.equal(view.done.count, 0, 'a 400 closed the dialog');
+      assert.match(bodyText(), /R\$\s41,39 a mais/);
+      assert.doesNotMatch(bodyText(), /SERVER_SENTENCE|Não foi possível concluir|\{difference/);
+    } finally { delete globalThis.__paymentOptions; await view.cleanup(); }
+  });
+
+  scenario('P49-06b a bill paid by another capture meanwhile (409 CAPTURE_BILL_ALREADY_PAID): its text, the dialog closes and the list refreshes', async () => {
+    const view = await openAsBills();
+    try {
+      fake.confirm = async () => { throw refusal(409, 'CAPTURE_BILL_ALREADY_PAID'); };
+      await click(btn(/^Confirmar lançamento$/));
+      await flush(20);
+      assert.equal(paymentCalls().length, 1);
+      assert.equal(view.done.count, 1, 'the 409 no longer closes the dialog');
+      const [toast] = errorToasts();
+      assert.match(toast ?? '', /já foi paga por outra captura/, `toast: ${toast}`);
+      assert.doesNotMatch(toast ?? '', /mudou em outro lugar|SERVER_SENTENCE/);
+    } finally { delete globalThis.__paymentOptions; await view.cleanup(); }
+  });
 }

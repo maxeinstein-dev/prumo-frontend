@@ -133,8 +133,17 @@ export function buildConfirmInvestmentBody(
   return body;
 }
 
-/** A failed confirm, in Portuguese. `target` says whether the draft asked to create a position. */
-export function confirmInvestmentError(status: number | undefined, target: 'position' | 'other'): string {
+/** Codes that say only the kind of refusal: the screen's sentence by status says more (P49 ticket 06). */
+const GENERIC_CODES: ReadonlySet<string> = new Set(['BAD_REQUEST', 'CONFLICT', 'NOT_FOUND']);
+
+/**
+ * A failed confirm, in the app's language. A refusal with its own code (CAPTURE_XP_TICKER_MISMATCH, …; P49 ticket 06)
+ * shows the app's text for it; a generic one or a failure without code is decided by the status, as before. `target`
+ * says whether the draft asked to create a position.
+ */
+export function confirmInvestmentError(error: unknown, target: 'position' | 'other'): string {
+  const { status, code, specific, message } = (error ?? {}) as { status?: unknown; code?: unknown; specific?: unknown; message?: unknown };
+  if (specific === true && typeof code === 'string' && !GENERIC_CODES.has(code) && typeof message === 'string' && message) return message;
   if (status === 409 && target === 'position') {
     return investTx('invOpenPositionExists');
   }

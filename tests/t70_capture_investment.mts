@@ -100,11 +100,11 @@ check('buildConfirmInvestmentBody: a reinvestment carries the quantity; a new po
   assert.equal(I.buildConfirmInvestmentBody({ target: '', amountText: '12,34', date: '2026-11-24', quantityText: '4' }, buy, TODAY), null, 'invalid: no body');
 });
 
-check('confirmInvestmentError: the server answers in Portuguese for the cases the contract names', () => {
-  assert.match(I.confirmInvestmentError(409, 'position'), /já existe uma posição aberta/i);
-  assert.match(I.confirmInvestmentError(409, 'other'), /já foi/i);
-  assert.match(I.confirmInvestmentError(400, 'x'), /não foi aceita/i);
-  assert.match(I.confirmInvestmentError(500, 'x'), /tente de novo/i);
+check('confirmInvestmentError: an error without its own code is decided by the status (the cases the contract names)', () => {
+  assert.match(I.confirmInvestmentError({ status: 409 }, 'position'), /já existe uma posição aberta/i);
+  assert.match(I.confirmInvestmentError({ status: 409 }, 'other'), /já foi/i);
+  assert.match(I.confirmInvestmentError({ status: 400 }, 'other'), /não foi aceita/i);
+  assert.match(I.confirmInvestmentError({ status: 500 }, 'other'), /tente de novo/i);
 });
 
 check('studyExpiresText: the day a study notification is deleted, in dd/MM/yyyy', () => {
@@ -118,4 +118,31 @@ check('appLabel: XP has a label but no account rules (the rules screen stays app
   assert.equal(INBOX.appLabel('br.com.xp.carteira'), 'XP');
   assert.equal(INBOX.CAPTURE_APPS.some((app: { package: string }) => app.package === 'br.com.xp.carteira'), false);
   assert.equal(INBOX.appLabel('com.desconhecido'), 'com.desconhecido');
+});
+
+// ---- P49 ticket 06: the refusals of the XP confirmation come with their own code; the status stays the reserve ----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const AE: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const LO: any = await import(pathToFileURL(frontSrc('utils/locale.ts')).href);
+const coded = (status: number, code: string, params?: Record<string, string>) =>
+  AE.toApiError(status, { success: false, error: { code, message: 'SERVER_SENTENCE_NEVER_SHOWN', ...(params ? { params } : {}) } });
+
+check('confirmInvestmentError: a recusa com código próprio mostra o texto do código, com o ticker', () => {
+  LO.setActiveLocale('pt-BR');
+  const ticker = I.confirmInvestmentError(coded(400, 'CAPTURE_XP_TICKER_MISMATCH', { ticker: 'TSTA11' }), 'other');
+  assert.match(ticker, /TSTA11/);
+  assert.doesNotMatch(ticker, /SERVER_SENTENCE|\{ticker\}|não foi aceita/);
+  assert.match(I.confirmInvestmentError(coded(400, 'CAPTURE_XP_POSITION_CLOSED'), 'other'), /encerrada/);
+  assert.match(I.confirmInvestmentError(coded(400, 'CAPTURE_XP_QUANTITY_REQUIRED'), 'other'), /quantidade/);
+  assert.match(I.confirmInvestmentError(coded(409, 'CAPTURE_MOVEMENT_REMOVED'), 'other'), /movimento criado por esta captura foi apagado/);
+});
+
+check('confirmInvestmentError: recusa ainda genérica ou sem código segue a decisão pelo status', () => {
+  LO.setActiveLocale('pt-BR');
+  assert.match(I.confirmInvestmentError(coded(409, 'CONFLICT'), 'position'), /já existe uma posição aberta/i);
+  assert.match(I.confirmInvestmentError(coded(409, 'CONFLICT'), 'other'), /já foi/i);
+  assert.match(I.confirmInvestmentError(coded(400, 'BAD_REQUEST'), 'other'), /não foi aceita/i);
+  assert.match(I.confirmInvestmentError(coded(404, 'NOT_FOUND'), 'other'), /não foi aceita/i);
+  assert.match(I.confirmInvestmentError(new Error('offline'), 'other'), /tente de novo/i);
 });

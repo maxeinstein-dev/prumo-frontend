@@ -7,7 +7,8 @@ export function useCapturePaymentOptions(id: string, householdId: string | undef
   return useQuery({
     queryKey: ['captures', 'payment-options', householdId ?? null, id],
     enabled: !!householdId && enabled,
-    queryFn: async () => null,
+    // P49 06: a scenario may offer bills (`__paymentOptions`); none by default
+    queryFn: async () => (globalThis as any).__paymentOptions ?? null,
   });
 }
 
@@ -25,8 +26,14 @@ export function useConfirmCapture() {
   });
 }
 
+// P49 06: the same request as the real hook; it goes through the api stub (fake.confirm), so a scenario can refuse it.
 export function useConfirmCapturePayment() {
-  return useMutation({ mutationFn: async () => { throw new Error('the payment route is not simulated here'); } });
+  return useMutation({
+    mutationFn: async (input: { id: string; householdId?: string; body: unknown }) => {
+      const response: any = await apiClient.post(`/captures/${input.id}/confirm-payment`, input.body);
+      return response?.data;
+    },
+  });
 }
 
 // P36 L4: the Início lists the captures waiting (none here): same shape as the real hooks, minus auth, the answer is the fake server's.
