@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { check, frontSrc } from './harness.mts';
 
@@ -76,14 +77,37 @@ check('contributionView: an asset of the study list says "em estudo" before its 
   assert.deepEqual(v.rows[0].assets.map((a: { detail: string }) => a.detail), ['nota 8 · 1 cota', 'em estudo · nota 7 · 1 cota']);
 });
 
-check('studyAddError: what the server refused (its sentence in serverMessage, P49 bridge), in Portuguese', () => {
-  assert.equal(P.studyAddError({ status: 400, serverMessage: 'This ticker is already held' }), 'Você já tem esse ativo na carteira.');
-  assert.equal(P.studyAddError({ status: 400, serverMessage: 'This ticker is already in the study list' }), 'Esse ticker já está na lista.');
-  assert.equal(P.studyAddError({ status: 400, serverMessage: 'At most 20 assets in the study list' }), 'A lista tem no máximo 20 ativos.');
-  assert.equal(P.studyAddError({ status: 400, serverMessage: 'Choose the investment account of the asset' }), 'Escolha a conta de investimento.');
-  assert.equal(P.studyAddError({ status: 400, serverMessage: 'The study list needs an investment account of this person' }), 'Cadastre uma conta de investimento antes.');
+// P49 ticket 15: the refusal comes with its own code; studyAddError decides by it, never by the English sentence.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const A: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+const SENTENCE = 'ANY_SERVER_SENTENCE';
+const coded = (status: number, code: string, params?: Record<string, unknown>) =>
+  A.toApiError(status, { success: false, error: { code, message: SENTENCE, ...(params ? { params } : {}) } });
+
+check('studyAddError: each code of the study list gives the text of today, whatever the sentence of the server', () => {
+  assert.equal(P.studyAddError(coded(409, 'STUDY_ALREADY_HELD')), 'Você já tem esse ativo na carteira.');
+  assert.equal(P.studyAddError(coded(409, 'STUDY_ALREADY_IN_LIST')), 'Esse ticker já está na lista.');
+  assert.equal(P.studyAddError(coded(400, 'STUDY_CHOOSE_ACCOUNT')), 'Escolha a conta de investimento.');
+  assert.equal(P.studyAddError(coded(400, 'STUDY_NEEDS_INVESTMENT_ACCOUNT')), 'Cadastre uma conta de investimento antes.');
   assert.equal(P.studyAddError(undefined), 'Não deu para adicionar. Tente de novo.');
-  assert.equal(P.studyAddError(Object.assign(new Error('This ticker is already held'), { status: 400 })), 'Não deu para adicionar. Tente de novo.', 'message is the app text: never read');
+  assert.equal(P.studyAddError(new Error('Sem conexão com o servidor.')), 'Sem conexão com o servidor.', 'an error of the app keeps its text');
+});
+
+check('studyAddError: the most of the list comes from params.max; the constant of the app only when the server sends none', () => {
+  assert.equal(P.studyAddError(coded(400, 'STUDY_LIST_FULL', { max: 15 })), 'A lista tem no máximo 15 ativos.');
+  assert.equal(P.studyAddError(coded(400, 'STUDY_LIST_FULL')), 'A lista tem no máximo 20 ativos.');
+});
+
+check('studyAddError: a code the app does not know gives the sentence of the screen with the code, never the server sentence', () => {
+  const text = P.studyAddError(coded(400, 'STUDY_SOMETHING_NEW'));
+  assert.match(text, /^Não deu para adicionar\. Tente de novo\. \(código STUDY_SOMETHING_NEW\)$/);
+  assert.ok(!text.includes(SENTENCE));
+});
+
+check('utils/portfolio.ts reads no sentence of the server and has none of the regex of before', () => {
+  const src = readFileSync(modPath, 'utf8');
+  assert.ok(!/\bserver(Message|Details)\b/.test(src), 'utils/portfolio.ts still reads serverMessage');
+  assert.ok(!/already held|already in the study list|At most \\d|Choose the investment account|needs an investment account/.test(src), 'utils/portfolio.ts still has the regex of the sentence');
 });
 
 check('studyListView: the DY of 12 months on the quote, when the informes give it', () => {

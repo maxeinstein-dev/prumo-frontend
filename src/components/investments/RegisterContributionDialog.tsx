@@ -1,4 +1,5 @@
 import { useInvestTx } from '../../utils/investTexts';
+import { getErrorMessage } from '../../utils/apiError';
 import { useRef, useState } from 'react';
 import { useRegisterContribution } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
@@ -49,8 +50,8 @@ export default function RegisterContributionDialog({
       const created = r.created === 1 ? '1 compra registrada' : `${r.created} compras registradas`;
       success(r.skipped > 0 ? tx(r.skipped === 1 ? 'invRegSkippedOne' : 'invRegSkippedMany', { created, count: r.skipped }) : `${created}.`);
       onClose();
-    } catch {
-      setError(tx('invRegSaveFail'));
+    } catch (e) {
+      setError(getErrorMessage(e, tx('invRegSaveFail')));
     } finally {
       sending.current = false;
     }

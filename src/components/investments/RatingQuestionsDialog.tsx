@@ -1,4 +1,5 @@
 import { useInvestTx } from '../../utils/investTexts';
+import { getErrorMessage } from '../../utils/apiError';
 import { useRef, useState } from 'react';
 import { useSaveRatingQuestions } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
@@ -62,8 +63,8 @@ export default function RatingQuestionsDialog({
       await save.mutateAsync(result.body);
       success(result.body.questions.length === 0 ? tx('invQuestionsDeleted') : tx('invQuestionsSaved'));
       onClose();
-    } catch {
-      setError(tx('invPlanSaveFail'));
+    } catch (e) {
+      setError(getErrorMessage(e, tx('invPlanSaveFail')));
     } finally {
       sending.current = false;
     }

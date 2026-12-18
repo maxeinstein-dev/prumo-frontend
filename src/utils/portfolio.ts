@@ -6,6 +6,8 @@
  * one-decimal percentages; this file only turns them into text. The planned share is the user's plan, never advice.
  */
 import { investDecimalSep, investMonthShort, investTx } from './investTexts';
+import { getErrorMessage } from './apiError';
+import { errorText } from './errorTexts';
 import type { CentsFormatter } from './homeMobile';
 import { hasQuote, indexerText, isCrypto, investmentsPath, quoteIsStale, type Indexer, type PositionKind } from './investments';
 import { dayMonthYear, dayMonth, appLocale, parseMoneyInput, parseTypedNumber } from './locale';
@@ -1542,16 +1544,12 @@ export function studyTicker(text: string): { ok: true; ticker: string } | { ok: 
 export const studyLinkText = (n: number): string => (n > 0 ? investTx('invStudyListCount', { count: n }) : investTx('invStudyList'));
 
 /**
- * What the server refused when adding to the study list, in Portuguese (the server answers in English). Reads the
- * server's sentence of the API error (`serverMessage`, P49 bridge until ticket 15 sends a code per refusal).
+ * What the server refused when adding to the study list, in the app's words: by the code of the refusal (P49 ticket 15),
+ * never by its English sentence. The most of the list comes from `params.max`; MAX_STUDY_ASSETS only when an older
+ * server sends none.
  */
 export function studyAddError(err: unknown): string {
-  const server = (err as { serverMessage?: unknown } | null)?.serverMessage;
-  const m = typeof server === 'string' ? server : '';
-  if (/already held/i.test(m)) return investTx('invAlreadyHeld');
-  if (/already in the study list/i.test(m)) return investTx('invAlreadyInList');
-  if (/At most \d+/i.test(m)) return investTx('invListMax', { max: MAX_STUDY_ASSETS });
-  if (/Choose the investment account/i.test(m)) return investTx('invChooseAccount');
-  if (/needs an investment account/i.test(m)) return investTx('invRegisterAccountFirst');
-  return investTx('invAddFailed');
+  const e = err as { code?: unknown; params?: { max?: unknown } } | null;
+  if (e?.code === 'STUDY_LIST_FULL' && typeof e.params?.max !== 'number') return errorText('err_STUDY_LIST_FULL', { max: MAX_STUDY_ASSETS });
+  return getErrorMessage(err, investTx('invAddFailed'));
 }

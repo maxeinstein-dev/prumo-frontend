@@ -1,4 +1,6 @@
 import { investTx, useInvestTx } from '../../utils/investTexts';
+import { getErrorMessage } from '../../utils/apiError';
+import { errorText } from '../../utils/errorTexts';
 import { useRef, useState } from 'react';
 import { useAddStudyAsset, useRemoveStudyAsset, useStudyList } from '../../hooks/api/usePortfolio';
 import { studyAddError, studyListView, studyTicker } from '../../utils/portfolio';
@@ -38,7 +40,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
     if (sending.current || !v) return;
     const t = studyTicker(ticker);
     if (!t.ok) return setError(t.error);
-    if (v.chooseAccount && !accountId) return setError(tx('invChooseAccount'));
+    if (v.chooseAccount && !accountId) return setError(errorText('err_STUDY_CHOOSE_ACCOUNT'));
     sending.current = true;
     setError(null);
     try {
@@ -57,8 +59,8 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
     try {
       await remove.mutateAsync(positionId);
       setOpen(null);
-    } catch {
-      setError(tx('invStudyRemoveFail'));
+    } catch (e) {
+      setError(getErrorMessage(e, tx('invStudyRemoveFail')));
     }
   };
 
