@@ -1073,6 +1073,56 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.match(document.body.textContent ?? '', /already generated, paid or skipped/);
   });
 
+  // ---- P49 ticket 11: the refusals of one occurrence come with their own code; the dialog shows the app's text ----
+  const coded = (status, code, params) => B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: 'SERVER SENTENCE NEVER SHOWN', ...(params ? { params } : {}) } });
+  const bodyText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');
+
+  as('P49-11a "Pular" refused with RECURRING_OCCURRENCE_MOVED: the dialog stays open with the app text, never the server sentence', async () => {
+    counts.closed = 0;
+    fake.failNext = coded(409, 'RECURRING_OCCURRENCE_MOVED');
+    await mountOccurrence('skip');
+    await click(btn(/^Pular$/));
+    await flush(30);
+    assert.equal(counts.closed, 0, 'still open');
+    assert.match(bodyText(), /Essa conta já foi lançada, paga ou pulada\. Atualize o Fluxo\./);
+    assert.ok(!/SERVER SENTENCE/.test(bodyText()));
+    assert.ok(toasts().some((t) => /^error \| Essa conta já foi lançada, paga ou pulada/.test(t)), toasts().join(' / '));
+  });
+
+  as('P49-11b "Lançar agora" refused with RECURRING_NEXT_TOO_FAR says the next bill is more than a month ahead', async () => {
+    counts.closed = 0;
+    fake.failNext = coded(409, 'RECURRING_NEXT_TOO_FAR');
+    await mountOccurrence('paid');
+    await click(btn(/^Lançar agora, R\$ 1500\.00 \(valor previsto\)$/));
+    await flush(30);
+    assert.equal(counts.closed, 0);
+    assert.match(bodyText(), /A próxima conta desta recorrência vence daqui a mais de um mês/);
+  });
+
+  as('P49-11c "Já paguei" with an entry dated far from the due day: RECURRING_LINK_TOO_FAR, in the app words', async () => {
+    counts.closed = 0;
+    fake.candidates = { dueDate: '2026-12-08', candidates: [
+      { transactionId: 't-typed', description: 'Aluguel', amount: 1500, date: '2026-12-08', paid: false, accountName: 'Conta Principal', differentAccount: false },
+    ] };
+    fake.failNext = coded(400, 'RECURRING_LINK_TOO_FAR');
+    try {
+      await mountOccurrence('paid');
+      await click(document.querySelector('[data-testid="candidates"]').querySelectorAll('button')[0]);
+      await flush(30);
+      assert.equal(counts.closed, 0);
+      assert.match(bodyText(), /Este lançamento está longe demais do vencimento/);
+    } finally { fake.candidates = undefined; }
+  });
+
+  as('P49-11d a generic CONFLICT (another area, no code yet) keeps the sentence of the dialog', async () => {
+    counts.closed = 0;
+    fake.failNext = coded(409, 'CONFLICT');
+    await mountOccurrence('skip');
+    await click(btn(/^Pular$/));
+    await flush(30);
+    assert.match(bodyText(), /Não foi possível concluir\. Tente de novo\./);
+  });
+
   // ---- P44 L6: "Quem pagou" (an expense another person paid has no account; the server keeps the share "I owe") ----
   const ME = { id: 'p-eu', householdId: 'h1', name: 'Visitante Teste', aliases: [], userId: 'u1', isActive: true, isMe: true };
   const payerGroup = () => document.querySelector('[role="group"][aria-label="Quem pagou"]');

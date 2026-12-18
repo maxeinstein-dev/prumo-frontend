@@ -35,7 +35,8 @@ const recordMutation = (kind: string, answer: (vars: any) => unknown) =>
   () => useMutation({
     mutationFn: async (vars: any) => {
       g34.__fake.calls.push({ kind, payload: vars });
-      if (g34.__fake.failNext) { const message = g34.__fake.failNext; g34.__fake.failNext = undefined; throw new Error(message); }
+      // P49 11: `failNext` is a sentence (a plain Error) or the error itself (an ApiError of the real toApiError)
+      if (g34.__fake.failNext) { const failure = g34.__fake.failNext; g34.__fake.failNext = undefined; throw typeof failure === 'string' ? new Error(failure) : failure; }
       return answer(vars);
     },
   });

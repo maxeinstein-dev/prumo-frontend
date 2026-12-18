@@ -53,6 +53,7 @@ import {
   referenceAmountForPerDay, validateForecast,
 } from '../utils/forecastStrategy';
 import type { ForecastDraft } from '../utils/forecastStrategy';
+import { recurringFailureText } from '../utils/recurringFailure';
 
 const RecurringTransactions = () => {
   const { householdId, household } = useDefaultHousehold();
@@ -582,7 +583,7 @@ const RecurringTransactions = () => {
                                 onClick={() =>
                                   undoSkip.mutate(
                                     { recurringId: recurring.id as string, dueDate: undoable },
-                                    { onSuccess: () => success(tx('appOccSkipUndone')), onError: (err) => showError(err instanceof Error && err.message ? err.message : tx('appOccUndoSkipFail')) },
+                                    { onSuccess: () => success(tx('appOccSkipUndone')), onError: (err) => showError(recurringFailureText(err, tx('appOccUndoSkipFail'))) },
                                   )
                                 }
                               >

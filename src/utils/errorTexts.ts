@@ -275,6 +275,30 @@ export const ERROR_TEXTS_PT = {
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
   err_DEMO_NOT_AVAILABLE: 'Esta parte não está na demonstração.',
+  // P49 ticket 11: recurrences ("Já paguei", "Lançar agora", skip and its undo, link an entry, the early-payment
+  // discount, the business-day forecast, the default split). "Already entered" reuses err_RECURRING_OCCURRENCE_MOVED/_HELD
+  // (P48 07), the default split the err_SPLIT_* of ticket 07. err_REQUEST_INCOMPLETE is the one of ticket 09, declared in its block.
+  err_RECURRING_INACTIVE: 'Esta recorrência está pausada: reative-a em Recorrentes antes de lançar ou pular uma conta.',
+  err_RECURRING_ENDED: 'Esta recorrência já terminou: não há mais conta para lançar, pagar ou pular.',
+  err_RECURRING_NEXT_TOO_FAR: 'A próxima conta desta recorrência vence daqui a mais de um mês: a deste mês já foi paga. Atualize a tela.',
+  err_RECURRING_SKIP_NOT_LATEST: 'Só dá para desfazer o último mês pulado: a recorrência já passou deste mês.',
+  err_RECURRING_LINK_TAKEN: 'Este lançamento já está vinculado a uma recorrência.',
+  err_RECURRING_LINK_KIND_MISMATCH: 'Este lançamento não é do mesmo tipo da recorrência: receita só se vincula a recorrência de receita, e despesa, a de despesa.',
+  err_RECURRING_LINK_NOT_ALLOWED: 'Estorno, parcela de compra parcelada ou pagamento de fatura não pode ser a conta de uma recorrência.',
+  err_RECURRING_LINK_PAYER_MISMATCH: 'Quem pagou este lançamento não é quem paga a recorrência, então os dois não se vinculam.',
+  err_RECURRING_LINK_TOO_FAR: 'Este lançamento está longe demais do vencimento: ele não é a conta deste mês.',
+  err_RECURRING_DISCOUNT_INCOMPLETE: 'Para o desconto por pagar antes, informe o dia, o tipo e o valor juntos, ou deixe os três em branco.',
+  err_RECURRING_DISCOUNT_DAY_INVALID: 'O dia limite do desconto precisa ser de 1 a 31.',
+  err_RECURRING_DISCOUNT_NEEDS_AMOUNT: 'Para ter desconto, a recorrência precisa de um valor maior que zero.',
+  err_RECURRING_DISCOUNT_PERCENT_INVALID: 'O percentual de desconto precisa ser maior que 0 e menor que 100.',
+  err_RECURRING_DISCOUNT_FIXED_INVALID: 'O desconto fixo precisa ser maior que zero.',
+  err_RECURRING_DISCOUNT_OVER_AMOUNT: 'O desconto fixo precisa ser menor que o valor da recorrência.',
+  err_RECURRING_DISCOUNT_NO_EFFECT: 'Com esse desconto o valor ficaria zerado ou igual ao de sempre: ajuste o desconto.',
+  err_RECURRING_DAILY_RATE_REQUIRED: 'Para prever por dia útil, informe o valor por dia, maior que zero.',
+  err_RECURRING_DAILY_RATE_MONTHLY_ONLY: 'A previsão por dia útil só vale para recorrência mensal.',
+  err_RECURRING_SPLIT_PERCENT_OR_AMOUNT: 'Na linha {position} da divisão padrão, informe um percentual ou um valor, só um dos dois.',
+  err_RECURRING_SPLIT_AMOUNT_INVALID: 'O valor da linha {position} da divisão padrão precisa ser maior que zero.',
+  err_RECURRING_SPLIT_MIXED_KINDS: 'Na divisão padrão, use percentual para todos ou valor para todos.',
 } as const;
 
 export type ErrorTextKey = keyof typeof ERROR_TEXTS_PT;
