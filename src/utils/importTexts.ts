@@ -644,7 +644,6 @@ export const IMPORT_TEXTS_PT = {
   impSheetTxOne: 'transação',
   impStatementAmountAmbiguous: 'valor ambíguo: 1.234 pode ser 1,234 ou 1234 (escreva 1.234,00 ou 1234,00)',
   impStatementAmountInvalid: 'valor inválido',
-  impStatementBusy: 'Já existe uma importação em andamento nesta conta. Espere ela terminar e pré-visualize o arquivo de novo.',
   impStatementColumnCount: 'número de colunas diferente do esperado',
   impStatementDateInvalid: 'data inválida',
   impStatementEmptyFile: 'Nenhuma transação encontrada no arquivo.',

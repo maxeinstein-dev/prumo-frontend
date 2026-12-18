@@ -3,6 +3,7 @@
  * progress list and the loop of "apply the default to the rest". Pure (no React, no axios): the dialogs own the
  * requests and hand them in as callbacks, so the rules below run under `tsx` too.
  */
+import { getErrorMessage } from './apiError';
 import { importTx } from './importTexts';
 import { countLabel } from './maxfinPayload';
 
@@ -155,7 +156,7 @@ export async function applyDefaultsToRemaining(
     try {
       outcome = await applyOne(index, item);
     } catch (err) {
-      outcome = { ok: false, reason: err instanceof Error && err.message ? err.message : importTx('impUnexpectedError'), written: false };
+      outcome = { ok: false, reason: getErrorMessage(err, importTx('impUnexpectedError')), written: false };
     }
     if (outcome.ok) {
       const next = 'upToDate' in outcome ? markUpToDateCurrent(state, outcome.note) : completeCurrent(state, outcome.note);

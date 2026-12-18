@@ -14,6 +14,7 @@ import { QueueHeader, QueueProgressList } from './ImportQueuePanel';
 import {
   STATEMENT_NOTHING_NEW_QUEUE_NOTE, planStatementDefaultApply, statementConfirmRows, statementImportNote, statementNewCount, statementQueueControls,
 } from '../utils/statementQueue';
+import { getErrorMessage } from '../utils/apiError';
 import { confirmFailureMessage, skippedLineLabel, skippedReasonText, skippedSummary } from '../utils/importStatement';
 import {
   isValidCsvMapping, statementBalanceWarning, statementCanConfirm, statementImportCount, statementRepeatedPending, statementRepeatedRows,
@@ -72,9 +73,6 @@ const ACCEPTED_EXTENSIONS = ['.csv', '.ofx'];
 const NO_FILES: File[] = [];
 const BTN_SECONDARY_SM =
   'inline-flex items-center px-3 py-1.5 text-xs font-light tracking-tight text-gray-900 dark:text-white bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-md hover:opacity-70 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed';
-
-const getErrorMessage = (err: unknown, fallback: string): string =>
-  err instanceof Error && err.message ? err.message : fallback;
 
 const ImportTransactionsDialog = ({
   open,

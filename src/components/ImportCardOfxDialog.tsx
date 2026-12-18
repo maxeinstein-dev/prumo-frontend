@@ -35,6 +35,7 @@ import {
   proposalHeadline, proposalReasonChip, reconcileGroupSelection, reconcilePaymentChoice, selectAllGroups, validateCardOfxFile,
   groupChoice, isUpdateBlocked, updateBlockedText, isValuePair, setGroupSelectedWithPartner, paymentExceedsNotice, setGroupChoice, valuePairText,
 } from '../utils/cardOfx';
+import { getErrorMessage } from '../utils/apiError';
 import { buildClosingView, closingBasisLabel, closingHeadline, closingLeftOutNote, closingResidualStatus, closingRows } from '../utils/cardOfxClosing';
 import type { ClosingView } from '../utils/cardOfxClosing';
 import type { CardOfxApart, CardOfxPairChoice } from '../utils/cardOfx';
@@ -116,9 +117,6 @@ const NO_FILES: File[] = [];
 
 type PreviewOutcome = 'ok' | 'error' | 'stale';
 type RunPreview = (target: File, opts?: CardOfxOptionsInput) => Promise<PreviewOutcome>;
-
-const getErrorMessage = (err: unknown, fallback: string): string =>
-  err instanceof Error && err.message ? err.message : fallback;
 
 /** YYYY-MM-DD -> dd/mm/yyyy without the UTC-midnight day shift. */
 const fmtDate = (value: string): string => {

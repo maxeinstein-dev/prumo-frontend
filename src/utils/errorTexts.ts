@@ -436,6 +436,35 @@ export const ERROR_TEXTS_PT = {
   errParam_kind_STOCK_EXCHANGE: 'bolsa',
   errParam_kind_FIXED_INCOME: 'renda fixa',
   errParam_kind_CRYPTO: 'cripto',
+  // P49 ticket 17: importing the card bill by OFX (preview, confirm), the review of the bill and the statement import by
+  // OFX or CSV. Reused: err_ACCOUNT_NOT_CREDIT_CARD, err_ACCOUNT_SOURCE_UNAVAILABLE, err_ACCOUNT_DESTINATION_UNAVAILABLE (ticket
+  // 10) and err_INVOICE_PAY_FROM_CARD (ticket 09). err_IMPORT_ALREADY_RUNNING is the old impStatementBusy (moved). The
+  // reason the amount of a row cannot change (split, installment, recurrence) is translated by errParam_block_<value>.
+  err_IMPORT_FILE_MISSING: 'Escolha um arquivo para importar.',
+  err_IMPORT_FILE_NOT_OFX: 'A fatura do cartão precisa ser um arquivo .ofx: exporte a fatura do banco nesse formato.',
+  err_IMPORT_FILE_TYPE_UNSUPPORTED: 'O extrato aceita só arquivos .ofx e .csv.',
+  err_IMPORT_FILE_EMPTY: 'Nenhum lançamento foi lido do arquivo: confira se é o arquivo certo.',
+  err_IMPORT_FILE_NOT_CARD_OFX: 'Este arquivo não é uma fatura de cartão. Extrato de conta se importa como extrato, na conta do banco.',
+  err_IMPORT_FILE_IS_CARD_INVOICE: 'Este arquivo é uma fatura de cartão: importe-o como fatura, no cartão, para conciliar com o que já está lá. Nada foi lido.',
+  err_IMPORT_FILE_MIXED_OFX: 'Este OFX traz um extrato de conta e uma fatura de cartão juntos: exporte cada um num arquivo separado. Nada foi lido.',
+  err_IMPORT_ALREADY_RUNNING: 'Já existe uma importação em andamento nesta conta. Espere ela terminar e pré-visualize o arquivo de novo.',
+  err_IMPORT_CSV_MAPPING_INVALID: 'A escolha das colunas do CSV chegou incompleta: escolha as colunas de novo.',
+  err_IMPORT_CSV_COLUMNS_REPEATED: 'Escolha colunas diferentes do cabeçalho para data, descrição e valor (e para o débito, se houver).',
+  err_IMPORT_CSV_HEADER_MISSING: 'Este CSV não tem linha de cabeçalho, então não dá para escolher as colunas: use um arquivo com os nomes das colunas na primeira linha.',
+  err_CARD_OFX_TOO_MANY_LINES: 'A fatura tem {count} lançamentos e dá para importar no máximo {max} de uma vez.',
+  err_CARD_OFX_PREVIEW_STALE: 'A conferência não bate mais com a pré-visualização da fatura: pré-visualize a fatura de novo.',
+  err_CARD_OFX_SELECTION_INVALID: 'As marcações da fatura não combinam entre si: pré-visualize a fatura de novo e marque outra vez.',
+  err_CARD_OFX_OTHER_PERSON_KIND: 'Só compra nova e pagamento antecipado podem ficar para outra pessoa.',
+  err_CARD_OFX_PERSON_INACTIVE: 'A pessoa {name} está inativa: reative-a em Pessoas antes de passar lançamentos da fatura para ela.',
+  err_CARD_OFX_PAYMENT_ACCOUNT_REQUIRED: 'Escolha a conta de onde saiu o pagamento da fatura anterior.',
+  err_CARD_OFX_AMOUNT_UPDATE_BLOCKED: 'O valor de "{description}" não pode ser trocado pelo da fatura porque {block}: ajuste pelo Extrato, lance como compra nova ou deixe como está.',
+  err_CARD_OFX_REVIEW_TOO_MANY: 'Dá para aplicar no máximo {max} decisões de uma vez: aplique em partes.',
+  err_CARD_OFX_REVIEW_ACTION_REPEATED: 'O mesmo lançamento recebeu duas decisões: atualize a lista e decida de novo.',
+  err_CARD_OFX_REVIEW_MOVE_NEEDS_ACCOUNT: 'Escolha para qual conta mover o lançamento.',
+  err_CARD_OFX_REVIEW_MOVE_TO_CARD: 'Lançamento da revisão não vai para cartão de crédito: escolha uma conta que não seja cartão.',
+  errParam_block_split: 'é dividido com outras pessoas',
+  errParam_block_installment: 'é parcela de uma compra parcelada',
+  errParam_block_recurrence: 'vem de uma recorrência',
 } as const;
 
 export type ErrorTextKey = keyof typeof ERROR_TEXTS_PT;
