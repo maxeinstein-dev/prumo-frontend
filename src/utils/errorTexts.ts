@@ -81,6 +81,9 @@ export const ERROR_TEXTS_PT = {
   err_ACCOUNT_NOT_FOUND: 'Essa conta não existe mais.',
   err_TRANSACTION_NOT_FOUND: 'Essa transação não existe mais.',
   err_RECURRING_NOT_FOUND: 'Essa recorrência não existe mais.',
+  // P48 07: "Lançar a partir deste" in the Fluxo
+  err_RECURRING_OCCURRENCE_MOVED: 'Essa conta já foi lançada, paga ou pulada. Atualize o Fluxo.',
+  err_RECURRING_OCCURRENCE_HELD: 'Este mês já tem um lançamento ligado a esta recorrência.',
   err_SAVINGS_GOAL_NOT_FOUND: 'Essa meta não existe mais.',
   err_PERSON_NOT_FOUND: 'Essa pessoa não existe mais.',
   err_USER_NOT_FOUND: 'Esse usuário não existe mais.',

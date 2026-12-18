@@ -440,6 +440,8 @@ function cashFlow(world: DemoWorld, days: number): CashFlowResponse {
   const from = world.today;
   const to = addDays(from, days - 1);
   const events: FlowEvent[] = [];
+  // P48 07: the next occurrence of each recurrence offers "Lançar a partir deste" (saving is refused, like every write)
+  const launched = new Set<string>();
   for (let offset = 0; offset <= Math.ceil(days / 28) + 1; offset += 1) {
     const key = addMonths(world.month, offset);
     for (const t of DEMO_TEMPLATES) {
@@ -452,7 +454,14 @@ function cashFlow(world: DemoWorld, days: number): CashFlowResponse {
         date, description: t.description, amount: round2(signed), source: 'recurrence',
         certainty: t.recurring ? (t.type === 'INCOME' ? 'expected' : 'confirmed') : 'estimated',
         overdue: false, originalDate: date, sourceId: `demo-rec-${t.key}`, accountId: DEMO_CHECKING_ID, invoiceMonth: null,
+        ...(t.recurring && !launched.has(t.key) && {
+          launch: {
+            kind: 'recurrence' as const, recurringId: `demo-rec-${t.key}`, dueDate: date, type: t.type,
+            categoryName: t.categoryName, accountId: DEMO_CHECKING_ID, description: t.description, amount: t.amount,
+          },
+        }),
       });
+      if (t.recurring) launched.add(t.key);
     }
     const invoiceKey = addMonths(world.month, offset - 1);
     const { dueDate, closingDate } = invoiceWindow(invoiceKey);

@@ -34,6 +34,21 @@ export interface CashFlowEvent {
   invoiceMonth: string | null;
   /** Recurrence with an early-payment discount still valid: `amount` is already the discounted one. */
   earlyDiscount?: CashFlowEarlyDiscount;
+  /** P48 07: only on the next occurrence of a recurrence ("Lançar a partir deste"); absent otherwise and on an older backend. */
+  launch?: CashFlowLaunch;
+}
+
+/** P48 07: what "Lançar a partir deste" opens the form with. `amount` is the full forecast, unsigned. */
+export interface CashFlowLaunch {
+  kind: 'recurrence';
+  recurringId: string;
+  /** 'YYYY-MM-DD' of the occurrence. */
+  dueDate: string;
+  type: 'INCOME' | 'EXPENSE';
+  categoryName: string;
+  accountId: string;
+  description: string;
+  amount: number;
 }
 
 export interface CashFlowDay {

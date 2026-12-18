@@ -1495,6 +1495,12 @@ if (B.AdjustDialog) {
   registerCashFlowScenarios({ B, w, fake, scenario, flush, all, click });
 }
 
+// ---- P48 07: "Lançar a partir deste" na próxima ocorrência de uma recorrência do Fluxo --------------------------------------
+{
+  const { registerLaunchFromFlowScenarios } = await import('./p48-launch-scenarios.mjs');
+  registerLaunchFromFlowScenarios({ B, w, fake, scenario, flush, all, click });
+}
+
 // ---- P47 #20: a Carteira com cada tipo e cada ativo uma vez -----------------------------------------------------------
 {
   const { registerPortfolioScenarios } = await import('./p47-portfolio-scenarios.mjs');
