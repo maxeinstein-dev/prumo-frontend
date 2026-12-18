@@ -31,7 +31,7 @@ const MUTANTS = [
   ['clash-ignores-type', 'c.type === type && c.id !== ignoreId', 'c.id !== ignoreId', 'validateCategoryName'],
   ['create-offered-on-match', 'if (options.some((o) => o.value !== \'\' && normalizeCategoryName(o.display) === wanted)) return null;', '', 'createOptionFor'],
   ['create-untrimmed', String.raw`const name = search.replace(/\s+/g, ' ').trim();` + "\n  if (!name || name.length > MAX_CATEGORY_NAME) return null;", "const name = search;\n  if (!name.trim() || name.length > MAX_CATEGORY_NAME) return null;", 'createOptionFor'],
-  ['slug-leaks', "case 'CATEGORY_NAME_TAKEN':\n      return 'Já existe", "case 'CATEGORY_NAME_TAKEN':\n      return 'CATEGORY_NAME_TAKEN: já existe", 'categoryFailureMessage'],
+  ['no-404-case', "if (status === 404) return peopleTx('pplCatFail404');", '', 'categoryFailureMessage'],
   ['patch-always-name', 'if (next.name !== original.name) patch.name = next.name;', 'patch.name = next.name;', 'buildUpdatePatch'],
   ['sentence-no-budgets', "const budgets = counts.budgets + counts.budgetsCombined;\n  const parts", "const budgets = 0;\n  const parts", 'mergePreviewSentence'],
   ['custom-after-system', 'return [...sort(custom), ...sort(system)];', 'return [...sort(system), ...sort(custom)];', 'mergeTargets'],

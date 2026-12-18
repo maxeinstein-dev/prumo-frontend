@@ -20,7 +20,7 @@ import {
 } from '../../utils/categoryManager';
 import type { CategoryKind, ManagedCategory } from '../../utils/categoryManager';
 import { usePeopleTx } from '../../utils/peopleTexts';
-import { BTN_PRIMARY, BTN_SECONDARY_SM, MUTED_CLS } from '../people/ui';
+import { BTN_PRIMARY, BTN_SECONDARY_SM, MUTED_CLS, getErrorMessage } from '../people/ui';
 import CategoryFormDialog from './CategoryFormDialog';
 import CategoryMergeDialog from './CategoryMergeDialog';
 
@@ -76,8 +76,8 @@ const CategoryManager = ({ householdId, canEdit }: CategoryManagerProps) => {
     if (essentialMutation.isPending) return;
     try {
       await essentialMutation.mutateAsync(essentialRequest(c, !isEssentialCategory(c), householdId));
-    } catch {
-      showError(tx('pplCmgEssentialErr'));
+    } catch (err) {
+      showError(getErrorMessage(err, tx('pplCmgEssentialErr')));
     }
   };
 

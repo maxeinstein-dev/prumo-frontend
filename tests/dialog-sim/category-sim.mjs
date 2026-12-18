@@ -30,12 +30,13 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CategoryManager from ${JSON.stringify(`${SRC}/components/categories/CategoryManager.tsx`)};
 import CategoryCombobox from ${JSON.stringify(`${SRC}/components/CategoryCombobox.tsx`)};
+import { toApiError } from ${JSON.stringify(`${SRC}/utils/apiError.ts`)};
 function ComboHarness(props: any) {
   const [value, setValue] = useState('');
   (globalThis as any).__comboValue = value;
   return createElement('div', null, createElement(CategoryCombobox, { ...props, value, onValueChange: setValue }));
 }
-export { createElement, StrictMode, createRoot, act, QueryClient, QueryClientProvider, CategoryManager, CategoryCombobox, ComboHarness };
+export { createElement, StrictMode, createRoot, act, QueryClient, QueryClientProvider, CategoryManager, CategoryCombobox, ComboHarness, toApiError };
 `);
 await esbuild.build({
   entryPoints: [entryPath], outfile: path.join(here, 'out', `${variant}.mjs`), bundle: true, platform: 'browser', format: 'esm', target: 'es2022',
@@ -86,7 +87,8 @@ const SYSTEM = [
   { id: 'OTHER_INCOME', name: 'Outras Receitas', type: 'INCOME' },
   { id: 'FOOD', name: 'Alimentação', type: 'EXPENSE' }, { id: 'OTHER_EXPENSES', name: 'Outras Despesas', type: 'EXPENSE' },
 ];
-const err = (status, code, message) => Object.assign(new Error(message), { status, code });
+// P49 ticket 13: a refusal as the app's interceptor builds it (the real toApiError): the text comes from the code
+const err = (status, code, message) => B.toApiError(status, { success: false, error: { code, message } });
 const fakeState = () => ({
   custom: [
     { id: 'c-inv', name: 'Teste Investimento', type: 'INCOME', color: '#3B82F6', icon: null },

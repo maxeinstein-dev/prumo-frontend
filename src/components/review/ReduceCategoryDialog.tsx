@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, TrendingDown } from 'lucide-react';
-import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, MUTED_CLS } from '../people/ui';
+import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, MUTED_CLS, getErrorMessage } from '../people/ui';
 import { useReduceCategory, useReductionPreview } from '../../hooks/api/useReview';
 import {
   REDUCE_DEFAULT_PERCENT,
@@ -66,10 +66,10 @@ export function ReduceCategoryDialog({
       const saved = await reduce.mutateAsync(reductionBody(householdId, target.suggestion, month, percent, p));
       setPercent(REDUCE_DEFAULT_PERCENT);
       onDone(saved, target.title);
-    } catch {
+    } catch (err) {
       // The budget may have changed since the preview (another tab, another person): read it again so the warning and
-      // the button follow the server, instead of repeating the same refusal.
-      setError(tx('reviewActionError'));
+      // the button follow the server, instead of repeating the same refusal. The reason is the app's text of the code.
+      setError(getErrorMessage(err, tx('reviewActionError')));
       void preview.refetch();
     }
   };
