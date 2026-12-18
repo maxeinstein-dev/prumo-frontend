@@ -688,6 +688,19 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.equal(settlePosts().length, 0);
   });
 
+  ps('P49-08d a settlement refused with SETTLEMENT_LINK_TAKEN: the form and the toast tell it in the app words, the dialog stays open', async () => {
+    const server = newServer();
+    await mountSettle(server);
+    await changeSelect(byId('settle-account'), 'acc-main');
+    server.failNext((m, u) => m === 'POST' && /settlements$/.test(u), refusal(409, 'SETTLEMENT_LINK_TAKEN', 'That transaction is already linked to a settlement'));
+    await click(settleBtn());
+    await flush(20);
+    assert.match(bodyText(), /Este lançamento já está vinculado a outro acerto\./);
+    assert.deepEqual(toasts().at(-1), ['error', 'Este lançamento já está vinculado a outro acerto.']);
+    assert.doesNotMatch(bodyText(), /already linked/);
+    assert.equal(current.counters.closed, 0);
+  });
+
   ps('P-S8 a failure keeps the form with the error; no double POST while saving and no closing', async () => {
     const server = newServer();
     await mountSettle(server);
@@ -758,10 +771,23 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     const server = newServer();
     await mountForm(server);
     await typeInto(byId('person-name'), 'Duda');
-    server.failNext((m, u) => m === 'POST' && u === '/people', Object.assign(new Error('conflito'), { status: 409 }));
+    server.failNext((m, u) => m === 'POST' && u === '/people', refusal(409, 'PERSON_NAME_TAKEN_MEANWHILE', 'That name or alias is already used by another person'));
     await click(btn(/^Salvar$/));
     await flush(20);
     assert.match(bodyText(), /Já existe uma pessoa com este nome ou apelido\./);
+    assert.equal(current.counters.closed, 0);
+  });
+
+  // P49 ticket 08: the register of people, settlements and "Este sou eu" refused with their own code. Invented data.
+  ps('P49-08a saving a new person refused with PERSON_NAME_TAKEN: the name from params in the text of the app, the form stays open', async () => {
+    const server = newServer();
+    await mountForm(server);
+    await typeInto(byId('person-name'), 'Duda');
+    server.failNext((m, u) => m === 'POST' && u === '/people', refusal(409, 'PERSON_NAME_TAKEN', '"Duda" is already used by another person', { name: 'Duda' }));
+    await click(btn(/^Salvar$/));
+    await flush(20);
+    assert.match(bodyText(), /"Duda" já é o nome ou apelido de outra pessoa\. Use outro nome\./);
+    assert.doesNotMatch(bodyText(), /already used/);
     assert.equal(current.counters.closed, 0);
   });
 
@@ -1053,6 +1079,28 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.deepEqual(toasts().at(-1), ['success', 'A pessoa tem divisões ou acertos: ela foi desativada em vez de excluída.']);
     assert.equal(current.counters.deleted, 0, 'still listed: she is only inactive');
     assert.equal(server.state.people.find((p) => p.id === 'p-bia').isActive, false);
+  });
+
+  ps('P49-08b deleting a person who owns a job (PERSON_OWNS_EMPLOYMENT): the reason in the app words, she stays listed', async () => {
+    const server = newServer();
+    await mountDetail(server, { person: CAIO });
+    await click(btn(/^Excluir$/));
+    server.failNext((m, u) => m === 'DELETE' && /^\/people\/p-caio$/.test(u),
+      refusal(409, 'PERSON_OWNS_EMPLOYMENT', 'This person owns an employment: move or delete it first (or deactivate the person)'));
+    await click(labelled(/^Confirmar exclusão$/).querySelector('button'));
+    await flush(30);
+    assert.deepEqual(toasts().at(-1), ['error', 'Esta pessoa é dona de um trabalho em Renda: mova ou apague o trabalho antes, ou só desative a pessoa.']);
+    assert.equal(current.counters.deleted, 0);
+  });
+
+  ps('P49-08c "Este sou eu" on a person of another user (PERSON_ALREADY_LINKED): the text of the code', async () => {
+    const server = newServer();
+    await mountDetail(server, { person: BIA });
+    server.failNext((m, u) => m === 'PATCH' && /^\/people\/p-bia$/.test(u), refusal(409, 'PERSON_ALREADY_LINKED', 'This person is linked to another user'));
+    await click(btn(/^Este sou eu$/));
+    await flush(30);
+    assert.deepEqual(toasts().at(-1), ['error', 'Esta pessoa já está vinculada a outro usuário.']);
+    assert.equal(current.counters.deleted, 0, 'she is still listed');
   });
 
   ps('P-L8 opening the delete confirmation moves focus to Cancelar (the safe choice); Cancelar closes it', async () => {

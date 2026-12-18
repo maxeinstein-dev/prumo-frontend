@@ -470,12 +470,6 @@ check('validatePersonForm: at most 20 aliases and 100 characters (the server cap
   assert.match(P.validatePersonForm('Caio', ['y'.repeat(101)], [], null).conflict, /apelido pode ter no máximo 100/);
 });
 
-check('personSaveFailureMessage: 409 says the name or alias is taken', () => {
-  assert.equal(P.personSaveFailureMessage(Object.assign(new Error('x'), { status: 409 })), 'Já existe uma pessoa com este nome ou apelido.');
-  assert.equal(P.personSaveFailureMessage(new Error('Falha de rede')), 'Falha de rede');
-  assert.equal(P.personSaveFailureMessage(null), 'Não foi possível salvar a pessoa.');
-});
-
 console.log('\n[P2] the later installments of the same purchase');
 
 check('laterInstallments: how many installments come after this one; none for a plain purchase or the last installment', () => {
@@ -539,4 +533,10 @@ check('splitAfterLaunchMessage: the transaction went in and the split did not: w
   assert.equal(P.splitAfterLaunchMessage(refused(400, 'SPLIT_SOMETHING_NEW'), texts), 'Lançado, mas a divisão não foi salva. Divida pelo Extrato. (código SPLIT_SOMETHING_NEW)');
   assert.equal(P.splitAfterLaunchMessage(refused(500, 'INTERNAL_ERROR'), texts), 'Lançado. Erro no servidor. Tente de novo em instantes.');
   assert.equal(P.splitAfterLaunchMessage(new Error('no id'), texts), 'Lançado, mas a divisão não foi salva. Divida pelo Extrato.');
+});
+
+check('personSaveFailureMessage: the race for the name (PERSON_NAME_TAKEN_MEANWHILE) says the name or alias is taken', () => {
+  assert.equal(P.personSaveFailureMessage(refused(409, 'PERSON_NAME_TAKEN_MEANWHILE')), 'Já existe uma pessoa com este nome ou apelido.');
+  assert.equal(P.personSaveFailureMessage(new Error('Falha de rede')), 'Falha de rede');
+  assert.equal(P.personSaveFailureMessage(null), 'Não foi possível salvar a pessoa.');
 });
