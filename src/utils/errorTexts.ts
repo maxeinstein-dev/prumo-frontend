@@ -212,6 +212,26 @@ export const ERROR_TEXTS_PT = {
   errParam_status_ignored: 'ignorada',
   errParam_status_study: 'em estudo',
 
+  // P49 ticket 06: the capture as the payment of bills, the XP confirmation and the yields (they reuse
+  // err_CAPTURE_NOT_PENDING and err_CAPTURE_CHANGED_ELSEWHERE). params.difference is money in reais; params.direction
+  // (more, less) is translated by errParam_direction_<value>.
+  err_CAPTURE_BILLS_SUM_MISMATCH: 'As contas marcadas somam {difference:money} {direction} que o valor da captura. Ajuste os valores ou as contas marcadas.',
+  err_CAPTURE_BILL_ALREADY_PAID: 'Uma das contas marcadas já foi paga por outra captura. Confira a lista atualizada.',
+  err_CAPTURE_BILL_NOT_PAID_YET: 'Uma das contas marcadas ainda não foi paga no app. Atualize a tela e marque de novo.',
+  err_CAPTURE_BILL_NOT_PAYABLE: 'Só uma fatura ou uma conta de recorrência pode ser paga por uma captura.',
+  err_CAPTURE_PAYMENT_NOT_OUTFLOW: 'Só uma saída da conta, com valor, pode pagar contas: compra no cartão não paga contas.',
+  err_CAPTURE_PAYMENT_ACCOUNT_REQUIRED: 'Escolha a conta de onde saiu o pagamento.',
+  err_CAPTURE_PAYMENT_FROM_CARD: 'As contas são pagas de uma conta de banco, não de um cartão de crédito: escolha outra conta.',
+  err_CAPTURE_XP_NOT_INVESTMENT: 'Esta captura não é um movimento de investimento da XP.',
+  err_CAPTURE_MOVEMENT_REMOVED: 'O movimento criado por esta captura foi apagado. A captura continua confirmada e não pode ser confirmada de novo.',
+  err_CAPTURE_XP_POSITION_REQUIRED: 'Escolha uma posição existente ou uma posição nova, só uma das duas.',
+  err_CAPTURE_XP_INCOME_NO_QUANTITY: 'Rendimento leva só o valor, sem quantidade.',
+  err_CAPTURE_XP_QUANTITY_REQUIRED: 'Informe a quantidade comprada.',
+  err_CAPTURE_XP_TICKER_MISMATCH: 'Esta captura é de {ticker}: escolha uma posição desse ativo.',
+  err_CAPTURE_XP_POSITION_CLOSED: 'Esta posição está encerrada: escolha outra ou reabra a posição.',
+  errParam_direction_more: 'a mais',
+  errParam_direction_less: 'a menos',
+
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
   err_DEMO_NOT_AVAILABLE: 'Esta parte não está na demonstração.',

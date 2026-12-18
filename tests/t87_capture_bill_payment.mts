@@ -93,3 +93,39 @@ check('needsBillCheck: a capture the server marked may pay bills: one tap opens 
   assert.equal(S.needsBillCheck({}), false);
   assert.equal(S.needsBillCheck({ mayPayBills: 'yes' }), false);
 });
+
+// ---- P49 ticket 06: the refusals of the payment of bills come with their own code; the screen shows the app's text ----
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const A: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const L: any = await import(pathToFileURL(frontSrc('utils/locale.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const F: any = await import(pathToFileURL(frontSrc('utils/captureFailure.ts')).href);
+const inPt = <T,>(fn: () => T): T => { L.setActiveLocale('pt-BR'); return fn(); };
+const inEn = <T,>(fn: () => T): T => { L.setActiveLocale('en-US'); try { return fn(); } finally { L.setActiveLocale('pt-BR'); } };
+const refusal = (status: number, code: string, params?: Record<string, string | number>) =>
+  A.toApiError(status, { success: false, error: { code, message: 'SERVER_SENTENCE_NEVER_SHOWN', ...(params ? { params } : {}) } });
+
+check('CAPTURE_BILLS_SUM_MISMATCH: a diferença vem formatada como dinheiro do app, com o sentido, nos dois idiomas', () => {
+  const more = inPt(() => refusal(400, 'CAPTURE_BILLS_SUM_MISMATCH', { difference: 1234.5, direction: 'more' }));
+  assert.equal(more.specific, true);
+  assert.match(more.message, /R\$\s1\.234,50 a mais/);
+  assert.doesNotMatch(more.message, /SERVER_SENTENCE|\{|1234\.5|more/);
+  const less = inPt(() => refusal(400, 'CAPTURE_BILLS_SUM_MISMATCH', { difference: 7.05, direction: 'less' }));
+  assert.match(less.message, /R\$\s7,05 a menos/);
+  const en = inEn(() => refusal(400, 'CAPTURE_BILLS_SUM_MISMATCH', { difference: 1234.5, direction: 'less' }));
+  assert.match(en.message, /\$1,234\.50 less/);
+  assert.doesNotMatch(en.message, /a menos|R\$\s1\.234|\{/);
+});
+
+check('captureFailureText: a recusa do pagamento de contas mostra o texto do código, não a frase da tela', () => {
+  const fallback = 'FRASE_DA_TELA';
+  inPt(() => {
+    assert.match(F.captureFailureText(refusal(409, 'CAPTURE_BILL_ALREADY_PAID'), fallback), /já foi paga por outra captura/);
+    assert.match(F.captureFailureText(refusal(400, 'CAPTURE_PAYMENT_FROM_CARD'), fallback), /cartão de crédito/);
+    assert.match(F.captureFailureText(refusal(400, 'CAPTURE_PAYMENT_ACCOUNT_REQUIRED'), fallback), /de onde saiu/);
+    assert.match(F.captureFailureText(refusal(400, 'CAPTURE_BILL_NOT_PAID_YET'), fallback), /ainda não foi paga/);
+    assert.match(F.captureFailureText(refusal(400, 'CAPTURE_BILL_NOT_PAYABLE'), fallback), /fatura ou .*recorrência/);
+    assert.match(F.captureFailureText(refusal(400, 'CAPTURE_PAYMENT_NOT_OUTFLOW'), fallback), /saída/);
+  });
+});

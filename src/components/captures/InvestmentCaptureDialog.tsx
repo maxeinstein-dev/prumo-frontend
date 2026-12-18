@@ -76,8 +76,7 @@ const InvestmentCaptureDialog = ({ item, householdId, onClose }: Props) => {
       success(isBuy ? tx('invCapBoughtDone') : tx('invCapIncomeDone'));
       onClose();
     } catch (error) {
-      const status = (error as { status?: number } | null)?.status;
-      setServerError(confirmInvestmentError(status, draft.target.startsWith('new:') ? 'position' : 'other'));
+      setServerError(confirmInvestmentError(error, draft.target.startsWith('new:') ? 'position' : 'other'));
     }
   };
 
