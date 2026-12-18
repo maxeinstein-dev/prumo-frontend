@@ -8,7 +8,8 @@
  * cents so the comparisons never drift. Days are 'YYYY-MM-DD'.
  */
 import { parseDayText, parseIntText, parseMoneyText, formatMoneyText, INCOME_MAX_AMOUNT, MAX_ITEM_NAME, type FieldErrors } from './incomeForms';
-import { payrollWarningKey, salaryInForce, toCents, valueInForce, type Employment, type ItemKind, type PayrollWarning } from './income';
+import { getErrorMessage } from './apiError';
+import { payrollWarningKey, salaryInForce, toCents, valueInForce, type Employment, type IncomeKeyTx, type ItemKind, type PayrollWarning } from './income';
 import type { IncomeTextKey } from './incomeTexts';
 
 export type SimMode = 'net' | 'gross';
@@ -315,13 +316,13 @@ export function raiseStart(employment: Pick<Employment, 'dependents' | 'salaries
 // ---- Errors --------------------------------------------------------------------------------------------------------
 
 /**
- * The text key of a simulation error. "out of reach" is the API's answer for a net nothing reaches; any other 400 is
- * the shape refused (the form is checked before, so this is rare); the rest is a generic failure.
+ * The text of a simulation error (P49 ticket 16): the text of the refusal's code (a net no gross reaches is
+ * PAYROLL_SIMULATION_OUT_OF_REACH); a generic code or none is the screen's sentence by status (400: the shape refused, the
+ * form is checked before so this is rare; anything else: a generic failure).
  */
-export function simulationErrorKey(error: unknown): IncomeTextKey {
-  // The server's sentence (P49 bridge until ticket 16 sends a code for "out of reach").
-  const e = (error ?? {}) as { status?: number; serverMessage?: string };
-  if (typeof e.serverMessage === 'string' && /out of reach/i.test(e.serverMessage)) return 'incomeSimErrOutOfReach';
-  if (e.status === 400) return 'incomeSimErrInvalid';
-  return 'incomeSimErrGeneric';
+export function simulationErrorText(error: unknown, tx: IncomeKeyTx): string {
+  const e = (error ?? {}) as { status?: number; code?: string };
+  const fallback = tx(e.status === 400 ? 'incomeSimErrInvalid' : 'incomeSimErrGeneric');
+  if (e.code === 'BAD_REQUEST') return fallback;
+  return error instanceof Error ? getErrorMessage(error, fallback) : fallback;
 }

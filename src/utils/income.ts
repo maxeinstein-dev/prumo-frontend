@@ -1,7 +1,7 @@
 /**
  * Pure logic of the "Renda" area: the types of the payroll routes (GET /payroll/...), the grouping of the employments by
  * person, the totals of a month, the upcoming events, the business-day breakdown of a benefit, the FGTS helpers and the
- * mapping of API errors to text keys. No React and no imports but the texts, so tools/fe-tests/t31_income.mts runs it
+ * text of API errors (by their code, P49). No React and no imports but the texts, so tools/fe-tests/t31_income.mts runs it
  * under tsx (INCOME_MODULE points it at a mutated copy for the bite-checks).
  *
  * Money: the API answers in reais; every sum here is done in whole cents so a float never drifts.
@@ -9,6 +9,7 @@
  */
 import { appTx } from './appTexts';
 import type { IncomeTextKey } from './incomeTexts';
+import { getErrorMessage } from './apiError';
 import { dayMonth, dayMonthYear } from './locale';
 
 // ---- Shapes of the API (the backend serializes money in reais; see payroll.service.ts) ---------------------------
@@ -693,39 +694,44 @@ export function payrollWarningKey(code: PayrollWarning['code']): IncomeTextKey {
 
 // ---- API errors -----------------------------------------------------------------------------------------------------
 
+/** A screen's translator of the Income texts (incomeText of the hook, or a plain lookup in a test). */
+export type IncomeKeyTx = (key: IncomeTextKey) => string;
+
 interface ApiErrorLike {
   status?: number;
-  /** The server's English sentence (P49 bridge: the rules below read it until ticket 16 sends a code per refusal). */
-  serverMessage?: string;
+  code?: string;
+}
+
+/** Codes that say no reason of their own: the Income screen keeps its sentence by status for them. */
+const GENERIC_CODES = new Set(['BAD_REQUEST', 'CONFLICT']);
+
+/**
+ * The text of an API error for the Income screens (P49 ticket 16): the text of the refusal's code (utils/errorTexts.ts,
+ * whatever the server's sentence); 404 is "no longer exists"; a generic code, no code or a failure is the Income sentence
+ * by status (409 "conflicts", else "could not save"), with the code when the app does not know it yet.
+ */
+export function incomeErrorText(error: unknown, tx: IncomeKeyTx): string {
+  const e = (error ?? {}) as ApiErrorLike;
+  if (e.status === 404) return tx('incomeErrNotFound');
+  const fallback = tx(e.status === 409 ? 'incomeErrConflict' : 'incomeErrGeneric');
+  if (typeof e.code === 'string' && GENERIC_CODES.has(e.code)) return fallback;
+  return error instanceof Error ? getErrorMessage(error, fallback) : fallback;
+}
+
+export interface SimilarRecurrence {
+  id: string;
+  description: string;
+  amount: number;
 }
 
 /**
- * The text key of an API error. 404 is "not found"; 409 and 400 are read from the backend message (in English, so the
- * fragments are matched, not the whole sentence). Anything else is the generic message.
+ * The candidate of the server's 409 SIMILAR_SALARY_RECURRENCE (its id, description and amount in reais travel in
+ * `params`); null for any other error.
  */
-export function incomeErrorKey(error: unknown): IncomeTextKey {
-  const e = (error ?? {}) as ApiErrorLike;
-  const message = typeof e.serverMessage === 'string' ? e.serverMessage : '';
-  if (e.status === 404) return 'incomeErrNotFound';
-  const rules: Array<[RegExp, IncomeTextKey]> = [
-    [/cannot be a credit card/i, 'incomeErrAccountCredit'],
-    [/must be an income recurrence/i, 'incomeErrRecurrenceIncome'],
-    [/already feeds/i, 'incomeErrRecurrenceUsed'],
-    [/already a (salary|value|mode)|already has|for that date|starting that day/i, 'incomeErrDateTaken'],
-    [/endDate cannot be before/i, 'incomeErrDateOrder'],
-    [/cannot come after the second/i, 'incomeErrThirteenthOrder'],
-    [/only the month, not both/i, 'incomeErrVacationChoose'],
-    [/days plus sold days cannot exceed 30/i, 'incomeErrVacationTotal'],
-    [/payDay is required/i, 'incomeErrPayDayRequired'],
-    [/must be an earning/i, 'incomeErrPerDayKind'],
-    [/stays outside the INSS/i, 'incomeErrPerDayBases'],
-    [/only apply to an item paid per business day/i, 'incomeErrCalcOnlyPerDay'],
-    [/not available money/i, 'incomeErrNotCashRecurrence'],
-    [/birthday mode needs birthdayMonth/i, 'incomeErrBirthdayMonth'],
-    [/termination mode has no/i, 'incomeErrTerminationExtras'],
-    [/city needs a uf/i, 'incomeErrCityNeedsUf'],
-  ];
-  for (const [pattern, key] of rules) if (pattern.test(message)) return key;
-  if (e.status === 409) return 'incomeErrConflict';
-  return 'incomeErrGeneric';
+export function similarRecurrenceOf(error: unknown): SimilarRecurrence | null {
+  const e = error as { status?: number; code?: string; params?: Record<string, string | number> } | null;
+  const id = e?.params?.id;
+  if (!e || e.status !== 409 || e.code !== 'SIMILAR_SALARY_RECURRENCE' || typeof id !== 'string' || !id) return null;
+  const description = e.params?.description;
+  return { id, description: typeof description === 'string' ? description : '', amount: Number(e.params?.amount) || 0 };
 }

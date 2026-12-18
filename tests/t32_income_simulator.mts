@@ -211,11 +211,12 @@ check('S-g: a projected table is flagged; each warning code gives one text key, 
   assert.deepEqual(plain.warningKeys, []);
 });
 
-check('S-h: the error of a simulation: "out of reach" has its own text; other 400 is the shape refused; the rest is generic', () => {
-  assert.equal(S.simulationErrorKey({ status: 400, serverMessage: 'That net is out of reach' }), 'incomeSimErrOutOfReach');
-  assert.equal(S.simulationErrorKey({ status: 400, serverMessage: 'Validation failed' }), 'incomeSimErrInvalid');
-  assert.equal(S.simulationErrorKey({ status: 500, serverMessage: 'boom' }), 'incomeSimErrGeneric');
-  assert.equal(S.simulationErrorKey(undefined), 'incomeSimErrGeneric');
+check('S-h: the error of a simulation (P49 ticket 16, t198 has the code): no code or a generic one is the shape refused (400) or a failure', () => {
+  const pt = (key: string) => TX.INCOME_TEXTS_PT[key];
+  assert.equal(S.simulationErrorKey, undefined, 'the regex over "out of reach" is gone');
+  assert.equal(S.simulationErrorText({ status: 400, code: 'BAD_REQUEST' }, pt), pt('incomeSimErrInvalid'));
+  assert.equal(S.simulationErrorText({ status: 500 }, pt), pt('incomeSimErrGeneric'));
+  assert.equal(S.simulationErrorText(undefined, pt), pt('incomeSimErrGeneric'));
 });
 
 // ---- Raise defaults and comparison ---------------------------------------------------------------------------------

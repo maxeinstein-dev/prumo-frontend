@@ -6,7 +6,7 @@ import { usePeople } from '../../hooks/api/usePeople';
 import { useCreateEmployment, useUpdateEmployment } from '../../hooks/api/usePayroll';
 import MoneyInput from '../MoneyInput';
 import { formatCurrency } from '../../utils/format';
-import type { Employment } from '../../utils/income';
+import { similarRecurrenceOf, type Employment, type SimilarRecurrence } from '../../utils/income';
 import {
   MAX_CITY,
   MAX_EMPLOYER,
@@ -21,23 +21,6 @@ import {
 } from '../../utils/incomeForms';
 import { CHECKBOX_CLS, DialogShell, MUTED_CLS } from '../people/ui';
 import { Field, FormActions, FormError, FIELD_CLS, errorText, fieldErrorText, useFormSources, useIncomeTexts } from './shared';
-
-interface SimilarRecurrence {
-  id: string;
-  description: string;
-  amount: number;
-}
-
-/**
- * The candidate of the server's 409 SIMILAR_SALARY_RECURRENCE (its id, description and amount travel in `details`, kept
- * in `serverDetails` of the API error until ticket 16 of P49 sends them in `params`); null for any other error.
- */
-function similarRecurrenceOf(error: unknown): SimilarRecurrence | null {
-  const e = error as { status?: number; code?: string; serverDetails?: Record<string, string[]> } | null;
-  const details = e?.serverDetails;
-  if (!e || e.status !== 409 || e.code !== 'SIMILAR_SALARY_RECURRENCE' || !details?.id?.[0]) return null;
-  return { id: details.id[0], description: details.description?.[0] ?? '', amount: Number(details.amount?.[0]) || 0 };
-}
 
 interface EmploymentFormDialogProps {
   open: boolean;

@@ -1,7 +1,7 @@
 /**
  * Validation and request bodies of the "Renda" forms. The rules are the ones of payroll.schema.ts and of the service
  * checks (payroll.service.ts), so a form that passes here is not refused by the API for its shape; what the API still
- * refuses (a date already taken, a recurrence already in use elsewhere) comes back as a 409 and is read by incomeErrorKey.
+ * refuses (a date already taken, a recurrence already in use elsewhere) comes back as a 409 with its own code (incomeErrorText).
  * Each validator returns the text key of the error per field (translated by the screen), never a string.
  * No React: tools/fe-tests/t31_income.mts runs it under tsx (INCOME_FORMS_MODULE points it at a mutated copy).
  */

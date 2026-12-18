@@ -309,6 +309,36 @@ export const ERROR_TEXTS_PT = {
   errParam_type_EXPENSE: 'despesa',
   errParam_type_INCOME: 'receita',
 
+  // P49 ticket 16: the Income screen (the job and its salary recurrence, payslip items, vacations, 13th, FGTS, the
+  // simulator and the forecast). One regex of utils/income.ts, one code, with the same text: the incomeErr* texts the
+  // server's refusals alone used (incomeErrRecurrenceIncome, incomeErrVacationChoose, incomeErrDateTaken,
+  // incomeSimErrOutOfReach) moved here; the others stay in incomeTexts for the checks of the forms and are repeated here.
+  err_PAYROLL_ACCOUNT_IS_CARD: 'A conta não pode ser de cartão de crédito.',
+  err_PAYROLL_RECURRENCE_NOT_INCOME: 'A recorrência vinculada precisa ser de receita.',
+  err_PAYROLL_RECURRENCE_IN_USE: 'Esta recorrência já alimenta outro trabalho ou benefício.',
+  err_PAYROLL_UF_INVALID: 'A UF precisa ter duas letras, como SP.',
+  err_PAYROLL_CITY_NEEDS_UF: 'Para usar a cidade, informe a UF.',
+  err_PAYROLL_END_BEFORE_ADMISSION: 'A saída não pode vir antes da admissão.',
+  err_PAYROLL_THIRTEENTH_ORDER: 'A 1ª parcela do 13º não pode vir depois da 2ª.',
+  err_PAYROLL_RECURRENCE_CREATE_OR_LINK: 'Crie a recorrência do salário ou vincule uma que já existe, não as duas coisas.',
+  err_PAYROLL_RECURRENCE_NEEDS_ACCOUNT: 'Escolha a conta que recebe o salário para criar a recorrência.',
+  err_PAYROLL_RECURRENCE_NEEDS_GROSS: 'Informe o salário bruto para criar a recorrência.',
+  err_PAYROLL_SALARY_RECURRENCE_EXISTS: 'Este trabalho já tem uma recorrência de salário.',
+  err_PAYROLL_REMOVED_MEANWHILE: 'Algo que este registro usa foi apagado enquanto você salvava. Atualize a tela e tente de novo.',
+  err_PAYROLL_DATE_TAKEN: 'Já existe um registro com essa data. Escolha outro dia.',
+  err_PAYROLL_FGTS_BIRTHDAY_MONTH: 'Escolha o mês do aniversário.',
+  err_PAYROLL_FGTS_TERMINATION_EXTRAS: 'A modalidade rescisão não tem mês de aniversário nem valor esperado.',
+  err_PAYROLL_VACATION_CHOOSE_ONE: 'Informe a data de início das férias ou só o mês, não os dois.',
+  err_PAYROLL_VACATION_OVER_30_DAYS: 'Dias de férias mais dias vendidos não podem passar de {max}.',
+  err_PAYROLL_CALC_ONLY_PER_DAY: 'Margem, dia de pagamento, conta e recorrência só valem para verba paga por dia útil.',
+  err_PAYROLL_PER_DAY_MUST_BE_EARNING: 'Verba paga por dia útil é sempre um provento.',
+  err_PAYROLL_PER_DAY_OUTSIDE_BASES: 'Verba paga por dia útil fica fora das bases de INSS, IRRF e FGTS.',
+  err_PAYROLL_PAY_DAY_REQUIRED: 'Informe o dia do pagamento da verba.',
+  err_PAYROLL_RECURRENCE_NOT_CASH: 'Um benefício que não é dinheiro disponível não pode alimentar uma recorrência.',
+  err_PAYROLL_SIMULATION_OUT_OF_REACH: 'Esse líquido não é alcançável com estas verbas e dependentes. Confira o valor e as verbas.',
+  err_PAYROLL_EVENTS_RANGE_INVALID: 'O período da previsão começa depois de terminar. Atualize a tela e tente de novo.',
+  err_PAYROLL_FORECAST_ONLY_CLT: 'Só trabalho CLT tem previsão de salário.',
+
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
   err_DEMO_NOT_AVAILABLE: 'Esta parte não está na demonstração.',
