@@ -268,7 +268,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         onDone();
         return;
       }
-      setProblem((error as { code?: string }).code === 'PERSON_IS_SELF' ? shareFailureMessage(error, tx('captureActionFailed')) : tx('captureActionFailed'));
+      setProblem(shareFailureMessage(error, tx('captureActionFailed')));
     }
   };
 

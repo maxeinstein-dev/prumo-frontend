@@ -25,7 +25,7 @@ import { payerChanged, payerConversionBody, payerEditable, payerFromBank, payerN
 import { peopleTx } from '../utils/peopleTexts';
 import { getErrorMessage } from '../utils/apiError';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
-import { shareFailureMessage } from '../utils/people';
+import { splitAfterLaunchMessage } from '../utils/people';
 import { statementText, type StatementTextKey } from '../utils/statementTexts';
 import DiscardConfirm from './DiscardConfirm';
 import { scrollToFirstError } from '../utils/scrollToError';
@@ -740,9 +740,10 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       writeLastSplitPerson(splitPerson.id);
       return true;
     } catch (splitError) {
-      showError((splitError as { code?: string } | null)?.code === 'PERSON_IS_SELF'
-        ? st('statementAddPostedWithMessage', { message: shareFailureMessage(splitError, '') })
-        : st('statementAddPostedSplitFailed'));
+      showError(splitAfterLaunchMessage(splitError, {
+        withReason: (message) => st('statementAddPostedWithMessage', { message }),
+        failed: st('statementAddPostedSplitFailed'),
+      }));
       onClose();
       return false;
     }

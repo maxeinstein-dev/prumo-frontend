@@ -385,6 +385,44 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.equal(current.counters.closed, 1);
   });
 
+  // P49 ticket 07: the fake answers as the interceptor builds the error (utils/apiError.ts › toApiError). Invented data.
+  const refusal = (status, code, english, params) =>
+    B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: english, ...(params ? { params } : {}) } });
+
+  ps('P49-07a saving a split refused with SPLIT_SUM_OVER_TOTAL: the text of the app with the amounts formatted, never the English', async () => {
+    const server = newServer();
+    await mountDivide(server);
+    await setRowPerson(0, 'p-ana');
+    server.failNext((m) => m === 'PUT', refusal(400, 'SPLIT_SUM_OVER_TOTAL', 'The parts add up to more than the transaction amount', { total: 100, sum: 100.5 }));
+    await click(saveBtn());
+    await flush(20);
+    assert.deepEqual(toasts().at(-1), ['error', 'As partes somam R$ 100,50, mais que o valor do lançamento (R$ 100,00).']);
+    assert.ok(!JSON.stringify(toasts()).includes('add up to'), 'the server sentence reached the screen');
+    assert.equal(current.counters.closed, 0, 'the dialog stays open');
+  });
+
+  ps('P49-07b "Conferir no servidor" refused for an inactive person: the same text the save would show, with the name', async () => {
+    const server = newServer();
+    await mountDivide(server);
+    await setRowPerson(0, 'p-ana');
+    server.failNext((m, u) => m === 'POST' && /shares\/preview/.test(u),
+      refusal(400, 'SPLIT_PERSON_INACTIVE', 'Ana is inactive: reactivate the person before sharing with them', { name: 'Ana' }));
+    await click(btn(/^Conferir no servidor$/));
+    await flush(20);
+    assert.match(bodyText(), /A pessoa Ana está inativa: reative-a em Pessoas antes de dividir com ela\./);
+    assert.doesNotMatch(bodyText(), /is inactive/);
+  });
+
+  ps('P49-07c a split refusal the app does not know yet: the dialog sentence with the code', async () => {
+    const server = newServer();
+    await mountDivide(server);
+    await setRowPerson(0, 'p-ana');
+    server.failNext((m) => m === 'PUT', refusal(400, 'SPLIT_SOMETHING_NEW', 'Some brand new refusal written in English'));
+    await click(saveBtn());
+    await flush(20);
+    assert.deepEqual(toasts().at(-1), ['error', 'Não foi possível salvar a divisão. (código SPLIT_SOMETHING_NEW)']);
+  });
+
   ps('P-D12 switching the direction shows the stored division of that direction; the other one is left alone', async () => {
     const server = newServer();
     server.addShare('t-super', 'p-ana', 30, 'THEY_OWE_ME');

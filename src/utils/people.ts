@@ -11,6 +11,7 @@ import { moneyPlain, parseMoneyInput, parseTypedNumber } from './locale';
 import { maskMoneyText, moneyPlaceholder } from './moneyField';
 import { normalizeLabel } from './maxfinPayload';
 import { peopleTx } from './peopleTexts';
+import { getErrorMessage, type ApiError } from './apiError';
 import type {
   CreateSettlementInput, LedgerEntry, Person, PersonBalance, PutSharesInput, SettlementDirection, ShareDirection,
   SharesPreviewResponse, SplitStrategy, TransactionShare,
@@ -693,10 +694,27 @@ export function myPerson<P extends { isMe?: boolean }>(people: readonly P[] | un
   return people?.find((p) => p.isMe);
 }
 
-/** Message for a failed split, preview or settlement: PERSON_IS_SELF is told in plain words, the rest keeps the server's text. */
+/**
+ * Message for a failed split, preview or settlement (P49 ticket 07): the text of the refusal's code (PERSON_IS_SELF and
+ * the SPLIT_* included, money of params formatted by the app); a refusal the app does not know gives the screen's
+ * sentence with the code. Never the server's sentence.
+ */
 export function shareFailureMessage(error: unknown, fallback: string): string {
-  if ((error as { code?: string } | null)?.code === 'PERSON_IS_SELF') return peopleTx('pplErrSelf');
-  return error instanceof Error && error.message ? error.message : fallback;
+  return getErrorMessage(error, fallback);
+}
+
+/** An error of the server (utils/apiError.ts), also when it came from another copy of the module (the simulator). */
+const isApiError = (error: unknown): error is ApiError =>
+  error instanceof Error && error.name === 'ApiError' && typeof (error as ApiError).specific === 'boolean';
+
+/**
+ * The transaction went in and its split did not (the "+" with "Metade com…"): with a reason the app knows, `withReason`
+ * of it ("Lançado. {reason}"); a refusal it does not know gives `failed` with the code; anything else (no id, no
+ * connection) gives `failed`.
+ */
+export function splitAfterLaunchMessage(error: unknown, texts: { withReason: (reason: string) => string; failed: string }): string {
+  if (!isApiError(error)) return texts.failed;
+  return error.specific ? texts.withReason(error.message) : getErrorMessage(error, texts.failed);
 }
 
 /** Message for a failed "Este sou eu" / "Não sou eu": the 409 says the person already belongs to another user. */

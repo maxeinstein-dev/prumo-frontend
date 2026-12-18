@@ -500,3 +500,43 @@ check('laterInstallmentsLabel and the saved message say how many installments fo
   assert.equal(P.laterInstallmentsSaved(0), '');
   assert.equal(P.laterInstallmentsSaved(undefined), '');
 });
+
+console.log('\n[P49-07] the refusals of a split by their code');
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const AE: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const LC: any = await import(pathToFileURL(frontSrc('utils/locale.ts')).href);
+const refused = (status: number, code: string, params?: Record<string, string | number>) =>
+  AE.toApiError(status, { success: false, error: { code, message: 'English sentence of the server, never shown', ...(params ? { params } : {}) } });
+const inLocale = <T,>(locale: string, fn: () => T): T => {
+  LC.setActiveLocale(locale);
+  try { return fn(); } finally { LC.setActiveLocale('pt-BR'); }
+};
+
+check('shareFailureMessage: the text of the code, with the money of params formatted by the app, in Portuguese and in English', () => {
+  const over = refused(400, 'SPLIT_SUM_OVER_TOTAL', { total: 987.61, sum: 1003.27 });
+  assert.equal(inLocale('pt-BR', () => P.shareFailureMessage(over, 'Tela')), 'As partes somam R$ 1.003,27, mais que o valor do lançamento (R$ 987,61).');
+  // the text is picked when the answer arrives, in the language in effect then
+  assert.equal(inLocale('en-US', () => P.shareFailureMessage(refused(400, 'SPLIT_SUM_OVER_TOTAL', { total: 987.61, sum: 1003.27 }), 'Screen')), 'The parts add up to R$1,003.27, more than the transaction amount (R$987.61).');
+  const inactive = refused(400, 'SPLIT_PERSON_INACTIVE', { name: 'Pessoa Teste' });
+  assert.equal(P.shareFailureMessage(inactive, 'Tela'), 'A pessoa Pessoa Teste está inativa: reative-a em Pessoas antes de dividir com ela.');
+  assert.equal(P.shareFailureMessage(refused(400, 'PERSON_IS_SELF'), 'Tela'), 'Você não pode dividir um gasto com você mesmo.');
+});
+
+check('shareFailureMessage: a refusal the app does not know keeps the screen sentence with the code; a plain error keeps its message', () => {
+  assert.equal(P.shareFailureMessage(refused(400, 'SPLIT_SOMETHING_NEW'), 'Não foi possível salvar a divisão.'), 'Não foi possível salvar a divisão. (código SPLIT_SOMETHING_NEW)');
+  assert.equal(P.shareFailureMessage(refused(400, 'BAD_REQUEST'), 'Tela'), 'O servidor recusou os dados. Confira e tente de novo.');
+  assert.equal(P.shareFailureMessage(new Error('Falha de rede'), 'Tela'), 'Falha de rede');
+  assert.equal(P.shareFailureMessage(null, 'padrão'), 'padrão');
+});
+
+check('splitAfterLaunchMessage: the transaction went in and the split did not: why, when the app knows it', () => {
+  const texts = { withReason: (reason: string) => `Lançado. ${reason}`, failed: 'Lançado, mas a divisão não foi salva. Divida pelo Extrato.' };
+  assert.equal(P.splitAfterLaunchMessage(refused(400, 'SPLIT_PERSON_INACTIVE', { name: 'Pessoa Teste' }), texts),
+    'Lançado. A pessoa Pessoa Teste está inativa: reative-a em Pessoas antes de dividir com ela.');
+  assert.equal(P.splitAfterLaunchMessage(refused(400, 'PERSON_IS_SELF'), texts), 'Lançado. Você não pode dividir um gasto com você mesmo.');
+  assert.equal(P.splitAfterLaunchMessage(refused(400, 'SPLIT_SOMETHING_NEW'), texts), 'Lançado, mas a divisão não foi salva. Divida pelo Extrato. (código SPLIT_SOMETHING_NEW)');
+  assert.equal(P.splitAfterLaunchMessage(refused(500, 'INTERNAL_ERROR'), texts), 'Lançado. Erro no servidor. Tente de novo em instantes.');
+  assert.equal(P.splitAfterLaunchMessage(new Error('no id'), texts), 'Lançado, mas a divisão não foi salva. Divida pelo Extrato.');
+});

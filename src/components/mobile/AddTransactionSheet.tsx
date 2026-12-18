@@ -54,7 +54,7 @@ import { payerRowVisible, payerSummaryText } from '../../utils/payerExpense';
 import { RefundField } from '../transactions/RefundField';
 import { categoryListType } from '../../utils/refund';
 import { usePeople, usePutTransactionShares, type Person } from '../../hooks/api/usePeople';
-import { shareFailureMessage } from '../../utils/people';
+import { splitAfterLaunchMessage } from '../../utils/people';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 import { getErrorMessage } from '../../utils/apiError';
 import { quickSplitBody, quickSplitPerson, quickSplitPrefill, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
@@ -310,7 +310,10 @@ const AddTransactionSheet = ({ onClose, onOpenFullForm }: AddTransactionSheetPro
           await putShares.mutateAsync({ transactionId: createdId, input: { direction: 'THEY_OWE_ME', ...shares } });
           writeLastSplitPerson(splitPerson.id);
         } catch (splitError) {
-          showError((splitError as { code?: string } | null)?.code === 'PERSON_IS_SELF' ? st('statementAddPostedWithMessage', { message: shareFailureMessage(splitError, '') }) : st('statementAddPostedSplitFailed'));
+          showError(splitAfterLaunchMessage(splitError, {
+            withReason: (message) => st('statementAddPostedWithMessage', { message }),
+            failed: st('statementAddPostedSplitFailed'),
+          }));
           onClose();
           return;
         }

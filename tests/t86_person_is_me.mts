@@ -63,8 +63,12 @@ check('myPerson finds the person who is "you" (undefined without the field)', ()
 
 console.log('\n[86] messages');
 
+// P49 ticket 07: the server's refusals reach the screens as the ApiError of utils/apiError.ts (the text of the code)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const AE: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+
 check('PERSON_IS_SELF has a readable message; other errors keep theirs', () => {
-  const self = Object.assign(new Error('This person is you'), { code: 'PERSON_IS_SELF', status: 400 });
+  const self = AE.toApiError(400, { success: false, error: { code: 'PERSON_IS_SELF', message: 'This person is you' } });
   assert.equal(P.shareFailureMessage(self, 'x'), 'Você não pode dividir um gasto com você mesmo.');
   assert.equal(P.shareFailureMessage(new Error('Algo deu errado'), 'x'), 'Algo deu errado');
   assert.equal(P.shareFailureMessage({}, 'padrão'), 'padrão');
@@ -93,8 +97,12 @@ check('the split surfaces filter "you" and show the PERSON_IS_SELF message', () 
   for (const file of ['components/people/QuickSplitPills.tsx', 'components/people/DivideTransactionDialog.tsx', 'components/transactions/DefaultSplitField.tsx', 'components/people/OrganizeSharesDialog.tsx']) {
     assert.match(read(file), /withoutMe\(/, `${file} filters "you"`);
   }
-  for (const file of ['components/people/DivideTransactionDialog.tsx', 'components/people/SettlementDialog.tsx', 'components/captures/CaptureConfirmModal.tsx', 'components/mobile/AddTransactionSheet.tsx', 'pages/RecurringTransactions.tsx']) {
+  for (const file of ['components/people/DivideTransactionDialog.tsx', 'components/people/SettlementDialog.tsx', 'components/captures/CaptureConfirmModal.tsx', 'pages/RecurringTransactions.tsx']) {
     assert.match(read(file), /shareFailureMessage\(/, `${file} tells PERSON_IS_SELF`);
+  }
+  // the "+" tells why the split of the purchase just posted was refused (PERSON_IS_SELF included), P49 ticket 07
+  for (const file of ['components/mobile/AddTransactionSheet.tsx', 'components/TransactionModal.tsx']) {
+    assert.match(read(file), /splitAfterLaunchMessage\(/, `${file} tells why the split was refused`);
   }
   assert.match(read('pages/People.tsx'), /pplPageNotMe/); // "Não sou eu", em utils/peopleTexts.ts
   assert.match(read('components/people/PersonDetail.tsx'), /pplDetThisIsMe/); // "Este sou eu"
