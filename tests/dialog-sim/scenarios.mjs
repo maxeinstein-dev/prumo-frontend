@@ -918,6 +918,47 @@ scenario('W12 .xls is refused naming both formats; .XLSX (any case) goes to the 
   await unmount();
 });
 
+// P49 ticket 18 ------------------------------------------------------------------------------------------------------
+/** A refusal as the app gets it (the real toApiError), with an English sentence the screen must never show. */
+const refusalOf = (status, code, params) =>
+  B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: 'SERVER_SENTENCE_NEVER_SHOWN', ...(params ? { params } : {}) } });
+const errorToasts = () => globalThis.__toasts.filter(([kind]) => kind === 'error').map(([, msg]) => msg).join(' | ');
+
+scenario('P49-18a workbook refused by code: the text of the app with the tab name from params, never the server sentence', async () => {
+  await mount();
+  fake.workbook = async () => { throw refusalOf(400, 'MAXFIN_NO_MONTH_TAB', { sheet: 'Aba Inventada' }); };
+  await setFile('pasta.xlsx');
+  await click(btn(/^Pré-visualizar$/));
+  await flush(20);
+  const shown = `${errorToasts()} | ${bodyText()}`;
+  assert.match(shown, /Nenhuma aba da planilha foi lida como mês \(a primeira é "Aba Inventada"\)/, shown);
+  assert.doesNotMatch(shown, /SERVER_SENTENCE/);
+  await unmount();
+});
+
+scenario('P49-18b a code the app does not know yet: the screen sentence with the code, not the generic one', async () => {
+  await mount();
+  fake.workbook = async () => { throw refusalOf(400, 'MAXFIN_SOMETHING_NEW'); };
+  await setFile('pasta.xlsx');
+  await click(btn(/^Pré-visualizar$/));
+  await flush(20);
+  assert.match(errorToasts(), /Não foi possível pré-visualizar a planilha\. \(código MAXFIN_SOMETHING_NEW\)/, errorToasts());
+  await unmount();
+});
+
+scenario('P49-18c confirm of the month refused by code: the text of the app plus the partial-import warning, blocked until refreshed', async () => {
+  await mount();
+  await toPreview(() => makePreview({ rows: [mkRow({ amount: 80 })] }));
+  fake.confirm = async () => { throw refusalOf(400, 'MAXFIN_PREVIEW_STALE'); };
+  await click(confirmBtn());
+  await flush(20);
+  const shown = `${errorToasts()} | ${bodyText()}`;
+  assert.match(shown, /A conferência não bate mais com a pré-visualização da planilha: pré-visualize a planilha de novo\. A importação pode ter sido parcial/, shown);
+  assert.doesNotMatch(shown, /SERVER_SENTENCE/);
+  assert.ok(confirmBtn().disabled, 'Confirm waits for a refresh');
+  await unmount();
+});
+
 scenario('N1 a refund in the card block reads as a credit and the invoice is net (purchases minus refunds)', async () => {
   await mount();
   const buy = mkRow({ amount: 300, description: 'Compra' });

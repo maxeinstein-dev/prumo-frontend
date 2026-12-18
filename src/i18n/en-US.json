@@ -5630,5 +5630,21 @@
   "err_CARD_OFX_REVIEW_MOVE_TO_CARD": "A transaction of the review cannot go to a credit card: choose an account that is not a card.",
   "errParam_block_split": "is split with other people",
   "errParam_block_installment": "is an installment of a purchase",
-  "errParam_block_recurrence": "comes from a recurrence"
+  "errParam_block_recurrence": "comes from a recurrence",
+  "err_XLSX_NOT_A_WORKBOOK": "This file is not an .xlsx spreadsheet: send the whole spreadsheet as .xlsx or the month tab as .csv.",
+  "err_XLSX_CORRUPT": "The spreadsheet could not be read: the file looks damaged. Download the spreadsheet again and try once more.",
+  "err_XLSX_TOO_LARGE": "The spreadsheet is too large to import: remove the tabs that are not months, or send each month as .csv.",
+  "err_XLSX_TOO_MANY_SHEETS": "The spreadsheet has more than {max} tabs: remove the tabs that are not months, or send each month as .csv.",
+  "err_XLSX_CELL_TOO_LONG": "Cell {cell} of the \"{sheet}\" tab has more than {max} characters: shorten its text and try again.",
+  "err_XLSX_TOO_MUCH_TEXT": "The spreadsheet holds more text than the import reads ({max} characters): remove the tabs that are not months.",
+  "err_MAXFIN_FILE_NOT_CSV": "This file is not a .csv: send the month tab exported as .csv or the whole spreadsheet as .xlsx.",
+  "err_MAXFIN_ACCOUNTS_MIXED_HOUSEHOLDS": "The accounts chosen for the blocks of the sheet must belong to the same household.",
+  "err_MAXFIN_NOTHING_TO_IMPORT": "No row is ticked to import: tick at least one row.",
+  "err_MAXFIN_PREVIEW_STALE": "The check no longer matches the sheet preview: preview the sheet again.",
+  "err_MAXFIN_NO_MONTH_TAB": "No tab of the spreadsheet was read as a month (the first one is \"{sheet}\"): check that it is the right spreadsheet or send the month tab as .csv.",
+  "err_MAXFIN_MONTH_NOT_IN_WORKBOOK": "One of the chosen months is no longer a tab of this spreadsheet: preview the spreadsheet again.",
+  "err_MAXFIN_TOO_MANY_ROWS": "The chosen months hold {count} rows, more than fit in one preview ({max}): choose fewer months.",
+  "err_MAXFIN_CATEGORY_INVALID": "A chosen category no longer exists or is not an {type} one: choose another category for that key of the sheet.",
+  "err_MAXFIN_CATEGORY_NAME_EMPTY": "Write the name of the new category for \"{key}\".",
+  "err_MAXFIN_REALIGN_TOO_MANY": "At most {max} blocks can be realigned at once: untick some and realign in parts."
 }

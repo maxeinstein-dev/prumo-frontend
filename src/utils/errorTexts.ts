@@ -465,6 +465,26 @@ export const ERROR_TEXTS_PT = {
   errParam_block_split: 'é dividido com outras pessoas',
   errParam_block_installment: 'é parcela de uma compra parcelada',
   errParam_block_recurrence: 'vem de uma recorrência',
+  // P49 ticket 18: the MaxFin importer (the month tab as .csv, the whole spreadsheet as .xlsx, the confirm and the
+  // realignment) and the .xlsx reader. IMPORT_FILE_MISSING and IMPORT_FILE_EMPTY are the texts of ticket 17 (the same
+  // codes). params.sheet and params.key are the person's own words (a tab, a category key of the sheet), shown as text;
+  // params.type of MAXFIN_CATEGORY_INVALID is translated by errParam_type_<value> (ticket 13).
+  err_XLSX_NOT_A_WORKBOOK: 'Este arquivo não é uma planilha .xlsx: envie a planilha inteira como .xlsx ou a aba do mês como .csv.',
+  err_XLSX_CORRUPT: 'Não deu para ler a planilha: o arquivo parece danificado. Baixe a planilha de novo e tente outra vez.',
+  err_XLSX_TOO_LARGE: 'A planilha é grande demais para importar: remova as abas que não são meses ou envie cada mês como .csv.',
+  err_XLSX_TOO_MANY_SHEETS: 'A planilha tem mais de {max} abas: remova as abas que não são meses ou envie cada mês como .csv.',
+  err_XLSX_CELL_TOO_LONG: 'A célula {cell} da aba "{sheet}" tem mais de {max} letras: encurte o texto dela e tente de novo.',
+  err_XLSX_TOO_MUCH_TEXT: 'A planilha tem mais texto do que a importação lê ({max} letras): remova as abas que não são meses.',
+  err_MAXFIN_FILE_NOT_CSV: 'Este arquivo não é .csv: envie a aba do mês exportada como .csv ou a planilha inteira como .xlsx.',
+  err_MAXFIN_ACCOUNTS_MIXED_HOUSEHOLDS: 'As contas escolhidas para os blocos da planilha precisam ser da mesma casa.',
+  err_MAXFIN_NOTHING_TO_IMPORT: 'Nenhuma linha marcada para importar: marque ao menos uma linha.',
+  err_MAXFIN_PREVIEW_STALE: 'A conferência não bate mais com a pré-visualização da planilha: pré-visualize a planilha de novo.',
+  err_MAXFIN_NO_MONTH_TAB: 'Nenhuma aba da planilha foi lida como mês (a primeira é "{sheet}"): confira se é a planilha certa ou envie a aba do mês como .csv.',
+  err_MAXFIN_MONTH_NOT_IN_WORKBOOK: 'Um dos meses escolhidos não é mais uma aba desta planilha: pré-visualize a planilha de novo.',
+  err_MAXFIN_TOO_MANY_ROWS: 'Os meses escolhidos têm {count} linhas, mais do que cabem numa pré-visualização ({max}): escolha menos meses.',
+  err_MAXFIN_CATEGORY_INVALID: 'Uma categoria escolhida não existe mais ou não é de {type}: escolha outra categoria para essa chave da planilha.',
+  err_MAXFIN_CATEGORY_NAME_EMPTY: 'Escreva o nome da categoria nova para "{key}".',
+  err_MAXFIN_REALIGN_TOO_MANY: 'Dá para realinhar no máximo {max} blocos de uma vez: desmarque alguns e realinhe em partes.',
 } as const;
 
 export type ErrorTextKey = keyof typeof ERROR_TEXTS_PT;

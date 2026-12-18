@@ -12,6 +12,7 @@ import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useToastContext } from '../context/ToastContext';
 import { useCurrency } from '../context/CurrencyContext';
 import type { CurrencyCode } from '../context/CurrencyContext';
+import { getErrorMessage } from '../utils/apiError';
 import { formatCurrency, formatDate, parseDateFromAPI } from '../utils/format';
 import { AccountType, CategoryType, getCategoryDisplayName } from '../lib/enums';
 import {
@@ -125,9 +126,6 @@ const ARM_GUARD_MS = 600;
 const ERROR_TOAST_MS = 10000;
 
 type PreviewOutcome = 'ok' | 'error' | 'stale';
-
-const getErrorMessage = (err: unknown, fallback: string): string =>
-  err instanceof Error && err.message ? err.message : fallback;
 
 /** YYYY-MM-DD -> dd/mm/yyyy without the UTC-midnight day shift. */
 const fmtDate = (value: string): string => {
