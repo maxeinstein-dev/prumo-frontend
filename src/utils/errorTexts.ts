@@ -485,6 +485,28 @@ export const ERROR_TEXTS_PT = {
   err_MAXFIN_CATEGORY_INVALID: 'Uma categoria escolhida não existe mais ou não é de {type}: escolha outra categoria para essa chave da planilha.',
   err_MAXFIN_CATEGORY_NAME_EMPTY: 'Escreva o nome da categoria nova para "{key}".',
   err_MAXFIN_REALIGN_TOO_MANY: 'Dá para realinhar no máximo {max} blocos de uma vez: desmarque alguns e realinhe em partes.',
+  // P49 ticket 19: the household and its members, the invites (in both roles: who sent and who received), the local
+  // sign-up and the device whose owner left the household. HOUSEHOLD_MEMBER_LIMIT takes params.max and params.current
+  // (the server's sentence is in Portuguese and stays as the contract). err_AUTH_EMAIL_TAKEN is the same sentence as
+  // localAuthEmailTaken: the login page picks its text by the status (all 8 languages), the rest of the app by the code.
+  err_HOUSEHOLD_SHARED_LIMIT: 'Você já participa de uma casa compartilhada. Por enquanto, cada pessoa pode ter só uma.',
+  err_HOUSEHOLD_ALREADY_MEMBER: 'Esta pessoa já é membro da casa.',
+  err_HOUSEHOLD_INVITE_PENDING: 'Esta pessoa já tem um convite pendente para esta casa: espere a resposta ou cancele o convite.',
+  err_HOUSEHOLD_MEMBER_LIMIT: 'Uma casa pode ter no máximo {max} membros, e esta já tem {current}.',
+  err_HOUSEHOLD_OWNER_ROLE_FIXED: 'O papel do dono da casa não pode ser trocado.',
+  err_HOUSEHOLD_ROLE_OWNER_BY_TRANSFER: 'Para tornar alguém dono da casa, transfira a propriedade em vez de trocar o papel.',
+  err_HOUSEHOLD_MEMBER_SETTING_NOT_YOURS: 'Só o próprio membro pode mudar quais contas pessoais dele a casa usa.',
+  err_HOUSEHOLD_PERSONAL_MISSING: 'Não encontramos a sua casa pessoal, de onde vêm as contas a compartilhar. Atualize a tela e tente de novo.',
+  err_HOUSEHOLD_SHARED_ACCOUNTS_INVALID: 'Uma das contas escolhidas não existe mais ou não é da sua casa pessoal. Atualize a tela e escolha de novo.',
+  err_HOUSEHOLD_OWNER_CANNOT_BE_REMOVED: 'O dono da casa não pode ser removido.',
+  err_HOUSEHOLD_ALREADY_OWNER: 'Esta pessoa já é dona da casa.',
+  err_HOUSEHOLD_NOT_OWNER: 'Só o dono da casa pode fazer isso.',
+  err_HOUSEHOLD_OWNER_CANNOT_LEAVE: 'O dono não pode sair da casa: transfira a propriedade para outro membro ou exclua a casa.',
+  err_INVITE_NOT_YOURS: 'Este convite não é seu: só quem enviou pode cancelar, e só quem recebeu pode aceitar ou recusar.',
+  err_INVITE_NOT_PENDING: 'Este convite já foi respondido ou cancelado. Atualize a tela.',
+  err_INVITE_EXPIRED: 'Este convite venceu. Peça ao dono da casa um convite novo.',
+  err_AUTH_EMAIL_TAKEN: 'Este e-mail já está cadastrado.',
+  err_DEVICE_OWNER_LEFT: 'Quem vinculou este aparelho não pode mais lançar nesta casa: vincule o aparelho de novo com uma conta que edita a casa.',
 } as const;
 
 export type ErrorTextKey = keyof typeof ERROR_TEXTS_PT;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react';
+import { getErrorMessage } from '../utils/apiError';
 import { createPortal } from 'react-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -343,7 +344,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
       analyticsHelpers.logOnboardingStepCompleted(2, 'country_currency');
       handleStepChange(3);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t.errorSavingCountry;
+      const message = getErrorMessage(error, t.errorSavingCountry);
       showError(message);
     }
   };
@@ -360,7 +361,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
       analyticsHelpers.logOnboardingStepCompleted(3, 'display_name');
       handleStepChange(4);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t.errorSavingName;
+      const message = getErrorMessage(error, t.errorSavingName);
       showError(message);
     }
   };
@@ -436,7 +437,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
       analyticsHelpers.logOnboardingStepCompleted(4, 'initial_account');
       handleStepChange(5);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t.errorCreatingAccount;
+      const message = getErrorMessage(error, t.errorCreatingAccount);
       showError(message);
     }
   };
@@ -503,9 +504,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
           recurringCurrencyMask.setValue('');
           setRecurringAccountId('');
         } catch (recurringError: unknown) {
-          const errorMessage = recurringError instanceof Error 
-            ? recurringError.message 
-            : t.errorCreatingRecurring;
+          const errorMessage = getErrorMessage(recurringError, t.errorCreatingRecurring);
           showError(errorMessage);
           return; // Não avançar para próxima etapa se houver erro
         }
@@ -514,7 +513,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
       analyticsHelpers.logOnboardingStepCompleted(5, 'initial_recurring');
       handleStepChange(6);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t.errorCreatingRecurring;
+      const message = getErrorMessage(error, t.errorCreatingRecurring);
       showError(message);
     }
   };
@@ -557,7 +556,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
       analyticsHelpers.logOnboardingStepCompleted(6, 'initial_budget');
       handleComplete();
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t.errorCreatingBudget;
+      const message = getErrorMessage(error, t.errorCreatingBudget);
       showError(message);
     }
   };
@@ -581,7 +580,7 @@ export const OnboardingModal = memo(({ isOpen, onComplete }: OnboardingModalProp
         onComplete();
       }, 1000);
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : t.errorFinishingOnboarding;
+      const message = getErrorMessage(error, t.errorFinishingOnboarding);
       showError(message);
     }
   };
