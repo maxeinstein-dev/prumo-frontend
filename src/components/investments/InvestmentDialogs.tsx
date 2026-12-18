@@ -13,7 +13,6 @@ import { assetClassOptions,
   hasQuote,
   isCrypto,
   positionKindOptions,
-  apiErrorParts,
   INDEXERS,
   investmentErrorText,
   manualQuoteBody,
@@ -169,7 +168,7 @@ export function NewPositionDialog({ accountId, goals, onClose, onCreated }: { ac
       onCreated?.(created);
       onClose();
     } catch (e) {
-      setApiError(investmentErrorText('createPosition', apiErrorParts(e)));
+      setApiError(investmentErrorText(e));
     } finally {
       sending.current = false;
     }
@@ -311,7 +310,7 @@ export function MovementDialog({ position, onClose }: { position: Position; onCl
       success(invText(t, 'invMovementSaved'));
       onClose();
     } catch (e) {
-      setApiError(investmentErrorText('movement', apiErrorParts(e)));
+      setApiError(investmentErrorText(e));
     } finally {
       sending.current = false;
     }
@@ -399,7 +398,7 @@ export function AnchorDialog({ position, onClose }: { position: Position; onClos
       success(invText(t, 'invAnchorSaved'));
       onClose();
     } catch (e) {
-      setApiError(investmentErrorText('anchor', apiErrorParts(e)));
+      setApiError(investmentErrorText(e));
     } finally {
       sending.current = false;
     }
@@ -457,7 +456,7 @@ export function QuoteDialog({ position, onClose }: { position: Position; onClose
       success(invText(t, 'invQuoteSaved'));
       onClose();
     } catch (e) {
-      setApiError(investmentErrorText('quote', apiErrorParts(e)));
+      setApiError(investmentErrorText(e));
     } finally {
       sending.current = false;
     }
@@ -512,7 +511,7 @@ export function SectorDialog({ position, onClose }: { position: Position; onClos
       success(result.body.sector ? tx('invSectorSaved') : tx('invSectorRemoved'));
       onClose();
     } catch (e) {
-      setApiError(investmentErrorText('generic', apiErrorParts(e)));
+      setApiError(investmentErrorText(e));
     } finally {
       sending.current = false;
     }

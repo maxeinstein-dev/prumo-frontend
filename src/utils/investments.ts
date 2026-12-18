@@ -3,6 +3,7 @@
 // GET /investments/accounts/:id/positions already calculated (value, result, cash balance, totals): nothing here
 // recomputes a position value. The only sum done here is the subtotal of a group ("Sem meta"), in whole cents.
 // Contract: specs/planos/P21-contrato-api.md.
+import { getErrorMessage } from './apiError';
 import { investTx } from './investTexts';
 import { isValidIsoDate, reaisToCents } from './adjustBalance';
 import { appLocale, decimalText, parseTypedNumber } from './locale';
@@ -557,54 +558,18 @@ export function movementEffect(type: MovementType): 'in' | 'out' | 'none' {
 
 /* ---------- API errors ---------- */
 
-export type ErrorContext = 'close' | 'deleteMovement' | 'movement' | 'createPosition' | 'link' | 'anchor' | 'quote' | 'generic';
-
-export function closeRefusedText(): string {
-  return investTx('invCloseRefused');
-}
-function deleteRefusedText(): string {
-  return investTx('invDeleteRefused');
-}
-
 /**
- * The text of an API error in Portuguese, by status and by what the user was doing. Never the server's English text:
- * the regex read `serverMessage` (P49 bridge, until ticket 14 sends a code per refusal); `message` is the app's text.
+ * The text of a failed write of the investment screens, in the app's language (P49 ticket 14). A refusal of the server
+ * says its reason by code (POSITION_SELL_TOO_MUCH, POSITION_CLOSED, …): its text comes from utils/errorTexts.ts, never
+ * from the server's English sentence. Only two answers are decided by status: 403 (only an editor changes investments)
+ * and 5xx. A failure with no answer keeps its own message (no connection); a refusal the app has no text for gives the
+ * screen's sentence, with the code when there is one.
  */
-export function investmentErrorText(context: ErrorContext, err: { status?: number; message?: string; serverMessage?: string }): string {
-  const message = err.message ?? '';
-  const server = err.serverMessage ?? '';
-  const status = err.status;
-  if (status === undefined) return message || investTx('invRefusedGeneric');
+export function investmentErrorText(err: unknown): string {
+  const status = (err as { status?: unknown } | null)?.status;
   if (status === 403) return investTx('invOnlyEditorChange');
-  if (status === 404) return investTx('invNotFoundInv');
-  if (status === 409) {
-    if (context === 'createPosition') return investTx('invPositionExists');
-    if (context === 'movement') return investTx('invMovementExists');
-    return investTx('invRecordExists');
-  }
-  if (status === 400) {
-    if (context === 'close') return closeRefusedText();
-    if (context === 'deleteMovement') return deleteRefusedText();
-    if (context === 'quote' && /stock exchange|closed/i.test(server)) return investTx('invQuoteOnlyOpen');
-    if (/sell more|more than|exceed|insufficient/i.test(server)) return investTx('invSellTooMuch');
-    if (/closed/i.test(server)) return investTx('invPositionClosed');
-    if (/inactive/i.test(server)) return investTx('invAccountInactive');
-    if (/future/i.test(server)) return investTx('invDateFuture');
-    return investTx('invServerRefusedData');
-  }
-  if (status >= 500) return investTx('invServerError');
-  return message || investTx('invRefusedGeneric');
-}
-
-/** The status, message and server sentence of an error thrown by the API client (utils/api.ts); empty for anything else. */
-export function apiErrorParts(err: unknown): { status?: number; message?: string; serverMessage?: string } {
-  if (!(err instanceof Error)) return {};
-  const { status, serverMessage } = err as Error & { status?: unknown; serverMessage?: unknown };
-  return {
-    status: typeof status === 'number' ? status : undefined,
-    message: err.message,
-    ...(typeof serverMessage === 'string' ? { serverMessage } : {}),
-  };
+  if (typeof status === 'number' && status >= 500) return investTx('invServerError');
+  return getErrorMessage(err, status === 400 ? investTx('invServerRefusedData') : investTx('invRefusedGeneric'));
 }
 
 /* ---------- setor do ativo (carteira L17) ---------- */
