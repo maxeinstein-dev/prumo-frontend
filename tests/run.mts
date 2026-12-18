@@ -198,6 +198,7 @@ await import('./t193_erros_recorrencias.mts');
 await import('./t194_erros_metas.mts');
 await import('./t195_erros_gastos.mts');
 await import('./t196_erros_investimentos.mts');
+await import('./t197_erros_carteira.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

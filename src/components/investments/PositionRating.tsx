@@ -1,4 +1,5 @@
 import { useInvestTx } from '../../utils/investTexts';
+import { getErrorMessage } from '../../utils/apiError';
 import { useState } from 'react';
 import { usePositionRating, useSavePositionRating } from '../../hooks/api/usePortfolio';
 import { ratingView } from '../../utils/portfolio';
@@ -23,8 +24,8 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
     setError(null);
     try {
       await save.mutateAsync(body);
-    } catch {
-      setError(tx('invRatingSaveFail'));
+    } catch (e) {
+      setError(getErrorMessage(e, tx('invRatingSaveFail')));
     }
   };
 

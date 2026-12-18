@@ -22,7 +22,6 @@ const SENTINEL = 'SERVIDOR_NAO_PODE_APARECER';
  * ticket 21 empties it.
  */
 export const SERVER_MESSAGE_READERS: Record<string, { why: string; ticket: number }> = {
-  'utils/portfolio.ts': { why: 'studyAddError reads the English refusal of the study list by regex', ticket: 15 },
   'utils/income.ts': { why: 'incomeErrorKey reads the English refusals of the payroll by regex', ticket: 16 },
   'utils/incomeSimulator.ts': { why: 'simulationErrorKey reads "out of reach" in the English refusal', ticket: 16 },
   'components/income/EmploymentFormDialog.tsx': { why: 'the SIMILAR_SALARY_RECURRENCE offer reads the candidate from details (params in ticket 16)', ticket: 16 },

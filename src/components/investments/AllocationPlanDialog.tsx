@@ -1,4 +1,5 @@
 import { useInvestTx } from '../../utils/investTexts';
+import { getErrorMessage } from '../../utils/apiError';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAllocation, useSaveAllocation } from '../../hooks/api/usePortfolio';
 import { useToastContext } from '../../context/ToastContext';
@@ -38,8 +39,8 @@ export default function AllocationPlanDialog({ householdId, owner, money, onClos
       await save.mutateAsync(result.body);
       success(result.body.targets.length === 0 ? tx('invPlanDeleted') : tx('invPlanSaved'));
       onClose();
-    } catch {
-      setError(tx('invPlanSaveFail'));
+    } catch (e) {
+      setError(getErrorMessage(e, tx('invPlanSaveFail')));
     } finally {
       sending.current = false;
     }
