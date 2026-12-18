@@ -87,6 +87,12 @@ export const apiClient = {
       // P34 L3: a scenario may make the server answer that the entry was linked to a recurrence
       return { data: g.__fake.createAnswer ?? { id: 't-new' } };
     }
+    // P49 10: POST /transactions/transfers (a transfer from the lançamento form); a scenario may make the server refuse it
+    if (url === '/transactions/transfers') {
+      g.__fake.calls.push({ kind: 'create-transfer', url, payload });
+      if (g.__fake.createError) { const err = g.__fake.createError; g.__fake.createError = undefined; throw err; }
+      return { data: { id: 'tf-new' } };
+    }
     // P37 L3: POST /transactions/installments answers the ids of the installments, in order
     if (url === '/transactions/installments') {
       g.__fake.calls.push({ kind: 'create-installments', url, payload });

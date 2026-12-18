@@ -12,6 +12,7 @@ import { Account } from '../types';
 import { AccountType } from '../lib/enums';
 import { getAccountTypeLabel } from '../constants/accountTypes';
 import { openingDatePayload, readOpeningDate } from '../utils/accountOpeningDate';
+import { getErrorMessage } from '../utils/apiError';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useHouseholds } from '../hooks/api/useHouseholds';
 import { useUpdateSharedAccountIds, useHouseholdMembers } from '../hooks/api/useHouseholds';
@@ -233,8 +234,7 @@ export const AccountModal = ({ account, onClose, defaultType = AccountType.CHECK
         onClose();
       }
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : t.errorSavingAccount;
-      showError(errorMessage);
+      showError(getErrorMessage(err, t.errorSavingAccount));
       // Não fechar o modal em caso de erro para o usuário poder corrigir
     } finally {
       setIsLoading(false);

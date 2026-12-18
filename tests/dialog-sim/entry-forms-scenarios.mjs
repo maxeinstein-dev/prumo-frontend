@@ -1293,6 +1293,20 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     assert.ok(toastMessages04().includes(`${ptBR.statementSaveFailed} (código TRANSACTION_SOMETHING_NEW)`), JSON.stringify(toastMessages04()));
   });
 
+  // P49 ticket 10: the server refuses a transfer for lack of balance (the balance moved since the screen read it). The
+  // toast is the app's text with the available money from params, formatted; the form stays open.
+  as('P49-10 a transfer refused with ACCOUNT_INSUFFICIENT_BALANCE says the available balance from params, formatted as money', async () => {
+    fake.createError = B.ApiErrorLogic.toApiError(400, { success: false, error: { code: 'ACCOUNT_INSUFFICIENT_BALANCE', message: 'Insufficient available balance', params: { available: 1234.5 } } });
+    try {
+      await mountModal({ prefill: { type: 'TRANSFER', amount: 50, description: 'Transferencia inventada', fromAccountId: 'acc-main', toAccountId: 'acc-cash' } });
+      await submitCreate();
+    } finally { fake.createError = undefined; }
+    assert.equal(fake.calls.filter((c) => c.kind === 'create-transfer').length, 1, 'the transfer reached the server');
+    const toasts = globalThis.__toasts.map(([, m]) => m);
+    assert.ok(toasts.includes(ptBR.err_ACCOUNT_INSUFFICIENT_BALANCE?.replace('{available:money}', 'R$ 1.234,50')), JSON.stringify(toasts));
+    assert.ok(!toasts.some((m) => /Insufficient|1234\.5\b|\{/.test(m)), JSON.stringify(toasts));
+  });
+
   // ---- P44 L7: the baixa of an occurrence with a payer, and "Quem paga" on a recurrence ----
   const OCCURRENCE = { id: 'tx-p', description: 'Conta de agua', amount: 44.2, paid: false, paidByPersonId: 'p-ana', paidByPersonName: 'Ana Teste' };
   const settleCalls = () => fake.calls.filter((c) => c.kind === 'people' && c.method === 'POST' && /\/settle-payer$/.test(c.url));

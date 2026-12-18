@@ -61,7 +61,15 @@ export function useCreateInstallmentPurchase() {
     },
   });
 }
-export const useCreateTransfer = useIdleMutation;
+// P49 10: the transfer of the lançamento form goes to the fake api (POST /transactions/transfers), like the real hook
+export function useCreateTransfer() {
+  return useMutation({
+    mutationFn: async (data: unknown) => {
+      const response: any = await apiClient.post('/transactions/transfers', data);
+      return response.data;
+    },
+  });
+}
 
 // P36 L4: the Início reads the month overview (same request as the real hook, minus auth); the answer is the fake server's.
 export function useDashboardOverview(params: { householdId?: string; month: string }) {

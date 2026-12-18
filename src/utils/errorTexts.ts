@@ -5,10 +5,10 @@
  * - `errField_<field>`: the name of a form field in the validation sentence ("Confira estes campos: Valor, Data.");
  * - `err_<CODE>`: the text of a code the backend sends (copy of its catalog in tests/backend-error-codes.json).
  * The same keys are in i18n/pt-BR.json and i18n/en-US.json; the other locales fall back to Portuguese here. No React:
- * outside React the language comes from appLocale(). Placeholders are written as {name}.
+ * outside React the language comes from appLocale(). Placeholders are written as {name}; money in reais as {name:money}.
  */
 import enUS from '../i18n/en-US.json';
-import { appLocale } from './locale';
+import { appLocale, moneyPlain } from './locale';
 
 export const ERROR_TEXTS_PT = {
   // base sentences
@@ -143,6 +143,20 @@ export const ERROR_TEXTS_PT = {
   err_SPLIT_NOT_YOURS: 'Só a própria pessoa pode marcar a parte dela na divisão.',
   err_ACCOUNT_USE_NOT_ALLOWED: 'Você não tem permissão para usar esta conta.',
   err_ACCOUNT_OWNER_NOT_SHARING: 'O dono desta conta não liberou o uso das contas pessoais dele.',
+  // P49 ticket 10: accounts and balances (money in params is written {name:money})
+  err_ACCOUNT_HOUSEHOLD_REQUIRED: 'Não deu para saber de qual casa são as contas. Atualize a tela e tente de novo.',
+  err_ACCOUNT_LINK_NOT_BANK: 'O cartão só pode ser vinculado a uma conta de banco, não a outro cartão.',
+  err_ACCOUNT_OWNER_ONLY_INVESTMENT: 'Só conta de investimento tem dono do investimento.',
+  err_ACCOUNT_OWNER_NOT_MEMBER: 'O dono do investimento precisa ser alguém da casa.',
+  err_ACCOUNT_VALUATION_ONLY_INVESTMENT: 'Só conta de investimento tem valor de mercado.',
+  err_ACCOUNT_INSUFFICIENT_BALANCE: 'Saldo insuficiente nesta conta: o disponível é {available:money}. Atualize a tela e confira o valor.',
+  err_ACCOUNT_INSUFFICIENT_ALLOCATED: 'O valor reservado nesta conta não basta: há {allocated:money} reservado.',
+  err_ACCOUNT_UNAVAILABLE: 'Esta conta não existe mais. Atualize a tela.',
+  err_ACCOUNT_SOURCE_UNAVAILABLE: 'A conta de origem não existe mais ou foi desativada. Atualize a tela.',
+  err_ACCOUNT_DESTINATION_UNAVAILABLE: 'A conta de destino não existe mais ou foi desativada. Atualize a tela.',
+  err_ACCOUNT_CARD_UNAVAILABLE: 'O cartão não existe mais ou foi desativado. Atualize a tela.',
+  err_ACCOUNT_NOT_CREDIT_CARD: 'Esta conta não é um cartão de crédito.',
+  err_ACCOUNT_BALANCE_INCONSISTENT: 'O saldo desta conta ficou inconsistente. Use Ajustar saldo para corrigir.',
 
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
@@ -155,8 +169,15 @@ export type ErrorTextVars = Record<string, string | number>;
 /** Codes the backend sends that have their own rule instead of an `err_<CODE>` text (the validation sentence). */
 export const CODES_WITH_OWN_RULE = ['VALIDATION_ERROR'] as const;
 
+/** `{name}` puts the value as it came; `{name:money}` reads it as reais and writes it as money in the app's language. */
 const fill = (template: string, vars?: ErrorTextVars): string =>
-  vars ? template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : template;
+  vars
+    ? template.replace(/\{(\w+)(:money)?\}/g, (whole, name: string, money?: string) => {
+      if (!(name in vars)) return whole;
+      const value = vars[name];
+      return money && typeof value === 'number' && Number.isFinite(value) ? moneyPlain(Math.round(value * 100)) : String(value);
+    })
+    : template;
 
 /** A text in the language in effect now (English from the en-US file, else Portuguese). */
 export function errorText(key: ErrorTextKey, vars?: ErrorTextVars): string {
