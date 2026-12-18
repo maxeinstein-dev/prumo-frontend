@@ -130,7 +130,8 @@ const TX = {
 };
 
 function loadErrorText(error: unknown): string {
-  const code = (error as { response?: { data?: { error?: { code?: string } } } })?.response?.data?.error?.code;
+  // The API error carries the server's code (utils/apiError.ts); the raw body never reaches the screen.
+  const code = (error as { code?: unknown } | null)?.code;
   if (code === 'OPEN_FINANCE_NOT_CONFIGURED') return TX.notConfigured;
   if (code === 'OPEN_FINANCE_AUTH_FAILED') return TX.authFailed;
   return TX.loadError;

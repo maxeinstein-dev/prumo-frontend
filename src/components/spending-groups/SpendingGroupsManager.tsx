@@ -13,7 +13,7 @@ import {
 import { categoryRows, groupNameError, groupOptions, otherName, type CategoryGroup } from '../../utils/incomeSplit';
 import { usePeopleTx } from '../../utils/peopleTexts';
 import ConfirmModal from '../ConfirmModal';
-import { BTN_PRIMARY, BTN_SECONDARY_SM, ERROR_CLS, INPUT_SM_CLS, MUTED_CLS } from '../people/ui';
+import { BTN_PRIMARY, BTN_SECONDARY_SM, ERROR_CLS, INPUT_SM_CLS, MUTED_CLS, getErrorMessage } from '../people/ui';
 
 interface Props {
   householdId: string | undefined;
@@ -22,10 +22,6 @@ interface Props {
 }
 
 const OTHER_DROP = '__other__';
-const errorMessage = (err: unknown, fallback: string): string => {
-  const data = (err as { response?: { data?: { error?: { message?: string }; message?: string } } })?.response?.data;
-  return data?.error?.message || data?.message || fallback;
-};
 
 /**
  * Settings section (P05): the spending groups above the expense categories (Casa, Pessoal, Dia a dia…). Create, rename,
@@ -62,7 +58,7 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
   const assign = (categoryName: string, value: string) => {
     assignMutation.mutate(
       { categoryName, groupId: value || null },
-      { onError: (err) => showError(errorMessage(err, px('pplSgErrMove'))) },
+      { onError: (err) => showError(getErrorMessage(err, px('pplSgErrMove'))) },
     );
   };
 
@@ -74,7 +70,7 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
       setNewName('');
       success(px('pplSgCreated'));
     } catch (e) {
-      showError(errorMessage(e, px('pplSgErrCreate')));
+      showError(getErrorMessage(e, px('pplSgErrCreate')));
     }
   };
 
@@ -86,12 +82,12 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
       await updateMutation.mutateAsync({ id: editing.id, name: editing.name.trim() });
       setEditing(null);
     } catch (e) {
-      showError(errorMessage(e, px('pplSgErrRename')));
+      showError(getErrorMessage(e, px('pplSgErrRename')));
     }
   };
 
   const toggleHousing = (g: CategoryGroup) =>
-    updateMutation.mutate({ id: g.id, isHousing: !g.isHousing }, { onError: (e) => showError(errorMessage(e, px('pplSgErrHousing'))) });
+    updateMutation.mutate({ id: g.id, isHousing: !g.isHousing }, { onError: (e) => showError(getErrorMessage(e, px('pplSgErrHousing'))) });
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -99,7 +95,7 @@ export default function SpendingGroupsManager({ householdId, canEdit }: Props) {
       await deleteMutation.mutateAsync(deleting.id);
       success(px('pplSgDeleted', { other: OTHER_NAME }));
     } catch (e) {
-      showError(errorMessage(e, px('pplSgErrDelete')));
+      showError(getErrorMessage(e, px('pplSgErrDelete')));
     }
     setDeleting(null);
   };

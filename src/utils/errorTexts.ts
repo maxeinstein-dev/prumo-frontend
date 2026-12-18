@@ -1,0 +1,121 @@
+/**
+ * Texts of the server's refusals (P49, erros por código). The screen never shows the server's sentence: utils/apiError.ts
+ * picks one of these by the error code. Keys:
+ * - base sentences (generic, generic with the code, the validation sentences);
+ * - `errField_<field>`: the name of a form field in the validation sentence ("Confira estes campos: Valor, Data.");
+ * - `err_<CODE>`: the text of a code the backend sends (copy of its catalog in tests/backend-error-codes.json).
+ * The same keys are in i18n/pt-BR.json and i18n/en-US.json; the other locales fall back to Portuguese here. No React:
+ * outside React the language comes from appLocale(). Placeholders are written as {name}.
+ */
+import enUS from '../i18n/en-US.json';
+import { appLocale } from './locale';
+
+export const ERROR_TEXTS_PT = {
+  // base sentences
+  errGeneric: 'Não foi possível concluir.',
+  errWithCode: '{text} (código {code})',
+  errCheckFields: 'Confira estes campos: {fields}.',
+  errCheckData: 'Confira os dados e tente de novo.',
+
+  // field names of the validation sentence (the last non-numeric part of the path the server names)
+  errField_amount: 'Valor',
+  errField_date: 'Data',
+  errField_description: 'Descrição',
+  errField_name: 'Nome',
+  errField_accountId: 'Conta',
+  errField_fromAccountId: 'Conta de origem',
+  errField_toAccountId: 'Conta de destino',
+  errField_sourceAccountId: 'Conta de origem',
+  errField_categoryName: 'Categoria',
+  errField_month: 'Mês',
+  errField_dueDate: 'Vencimento',
+  errField_dueDay: 'Dia do vencimento',
+  errField_installments: 'Parcelas',
+  errField_totalInstallments: 'Parcelas',
+  errField_percent: 'Percentual',
+  errField_paidByPersonId: 'Pessoa',
+  errField_personId: 'Pessoa',
+  errField_targetAmount: 'Valor da meta',
+  errField_monthlyLimit: 'Teto',
+  errField_creditLimit: 'Limite',
+  errField_notes: 'Observação',
+  errField_email: 'E-mail',
+  errField_password: 'Senha',
+
+  // generic codes (they never show the code: it helps nobody report anything)
+  err_BAD_REQUEST: 'O servidor recusou os dados. Confira e tente de novo.',
+  err_CONFLICT: 'Isso mudou ou já existe. Atualize a tela e tente de novo.',
+  err_NOT_FOUND: 'Isso não existe mais.',
+  err_UNAUTHORIZED: 'Sua sessão terminou. Entre de novo.',
+  err_INVALID_TOKEN: 'Sua sessão terminou. Entre de novo.',
+  err_EMAIL_NOT_VERIFIED: 'Confirme seu e-mail antes de entrar.',
+  err_FORBIDDEN: 'Você não tem permissão para isso.',
+  err_INSUFFICIENT_ROLE: 'Só quem edita a casa pode fazer isso.',
+  err_TOO_MANY_REQUESTS: 'Muitas tentativas seguidas. Espere um pouco e tente de novo.',
+  err_RATE_LIMIT_EXCEEDED: 'Muitas tentativas seguidas. Espere um pouco e tente de novo.',
+  err_PAYLOAD_TOO_LARGE: 'O arquivo ou os dados são grandes demais.',
+  err_UNSUPPORTED_MEDIA_TYPE: 'Esse tipo de arquivo não é aceito.',
+  err_INTERNAL_ERROR: 'Erro no servidor. Tente de novo em instantes.',
+  err_REGISTRATION_DISABLED: 'O cadastro está fechado neste servidor.',
+
+  // specific codes the backend already sends (the sentences the screens already had are reused)
+  err_PERSON_IS_SELF: 'Você não pode dividir um gasto com você mesmo.',
+  err_CATEGORY_IN_USE: 'Esta categoria ainda é usada em transações, recorrências ou orçamentos. Una com outra categoria para movê-los.',
+  err_CATEGORY_NAME_TAKEN: 'Já existe uma categoria com esse nome (maiúsculas, acentos e espaços não contam). Escolha outro nome ou una as duas.',
+  err_CATEGORY_MERGE_SELF: 'Escolha outra categoria: não dá para unir uma categoria com ela mesma.',
+  err_CATEGORY_MERGE_TYPE_MISMATCH: 'Só é possível unir categorias do mesmo tipo (receita com receita, despesa com despesa).',
+  err_CATEGORY_MERGE_TARGET_INVALID: 'Esta categoria não pode ser o destino de uma união.',
+  err_CATEGORY_MERGE_BUDGET_UNRESOLVABLE: 'Não dá para somar os orçamentos: um deles é um percentual da renda-base e a renda-base ainda não foi definida nesse mês. Defina a renda-base em Gastos e tente de novo.',
+  err_CATEGORY_MERGE_SHARE_OVER_LIMIT: 'Não dá para unir: os percentuais dos dois orçamentos somariam mais de 100% da renda-base. Reduza um deles em Gastos e tente de novo.',
+  err_SIMILAR_SALARY_RECURRENCE: 'Já existe uma recorrência parecida com este salário.',
+  err_CAPTURE_INCOMPLETE: 'Faltam dados nesta captura: confira na tela de confirmação.',
+  err_CAPTURE_OWN_TRANSFER: 'Esta captura parece uma transferência entre suas contas: confira na tela de confirmação.',
+  err_CAPTURE_INVESTMENT: 'Esta captura parece um investimento: confira na tela de confirmação.',
+  err_CAPTURE_OVER_LIMIT: 'Esta captura passa do valor da confirmação rápida: confira na tela de confirmação.',
+  err_CAPTURE_BILL_PAYMENT: 'Esta captura parece o pagamento de uma conta: confira na tela de confirmação.',
+  err_OPEN_FINANCE_NOT_CONFIGURED: 'O Open Finance não está configurado no servidor (faltam as chaves da Pluggy).',
+  err_OPEN_FINANCE_AUTH_FAILED: 'A Pluggy recusou as chaves do servidor. Confira se o segredo venceu.',
+  err_OPEN_FINANCE_UNAVAILABLE: 'A Pluggy não respondeu agora. Tente de novo em instantes.',
+
+  // "not found" by resource (P49 ticket 02 sends them; the texts come first so that ticket needs no frontend PR)
+  err_ACCOUNT_NOT_FOUND: 'Essa conta não existe mais.',
+  err_TRANSACTION_NOT_FOUND: 'Essa transação não existe mais.',
+  err_RECURRING_NOT_FOUND: 'Essa recorrência não existe mais.',
+  err_SAVINGS_GOAL_NOT_FOUND: 'Essa meta não existe mais.',
+  err_PERSON_NOT_FOUND: 'Essa pessoa não existe mais.',
+  err_USER_NOT_FOUND: 'Esse usuário não existe mais.',
+  err_EMPLOYMENT_NOT_FOUND: 'Esse trabalho não existe mais.',
+  err_CATEGORY_NOT_FOUND: 'Essa categoria não existe mais.',
+  err_CATEGORY_GROUP_NOT_FOUND: 'Esse grupo de gastos não existe mais.',
+  err_POSITION_NOT_FOUND: 'Essa posição não existe mais.',
+  err_HOUSEHOLD_NOT_FOUND: 'Essa casa não existe mais.',
+  err_CAPTURE_NOT_FOUND: 'Essa captura não existe mais.',
+  err_BUDGET_NOT_FOUND: 'Esse teto não existe mais.',
+  err_MEMBER_NOT_FOUND: 'Esse membro da casa não existe mais.',
+  err_INVITE_NOT_FOUND: 'Esse convite não existe mais.',
+  err_SETTLEMENT_NOT_FOUND: 'Esse acerto não existe mais.',
+
+  // codes only the demonstration emits (src/demo/demoApi.ts)
+  err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
+  err_DEMO_NOT_AVAILABLE: 'Esta parte não está na demonstração.',
+} as const;
+
+export type ErrorTextKey = keyof typeof ERROR_TEXTS_PT;
+export type ErrorTextVars = Record<string, string | number>;
+
+/** Codes the backend sends that have their own rule instead of an `err_<CODE>` text (the validation sentence). */
+export const CODES_WITH_OWN_RULE = ['VALIDATION_ERROR'] as const;
+
+const fill = (template: string, vars?: ErrorTextVars): string =>
+  vars ? template.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole)) : template;
+
+/** A text in the language in effect now (English from the en-US file, else Portuguese). */
+export function errorText(key: ErrorTextKey, vars?: ErrorTextVars): string {
+  const value = appLocale() === 'en-US' ? (enUS as Record<string, unknown>)[key] : undefined;
+  return fill(typeof value === 'string' && value ? value : ERROR_TEXTS_PT[key], vars);
+}
+
+/** The key of a text of the app by its name (a code or a field), or null when the app has none. */
+export function errorTextKey(name: string): ErrorTextKey | null {
+  return Object.prototype.hasOwnProperty.call(ERROR_TEXTS_PT, name) ? (name as ErrorTextKey) : null;
+}

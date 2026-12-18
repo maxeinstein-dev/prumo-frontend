@@ -28,11 +28,15 @@ interface SimilarRecurrence {
   amount: number;
 }
 
-/** The candidate of the server's 409 SIMILAR_SALARY_RECURRENCE (its id, description and amount travel in `details`); null for any other error. */
+/**
+ * The candidate of the server's 409 SIMILAR_SALARY_RECURRENCE (its id, description and amount travel in `details`, kept
+ * in `serverDetails` of the API error until ticket 16 of P49 sends them in `params`); null for any other error.
+ */
 function similarRecurrenceOf(error: unknown): SimilarRecurrence | null {
-  const e = error as { status?: number; code?: string; details?: Record<string, string[]> } | null;
-  if (!e || e.status !== 409 || e.code !== 'SIMILAR_SALARY_RECURRENCE' || !e.details?.id?.[0]) return null;
-  return { id: e.details.id[0], description: e.details.description?.[0] ?? '', amount: Number(e.details.amount?.[0]) || 0 };
+  const e = error as { status?: number; code?: string; serverDetails?: Record<string, string[]> } | null;
+  const details = e?.serverDetails;
+  if (!e || e.status !== 409 || e.code !== 'SIMILAR_SALARY_RECURRENCE' || !details?.id?.[0]) return null;
+  return { id: details.id[0], description: details.description?.[0] ?? '', amount: Number(details.amount?.[0]) || 0 };
 }
 
 interface EmploymentFormDialogProps {

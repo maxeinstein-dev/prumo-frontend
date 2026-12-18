@@ -231,9 +231,9 @@ check('QP-v a lista guarda a origem (sourceRef) do lançamento que veio da API',
   assert.match(read('components/transactions/DueToConfirmPanel.tsx'), /sourceRef: t\.sourceRef \?\? null/);
 });
 
-check('QP-w a recusa da troca de pagador aparece em português, nunca a frase do servidor', () => {
+check('QP-w a recusa da troca de pagador aparece em português, nunca a frase do servidor (lida de serverMessage, ponte do P49)', () => {
   const fromBank = 'This expense came from the bank or from a notification: the money really left the account, so it cannot be converted';
-  const t = P.payerErrorText(fromBank);
+  const t = P.payerErrorText({ status: 409, serverMessage: fromBank });
   assert.ok(t && !/expense|account/i.test(t), `em português: ${t}`);
   assert.equal(t, PT_TEXTS.PEOPLE_TEXTS_PT.pplPayErrFromBank);
   for (const msg of [
@@ -245,10 +245,11 @@ check('QP-w a recusa da troca de pagador aparece em português, nunca a frase do
     'The payment of a card invoice cannot be paid by another person',
     'An expense paid by another person cannot go back to a credit card in this version: choose a bank account',
   ]) {
-    const pt = P.payerErrorText(msg);
+    const pt = P.payerErrorText({ status: 409, serverMessage: msg });
     assert.ok(pt && pt !== msg, `traduzida: ${msg}`);
   }
-  assert.equal(P.payerErrorText('Falha de rede'), null, 'mensagem que não é da troca de pagador fica como está');
+  assert.equal(P.payerErrorText(new Error('Falha de rede')), null, 'erro que não é da troca de pagador fica como está');
+  assert.equal(P.payerErrorText(Object.assign(new Error(fromBank), { status: 409 })), null, 'a message é texto do app (P49): só serverMessage é lida');
   for (const k of ['pplPayErrFromBank', 'pplPayFromBankHint', 'pplPayErrCard', 'pplPayErrSettlement', 'pplPayErrSplit', 'pplPayErrInstallment', 'pplPayErrRefund', 'pplPayErrInvoice', 'pplPayErrBackToCard']) {
     assert.ok(PTJ[k] && ENJ[k] && PTJ[k] !== ENJ[k], `chave ${k} em pt e en`);
   }
@@ -256,7 +257,7 @@ check('QP-w a recusa da troca de pagador aparece em português, nunca a frase do
 
 check('QP-x a tela usa a tradução na prévia e no salvar, e explica por que a troca não aparece', () => {
   const m = read('components/TransactionModal.tsx');
-  assert.match(m, /payerErrorText\(payerPreview\.message\)/);
-  assert.match(m, /payerErrorText\(errorMessage\)/);
+  assert.match(m, /message: payerErrorText\(err\) \?\? undefined/);
+  assert.match(m, /showError\(payerErrorText\(err\) \?\? errorMessage\)/);
   assert.match(m, /pplPayFromBankHint/);
 });

@@ -153,7 +153,8 @@ export function contributionBody(p: { amountCents?: number | null; date?: string
   return body;
 }
 
-type ErrLike = { status?: number; message?: string } | null | undefined;
+/** The API error (utils/apiError.ts): the regex read the server's sentence (P49 bridge until ticket 12 sends codes). */
+type ErrLike = { status?: number; message?: string; serverMessage?: string } | null | undefined;
 
 /** The month already has a contribution: ask, then send again with confirmDuplicate. */
 export const isDuplicateContribution = (err: unknown): boolean => (err as ErrLike)?.status === 409;
@@ -162,7 +163,7 @@ export type ContributionErrorKey = 'goalsErrExceeds' | 'goalsErrNoAccount' | 'go
 
 export function contributionErrorKey(err: unknown): ContributionErrorKey {
   const e = err as ErrLike;
-  const msg = String(e?.message ?? '');
+  const msg = String(e?.serverMessage ?? '');
   if (e?.status === 400) {
     if (/exceed/i.test(msg)) return 'goalsErrExceeds';
     if (/account/i.test(msg)) return 'goalsErrNoAccount';
@@ -173,7 +174,7 @@ export function contributionErrorKey(err: unknown): ContributionErrorKey {
 
 /** "Maximum allowed: 12.5" of the 400 that would pass the target; null when absent. */
 export function maxAllowedOf(err: unknown): number | null {
-  const m = /Maximum allowed:\s*(-?\d+(?:\.\d+)?)/.exec(String((err as ErrLike)?.message ?? ''));
+  const m = /Maximum allowed:\s*(-?\d+(?:\.\d+)?)/.exec(String((err as ErrLike)?.serverMessage ?? ''));
   return m ? Number(m[1]) : null;
 }
 

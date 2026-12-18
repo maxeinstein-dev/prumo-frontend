@@ -115,13 +115,13 @@ check('SG-l: a 409 is the duplicate question; 400 texts by what the backend says
   assert.equal(P.isDuplicateContribution({ status: 409 }), true);
   assert.equal(P.isDuplicateContribution({ status: 400 }), false);
   assert.equal(P.isDuplicateContribution(null), false);
-  assert.equal(P.contributionErrorKey({ status: 400, message: 'This amount would exceed the target. Maximum allowed: 12.5' }), 'goalsErrExceeds');
-  assert.equal(P.contributionErrorKey({ status: 400, message: 'Link the goal to an account before putting money in it' }), 'goalsErrNoAccount');
-  assert.equal(P.contributionErrorKey({ status: 400, message: 'Nothing planned for this month: inform the amount' }), 'goalsErrNothingPlanned');
-  assert.equal(P.contributionErrorKey({ status: 500, message: 'boom' }), 'goalsErrContribute');
+  assert.equal(P.contributionErrorKey({ status: 400, serverMessage: 'This amount would exceed the target. Maximum allowed: 37.25' }), 'goalsErrExceeds');
+  assert.equal(P.contributionErrorKey({ status: 400, serverMessage: 'Link the goal to an account before putting money in it' }), 'goalsErrNoAccount');
+  assert.equal(P.contributionErrorKey({ status: 400, serverMessage: 'Nothing planned for this month: inform the amount' }), 'goalsErrNothingPlanned');
+  assert.equal(P.contributionErrorKey({ status: 500, serverMessage: 'boom' }), 'goalsErrContribute');
   assert.equal(P.contributionErrorKey(undefined), 'goalsErrContribute');
-  assert.equal(P.maxAllowedOf({ message: 'This amount would exceed the target. Maximum allowed: 12.5' }), 12.5);
-  assert.equal(P.maxAllowedOf({ message: 'other' }), null);
+  assert.equal(P.maxAllowedOf({ serverMessage: 'This amount would exceed the target. Maximum allowed: 37.25' }), 37.25);
+  assert.equal(P.maxAllowedOf({ serverMessage: 'other' }), null);
 });
 
 check('SG-m: amount typed for a contribution: cents from the mask, never more than what is missing', () => {

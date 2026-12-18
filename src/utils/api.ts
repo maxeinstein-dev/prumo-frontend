@@ -2,7 +2,8 @@ import axios, { AxiosInstance, AxiosError, AxiosRequestConfig, InternalAxiosRequ
 import { getLocalToken } from './localToken';
 import { getCachedAuthMode } from '../config/authMode';
 import { endExpiredLocalSession, shouldEndLocalSession, tokenSourceFor } from './localSession';
-import { NETWORK_NO_RESPONSE_MESSAGE, httpErrorMessage, networkErrorMessage } from './networkMessages';
+import { NETWORK_NO_RESPONSE_MESSAGE, networkErrorMessage } from './networkMessages';
+import { toApiError } from './apiError';
 import { notifyApiAnswer } from './apiAnswer';
 import { isDemoActive } from '../demo/boot';
 import { demoAdapter } from '../demo/demoApi';
@@ -130,45 +131,6 @@ axiosInstance.interceptors.response.use(
     return response;
   },
   (error: AxiosError) => {
-    const formatValidationDetails = (details: unknown): string | undefined => {
-      if (!details || typeof details !== 'object') return undefined;
-      const entries = Object.entries(details as Record<string, unknown>);
-      const parts: string[] = [];
-      for (const [key, value] of entries) {
-        if (Array.isArray(value)) {
-          const msgs = value.filter((v) => typeof v === 'string') as string[];
-          if (msgs.length) parts.push(`${key}: ${msgs.join(', ')}`);
-        } else if (typeof value === 'string' && value) {
-          parts.push(`${key}: ${value}`);
-        }
-      }
-      return parts.length ? parts.join('; ') : undefined;
-    };
-
-    const getBackendErrorMessage = (data: unknown): string | undefined => {
-      // Backend shape: { success:false, error:{ code, message, details } }
-      const d = data as { message?: unknown; error?: unknown } | null | undefined;
-      const backendError = d?.error;
-
-      // Common legacy/alternate shapes
-      if (typeof d?.message === 'string' && d.message) return d.message;
-      if (typeof d?.error === 'string' && d.error) return d.error;
-
-      if (backendError && typeof backendError === 'object') {
-        const be = backendError as { message?: unknown; details?: unknown };
-        const message =
-          typeof be.message === 'string' && be.message
-            ? be.message
-            : undefined;
-        const detailsText = formatValidationDetails(be.details);
-        if (message && detailsText) return `${message}: ${detailsText}`;
-        if (message) return message;
-        if (detailsText) return detailsText;
-      }
-
-      return undefined;
-    };
-
     // Handle different error types
     if (error.response) {
       // Server responded with error status (502/503/504 of a host waking up do not count as an answer)
@@ -176,20 +138,8 @@ axiosInstance.interceptors.response.use(
       if (shouldEndLocalSession(error.response.status, getCachedAuthMode(), getLocalToken())) {
         endExpiredLocalSession();
       }
-      const data = error.response.data as unknown;
-      const errorMessage = getBackendErrorMessage(data) || httpErrorMessage(error.response.status);
-      
-      // Create a more descriptive error
-      const apiError = new Error(errorMessage) as Error & { status?: number; data?: unknown; code?: string; details?: unknown };
-      apiError.status = error.response.status;
-      apiError.data = error.response.data;
-      // Expose backend error info if present (useful for UI decisions/debugging)
-      if (data && typeof data === 'object' && 'error' in data && data.error && typeof data.error === 'object') {
-        apiError.code = 'code' in data.error ? String(data.error.code) : undefined;
-        apiError.details = 'details' in data.error ? data.error.details : undefined;
-      }
-      
-      return Promise.reject(apiError);
+      // The message is the app's, picked by the error code (P49); the server's sentence stays out of the screen.
+      return Promise.reject(toApiError(error.response.status, error.response.data));
     } else if (error.request) {
       // Request was made but no response received
       // Timeout, connection failure or no answer: the text (in Portuguese) comes from utils/networkMessages

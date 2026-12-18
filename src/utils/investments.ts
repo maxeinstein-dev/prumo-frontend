@@ -566,9 +566,13 @@ function deleteRefusedText(): string {
   return investTx('invDeleteRefused');
 }
 
-/** The text of an API error in Portuguese, by status and by what the user was doing. Never the server's English text. */
-export function investmentErrorText(context: ErrorContext, err: { status?: number; message?: string }): string {
+/**
+ * The text of an API error in Portuguese, by status and by what the user was doing. Never the server's English text:
+ * the regex read `serverMessage` (P49 bridge, until ticket 14 sends a code per refusal); `message` is the app's text.
+ */
+export function investmentErrorText(context: ErrorContext, err: { status?: number; message?: string; serverMessage?: string }): string {
   const message = err.message ?? '';
+  const server = err.serverMessage ?? '';
   const status = err.status;
   if (status === undefined) return message || investTx('invRefusedGeneric');
   if (status === 403) return investTx('invOnlyEditorChange');
@@ -581,22 +585,26 @@ export function investmentErrorText(context: ErrorContext, err: { status?: numbe
   if (status === 400) {
     if (context === 'close') return closeRefusedText();
     if (context === 'deleteMovement') return deleteRefusedText();
-    if (context === 'quote' && /stock exchange|closed/i.test(message)) return investTx('invQuoteOnlyOpen');
-    if (/sell more|more than|exceed|insufficient/i.test(message)) return investTx('invSellTooMuch');
-    if (/closed/i.test(message)) return investTx('invPositionClosed');
-    if (/inactive/i.test(message)) return investTx('invAccountInactive');
-    if (/future/i.test(message)) return investTx('invDateFuture');
+    if (context === 'quote' && /stock exchange|closed/i.test(server)) return investTx('invQuoteOnlyOpen');
+    if (/sell more|more than|exceed|insufficient/i.test(server)) return investTx('invSellTooMuch');
+    if (/closed/i.test(server)) return investTx('invPositionClosed');
+    if (/inactive/i.test(server)) return investTx('invAccountInactive');
+    if (/future/i.test(server)) return investTx('invDateFuture');
     return investTx('invServerRefusedData');
   }
   if (status >= 500) return investTx('invServerError');
   return message || investTx('invRefusedGeneric');
 }
 
-/** The status and message of an error thrown by the API client (utils/api.ts); empty for anything else. */
-export function apiErrorParts(err: unknown): { status?: number; message?: string } {
+/** The status, message and server sentence of an error thrown by the API client (utils/api.ts); empty for anything else. */
+export function apiErrorParts(err: unknown): { status?: number; message?: string; serverMessage?: string } {
   if (!(err instanceof Error)) return {};
-  const status = (err as Error & { status?: unknown }).status;
-  return { status: typeof status === 'number' ? status : undefined, message: err.message };
+  const { status, serverMessage } = err as Error & { status?: unknown; serverMessage?: unknown };
+  return {
+    status: typeof status === 'number' ? status : undefined,
+    message: err.message,
+    ...(typeof serverMessage === 'string' ? { serverMessage } : {}),
+  };
 }
 
 /* ---------- setor do ativo (carteira L17) ---------- */

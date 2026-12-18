@@ -319,8 +319,9 @@ export function raiseStart(employment: Pick<Employment, 'dependents' | 'salaries
  * the shape refused (the form is checked before, so this is rare); the rest is a generic failure.
  */
 export function simulationErrorKey(error: unknown): IncomeTextKey {
-  const e = (error ?? {}) as { status?: number; message?: string };
-  if (typeof e.message === 'string' && /out of reach/i.test(e.message)) return 'incomeSimErrOutOfReach';
+  // The server's sentence (P49 bridge until ticket 16 sends a code for "out of reach").
+  const e = (error ?? {}) as { status?: number; serverMessage?: string };
+  if (typeof e.serverMessage === 'string' && /out of reach/i.test(e.serverMessage)) return 'incomeSimErrOutOfReach';
   if (e.status === 400) return 'incomeSimErrInvalid';
   return 'incomeSimErrGeneric';
 }

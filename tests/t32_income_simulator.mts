@@ -212,9 +212,9 @@ check('S-g: a projected table is flagged; each warning code gives one text key, 
 });
 
 check('S-h: the error of a simulation: "out of reach" has its own text; other 400 is the shape refused; the rest is generic', () => {
-  assert.equal(S.simulationErrorKey({ status: 400, message: 'That net is out of reach' }), 'incomeSimErrOutOfReach');
-  assert.equal(S.simulationErrorKey({ status: 400, message: 'Validation failed' }), 'incomeSimErrInvalid');
-  assert.equal(S.simulationErrorKey({ status: 500, message: 'boom' }), 'incomeSimErrGeneric');
+  assert.equal(S.simulationErrorKey({ status: 400, serverMessage: 'That net is out of reach' }), 'incomeSimErrOutOfReach');
+  assert.equal(S.simulationErrorKey({ status: 400, serverMessage: 'Validation failed' }), 'incomeSimErrInvalid');
+  assert.equal(S.simulationErrorKey({ status: 500, serverMessage: 'boom' }), 'incomeSimErrGeneric');
   assert.equal(S.simulationErrorKey(undefined), 'incomeSimErrGeneric');
 });
 

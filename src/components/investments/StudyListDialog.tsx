@@ -46,7 +46,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
       setTicker('');
       setName('');
     } catch (e) {
-      setError(studyAddError(e instanceof Error ? e.message : undefined));
+      setError(studyAddError(e));
     } finally {
       sending.current = false;
     }

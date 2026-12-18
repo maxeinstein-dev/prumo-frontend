@@ -1198,14 +1198,48 @@ export function registerEntryFormScenarios({ B, w, fake, scenario, flush, all, b
     programPayer({ dryRun: true, changed: true, accounts: [], share: null });
     await click(pill(/^Ana Teste$/));
     await flush(20);
+    // As the interceptor builds it (P49 ticket 01): the server's English stays in serverMessage, the toast is the app's.
     fake.people = async (method, url, payload) => {
-      if (method === 'PUT' && /\/payer$/.test(url)) throw Object.assign(new Error('This expense came from the bank'), { status: 409 });
+      if (method === 'PUT' && /\/payer$/.test(url)) {
+        throw B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'CONFLICT', message: 'This expense came from the bank' } });
+      }
       return base(method, url, payload);
     };
     await submitUpdate();
     assert.equal(closes.n, 0);
     assert.equal(updated().length, 0, 'the rest of the edit waits for the conversion');
-    assert.ok(globalThis.__toasts.some(([, m]) => /came from the bank/.test(m)), JSON.stringify(globalThis.__toasts));
+    assert.ok(globalThis.__toasts.some(([, m]) => m === 'Isso mudou ou já existe. Atualize a tela e tente de novo.'), JSON.stringify(globalThis.__toasts));
+    assert.ok(!globalThis.__toasts.some(([, m]) => /came from the bank/.test(m)), JSON.stringify(globalThis.__toasts));
+  });
+
+  // P49 ticket 01: the fake answers as the interceptor builds the error (utils/apiError.ts › toApiError).
+  const refusePayer = async (code, english) => {
+    const base = fake.people;
+    await mountModal({ transaction: STORED }, { people: PEOPLE });
+    programPayer({ dryRun: true, changed: true, accounts: [], share: null });
+    await click(pill(/^Ana Teste$/));
+    await flush(20);
+    fake.people = async (method, url, payload) => {
+      if (method === 'PUT' && /\/payer$/.test(url) && !payload?.dryRun) {
+        throw B.ApiErrorLogic.toApiError(409, { success: false, error: { code, message: english } });
+      }
+      return base(method, url, payload);
+    };
+    await submitUpdate();
+    assert.equal(closes.n, 0, 'the form stays open');
+    const shown = globalThis.__toasts.map(([, m]) => m).join(' | ') + ' ' + document.body.textContent;
+    assert.ok(!shown.includes(english.slice(0, 30)), `the server's sentence reached the screen: ${shown.slice(0, 200)}`);
+    return globalThis.__toasts.map(([, m]) => m);
+  };
+
+  as('P49-01 the server refuses "Quem pagou" in English (purchase from the bank): the screen says it in Portuguese, never the English', async () => {
+    const toasts = await refusePayer('CONFLICT', 'This expense came from the bank or from a notification: the money really left the account');
+    assert.ok(toasts.includes(ptBR.pplPayErrFromBank), JSON.stringify(toasts));
+  });
+
+  as('P49-02 a refusal with a code the app does not know yet: the generic sentence with the code, no English', async () => {
+    const toasts = await refusePayer('PAYER_SOMETHING_NEW', 'Some brand new refusal written in English by the server');
+    assert.ok(toasts.includes('Não foi possível concluir. (código PAYER_SOMETHING_NEW)'), JSON.stringify(toasts));
   });
 
   // ---- P44 L7: the baixa of an occurrence with a payer, and "Quem paga" on a recurrence ----

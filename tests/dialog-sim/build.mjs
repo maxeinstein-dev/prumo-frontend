@@ -132,6 +132,12 @@ import LiveUpdateAbout from ${JSON.stringify(posix(path.join(srcRoot, 'component
 export { LiveUpdateAbout };
 `));
 
+// P49 ticket 01: the real error of the API client (utils/apiError.ts), so a fake server answers like the interceptor does.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import * as ApiErrorLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/apiError.ts')))};
+export { ApiErrorLogic };
+`));
+
 // P40 L1 (the job form: owner "you", salary recurrence and the similar-recurrence offer): own block.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import EmploymentFormDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/income/EmploymentFormDialog.tsx')))};

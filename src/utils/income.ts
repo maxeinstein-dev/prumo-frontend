@@ -695,7 +695,8 @@ export function payrollWarningKey(code: PayrollWarning['code']): IncomeTextKey {
 
 interface ApiErrorLike {
   status?: number;
-  message?: string;
+  /** The server's English sentence (P49 bridge: the rules below read it until ticket 16 sends a code per refusal). */
+  serverMessage?: string;
 }
 
 /**
@@ -704,7 +705,7 @@ interface ApiErrorLike {
  */
 export function incomeErrorKey(error: unknown): IncomeTextKey {
   const e = (error ?? {}) as ApiErrorLike;
-  const message = typeof e.message === 'string' ? e.message : '';
+  const message = typeof e.serverMessage === 'string' ? e.serverMessage : '';
   if (e.status === 404) return 'incomeErrNotFound';
   const rules: Array<[RegExp, IncomeTextKey]> = [
     [/cannot be a credit card/i, 'incomeErrAccountCredit'],

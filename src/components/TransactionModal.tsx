@@ -662,7 +662,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     convertPayer
       .mutateAsync({ transactionId: transaction.id, body: payerConversionBody(payerId, selectedAccountId || undefined, true) })
       .then((result) => { if (!cancelled) setPayerPreview({ status: 'ready', lines: payerPreviewLines(result, (value) => formatCurrency(value, baseCurrency)) }); })
-      .catch((err: unknown) => { if (!cancelled) setPayerPreview({ status: 'failed', lines: [], message: err instanceof Error ? err.message : undefined }); });
+      .catch((err: unknown) => { if (!cancelled) setPayerPreview({ status: 'failed', lines: [], message: payerErrorText(err) ?? undefined }); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payerDirty, payerId, selectedAccountId, transaction?.id]);
@@ -1056,7 +1056,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       }
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : t.error;
-      showError(payerErrorText(errorMessage) ?? errorMessage);
+      showError(payerErrorText(err) ?? errorMessage);
     }
   };
 
@@ -1165,7 +1165,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                 {payerDirty && payerPreview?.status === 'ready' && payerPreview.lines.map((line) => (
                   <p key={line} data-testid="payer-preview" className="mt-1 text-sm text-primary-700 dark:text-primary-300">{line}</p>
                 ))}
-                {payerDirty && payerPreview?.status === 'failed' && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{payerErrorText(payerPreview.message) ?? peopleTx('pplPayPreviewFailed')}</p>}
+                {payerDirty && payerPreview?.status === 'failed' && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{payerPreview.message ?? peopleTx('pplPayPreviewFailed')}</p>}
               </PayerPills>
             )}
 

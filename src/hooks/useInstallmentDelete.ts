@@ -50,7 +50,8 @@ export function useInstallmentDelete(args: { householdId?: string | null; delete
         deleteOne,
         deleteSeries: (installmentId, fromNumber) => deleteSeries({ installmentId, householdId, fromNumber }),
       });
-      if (result.error) showError(result.error.message);
+      const failure = result.error;
+      if (failure) showError(failure.message);
       else success(t.transactionDeleted);
     } catch (err) {
       showError(err instanceof Error ? err.message : t.errorDeletingTransaction);
