@@ -40,6 +40,7 @@ import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
 import { RefundField } from '../transactions/RefundField';
 import { categoryListType } from '../../utils/refund';
 import CaptureMapLink from './CaptureMapLink';
+import { captureFailureText } from '../../utils/captureFailure';
 
 /** The touch target the phone needs (WCAG 2.5.5 and the Android guideline). */
 const TOUCH = 'min-h-[44px]';
@@ -199,11 +200,11 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
       onDone();
     } catch (error) {
       if ((error as { status?: number }).status === 409) {
-        showError(tx('captureChangedElsewhere'));
+        showError(captureFailureText(error, tx('captureChangedElsewhere')));
         onDone();
         return;
       }
-      setProblem(tx('captureActionFailed'));
+      setProblem(captureFailureText(error, tx('captureActionFailed')));
     }
   };
 
@@ -223,11 +224,11 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     } catch (error) {
       const status = (error as { status?: number }).status;
       if (status === 409) {
-        showError(tx('captureChangedElsewhere'));
+        showError(captureFailureText(error, tx('captureChangedElsewhere')));
         onDone();
         return;
       }
-      setProblem(tx('captureActionFailed'));
+      setProblem(captureFailureText(error, tx('captureActionFailed')));
     }
   };
 
@@ -264,10 +265,11 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     } catch (error) {
       const status = (error as { status?: number }).status;
       if (status === 409) {
-        showError(tx('captureChangedElsewhere'));
+        showError(captureFailureText(error, tx('captureChangedElsewhere')));
         onDone();
         return;
       }
+      // the split's refusals (PERSON_IS_SELF, SPLIT_*: ticket 07) and every other code by its text
       setProblem(shareFailureMessage(error, tx('captureActionFailed')));
     }
   };

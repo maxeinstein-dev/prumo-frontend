@@ -18,6 +18,7 @@ import { formatCurrency } from '../../utils/format';
 import { accountLabels, type LabelAccount } from '../../utils/accountLabels';
 import { installmentsAllowed } from '../../utils/captureInstallments';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
+import { captureFailureText } from '../../utils/captureFailure';
 
 const TOUCH = 'min-h-[44px]';
 
@@ -123,7 +124,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
 
   const reportFailure = (error: unknown) => {
     const conflict = (error as { status?: number } | null)?.status === 409;
-    showError(conflict ? tx('captureChangedElsewhere') : tx('captureActionFailed'));
+    showError(conflict ? captureFailureText(error, tx('captureChangedElsewhere')) : captureFailureText(error, tx('captureActionFailed')));
   };
 
   const handleConfirm = async (item: CaptureItem) => {

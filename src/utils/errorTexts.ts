@@ -187,6 +187,31 @@ export const ERROR_TEXTS_PT = {
   err_PERSON_NAME_NO_LETTERS: 'O nome precisa ter pelo menos uma letra ou um número.',
   err_PERSON_LABEL_TOO_LONG: '"{label}" fica longo demais (limite de {max} caracteres). Use um nome mais curto.',
 
+  // P49 ticket 05: the capture box and the confirm from the statement. Its installments reuse err_INSTALLMENT_ONLY_CARD
+  // and err_INSTALLMENT_AMOUNT_TOO_SMALL (ticket 04). errParam_<name>_<value>: a param value the app translates (the
+  // capture's state in params.status).
+  err_CAPTURE_NOT_PENDING: 'Esta captura não está mais pendente: ela está {status}.',
+  err_CAPTURE_NOT_DISMISSED: 'Só uma captura descartada pode voltar para a Caixa de capturas: esta está {status}.',
+  err_CAPTURE_CHANGED_ELSEWHERE: 'Esta captura acabou de mudar em outro aparelho ou aba: confira a lista atualizada.',
+  err_CAPTURE_CONFIRMED_AS_OTHER: 'Esta captura já foi confirmada com outro lançamento.',
+  err_CAPTURE_TRANSACTION_REMOVED: 'O lançamento criado por esta captura foi apagado. A captura continua confirmada e não pode ser confirmada de novo.',
+  err_CAPTURE_IS_XP: 'Captura da XP é confirmada como movimento de investimento, não como lançamento.',
+  err_CAPTURE_REFUND_NOT_SETTLEMENT: 'Estorno não pode ser um acerto com uma pessoa.',
+  err_CAPTURE_SETTLEMENT_PERSON_INACTIVE: 'A pessoa {name} está inativa: reative-a em Pessoas antes de registrar um acerto com ela.',
+  err_CAPTURE_INSTALLMENTS_ONLY_EXPENSE: 'Só despesa pode ser parcelada.',
+  err_CAPTURE_INSTALLMENTS_NO_REFERENCE_MONTH: 'Compra parcelada não tem um mês de referência só: cada parcela fica no seu mês. Deixe o mês de referência em branco.',
+  err_CAPTURE_LINK_ONLY_INCOME_OR_EXPENSE: 'Só uma receita ou uma despesa pode ser ligada a uma captura.',
+  err_CAPTURE_LINK_INSTALLMENT_OR_REFUND: 'Parcela de compra parcelada ou estorno não pode ser ligado a uma captura.',
+  err_CAPTURE_LINK_MISMATCH: 'Este lançamento não parece a captura: o valor, o tipo ou o dia são diferentes.',
+  err_CAPTURE_LINK_TAKEN: 'Este lançamento já está ligado a outra captura.',
+  err_CAPTURE_TRANSFER_NOT_PENDING: 'As duas capturas precisam estar pendentes para virar uma transferência, e uma delas já mudou.',
+  err_CAPTURE_TRANSFER_PAIR_INVALID: 'Essas capturas não são uma saída e uma entrada sua do mesmo valor, então não viram uma transferência.',
+  errParam_status_pending: 'pendente',
+  errParam_status_confirmed: 'confirmada',
+  errParam_status_dismissed: 'descartada',
+  errParam_status_ignored: 'ignorada',
+  errParam_status_study: 'em estudo',
+
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
   err_DEMO_NOT_AVAILABLE: 'Esta parte não está na demonstração.',
@@ -211,7 +236,18 @@ const fill = (template: string, vars?: ErrorTextVars): string =>
 /** A text in the language in effect now (English from the en-US file, else Portuguese). */
 export function errorText(key: ErrorTextKey, vars?: ErrorTextVars): string {
   const value = appLocale() === 'en-US' ? (enUS as Record<string, unknown>)[key] : undefined;
-  return fill(typeof value === 'string' && value ? value : ERROR_TEXTS_PT[key], vars);
+  return fill(typeof value === 'string' && value ? value : ERROR_TEXTS_PT[key], translatedParams(vars));
+}
+
+/** A param value the app has a text for (`errParam_<name>_<value>`, e.g. the capture's state) is put in the app's words. */
+function translatedParams(vars?: ErrorTextVars): ErrorTextVars | undefined {
+  if (!vars) return vars;
+  const out: ErrorTextVars = {};
+  for (const [name, value] of Object.entries(vars)) {
+    const key = typeof value === 'string' ? errorTextKey(`errParam_${name}_${value}`) : null;
+    out[name] = key ? errorText(key) : value;
+  }
+  return out;
 }
 
 /** The key of a text of the app by its name (a code or a field), or null when the app has none. */

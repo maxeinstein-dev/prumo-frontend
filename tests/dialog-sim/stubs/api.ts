@@ -71,6 +71,7 @@ export const apiClient = {
     // P38 L1: "É o mesmo (ligar)" and "lembrar o final do cartão"
     if (/^\/captures\/[^/]+\/link$/.test(url)) {
       g.__fake.calls.push({ kind: 'link', url, payload });
+      if (g.__fake.linkError) throw g.__fake.linkError;
       if (g.__fake.linkFails) throw Object.assign(new Error('conflict'), { status: g.__fake.linkFails });
       return { data: { created: false, capture: { id: url.split('/')[2], status: 'CONFIRMED', transactionId: (payload as { transactionId: string }).transactionId }, transaction: { id: (payload as { transactionId: string }).transactionId } } };
     }

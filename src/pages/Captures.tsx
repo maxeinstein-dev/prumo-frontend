@@ -38,6 +38,7 @@ import { captureText, type CaptureTextKey } from '../utils/captureTexts';
 import { needsBillCheck } from '../utils/captureBillPayment';
 import { BTN_SECONDARY } from '../components/people/ui';
 import { accountLabels, type LabelAccount } from '../utils/accountLabels';
+import { captureFailureText } from '../utils/captureFailure';
 
 const TAB_CLS = 'min-h-[44px] flex-1 px-3 py-2 text-sm font-light rounded-md transition-colors';
 
@@ -130,7 +131,7 @@ const Captures = () => {
   };
 
   const reportFailure = (error: unknown) => {
-    showError(isConflict(error) ? tx('captureChangedElsewhere') : tx('captureActionFailed'));
+    showError(isConflict(error) ? captureFailureText(error, tx('captureChangedElsewhere')) : captureFailureText(error, tx('captureActionFailed')));
   };
 
   const handleConfirm = async (item: CaptureItem) => {
