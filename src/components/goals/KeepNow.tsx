@@ -8,7 +8,8 @@ import { useContributeToGoal } from '../../hooks/api/useSavingsGoals';
 import { formatCurrency } from '../../utils/format';
 import type { CashFlowEvent } from '../../utils/cashFlow';
 import { cashFlowText } from '../../utils/cashFlowTexts';
-import { contributionErrorKey, reserveText, isDuplicateContribution, maxAllowedOf, type AccountSplit } from '../../utils/savingsGoalsPlan';
+import { getErrorMessage } from '../../utils/apiError';
+import { reserveText, isDuplicateContribution, type AccountSplit } from '../../utils/savingsGoalsPlan';
 import { goalsText, type GoalsTextKey } from '../../utils/savingsGoalsTexts';
 
 export interface KeepRequest {
@@ -46,9 +47,8 @@ export function useKeepNow(opts: { successText?: (req: KeepRequest, amount: numb
         return 'ok';
       } catch (err) {
         if (!confirmDuplicate && isDuplicateContribution(err)) return 'duplicate';
-        const key = contributionErrorKey(err);
-        const max = maxAllowedOf(err);
-        showError(tx(key, { amount: formatCurrency(max ?? 0, baseCurrency) }));
+        // The reason comes from the error code (P49 ticket 12), with what still fits in the goal from params.max
+        showError(getErrorMessage(err, tx('goalsErrContribute')));
         return 'error';
       } finally {
         setBusyId(null);

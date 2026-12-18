@@ -50,6 +50,7 @@ import { shortDate, investmentsPath } from '../utils/investments';
 import { invText } from '../utils/investmentsTexts';
 import { homeText } from '../utils/homeTexts';
 import { percentLabel } from '../utils/locale';
+import { getErrorMessage } from '../utils/apiError';
 
 const PLAN_ERROR_KEY: Record<PlanError, GoalsTextKey> = {
   account: 'goalsErrAccountRequired',
@@ -272,8 +273,7 @@ const SavingsGoals = () => {
       targetAmountMask.setValue('');
       currentAmountMask.setValue('');
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : homeText(t, 'savingsGoalsSaveError');
-      showError(errorMessage);
+      showError(getErrorMessage(err, homeText(t, 'savingsGoalsSaveError')));
     }
   };
 

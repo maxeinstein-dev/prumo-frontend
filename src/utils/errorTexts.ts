@@ -272,6 +272,20 @@ export const ERROR_TEXTS_PT = {
   errParam_direction_more: 'a mais',
   errParam_direction_less: 'a menos',
 
+  // P49 ticket 12: goals and provisions (create and edit the plan, "Guardar agora"); the decimals of the amount reuse
+  // err_AMOUNT_TOO_MANY_DECIMALS (ticket 07). params.max is what still fits in the goal, in reais. The two texts that
+  // savingsGoalsTexts had for the refusals read by regex (goalsErrNoAccount, goalsErrNothingPlanned) moved here.
+  err_GOAL_PROVISION_NEEDS_DUE_MONTH: 'Provisão precisa do mês de vencimento: informe o mês.',
+  err_GOAL_NO_ACCOUNT: 'Esta meta precisa de uma conta onde o dinheiro fica: escolha a conta na meta.',
+  err_GOAL_NEEDS_CONTRIBUTION_DAY: 'Informe o dia do mês do aporte.',
+  err_GOAL_DUE_MONTH_ONLY_PROVISION: 'Só provisão tem mês de vencimento: tire o mês ou troque o tipo para Provisão.',
+  err_GOAL_CURRENT_OVER_TARGET: 'O valor guardado não pode passar do valor da meta.',
+  err_GOAL_HELD_IN_POSITIONS: 'Esta meta vale o que valem as posições de investimento vinculadas a ela: não recebe aporte e o guardado não é editado à mão.',
+  err_GOAL_CONTRIBUTION_DATE_INVALID: 'A data do aporte não é válida. Confira e tente de novo.',
+  err_GOAL_CONTRIBUTION_DUPLICATE: 'Esta meta já recebeu um aporte neste mês.',
+  err_GOAL_NOTHING_PLANNED: 'Nada planejado para este mês: informe o valor.',
+  err_GOAL_CONTRIBUTION_EXCEEDS_TARGET: 'O valor passa da meta. O máximo é {max:money}.',
+
   // codes only the demonstration emits (src/demo/demoApi.ts)
   err_DEMO_READ_ONLY: 'Na demonstração nada é salvo. Os dados são fictícios.',
   err_DEMO_NOT_AVAILABLE: 'Esta parte não está na demonstração.',

@@ -111,17 +111,10 @@ check('SG-k: the contribution body: no amount uses the plan, the date only when 
   assert.deepEqual(P.contributionBody({ amountCents: 100, confirmDuplicate: true }), { amount: 1, confirmDuplicate: true });
 });
 
-check('SG-l: a 409 is the duplicate question; 400 texts by what the backend says', () => {
+check('SG-l: a 409 is the duplicate question (the 400 texts come by the code: tests/t194_erros_metas.mts)', () => {
   assert.equal(P.isDuplicateContribution({ status: 409 }), true);
   assert.equal(P.isDuplicateContribution({ status: 400 }), false);
   assert.equal(P.isDuplicateContribution(null), false);
-  assert.equal(P.contributionErrorKey({ status: 400, serverMessage: 'This amount would exceed the target. Maximum allowed: 37.25' }), 'goalsErrExceeds');
-  assert.equal(P.contributionErrorKey({ status: 400, serverMessage: 'Link the goal to an account before putting money in it' }), 'goalsErrNoAccount');
-  assert.equal(P.contributionErrorKey({ status: 400, serverMessage: 'Nothing planned for this month: inform the amount' }), 'goalsErrNothingPlanned');
-  assert.equal(P.contributionErrorKey({ status: 500, serverMessage: 'boom' }), 'goalsErrContribute');
-  assert.equal(P.contributionErrorKey(undefined), 'goalsErrContribute');
-  assert.equal(P.maxAllowedOf({ serverMessage: 'This amount would exceed the target. Maximum allowed: 37.25' }), 37.25);
-  assert.equal(P.maxAllowedOf({ serverMessage: 'other' }), null);
 });
 
 check('SG-m: amount typed for a contribution: cents from the mask, never more than what is missing', () => {

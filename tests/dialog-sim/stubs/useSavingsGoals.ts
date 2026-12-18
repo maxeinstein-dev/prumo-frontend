@@ -9,7 +9,13 @@ const useIdleMutation = () => useMutation({ mutationFn: async () => { throw new 
 export const useCreateSavingsGoal = useIdleMutation;
 export const useUpdateSavingsGoal = useIdleMutation;
 export const useDeleteSavingsGoal = useIdleMutation;
-export const useContributeToGoal = useIdleMutation;
+// P49 #12: a scenario sets `__contributeError` (a function that builds the error) to refuse "Guardar agora"
+export const useContributeToGoal = () => useMutation({
+  mutationFn: async (_vars: unknown) => {
+    const make = (globalThis as any).__contributeError;
+    throw typeof make === 'function' ? make() : new Error('not simulated here');
+  },
+});
 // P47 #12: and `__savingsGoalsSummary` (free and kept money of the accounts with a goal) for the card of the reserve
 export function useSavingsGoalsSummary(_params?: unknown) {
   const g = globalThis as any;
