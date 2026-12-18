@@ -3,7 +3,7 @@
 // the confirm goes through stubs/api.ts (fake.confirm) so the scenario reads the body that was sent. Invented data only.
 import assert from 'node:assert/strict';
 
-export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn, click }) {
+export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
   const ACCOUNTS = [
     { id: 'acc-main', householdId: 'h1', name: 'Conta Principal', type: 'CHECKING', isActive: true },
     { id: 'acc-card', householdId: 'h1', name: 'Cartão Inventado', type: 'CREDIT', isActive: true },
@@ -33,6 +33,7 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     fake.possibleMatches = nextMatches;
     nextMatches = null;
     fake.linkFails = 0;
+    fake.linkError = null;
     fake.rememberFails = false;
     const people = nextPeople;
     nextPeople = [];
@@ -445,6 +446,62 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
       await flush(20);
       assert.ok(closedBody.length > 2, 'nothing was confirmed');
       assert.equal(JSON.stringify(confirmedBodies()), closedBody);
+    } finally { await view.cleanup(); }
+  });
+
+  // ---- P49 ticket 05: the refusals come with their own code; the dialog shows the app's text (never the server's) ----
+  const refusal = (status, code, params) =>
+    B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: 'SERVER_SENTENCE_NEVER_SHOWN', ...(params ? { params } : {}) } });
+  const errorToasts = () => globalThis.__toasts.filter(([kind]) => kind === 'error').map(([, m]) => m);
+
+  scenario('P49-05a confirmed on another device (409 CAPTURE_NOT_PENDING): the toast says it is confirmed, the dialog closes and the list refreshes', async () => {
+    const view = await open(capture({ read: null }));
+    try {
+      fake.confirm = async () => { throw refusal(409, 'CAPTURE_NOT_PENDING', { status: 'confirmed' }); };
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 1);
+      assert.equal(view.done.count, 1, 'the 409 no longer closes the dialog');
+      const [toast] = errorToasts();
+      assert.match(toast ?? '', /confirmada/, `toast: ${toast}`);
+      assert.doesNotMatch(toast ?? '', /SERVER_SENTENCE|confirmed|mudou em outro lugar/);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P49-05b "É o mesmo (ligar)" with a transaction that does not look like the capture (409 CAPTURE_LINK_MISMATCH): its text, and the list refreshes', async () => {
+    withMatch();
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      fake.linkError = refusal(409, 'CAPTURE_LINK_MISMATCH');
+      await click(btn(/^É o mesmo \(ligar\)$/));
+      await flush(20);
+      assert.equal(links().length, 1);
+      assert.equal(view.done.count, 1);
+      assert.match(errorToasts()[0] ?? '', /não parece a captura/);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P49-05c installments refused (400 INSTALLMENT_ONLY_CARD): the dialog stays open with the text of the code', async () => {
+    const view = await open(capture({ read: null }));
+    try {
+      fake.confirm = async () => { throw refusal(400, 'INSTALLMENT_ONLY_CARD'); };
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(view.done.count, 0, 'a 400 closed the dialog');
+      assert.match(bodyText(), /só vale no cartão de crédito/);
+      assert.doesNotMatch(bodyText(), /SERVER_SENTENCE|Não foi possível concluir/);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P49-05d a refusal still generic (409 CONFLICT, bill payment of ticket 06): the screen keeps its own sentence', async () => {
+    const view = await open(capture({ read: null }));
+    try {
+      fake.confirm = async () => { throw refusal(409, 'CONFLICT'); };
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(view.done.count, 1);
+      assert.match(errorToasts()[0] ?? '', /Esta captura mudou em outro lugar/);
     } finally { await view.cleanup(); }
   });
 }
