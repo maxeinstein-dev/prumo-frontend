@@ -8,6 +8,7 @@ import { formatCurrency } from '../../utils/format';
 import { useAppTx } from '../../utils/appTexts';
 import { useLinkOccurrenceTransaction, useOccurrenceCandidates, usePayNextOccurrence, useSkipOccurrence } from '../../hooks/api/useRecurringTransactions';
 import { candidateLine, dayWithYear, nextOccurrenceAfter, skipConfirmText } from '../../utils/recurrenceOccurrence';
+import { recurringFailureText } from '../../utils/recurringFailure';
 
 /**
  * P34 L3: the two actions on ONE occurrence of a recurrence, from Recorrentes and from "Contas do mês".
@@ -70,7 +71,7 @@ const OccurrenceActionDialog = ({ target, onClose }: Props) => {
   if (!target) return null;
   const money = (value: number) => formatCurrency(value, baseCurrency);
   const nextDay = nextOccurrenceAfter(target.dueDate, target.frequency, target.anchorDay);
-  const errorText = (err: unknown): string => (err instanceof Error && err.message ? err.message : tx('appOccFailGeneric'));
+  const errorText = (err: unknown): string => recurringFailureText(err, tx('appOccFailGeneric'));
 
   const run = async (action: () => Promise<string>) => {
     setFailure(null);

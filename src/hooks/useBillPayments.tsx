@@ -8,6 +8,7 @@ import { billsText, type BillsTextKey } from '../utils/billsChecklistTexts';
 import { usePayNow } from '../components/cashflow/EarlyDiscountBits';
 import { useKeepNow } from '../components/goals/KeepNow';
 import { reserveText } from '../utils/savingsGoalsPlan';
+import { recurringFailureText } from '../utils/recurringFailure';
 
 export interface BillPayments {
   /** Key of the bill whose call is running (one at a time), or null. */
@@ -118,8 +119,8 @@ export function useBillPayments(): BillPayments {
       await payPending(created.id, early);
       markDone(bill, created.id);
       success(tx('billsPaidToast'));
-    } catch {
-      showError(tx('billsMarkError'));
+    } catch (err) {
+      showError(recurringFailureText(err, tx('billsMarkError')));
     } finally {
       setBusyKey(null);
     }

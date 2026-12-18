@@ -8,6 +8,7 @@ import { formatCurrency } from '../../utils/format';
 import { shortDate } from '../../utils/cashFlow';
 import { canPayNow, earlyDiscountNotice, noticeLines, payNextErrorKey, type CashFlowEarlyDiscount, type EarlyDiscountQuote } from '../../utils/earlyDiscount';
 import { earlyDiscountText, type EarlyDiscountTextKey } from '../../utils/earlyDiscountTexts';
+import { recurringFailureText } from '../../utils/recurringFailure';
 
 /** 'plain': the gray/blue theme of the desktop pages; 'rc': the tokens of the mobile shell. */
 export type DiscountVariant = 'plain' | 'rc';
@@ -66,7 +67,7 @@ export function usePayNow() {
         success(Number.isFinite(paid) ? text('earlyPaidToast', { amount: formatCurrency(Math.abs(paid), baseCurrency) }) : text('earlyPaidToastPlain'));
         return result.transaction?.id ?? null;
       } catch (err) {
-        showError(text(payNextErrorKey((err as { status?: number } | null)?.status)));
+        showError(recurringFailureText(err, text(payNextErrorKey((err as { status?: number } | null)?.status))));
         return null;
       } finally {
         inFlight.current = false;
