@@ -19,6 +19,7 @@ import { arSA as arSALocale } from "date-fns/locale/ar-SA";
 import { Transaction, Account } from "../types";
 import { useToastContext } from "../context/ToastContext";
 import { updateFailureMessage } from "../utils/transactionConflict";
+import { getErrorMessage } from "../utils/apiError";
 import { effectiveClosingDay } from "../utils/closingDay";
 import TransactionModal from "../components/TransactionModal";
 import { CreditCardModal } from "../components/CreditCardModal";
@@ -418,8 +419,7 @@ const CreditCards = () => {
       setConfirmDeleteAccountModal({ isOpen: false, accountId: null });
       setSelectedAccountId(null);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : t.errorDeletingAccount;
+      const message = getErrorMessage(err, t.errorDeletingAccount);
       showError(message);
     }
   };
@@ -454,8 +454,7 @@ const CreditCards = () => {
       success(t.transactionDeleted);
       setConfirmDeleteModal({ isOpen: false, transactionId: null });
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : t.errorDeletingTransaction;
+      const message = getErrorMessage(err, t.errorDeletingTransaction);
       showError(message);
     }
   };
@@ -492,7 +491,7 @@ const CreditCards = () => {
       success(t.invoicePaymentRecorded);
       setIsPayModalOpen(false);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t.errorPayingInvoice;
+      const message = getErrorMessage(err, t.errorPayingInvoice);
       showError(message);
     } finally {
       payInFlight.current = false;
@@ -519,8 +518,7 @@ const CreditCards = () => {
       success(t.invoicePaymentUndone);
       setIsUndoModalOpen(false);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : t.errorUndoingPayment;
+      const message = getErrorMessage(err, t.errorUndoingPayment);
       showError(message);
     } finally {
       undoInFlight.current = false;

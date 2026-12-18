@@ -4,6 +4,9 @@
 import assert from 'node:assert/strict';
 import { countMoney, serveDemo } from './demo-guard.mjs';
 import { lendDom } from './dom-lend.mjs';
+import { readFileSync } from 'node:fs';
+
+const ptBR = JSON.parse(readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
 
 export function registerCardsPageScenarios({ B, w, fake, scenario, flush, click }) {
   let current = null;
@@ -150,6 +153,54 @@ export function registerCardsPageScenarios({ B, w, fake, scenario, flush, click 
         assert.ok(document.activeElement === opener, `the focus did not come back after "${win.name}" (${document.activeElement?.tagName})`);
       });
     }
+
+    // P49 ticket 09: "Pagar fatura" refused by the server shows the app's text for the code (never the English sentence);
+    // a code the app does not know yet keeps the screen's own sentence, with the code
+    // The stub sends POST /transactions/credit-cards/:id/pay-invoice to fake.confirm; the refusal is built by utils/apiError.ts
+    const refusePay = (status, error) => {
+      const served = fake.confirm;
+      fake.confirm = async (url, payload) => {
+        if (/\/pay-invoice$/.test(url)) throw B.ApiErrorLogic.toApiError(status, { success: false, error });
+        return served(url, payload);
+      };
+      return () => { fake.confirm = served; };
+    };
+    const payAndRead = async () => {
+      globalThis.__translations = ptBR;
+      const opener = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Pagar fatura'));
+      assert.ok(opener, 'no "Pagar fatura" on the screen');
+      await click(opener);
+      await flush(30);
+      const dialog = document.querySelector('[role="dialog"]');
+      assert.ok(dialog, '"Pagar fatura" did not open');
+      const confirm = [...dialog.querySelectorAll('button')].find((b) => /Confirmar pagamento|Pagar mesmo assim/i.test(b.textContent));
+      assert.ok(confirm && !confirm.disabled, `no enabled confirm in the window: ${dialog.textContent.slice(0, 200)}`);
+      globalThis.__toasts = [];
+      await click(confirm);
+      await flush(30);
+      return globalThis.__toasts.filter(([kind]) => kind === 'error').map(([, m]) => m);
+    };
+
+    as(`P49-09a "Pagar fatura" refused with INVOICE_PAY_FROM_CARD shows the app's text${suffix}`, async () => {
+      await mount(wide);
+      await waitForPurchases();
+      const restorePay = refusePay(400, { code: 'INVOICE_PAY_FROM_CARD', message: 'Cannot pay invoice from credit card' });
+      let errors;
+      try { errors = await payAndRead(); } finally { restorePay(); }
+      assert.deepEqual(errors, [ptBR.err_INVOICE_PAY_FROM_CARD], JSON.stringify(errors));
+      assert.ok(!errors.some((m) => /Cannot pay|código/.test(m ?? '')), JSON.stringify(errors));
+    });
+
+    as(`P49-09b "Pagar fatura" refused with a code the app does not know keeps the screen's sentence, with the code${suffix}`, async () => {
+      await mount(wide);
+      await waitForPurchases();
+      const restorePay = refusePay(400, { code: 'INVOICE_SOMETHING_NEW', message: 'Some new refusal' });
+      let errors;
+      try { errors = await payAndRead(); } finally { restorePay(); }
+      assert.equal(errors.length, 1, JSON.stringify(errors));
+      assert.ok(errors[0].startsWith(ptBR.errorPayingInvoice), JSON.stringify(errors));
+      assert.ok(errors[0].includes('INVOICE_SOMETHING_NEW') && !errors[0].includes('Some new refusal'), JSON.stringify(errors));
+    });
 
     as(`P47-22d "N compras" opens the list of purchases${suffix}`, async () => {
       await mount(wide);

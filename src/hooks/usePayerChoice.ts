@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToastContext } from '../context/ToastContext';
+import { getErrorMessage } from '../utils/apiError';
 import { useDefaultHousehold } from './useDefaultHousehold';
 import { useAccounts, useUpdateAccount } from './api/useAccounts';
 import { usePeopleTx } from '../utils/peopleTexts';
@@ -32,7 +33,7 @@ export function usePayerChoice(unassigned: readonly CashFlowUnassignedInvoice[])
         await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
         success(tx('pplPayerSaved'));
       } catch (err) {
-        showError(err instanceof Error ? err.message : tx('pplPayerErr'));
+        showError(getErrorMessage(err, tx('pplPayerErr')));
       } finally {
         setBusyCardId(null);
       }

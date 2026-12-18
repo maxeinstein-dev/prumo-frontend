@@ -158,6 +158,20 @@ export const ERROR_TEXTS_PT = {
   err_ACCOUNT_NOT_CREDIT_CARD: 'Esta conta não é um cartão de crédito.',
   err_ACCOUNT_BALANCE_INCONSISTENT: 'O saldo desta conta ficou inconsistente. Use Ajustar saldo para corrigir.',
 
+  // P49 ticket 09: cards and invoices (pay, undo and edit a payment) and the purchase simulator. "Not a card" is
+  // err_ACCOUNT_NOT_CREDIT_CARD (ticket 10); "less than a cent per installment" is err_INSTALLMENT_AMOUNT_TOO_SMALL (04).
+  // err_REQUEST_INCOMPLETE: a field the app always sends is missing (a slip of the app, not of the person); later tickets reuse it
+  err_REQUEST_INCOMPLETE: 'Faltou uma informação no pedido. Atualize a tela e tente de novo.',
+  err_INVOICE_PAYMENT_DATE_FUTURE: 'A data do pagamento não pode ser futura: use hoje ou um dia que já passou.',
+  err_INVOICE_PAY_FROM_CARD: 'A fatura é paga de uma conta de banco, não de um cartão: escolha outra conta.',
+  err_INVOICE_PAYMENT_ZERO: 'O valor do pagamento precisa ser maior que zero. Se a fatura já está paga, não há o que pagar.',
+  err_INVOICE_NOT_A_PAYMENT: 'Este lançamento não é um pagamento da fatura deste cartão. Atualize a tela.',
+  err_INVOICE_PAYMENT_KEEPS_TYPE: 'Este lançamento é o pagamento de uma fatura e continua sendo: para mudar o tipo, a categoria ou o mês, desfaça o pagamento antes.',
+  err_PURCHASE_SIM_AMOUNT_INVALID: 'Informe um valor de compra maior que zero, com no máximo os centavos.',
+  err_PURCHASE_SIM_INSTALLMENTS_OUT_OF_RANGE: 'A compra pode ter de 1 a {max} parcelas.',
+  err_PURCHASE_SIM_FIRST_MONTH_PAST: 'A primeira parcela não pode ficar num mês que já passou.',
+  err_PURCHASE_SIM_FIRST_MONTH_TOO_FAR: 'A primeira parcela pode ficar no máximo {max} meses à frente.',
+
   // Splitting a transaction with people (P49 ticket 07: PUT and preview of /transactions/:id/shares, the split sent with a
   // new transaction, the edit of a split transaction). `{x:money}` shows a param in reais with the app's money format
   err_SPLIT_FIELD_REQUIRED: 'Falta o valor de uma das pessoas da divisão (linha {position}).',

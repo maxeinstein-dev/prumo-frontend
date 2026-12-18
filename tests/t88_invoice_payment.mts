@@ -131,3 +131,55 @@ check('P30-l: the page opens the modal with the suggestion of the selected invoi
   assert.doesNotMatch(page, /Math\.max\(0, invoiceStats\.total\)/);
   assert.doesNotMatch(page, /formatCurrency\(invoiceStats\.total, baseCurrency\)\}\n\s*<\/span>/);
 });
+
+// ---- P49 ticket 09 (erros por código): as recusas de cartões, faturas e do simulador de compra chegam com código próprio
+// e a tela mostra o texto do app, em português e em inglês. Valores inventados.
+console.log('\n[erros por código] cartões e faturas (P49 ticket 09)');
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const A: any = await import(pathToFileURL(frontSrc('utils/apiError.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const L: any = await import(pathToFileURL(frontSrc('utils/locale.ts')).href);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const F: any = await import(pathToFileURL(frontSrc('utils/captureFailure.ts')).href);
+const ptBR = JSON.parse(read('i18n/pt-BR.json'));
+const enUS = JSON.parse(read('i18n/en-US.json'));
+const inPt = <R,>(fn: () => R): R => { L.setActiveLocale('pt-BR'); return fn(); };
+const inEn = <R,>(fn: () => R): R => { L.setActiveLocale('en-US'); try { return fn(); } finally { L.setActiveLocale('pt-BR'); } };
+const refusal = (status: number, code: string, params?: Record<string, unknown>) =>
+  A.toApiError(status, { success: false, error: { code, message: 'SERVER_SENTENCE_NEVER_SHOWN', ...(params ? { params } : {}) } });
+const INVOICE_CODES = ['REQUEST_INCOMPLETE', 'INVOICE_PAYMENT_DATE_FUTURE', 'INVOICE_PAY_FROM_CARD', 'INVOICE_PAYMENT_ZERO',
+  'INVOICE_NOT_A_PAYMENT', 'INVOICE_PAYMENT_KEEPS_TYPE', 'PURCHASE_SIM_AMOUNT_INVALID', 'PURCHASE_SIM_FIRST_MONTH_PAST'];
+
+check('P49-09a: cada recusa de cartões e faturas tem o texto do app, em português e em inglês, e nunca a frase do servidor', () => {
+  for (const code of INVOICE_CODES) {
+    const pt = inPt(() => refusal(400, code));
+    assert.equal(pt.specific, true, `${code} sem texto próprio`);
+    assert.equal(pt.message, ptBR[`err_${code}`], code);
+    assert.equal(inEn(() => refusal(400, code).message), enUS[`err_${code}`], code);
+    assert.ok(!/SERVER_SENTENCE|código|code /.test(pt.message), pt.message);
+  }
+});
+
+check('P49-09b: o limite do simulador vem de params ({max}) e aparece no texto, nos dois idiomas', () => {
+  const pt = inPt(() => refusal(400, 'PURCHASE_SIM_INSTALLMENTS_OUT_OF_RANGE', { max: 24 }).message);
+  assert.ok(pt.includes('24') && !pt.includes('{'), pt);
+  const far = inEn(() => refusal(400, 'PURCHASE_SIM_FIRST_MONTH_TOO_FAR', { max: 24 }).message);
+  assert.ok(far.includes('24') && !far.includes('{'), far);
+  assert.ok(!/[áàâãéêíóôõúç]/.test(far), far);
+});
+
+check('P49-09c: pagar contas pela captura mostra o motivo da fatura (código próprio), não a frase genérica da tela', () => {
+  const text = inPt(() => F.captureFailureText(refusal(400, 'INVOICE_PAY_FROM_CARD'), 'Frase da tela'));
+  assert.equal(text, ptBR.err_INVOICE_PAY_FROM_CARD);
+});
+
+check('P49-09d: Cartões, a janela do cartão, "quem paga o cartão" e o simulador mostram a falha por getErrorMessage com a frase da tela', () => {
+  const page = read('pages/CreditCards.tsx');
+  assert.doesNotMatch(page, /err instanceof Error \? err\.message/, 'CreditCards ainda monta a mensagem à mão');
+  for (const phrase of ['t.errorDeletingAccount', 't.errorDeletingTransaction', 't.errorPayingInvoice', 't.errorUndoingPayment']) {
+    assert.ok(page.includes(`getErrorMessage(err, ${phrase})`), `CreditCards sem getErrorMessage(err, ${phrase})`);
+  }
+  assert.match(read('components/CreditCardModal.tsx'), /getErrorMessage\(err, appTx\('appCcmSaveError'\)\)/);
+  assert.match(read('hooks/usePayerChoice.ts'), /getErrorMessage\(err, tx\('pplPayerErr'\)\)/);
+  assert.match(read('components/cashflow/PurchaseSimulator.tsx'), /getErrorMessage\(simulation\.error, tx\('statementSimServerError'\)\)/);
+});

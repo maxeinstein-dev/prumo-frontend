@@ -1,4 +1,5 @@
 import { appTx } from '../utils/appTexts';
+import { getErrorMessage } from '../utils/apiError';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { makeCardsTx } from '../utils/cardsTexts';
@@ -203,7 +204,7 @@ export const CreditCardModal = ({ account, onClose }: CreditCardModalProps) => {
         onClose();
       }
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : appTx('appCcmSaveError');
+      const errorMessage = getErrorMessage(err, appTx('appCcmSaveError'));
       showError(errorMessage);
     } finally {
       setIsLoading(false);
