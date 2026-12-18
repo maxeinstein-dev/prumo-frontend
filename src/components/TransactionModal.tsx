@@ -21,7 +21,7 @@ import { fullFormOffers } from '../utils/addSheet';
 import { QuickSplitPills } from './people/QuickSplitPills';
 import { usePeople, usePutTransactionShares, useConvertPayer } from '../hooks/api/usePeople';
 import { PayerPills } from './people/PayerPills';
-import { payerChanged, payerConversionBody, payerEditable, payerNeedsAccount, payerPreviewLines, payerRowVisible } from '../utils/payerExpense';
+import { payerChanged, payerConversionBody, payerEditable, payerErrorText, payerFromBank, payerNeedsAccount, payerPreviewLines, payerRowVisible } from '../utils/payerExpense';
 import { peopleTx } from '../utils/peopleTexts';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
 import { shareFailureMessage } from '../utils/people';
@@ -1056,7 +1056,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       }
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : t.error;
-      showError(errorMessage);
+      showError(payerErrorText(errorMessage) ?? errorMessage);
     }
   };
 
@@ -1138,6 +1138,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               }}
             />
 
+            {!payerOffered && !!transaction?.id && payerFromBank(transaction) && payerRowVisible('EXPENSE', people) && (
+              <p data-testid="payer-from-bank" className="text-xs font-light text-gray-500 dark:text-gray-400">{peopleTx('pplPayFromBankHint')}</p>
+            )}
             {payerOffered && (
               <PayerPills
                 people={people}
@@ -1162,7 +1165,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                 {payerDirty && payerPreview?.status === 'ready' && payerPreview.lines.map((line) => (
                   <p key={line} data-testid="payer-preview" className="mt-1 text-sm text-primary-700 dark:text-primary-300">{line}</p>
                 ))}
-                {payerDirty && payerPreview?.status === 'failed' && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{payerPreview.message || peopleTx('pplPayPreviewFailed')}</p>}
+                {payerDirty && payerPreview?.status === 'failed' && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{payerErrorText(payerPreview.message) ?? peopleTx('pplPayPreviewFailed')}</p>}
               </PayerPills>
             )}
 

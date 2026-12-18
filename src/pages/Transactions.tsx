@@ -182,7 +182,7 @@ const Transactions = () => {
   const transactions = useMemo(() => {
     if (!transactionsData?.data) return [];
     return transactionsData.data
-      .map((raw: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; paidByPerson?: { id: string; name: string } | null; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }): Transaction | null => {
+      .map((raw: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; fromAccountId?: string; toAccountId?: string; relatedEntityId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; notes?: string; sourceRef?: string | null; paidByPerson?: { id: string; name: string } | null; isSplit?: boolean; splits?: Array<{ userId: string; amount: number | string; accountId?: string }> }): Transaction | null => {
         // Check if it's a transfer or allocation - these should not appear in income/expense calculations
         if (raw.type === 'TRANSFER' || raw.type === 'ALLOCATION') {
           // Parse and validate date
@@ -274,6 +274,7 @@ const Transactions = () => {
           totalInstallments: raw.totalInstallments,
           competenceMonth: (raw as { competenceMonth?: string | null }).competenceMonth ?? null,
           notes: raw.notes,
+          sourceRef: raw.sourceRef ?? null,
           paidByPersonId: raw.paidByPerson?.id,
           paidByPersonName: raw.paidByPerson?.name,
           isSplit: (raw as any).isSplit || false,

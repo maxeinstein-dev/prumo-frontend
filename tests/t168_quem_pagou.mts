@@ -208,3 +208,55 @@ check('QP-t "Dividir" não é oferecido numa despesa que a pessoa pagou (a divis
   assert.match(read('pages/Transactions.tsx'), /canSplit: canSplitShares && tx\.type === TransactionType\.EXPENSE && !tx\.paidByPersonId/);
   assert.match(read('components/transactions/TransactionItem.tsx'), /onSplitShares && transaction\.type === TransactionType\.EXPENSE && !transaction\.paidByPersonId/);
 });
+
+// 18/12/2026: compra capturada da notificação (Mercado Pago) oferecia "Quem pagou" e, ao escolher a pessoa, a prévia e o
+// salvar mostravam a recusa do servidor em inglês, duas vezes. O dinheiro saiu da conta: a troca não é oferecida.
+check('QP-u compra que veio do banco ou de notificação não troca o pagador (a planilha MaxFin continua trocando)', () => {
+  const ok = { type: 'EXPENSE', installmentId: undefined, isRefund: false, attachmentUrl: undefined };
+  assert.equal(P.payerEditable({ ...ok, sourceRef: 'notif:abc123' }, 'CHECKING'), false, 'notificação');
+  assert.equal(P.payerEditable({ ...ok, sourceRef: 'ofx:999:hash' }, 'CHECKING'), false, 'OFX');
+  assert.equal(P.payerEditable({ ...ok, sourceRef: 'pluggy:xyz' }, 'CHECKING'), false, 'Open Finance');
+  assert.equal(P.payerEditable({ ...ok, sourceRef: 'maxfin:2026-10:debit:4' }, 'CHECKING'), true, 'planilha é registro seu');
+  assert.equal(P.payerEditable({ ...ok, sourceRef: null }, 'CHECKING'), true, 'lançada à mão');
+  assert.equal(P.payerFromBank({ ...ok, sourceRef: 'notif:abc123' }), true);
+  assert.equal(P.payerFromBank({ ...ok, sourceRef: 'maxfin:2026-10:debit:4' }), false);
+  assert.equal(P.payerFromBank({ ...ok, type: 'INCOME', sourceRef: 'notif:abc123' }), false, 'só despesa recebe o aviso');
+});
+
+check('QP-v a lista guarda a origem (sourceRef) do lançamento que veio da API', () => {
+  assert.match(read('context/TransactionsContext.tsx'), /sourceRef: t\.sourceRef \?\? null/);
+  assert.match(read('types/index.ts'), /sourceRef\?: string \| null/);
+  // O Extrato e o painel "A confirmar" montam o lançamento por conta própria: a origem tem de vir nos dois
+  assert.match(read('pages/Transactions.tsx'), /sourceRef: raw\.sourceRef \?\? null/);
+  assert.match(read('components/transactions/DueToConfirmPanel.tsx'), /sourceRef: t\.sourceRef \?\? null/);
+});
+
+check('QP-w a recusa da troca de pagador aparece em português, nunca a frase do servidor', () => {
+  const fromBank = 'This expense came from the bank or from a notification: the money really left the account, so it cannot be converted';
+  const t = P.payerErrorText(fromBank);
+  assert.ok(t && !/expense|account/i.test(t), `em português: ${t}`);
+  assert.equal(t, PT_TEXTS.PEOPLE_TEXTS_PT.pplPayErrFromBank);
+  for (const msg of [
+    'A card purchase cannot be paid by another person in this version',
+    'This expense is linked to a settlement: unlink it before choosing who paid',
+    'Remove the split of this expense before choosing who paid',
+    'An expense paid by another person cannot be an installment',
+    'An expense paid by another person cannot be a refund',
+    'The payment of a card invoice cannot be paid by another person',
+    'An expense paid by another person cannot go back to a credit card in this version: choose a bank account',
+  ]) {
+    const pt = P.payerErrorText(msg);
+    assert.ok(pt && pt !== msg, `traduzida: ${msg}`);
+  }
+  assert.equal(P.payerErrorText('Falha de rede'), null, 'mensagem que não é da troca de pagador fica como está');
+  for (const k of ['pplPayErrFromBank', 'pplPayFromBankHint', 'pplPayErrCard', 'pplPayErrSettlement', 'pplPayErrSplit', 'pplPayErrInstallment', 'pplPayErrRefund', 'pplPayErrInvoice', 'pplPayErrBackToCard']) {
+    assert.ok(PTJ[k] && ENJ[k] && PTJ[k] !== ENJ[k], `chave ${k} em pt e en`);
+  }
+});
+
+check('QP-x a tela usa a tradução na prévia e no salvar, e explica por que a troca não aparece', () => {
+  const m = read('components/TransactionModal.tsx');
+  assert.match(m, /payerErrorText\(payerPreview\.message\)/);
+  assert.match(m, /payerErrorText\(errorMessage\)/);
+  assert.match(m, /pplPayFromBankHint/);
+});

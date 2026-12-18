@@ -34,6 +34,7 @@ const toRow = (t: ApiTransaction): Transaction | null => {
     date,
     paid: t.paid,
     accountId: t.accountId,
+    sourceRef: t.sourceRef ?? null,
     paidByPersonId: t.paidByPerson?.id,
     paidByPersonName: t.paidByPerson?.name,
     recurringTransactionId: t.recurringTransactionId,

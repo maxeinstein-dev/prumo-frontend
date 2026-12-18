@@ -51,6 +51,8 @@ export interface Transaction {
   competenceMonth?: string | null;
   /** Estorno: an INCOME that cancels an expense. */
   isRefund?: boolean;
+  /** Where the row came from (ofx:, pluggy:, notif:, maxfin:); null = typed by hand. */
+  sourceRef?: string | null;
   /** P44: the person who paid this expense (it has no account). */
   paidByPerson?: { id: string; name: string } | null;
   createdAt: string;
