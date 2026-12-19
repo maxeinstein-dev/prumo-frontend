@@ -138,6 +138,14 @@ import * as ApiErrorLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/
 export { ApiErrorLogic };
 `));
 
+// P49 ticket 20: the REAL Ajustes > Conexões card (Open Finance) with its savings part, against the fake of stubs/api.ts;
+// the scenarios switch the language with the app's own setActiveLocale.
+fs.appendFileSync(entryPath, dropMissingImports(`
+import OpenFinanceCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/openFinance/OpenFinanceCard.tsx')))};
+import * as LocaleLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/locale.ts')))};
+export { OpenFinanceCard, LocaleLogic };
+`));
+
 // P40 L1 (the job form: owner "you", salary recurrence and the similar-recurrence offer): own block.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import EmploymentFormDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/income/EmploymentFormDialog.tsx')))};

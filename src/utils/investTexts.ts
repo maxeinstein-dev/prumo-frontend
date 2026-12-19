@@ -429,8 +429,6 @@ export const INVEST_TEXTS_PT = {
   invOfIntro: 'Escolha qual conta do Prumo recebe os movimentos de cada conta do seu banco. Conta sem vínculo é ignorada. Os bancos são lidos pelo Meu Pluggy, uma vez por dia.',
   invOfReadOnly: 'Só quem edita a casa pode mudar os vínculos.',
   invOfLoadError: 'Não foi possível ler as conexões agora.',
-  invOfNotConfigured: 'O Open Finance não está configurado no servidor (faltam as chaves da Pluggy).',
-  invOfAuthFailed: 'A Pluggy recusou as chaves do servidor. Confira se o segredo venceu.',
   invOfEmpty: 'Nenhuma conexão cadastrada. Cole abaixo o id de uma conexão do Meu Pluggy.',
   invOfItemError: 'A Pluggy não conseguiu ler esta conexão agora. Os vínculos salvos dela continuam valendo.',
   invOfOrphanOne: '1 vínculo aponta para uma conta que este banco não lista mais; ele sai quando você salvar.',
