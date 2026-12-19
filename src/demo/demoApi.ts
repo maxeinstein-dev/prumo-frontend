@@ -1065,7 +1065,7 @@ function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
     transferPair: null,
     mayPayBills: false,
     location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: postedAt, address: 'Rua de Exemplo, Centro' },
-  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w), demoMergedCapture(w), demoMergedPixCapture(w)];
+  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w), demoMergedCapture(w), demoMergedPixCapture(w), ...demoBankRefundCapture(w)];
 }
 
 /**
@@ -1091,6 +1091,38 @@ function demoMergedPixCapture(w: DemoWorld): CaptureItem {
     mayPayBills: false,
     location: null,
   };
+}
+
+/**
+ * P50 ticket 07: a refund the bank listed on the card, invented, already pointing to a purchase of the demo (the next card
+ * purchase of R$ 20 or more after the examples of P48 02 and 03): "Estorno de" shows on the tap and in the form. None when
+ * the demo has no such purchase.
+ */
+function demoBankRefundCapture(w: DemoWorld): CaptureItem[] {
+  const taken = new Set([refundExample(w)?.purchase.id, installmentRefundExample(w)?.purchase.id]);
+  const purchase = w.transactions.find((t) => t.type === 'EXPENSE' && t.accountId === DEMO_CARD_ID && !t.paidByPerson && t.amount >= 20 && !taken.has(t.id));
+  if (!purchase) return [];
+  const postedAt = `${addDays(w.today, -1)}T16:00:00.000Z`;
+  const cents = Math.round(purchase.amount * 100);
+  const description = `Estorno de ${purchase.description}`;
+  const origin = { transactionId: purchase.id, description: purchase.description, date: purchase.date.slice(0, 10), amountCents: cents, categoryName: purchase.categoryName ?? null };
+  return [{
+    id: 'demo-captura-banco-estorno',
+    package: 'open-finance',
+    title: 'Open Finance',
+    text: description,
+    postedAt,
+    status: 'PENDING',
+    parsed: {
+      kind: 'REFUND', type: 'INCOME', method: 'CREDIT', amountCents: cents, amount: cents / 100, description, merchant: description,
+      accountId: DEMO_CARD_ID, source: 'open-finance', refundOf: origin, refundCandidates: [origin],
+    },
+    transactionId: null,
+    suggestion: { type: 'INCOME', accountId: DEMO_CARD_ID, categoryName: null, amount: cents / 100, description, date: postedAt },
+    transferPair: null,
+    mayPayBills: false,
+    location: null,
+  }];
 }
 
 /**

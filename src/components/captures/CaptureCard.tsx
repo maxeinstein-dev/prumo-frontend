@@ -6,6 +6,7 @@ import { AlertTriangle } from 'lucide-react';
 import { appLabel, formatCaptureDateTime, type CaptureItem } from '../../utils/captureInbox';
 import { bankMergeOf, captureOrigin, isBankCardPurchase, methodText, canConfirmInOneTap, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
+import { refundNeedsForm, refundOriginOf, refundOriginText } from '../../utils/captureRefund';
 import { BTN_PRIMARY, BTN_SECONDARY, MUTED_CLS } from '../people/ui';
 import { duplicateNote } from '../../utils/captureTransfer';
 import { needsBillCheck } from '../../utils/captureBillPayment';
@@ -54,7 +55,9 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const hasAnySuggestion = reading.type !== null || reading.accountId !== null || reading.amount !== null || reading.title !== null;
   // One tap is off for an outflow that may be the payment of bills: the form offers to link it
   const invoiceCheck = needsBillCheck(item);
-  const complete = canConfirmInOneTap(suggestion) && !invoiceCheck;
+  // P50 07: a refund with a purchase to show opens the form ("Estorno de"), never one tap
+  const complete = canConfirmInOneTap(suggestion) && !invoiceCheck && !refundNeedsForm(item);
+  const refundOf = refundOriginOf(item.parsed);
   const dismissed = item.status === 'DISMISSED';
   const folded = item.text.length > FOLD_AFTER_CHARS;
   // The amount is the server's, in reais; the screen only formats it.
@@ -74,7 +77,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const desc = investment ? investmentTitle(investment) : reading.title || item.title || appLabel(item.package);
   const rowAmount = investment ? investment.amount : reading.amount;
   const sign = captureAmountSign(item.suggestion.type);
-  const typeLabel = investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) || (merge && reading.installments && reading.installments > 1) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
+  const typeLabel = investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) || (merge && reading.installments && reading.installments > 1) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.refund && reading.type === 'INCOME' ? ax('appCcdRefund') : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
   const accountLine = reading.cardLast4 ? st('statementCaptureCardEnding', { account: account ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : account;
   // A capture the reader did not understand has only its text: it shows right away
   const unread = !investment && !hasAnySuggestion;
@@ -188,6 +191,12 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
               <>
                 <dt className={MUTED_CLS}>{reading.merchant ? ax('appCcdMerchant') : tx('captureFormDescription')}</dt>
                 <dd className="text-gray-900 dark:text-white break-words">{reading.title}</dd>
+              </>
+            )}
+            {refundOf && (
+              <>
+                <dt className={MUTED_CLS}>{ax('appCcdRefundOf')}</dt>
+                <dd className="text-gray-900 dark:text-white break-words" data-testid="capture-refund-of">{refundOriginText(refundOf)}</dd>
               </>
             )}
             {(account || reading.cardLast4) && (

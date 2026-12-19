@@ -91,6 +91,8 @@ export interface ConfirmBody {
   shares?: import('./defaultSplit').QuickSplitBody;
   /** "É um acerto com <pessoa>": the server links a settlement with the person to the transaction. */
   settlement?: { personId: string };
+  /** P50 07: the purchase a refund capture gives back (the server links it as P48 01 does). */
+  refundOfTransactionId?: string;
 }
 
 export type ConfirmBodyResult = { ok: true; body: ConfirmBody } | { ok: false; missing: CaptureDraftField[] };

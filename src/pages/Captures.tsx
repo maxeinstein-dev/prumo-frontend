@@ -27,6 +27,7 @@ import {
 import { getCategoryDisplayName } from '../lib/enums';
 import { canWritePeople } from '../utils/people';
 import { oneTapConfirmBody } from '../utils/captureReading';
+import { refundNeedsForm } from '../utils/captureRefund';
 import { hasPossibleMatch, matchQueryOfBody } from '../utils/captureMatches';
 import {
   captureBadgeText,
@@ -137,7 +138,8 @@ const Captures = () => {
   const handleConfirm = async (item: CaptureItem) => {
     if (!householdId) return;
     const result = oneTapConfirmBody(item.suggestion, localDayKey(new Date().toISOString()) ?? '');
-    if (!result.ok || needsBillCheck(item)) {
+    if (!result.ok || needsBillCheck(item) || refundNeedsForm(item)) {
+      // P50 07: a refund with a purchase to show opens the form too ("Estorno de").
       // Not enough to post in one tap, or it may be the payment of bills: open the form with what there is.
       setEditing(item);
       return;

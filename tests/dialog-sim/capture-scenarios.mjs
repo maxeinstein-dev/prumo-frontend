@@ -183,6 +183,59 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     } finally { await view.cleanup(); }
   });
 
+  // P50 07: a refund the bank listed on the card, already pointing to its purchase: the form shows "Estorno de" with it and
+  // confirming sends refundOfTransactionId; picking "Sem compra de origem" sends the body without the field; picking
+  // another candidate sends that one.
+  const bankRefund = (over = {}, category = null) => {
+    const origin = { transactionId: 'compra-inventada-1', description: 'Streaming Inventado', date: '2026-11-28', amountCents: 3990, categoryName: 'SUBSCRIPTIONS' };
+    const other = { ...origin, transactionId: 'compra-inventada-2', date: '2026-10-28' };
+    return {
+      id: 'cap-of-estorno', package: 'open-finance', title: 'Open Finance', text: 'Estorno de Streaming Inventado',
+      postedAt: '2026-12-08T15:00:00.000Z', status: 'PENDING', transactionId: null,
+      parsed: { kind: 'REFUND', type: 'INCOME', method: 'CREDIT', amountCents: 3990, amount: 39.9, description: 'Estorno de Streaming Inventado', merchant: 'Estorno de Streaming Inventado', accountId: 'acc-card', source: 'open-finance', refundOf: origin, refundCandidates: [origin, other], ...over },
+      suggestion: { type: 'INCOME', accountId: 'acc-card', categoryName: category, amount: 39.9, description: 'Estorno de Streaming Inventado', date: '2026-12-08T15:00:00.000Z', cardLast4: null, warning: null },
+    };
+  };
+  const refundSelect = () => document.getElementById('capture-refund-of');
+
+  scenario('P50-07a a refund from the bank: "Estorno de" with the purchase, its category, and confirm sends refundOfTransactionId', async () => {
+    const view = await open(bankRefund());
+    try {
+      assert.ok(refundSelect(), 'the field "Estorno de" shows');
+      assert.equal(refundSelect().value, 'compra-inventada-1');
+      assert.match(bodyText(), /Estorno de/);
+      assert.match(bodyText(), /Streaming Inventado, 28\/11\/2026 · R\$\s?39,90/);
+      await click(confirmBtn());
+      await flush(20);
+      const sent = confirmedBodies();
+      assert.equal(sent.length, 1, 'one confirm request');
+      assert.equal(sent[0].refundOfTransactionId, 'compra-inventada-1');
+      assert.equal(sent[0].type, 'INCOME');
+      assert.equal(sent[0].categoryName, 'SUBSCRIPTIONS', 'the category of the purchase');
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P50-07b a refund from the bank: taking the origin out sends no link; picking another candidate sends it', async () => {
+    let view = await open(bankRefund());
+    try {
+      await choose(refundSelect(), '');
+      await click(confirmBtn());
+      await flush(20);
+      const sent = confirmedBodies();
+      assert.equal(sent.length, 1);
+      assert.ok(!('refundOfTransactionId' in sent[0]), 'no link when taken out');
+    } finally { await view.cleanup(); }
+    // Without an origin the server suggests no category of a purchase: the user picks one (here the suggestion has it).
+    view = await open(bankRefund({ refundOf: null }, 'SUBSCRIPTIONS'));
+    try {
+      assert.equal(refundSelect().value, '', 'no origin found: the field starts empty, with the candidates to pick');
+      await choose(refundSelect(), 'compra-inventada-2');
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies()[0].refundOfTransactionId, 'compra-inventada-2');
+    } finally { await view.cleanup(); }
+  });
+
   scenario('P46-1 a capture with a location shows "Ver no mapa", opening the map at the point in a new tab', async () => {
     const view = await open({ ...capture(), location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: '2026-12-07T12:00:04.000Z' } });
     try {
