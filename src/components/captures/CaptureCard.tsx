@@ -13,6 +13,8 @@ import { needsBillCheck } from '../../utils/captureBillPayment';
 import { investmentOf, investmentTitle } from '../../utils/captureInvestment';
 import { captureAmountSign, captureLineMeta } from '../../utils/extratoMobile';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
+import { adjustAction, captureAdjustOf } from '../../utils/captureAdjust';
+import { dayMonthYear } from '../../utils/locale';
 
 /** Long texts start folded: three lines, with a button that opens the rest. */
 const FOLD_AFTER_CHARS = 140;
@@ -36,13 +38,16 @@ interface CaptureCardProps {
   transfer?: ReactNode;
   /** P21 L7: an XP draft opens the investment dialog instead of the transaction form. */
   onInvest?: () => void;
+  /** P50 06: "O banco mostra diferente" opens the dialog of the fix, or keeps the purchase as it is. */
+  onAdjust?: () => void;
+  onKeep?: () => void;
 }
 
 /**
  * One capture in the inbox. The primary action sits full width at the top of the actions, so it is in thumb reach on a
  * phone: one tap when the suggestion is complete, otherwise it opens the form filled with what there is.
  */
-const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfirm, onEdit, onDismiss, onRestore, transfer, onInvest }: CaptureCardProps) => {
+const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfirm, onEdit, onDismiss, onRestore, transfer, onInvest, onAdjust, onKeep }: CaptureCardProps) => {
   const { t } = useI18n();
   const tx = (key: CaptureTextKey) => captureText(t, key);
   const ax = useAppTx();
@@ -77,7 +82,10 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const desc = investment ? investmentTitle(investment) : reading.title || item.title || appLabel(item.package);
   const rowAmount = investment ? investment.amount : reading.amount;
   const sign = captureAmountSign(item.suggestion.type);
-  const typeLabel = investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) || (merge && reading.installments && reading.installments > 1) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.refund && reading.type === 'INCOME' ? ax('appCcdRefund') : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
+  // P50 06: a purchase already in the books that the bank shows otherwise: its own label and actions, never a confirm
+  const adjust = captureAdjustOf(item.parsed);
+  const fix = adjust ? adjustAction(adjust) : null;
+  const typeLabel = adjust ? ax('appBadLabel') : investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) || (merge && reading.installments && reading.installments > 1) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.refund && reading.type === 'INCOME' ? ax('appCcdRefund') : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
   const accountLine = reading.cardLast4 ? st('statementCaptureCardEnding', { account: account ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : account;
   // A capture the reader did not understand has only its text: it shows right away
   const unread = !investment && !hasAnySuggestion;
@@ -141,6 +149,25 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
 
       {open && (
       <div id={detailId} className="space-y-3">
+      {adjust ? (
+      <div className="rounded-md bg-gray-50 dark:bg-gray-800/50 p-3 min-w-0" data-testid="capture-adjust">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm font-light">
+          {adjust.prumo && (
+            <>
+              <dt className={MUTED_CLS}>{ax('appBadPrumoHas')}</dt>
+              <dd className="tabular-nums text-gray-900 dark:text-white break-words">
+                {ax(adjust.kind === 'INSTALLMENTS' ? 'appBadPrumoInCash' : 'appBadPrumoAmount', { amount: formatCurrency(adjust.prumo.amountCents / 100), date: dayMonthYear(adjust.prumo.date) })}
+              </dd>
+            </>
+          )}
+          <dt className={MUTED_CLS}>{ax('appBadBankSays')}</dt>
+          <dd className="tabular-nums text-gray-900 dark:text-white break-words">
+            {adjust.kind === 'INSTALLMENTS' ? ax('appBadBankInstallments', { n: adjust.installments ?? 0, amount: formatCurrency((reading.amount ?? 0) / (adjust.installments ?? 1)) }) : formatCurrency((adjust.bankAmountCents ?? 0) / 100)}
+          </dd>
+        </dl>
+        {adjust.blocked && <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{ax('appBadBlocked')}</p>}
+      </div>
+      ) : (
       <div className="rounded-md bg-gray-50 dark:bg-gray-800/50 p-3 min-w-0">
         <p className="mb-2 text-xs font-medium text-gray-700 dark:text-gray-200">{tx('captureSuggestionTitle')}</p>
         {investment ? (
@@ -228,7 +255,8 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
           <p className={`mt-2 text-xs font-light ${MUTED_CLS}`}>{tx('captureIncompleteSuggestion')}</p>
         )}
       </div>
-      {canEdit && !dismissed && !transfer && !investment && (
+      )}
+      {canEdit && !dismissed && !transfer && !investment && !adjust && (
         <button type="button" onClick={onEdit} disabled={busy !== null} className={`${BTN_SECONDARY} ${TOUCH} w-full`}>
           {tx('captureEdit')}
         </button>
@@ -249,7 +277,20 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
         </div>
       )}
 
-      {canEdit && !dismissed && !transfer && !investment && (
+      {canEdit && !dismissed && adjust && (
+        <div className={fix ? 'grid grid-cols-2 gap-2' : ''}>
+          <button type="button" onClick={onKeep} disabled={busy !== null || !onKeep} className={`${BTN_SECONDARY} ${TOUCH} ${fix ? '' : 'w-full'}`}>
+            {busy === 'dismiss' ? tx('captureDismissing') : ax('appBadKeep')}
+          </button>
+          {fix && (
+            <button type="button" onClick={onAdjust} disabled={busy !== null || !onAdjust} className={`${BTN_PRIMARY} ${TOUCH}`}>
+              {ax(fix.key, fix.vars)}
+            </button>
+          )}
+        </div>
+      )}
+
+      {canEdit && !dismissed && !transfer && !investment && !adjust && (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onDismiss} disabled={busy !== null} aria-label={st('statementCaptureDismissAria', { desc })} className={`${BTN_SECONDARY} ${TOUCH}`}>
             {busy === 'dismiss' ? tx('captureDismissing') : st('statementCaptureDismiss')}

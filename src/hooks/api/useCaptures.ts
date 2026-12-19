@@ -1,3 +1,4 @@
+import { applyAdjustBody, applyAdjustPath } from '../../utils/captureAdjust';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConfirmInvestmentBody } from '../../utils/captureInvestment';
 import type { TransferBody } from '../../utils/captureTransfer';
@@ -174,6 +175,19 @@ export function useConfirmCapturePayment() {
       invalidateCaptureChange(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['recurring-transactions'] });
     },
+  });
+}
+
+/**
+ * P50 06: POST /captures/:id/apply-adjust. The item "O banco mostra diferente" is applied (the purchase becomes the
+ * installments of the bank, or takes its value) or kept as it is; repeating the same action is not an error.
+ */
+export function useApplyCaptureAdjust() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; householdId?: string; body: ReturnType<typeof applyAdjustBody> }) =>
+      apiClient.post(withHousehold(applyAdjustPath(input.id), input.householdId), input.body),
+    onSettled: () => invalidateCaptureChange(queryClient),
   });
 }
 

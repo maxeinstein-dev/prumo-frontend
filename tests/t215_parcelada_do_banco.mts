@@ -72,7 +72,8 @@ check('demo: the Caixa has a purchase in installments from the bank (invented), 
   const get = (url: string, params: Record<string, string> = {}) =>
     A.handleDemoRequest({ method: 'get', url, params: { householdId: A.DEMO_HOUSEHOLD_ID, ...params } }, NOW).body.data;
   const list = get('/captures', { status: 'PENDING' });
-  const series = list.filter((c: { package: string; parsed: unknown; suggestion: { installments?: number } }) => R.isBankCardPurchase(c) && c.suggestion.installments);
+  // P50 06: the item "O banco mostra diferente" in 2x is about a purchase already in the books, not a new one
+  const series = list.filter((c: { package: string; parsed: { adjust?: unknown } | null; suggestion: { installments?: number } }) => R.isBankCardPurchase(c) && c.suggestion.installments && !c.parsed?.adjust);
   assert.equal(series.length, 1, 'one purchase in installments from the bank');
   const [capture] = series;
   assert.equal(capture.suggestion.installments, 3);
