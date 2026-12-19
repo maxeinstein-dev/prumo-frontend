@@ -344,7 +344,7 @@ function brl(cents: number): string {
 }
 
 export interface WarningStrip {
-  id: 'captures' | 'negative' | `balance:${string}` | `portfolio:${string}` | `card:${string}` | `installments:${string}`;
+  id: 'captures' | 'captureBacklog' | 'negative' | `balance:${string}` | `portfolio:${string}` | `card:${string}` | `installments:${string}`;
   title: string;
   subtitle: string;
   /** Route the strip opens. */
@@ -423,6 +423,42 @@ export function warningStrips(input: {
     strips.push({ id: 'negative', title: tx('homeStripNegativeTitle', { date: shortDate(input.negativeDate) }), subtitle: tx('homeStripNegativeSubtitle'), to: '/app/cash-flow' });
   }
   return strips;
+}
+
+/* ---------- P50 ticket 01: the Caixa de capturas over the limit ---------- */
+
+/** `backlog` of GET /captures/count: the server decides the limit (more than 2 days waiting, or 10 or more). */
+export interface CaptureBacklog {
+  pending: number;
+  oldestWaitingDays: number | null;
+  overLimit: boolean;
+}
+
+const wholeCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** The backlog the server sent, or null when it sent none (an older server) or something else: then nothing shows. */
+export function parseCaptureBacklog(raw: unknown): CaptureBacklog | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { pending, oldestWaitingDays, overLimit } = raw as Record<string, unknown>;
+  if (!wholeCount(pending) || typeof overLimit !== 'boolean') return null;
+  if (oldestWaitingDays !== null && !wholeCount(oldestWaitingDays)) return null;
+  return { pending, oldestWaitingDays, overLimit };
+}
+
+/**
+ * The line of the Início and of the Extrato when the Caixa is over the limit: "Caixa com N capturas esperando" (one
+ * number), the age of the oldest as the explanation behind the "i", and the Caixa as where it goes. Null under the limit,
+ * so the line goes away by itself once enough captures are confirmed or dismissed.
+ */
+export function captureBacklogStrip(backlog: CaptureBacklog | null | undefined, tx: HomeTx = homeTextPt): WarningStrip | null {
+  if (!backlog || !backlog.overLimit || backlog.pending <= 0) return null;
+  const days = backlog.oldestWaitingDays;
+  return {
+    id: 'captureBacklog',
+    title: homeCount(tx, 'homeBacklogTitle', backlog.pending),
+    subtitle: days === null || days <= 0 ? tx('homeBacklogOldestToday') : homeCount(tx, 'homeBacklogOldest', days),
+    to: '/app/captures',
+  };
 }
 
 /* ---------- P27 L2: three questions in at most four blocks (specs/redesign-enxuto.md) ---------- */

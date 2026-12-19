@@ -553,4 +553,74 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
       assert.doesNotMatch(toast ?? '', /mudou em outro lugar|SERVER_SENTENCE/);
     } finally { delete globalThis.__paymentOptions; await view.cleanup(); }
   });
+
+  // ---- P50 ticket 01: the line of the Caixa over the limit ----------------------------------------------------------
+  // The REAL CaptureBacklogStrip (the Início and the Extrato draw it) under a router; the stub hook answers
+  // `__captureBacklog`, as the server's `backlog`.
+  if (B.CaptureBacklogStrip && B.MemoryRouter && B.useMoneyLocation) {
+    const openStrip = async (backlog) => {
+      document.body.innerHTML = '<div id="root"></div>';
+      globalThis.__defaultHousehold = 'h1';
+      globalThis.__captureBacklog = backlog;
+      const qc = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+      const Where = () => B.createElement('output', { 'data-testid': 'where' }, B.useMoneyLocation().pathname);
+      const root = B.createRoot(document.getElementById('root'));
+      await B.act(async () => {
+        root.render(B.createElement(B.QueryClientProvider, { client: qc },
+          B.createElement(B.MemoryRouter, { initialEntries: ['/app/transactions'] }, B.createElement(B.CaptureBacklogStrip), B.createElement(Where))));
+      });
+      await flush(30);
+      return {
+        qc,
+        cleanup: async () => {
+          await B.act(async () => { root.unmount(); });
+          document.body.innerHTML = '';
+          globalThis.__captureBacklog = undefined;
+        },
+      };
+    };
+    const byId = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+    scenario('P50-01a Caixa over the limit: one line with one number; the "i" shows the age; a tap opens the Caixa', async () => {
+      const view = await openStrip({ pending: 4, oldestWaitingDays: 3, overLimit: true });
+      try {
+        const open = byId('capture-backlog-open');
+        assert.ok(open, `no line of the Caixa: ${bodyText().slice(0, 200)}`);
+        assert.equal(open.textContent.trim(), 'Caixa com 4 capturas esperando');
+        assert.equal(byId('capture-backlog-about'), null, 'the age shows before the tap on the "i"');
+        await click(byId('capture-backlog-info'));
+        assert.equal(byId('capture-backlog-about')?.textContent, 'A mais antiga espera há 3 dias');
+        await click(open);
+        assert.equal(byId('where').textContent, '/app/captures');
+      } finally {
+        await view.cleanup();
+      }
+    });
+
+    scenario('P50-01b under the limit, or an older server without backlog: no line; going under the limit removes it without reloading', async () => {
+      let view = await openStrip({ pending: 9, oldestWaitingDays: 1, overLimit: false });
+      try {
+        assert.equal(byId('capture-backlog'), null, 'a line under the limit');
+      } finally {
+        await view.cleanup();
+      }
+      view = await openStrip(undefined);
+      try {
+        assert.equal(byId('capture-backlog'), null, 'a line without backlog');
+      } finally {
+        await view.cleanup();
+      }
+      view = await openStrip({ pending: 10, oldestWaitingDays: 0, overLimit: true });
+      try {
+        assert.ok(byId('capture-backlog'), 'no line at 10 pending');
+        // A confirm refreshes the captures queries; now 9 wait, all recent.
+        globalThis.__captureBacklog = { pending: 9, oldestWaitingDays: 0, overLimit: false };
+        await B.act(async () => { await view.qc.invalidateQueries({ queryKey: ['captures'] }); });
+        await flush(20);
+        assert.equal(byId('capture-backlog'), null, 'the line stayed after going under the limit');
+      } finally {
+        await view.cleanup();
+      }
+    });
+  }
 }

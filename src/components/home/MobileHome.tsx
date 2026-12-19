@@ -77,6 +77,7 @@ import {
 import { monthLabel, monthNameOf } from '../../utils/mobileShell';
 import { homeCount, homeTx, type HomeTx } from '../../utils/homeTexts';
 import { EarlyDiscountNotice } from '../cashflow/EarlyDiscountBits';
+import { CaptureBacklogStrip } from '../BankNoticeStrip';
 import { appLocale } from '../../utils/locale';
 import { leftoverWorking, moneyInAccounts } from '../../utils/moneyDefinitions';
 
@@ -496,6 +497,9 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
       <h1 className="sr-only">{hx('homeScreenTitle')}</h1>
 
       {noticeUrgent && noticeNode}
+
+      {/* P50 ticket 01: the Caixa de capturas over the limit, one line that opens it */}
+      <CaptureBacklogStrip />
 
       {firstUse.steps && <FirstUseGuide steps={firstUse.steps} onNoCard={firstUse.dismissCard} />}
 

@@ -52,6 +52,15 @@ export function useCapturesCount(householdId: string | undefined, _status = 'PEN
   });
 }
 
+// P50 ticket 01: the backlog of GET /captures/count; a scenario sets `__captureBacklog` (none by default: an older server).
+export function useCaptureBacklog(householdId: string | undefined) {
+  return useQuery({
+    queryKey: ['captures', 'count', householdId ?? null, 'backlog'],
+    enabled: !!householdId,
+    queryFn: async () => (globalThis as any).__captureBacklog ?? null,
+  });
+}
+
 // P38 L1: the same requests as the real hooks. The scenarios program `fake.possibleMatches`, and read the calls.
 export async function fetchPossibleMatches(householdId: string, query: Record<string, unknown>) {
   const response: any = await apiClient.get('/captures/possible-matches', { householdId, ...query });

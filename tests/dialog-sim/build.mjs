@@ -255,6 +255,12 @@ import { AccountModal } from ${JSON.stringify(posix(path.join(srcRoot, 'componen
 export { TransactionItem, AccountModal, MobileHome, MobileCreditCards, NetWorthPage, MoneyRoutes, MoneyRoute, useMoneyLocation, SelectedMonthProvider };
 `));
 
+// P50 ticket 01: the line of the Caixa over the limit (Início and Extrato).
+fs.appendFileSync(entryPath, dropMissingImports(`
+import { CaptureBacklogStrip } from ${JSON.stringify(posix(path.join(srcRoot, 'components/BankNoticeStrip.tsx')))};
+export { CaptureBacklogStrip };
+`));
+
 // P39 L1: the Gastos screen (Novo teto, teto abaixo do gasto) and the "Reduzir" dialog (a category with no average).
 fs.appendFileSync(entryPath, dropMissingImports(`
 import SpendingPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Spending.tsx')))};
