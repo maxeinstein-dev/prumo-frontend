@@ -40,6 +40,10 @@ import { buildClosingView, closingBasisLabel, closingHeadline, closingLeftOutNot
 import type { ClosingView } from '../utils/cardOfxClosing';
 import type { CardOfxApart, CardOfxPairChoice } from '../utils/cardOfx';
 import CardOfxReviewDialog from './CardOfxReviewDialog';
+import CardOfxCheckPanel from './CardOfxCheckPanel';
+import { buildCheckView, checkCorrectionRequest, checkRefsRequest, hasPendingRefs } from '../utils/cardOfxCheck';
+import type { CheckActionId, CheckItemView } from '../utils/cardOfxCheck';
+import { useInstallmentPlan } from '../hooks/api/useInstallmentPlan';
 import type {
   CardOfxBlocker, CardOfxBuiltConfirm, CardOfxGroupSection, CardOfxGroupView, CardOfxNewLinesNotice, CardOfxPaymentChoice, CardOfxSelection,
   CardOfxTotals,
@@ -191,6 +195,8 @@ const FileStep = ({ cardName, file, isPreviewing, canPreview, queued = false, on
 interface PreviewHeaderProps {
   preview: CardOfxPreviewResponse; cardName: string; totals: CardOfxTotals; closing: ClosingView | null; monthInput: string; isRefreshing: boolean;
   monthDisabled: boolean; currency: CurrencyCode; onMonthInputChange: (value: string) => void; onApplyMonth: () => void;
+  /** P50 09: the check shows its own two totals; the header keeps the card, the invoice, the period and the month. */
+  hideTotals?: boolean;
 }
 
 function PRUMO_TOTAL_HINT(): string {
@@ -264,7 +270,7 @@ const ClosingPanel = ({ view, currency }: { view: ClosingView; currency: Currenc
 };
 
 const PreviewHeader = ({
-  preview, cardName, totals, closing, monthInput, isRefreshing, monthDisabled, currency, onMonthInputChange, onApplyMonth,
+  preview, cardName, totals, closing, monthInput, isRefreshing, monthDisabled, currency, onMonthInputChange, onApplyMonth, hideTotals = false,
 }: PreviewHeaderProps) => {
   const tx = useImportTx();
   const source = cardOfxMonthSourceLabel(preview.monthSource);
@@ -274,7 +280,7 @@ const PreviewHeader = ({
   const prumoCents = closing ? closing.recordedCents : totals.prumoCents;
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm">
+      <dl className={`grid grid-cols-2 sm:grid-cols-3 ${hideTotals ? '' : 'lg:grid-cols-5'} gap-3 text-sm`}>
         <div className="min-w-0">
           <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxCard')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white truncate" title={cardName}>{cardName}</dd>
@@ -290,11 +296,11 @@ const PreviewHeader = ({
           <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxStatementPeriod')}</dt>
           <dd className="text-gray-900 dark:text-white">{fmtDate(preview.period.start)} a {fmtDate(preview.period.end)}</dd>
         </div>
-        <div className="min-w-0">
+        {!hideTotals && <div className="min-w-0">
           <dt className={`text-xs ${MUTED_CLS}`}>{tx('impCardOfxTotalOfx')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white">{money(totals.ofxCents, currency)}</dd>
-        </div>
-        <div className="min-w-0">
+        </div>}
+        {!hideTotals && <div className="min-w-0">
           <dt className={`text-xs ${MUTED_CLS}`} title={closing ? CLOSING_TOTAL_HINT() : PRUMO_TOTAL_HINT()}>{tx('impCardOfxPrumoTotalAfter')}</dt>
           <dd className="font-medium text-gray-900 dark:text-white" title={closing ? CLOSING_TOTAL_HINT() : PRUMO_TOTAL_HINT()}>
             {money(prumoCents, currency)}
@@ -306,7 +312,7 @@ const PreviewHeader = ({
               </span>
             )}
           </dd>
-        </div>
+        </div>}
       </dl>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label htmlFor="card-ofx-month" className={MUTED_CLS}>{tx('impCardOfxBillMonth')}</label>
@@ -1042,6 +1048,11 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
 
   const previewMutation = useCardOfxPreview();
   const confirmMutation = useCardOfxConfirm();
+  const installmentPlan = useInstallmentPlan();
+  // P50 09: the correction (or the closing of the check) that is running: one at a time.
+  const [checkRunning, setCheckRunning] = useState<string | null>(null);
+  const checkBusyRef = useRef(false);
+  const [checkWarningsOpen, setCheckWarningsOpen] = useState(false);
   const isPreviewing = previewMutation.isPending;
   const isConfirming = confirmMutation.isPending;
 
@@ -1207,6 +1218,9 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     [preview, built, selection, apart],
   );
 
+  // P50 09: a server that answers `check` gets the check (three groups, one correction at a time); an older one, the old screen.
+  const checkView = useMemo(() => (preview ? buildCheckView(preview) : null), [preview]);
+
   if (!open) return null;
 
   const isRefreshing = isPreviewing && preview !== null;
@@ -1220,7 +1234,13 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   // Closing is blocked while the confirm request is in flight (and while the loop of a queue runs): the import must
   // not be abandoned halfway.
   const requestClose = () => {
-    if (!confirmingRef.current && !isConfirming && !applyingRef.current) onClose();
+    if (confirmingRef.current || isConfirming || applyingRef.current || checkBusyRef.current) return;
+    // Closing the check records the refs of what matches (only refs: no row is created or changed).
+    if (checkView && hasPendingRefs(checkView) && !result && !queue) {
+      void handleCheckFinish(true);
+      return;
+    }
+    onClose();
   };
   const queueFinished = queue !== null && isQueueFinished(queue);
   const cardAccount = accounts.find((a) => a.id === (preview?.accountId ?? accountId));
@@ -1539,6 +1559,61 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     if (loopFrom) await runDefaultsLoop(loopFrom);
   };
 
+  // ---- P50 09: the check ------------------------------------------------------------------------------------
+
+  /** Runs one request of the check (a correction, the payment, the closing), one at a time; false when it failed. */
+  const runCheckStep = async (key: string, step: () => Promise<unknown>, done: string): Promise<boolean> => {
+    if (checkBusyRef.current || confirmingRef.current || applyingRef.current) return false;
+    checkBusyRef.current = true;
+    setCheckRunning(key);
+    try {
+      await step();
+      success(done);
+      return true;
+    } catch (err: unknown) {
+      showToast(getErrorMessage(err, tx('impCouldNotConfirm')), 'error', ERROR_TOAST_MS);
+      return false;
+    } finally {
+      checkBusyRef.current = false;
+      if (mountedRef.current) setCheckRunning(null);
+    }
+  };
+
+  /** One correction, alone, with the user's ok (the button); then the check comes back updated. */
+  const handleCheckAction = async (item: CheckItemView, action: CheckActionId) => {
+    if (!preview) return;
+    const ok = await runCheckStep(item.key, async () => {
+      if (action === 'split') {
+        if (!item.fix) return;
+        await installmentPlan.mutateAsync({ transactionId: item.fix.transactionId, installments: item.fix.installments, preview: false });
+        return;
+      }
+      const body = checkCorrectionRequest(preview, item, action, effectiveChoices, customIdsByType);
+      if (body) await confirmMutation.mutateAsync(body);
+    }, tx('impCheckApplied'));
+    if (ok && mountedRef.current && file) await runPreview(file, monthOverride ? { monthOverride } : undefined);
+  };
+
+  /** The previous invoice's payment, as today, applied on its own. */
+  const handleCheckPayment = async () => {
+    if (!preview || !built || built.paymentProblem) return;
+    const body = buildCardOfxConfirm(preview, {}, effectiveChoices, paymentChoice, { accounts, customIdsByType }).payload;
+    if (!body.payment?.apply) return;
+    const ok = await runCheckStep('payment', () => confirmMutation.mutateAsync(body), tx('impCheckApplied'));
+    if (ok && mountedRef.current && file) await runPreview(file, monthOverride ? { monthOverride } : undefined);
+  };
+
+  /** Concluir: the refs of what matches are recorded; then the next file of the queue, or the dialog closes. */
+  const handleCheckFinish = async (closeAnyway = false) => {
+    if (!preview || !checkView) return;
+    const ok = await runCheckStep('finish', async () => {
+      if (hasPendingRefs(checkView)) await confirmMutation.mutateAsync(checkRefsRequest(preview));
+    }, tx('impCheckFinished'));
+    if (!mountedRef.current || (!ok && !closeAnyway)) return;
+    if (queue) moveQueueTo(completeCurrent(queue, tx('impCheckFinished')));
+    else onClose();
+  };
+
   const groupSectionProps = {
     selection, disabled: busy, currency: baseCurrency, onToggle: handleToggleGroup, onSelectAll: handleSelectAll, onClear: handleClear,
     people, otherPeople, onOtherPerson: handleOtherPerson, apart, onChoice: handlePairChoice,
@@ -1589,7 +1664,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
                       <SkipForward className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />
                       {tx('impCardOfxSkipInvoice')}
                     </button>
-                    {followingCount(queue) > 0 && (
+                    {followingCount(queue) > 0 && !checkView && (
                       <button type="button"
                         onClick={() => (blocker?.code === 'nothing-to-do' ? void handleApplyRestFromReconciled() : void handleConfirm(true))}
                         disabled={!queueControls?.applyRestEnabled}
@@ -1627,6 +1702,52 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
           ) : result ? (
             <ResultStep result={result} lines={cardOfxResultLines(result, (value) => formatCurrency(value, baseCurrency), fmtDate)}
               onClose={requestClose} onReview={() => setReviewOpen(true)} />
+          ) : preview && built && checkView ? (
+            <div className="space-y-5 min-w-0">
+              <PreviewHeader preview={preview} cardName={cardName} totals={built.totals} closing={closing} monthInput={monthInput} isRefreshing={isRefreshing}
+                monthDisabled={isConfirming || checkRunning !== null} currency={baseCurrency} onMonthInputChange={setMonthInput}
+                onApplyMonth={() => void handleApplyMonth()} hideTotals />
+              <div className={`min-w-0 transition-opacity ${isRefreshing ? 'opacity-60' : ''}`} aria-busy={isRefreshing}>
+                <CardOfxCheckPanel view={checkView} currency={baseCurrency} busy={busy || checkRunning !== null} runningKey={checkRunning}
+                  onAction={(item, action) => void handleCheckAction(item, action)}
+                  payment={preview.payment && (
+                    <div className="space-y-2">
+                      <PaymentBlock payment={preview.payment} choice={paymentChoice} accounts={accounts} problem={built.paymentProblem}
+                        disabled={busy || checkRunning !== null} currency={baseCurrency} accountName={accountName} onChange={handlePaymentChange} />
+                      {isPaymentActionable(preview.payment) && paymentChoice.apply && (
+                        <button type="button" className={BTN_SECONDARY_SM} disabled={busy || checkRunning !== null || built.paymentProblem !== null}
+                          onClick={() => void handleCheckPayment()}>
+                          {tx('impCheckApplyPayment')}
+                        </button>
+                      )}
+                    </div>
+                  )} />
+              </div>
+              {visibleCardWarnings(preview.warnings, showClosingNotice).length > 0 && (
+                <div className="min-w-0">
+                  <button type="button" onClick={() => setCheckWarningsOpen((v) => !v)} aria-expanded={checkWarningsOpen}
+                    className={`inline-flex items-center gap-1 text-xs ${MUTED_CLS} hover:opacity-70`}>
+                    {checkWarningsOpen ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {tx('impCheckWarnings', { count: visibleCardWarnings(preview.warnings, showClosingNotice).length })}
+                  </button>
+                  {checkWarningsOpen && (
+                    <ul className={`mt-2 ${WARN_BOX_CLS}`}>
+                      {visibleCardWarnings(preview.warnings, showClosingNotice).map((warning, index) => <li key={index}>{warning}</li>)}
+                    </ul>
+                  )}
+                </div>
+              )}
+              <div className="pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-wrap justify-end gap-2">
+                {!queue && (
+                  <button type="button" onClick={handleBack} disabled={busy || checkRunning !== null} className={BTN_SECONDARY}>
+                    <ArrowLeft className="h-4 w-4 mr-2" aria-hidden="true" />{tx('impBack')}
+                  </button>
+                )}
+                <button type="button" onClick={() => void handleCheckFinish()} disabled={busy || checkRunning !== null} className={BTN_PRIMARY}>
+                  {checkRunning === 'finish' ? tx('impCheckFinishing') : tx('impCheckFinish')}
+                </button>
+              </div>
+            </div>
           ) : preview && built && sections ? (
             <div className="space-y-5 min-w-0">
               <PreviewHeader preview={preview} cardName={cardName} totals={built.totals} closing={closing} monthInput={monthInput} isRefreshing={isRefreshing}

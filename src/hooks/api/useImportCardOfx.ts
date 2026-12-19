@@ -87,8 +87,10 @@ export interface CardOfxProposal {
   kind: CardOfxProposalKind;
   /** OFX lines covered by the proposal: a group only goes in with all of them. */
   refs: string[];
-  /** False for an ambiguous sum and for a purchase + refund pair. */
+  /** False for an ambiguous sum and for a purchase + refund pair. P50 09: only the exact pairs come ticked. */
   defaultSelected: boolean;
+  /** P50 09: the reconciliation's own confidence (the old `defaultSelected`). Absent on an older server. */
+  suggested?: boolean;
   ambiguous: boolean;
   target: CardOfxTarget | null;
   /** enrich-merge: the other sheet rows whose amounts the target takes over (deleted on apply). Absent or empty otherwise. */
@@ -215,6 +217,37 @@ export interface CardOfxPreviewResponse {
   categoryMap: MaxFinCategoryMapEntry[];
   totals: CardOfxPreviewTotals;
   warnings: string[];
+  /** P50 09: the statement only checks (what matches, what is missing, what is extra). Absent on an older server. */
+  check?: CardOfxCheck | null;
+}
+
+/** P50 09: the correction a missing item offers (each one is a confirm with that group alone). */
+export type CardOfxCheckAction = 'create' | 'use-bank-amount' | 'same' | 'merge';
+
+export interface CardOfxCheckMatched {
+  /** The exact pair whose ref closing the check records; null when the line is already reconciled. */
+  group: string | null;
+  refs: string[];
+  transactionId: string | null;
+  /** The ref is not recorded yet (closing the check records it). */
+  pending: boolean;
+}
+
+export interface CardOfxCheckMissing {
+  group: string | null;
+  kind: CardOfxProposalKind | string | null;
+  refs: string[];
+  action: CardOfxCheckAction | string | null;
+  /** 'installments': Prumo holds the purchase in cash on `transactionId` and the bank charges it in `installments`. */
+  fix: null | { kind: 'installments' | string; transactionId: string; installments: number };
+}
+
+export interface CardOfxCheck {
+  matched: CardOfxCheckMatched[];
+  missing: CardOfxCheckMissing[];
+  extra: CardOfxSheetOnly[];
+  statementTotal: number;
+  prumoTotal: number;
 }
 
 /** A preview line echoed back to confirm: the fields of the statement, without status and group. */
@@ -254,6 +287,8 @@ export interface CardOfxConfirmRequest {
    * Omitted when there is none.
    */
   otherPeople?: Array<{ group: string; personId: string }>;
+  /** P50 09: closing the check: only the refs of the lines that match are recorded (selectedGroups empty, payment null). */
+  refsOnly?: boolean;
 }
 
 export interface CardOfxConfirmResponse {
@@ -275,6 +310,8 @@ export interface CardOfxConfirmResponse {
   skipped: number;
   createdCategories: Array<{ id: string; name: string; type: MaxFinTransactionType }>;
   warnings: string[];
+  /** P50 09: refs recorded by closing the check (`refsOnly`); absent on an older server. */
+  refsRecorded?: number;
 }
 
 // ============================================================================

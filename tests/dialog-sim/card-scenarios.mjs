@@ -1028,4 +1028,118 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     assert.deepEqual(cardConfirmCalls()[0].payload.createInstead, ['g-pair']);
     assert.equal(cardConfirmCalls()[0].payload.periodEnd, '2026-10-02');
   });
+
+  // ---- P50 09: the statement only checks ----------------------------------------------------------------------
+
+  /** A server with `check`: one exact pair, one new purchase, one refund, one row of Prumo with no line. */
+  function makeCheckCard() {
+    const L = (n, memo, amount, o = {}) => ({
+      ref: `ofx:C${n}:0000000${n}`, fitid: `C${n}`, date: '2026-09-10', amount, type: 'EXPENSE', kind: 'purchase', memo,
+      merchant: memo, installment: null, status: 'proposed', group: null, ...o,
+    });
+    const card = {
+      applied: new Set(),
+      refsClosed: false,
+      build() {
+        const lines = [L(1, 'Mercado Inventado', 80, { group: 'c-exact' }), L(2, 'Banca Exemplo', 25, { group: 'c-new' }),
+          L(3, 'Estorno de Assinatura Exemplo', 17.37, { type: 'INCOME', kind: 'refund', group: 'c-refund' })];
+        const P = (group, kind, ref, o = {}) => ({ group, kind, refs: [ref], defaultSelected: false, suggested: true, ambiguous: false, target: null, result: null, futureInstallments: 0, ...o });
+        const proposals = [
+          P('c-exact', 'enrich-exact', lines[0].ref, { defaultSelected: true, target: { transactionId: 't-mercado', description: 'Mercado', amount: 80, type: 'EXPENSE', date: '2026-09-10', sourceRef: null } }),
+          P('c-new', 'create', lines[1].ref),
+          P('c-refund', 'create', lines[2].ref),
+        ].filter((p) => !card.applied.has(p.group));
+        const out = lines.map((l) => (card.applied.has(l.group) ? { ...l, status: 'reconciled', group: null } : l));
+        const missing = proposals.filter((p) => p.kind === 'create').map((p) => ({ group: p.group, kind: 'create', refs: p.refs, action: 'create', fix: null }));
+        const matched = [{ group: 'c-exact', refs: [lines[0].ref], transactionId: 't-mercado', pending: true },
+          ...[...card.applied].map((g) => ({ group: null, refs: [lines.find((l) => l.group === g).ref], transactionId: `t-${g}`, pending: false }))];
+        return clone({
+          accountId: 'acc-card', householdId: 'h1', month: { year: 2026, month: 10 }, monthKey: '2026-10', monthSource: 'statement',
+          period: { start: '2026-09-02', end: '2026-10-02' }, ofxTotal: 87.63, lines: out, proposals, sheetOnly: [], payment: null,
+          categoryMap: [{ key: 'Banca Exemplo', type: 'EXPENSE', count: 1, sections: ['credit'], suggestion: { kind: 'default', label: 'Padrão' } }],
+          totals: { lines: 3, reconciled: 0, proposals: proposals.length, create: 2, sheetOnly: 0 }, warnings: [],
+          check: {
+            matched, missing,
+            extra: [{ transactionId: 't-cafe', description: 'Cafe Inventado', amount: 12, type: 'EXPENSE', date: '2026-09-22', sourceRef: null }],
+            statementTotal: 87.63, prumoTotal: 92 + (card.applied.has('c-new') ? 25 : 0),
+          },
+        });
+      },
+    };
+    return card;
+  }
+  const checkCount = (id) => document.querySelector(`[data-check-block="${id}"] [data-check-count]`)?.textContent ?? null;
+  const checkToggle = (id) => document.getElementById(`${id}-title`);
+
+  cardScenario('P50-09a a prévia com `check` mostra Bate, Falta e Sobra com a contagem, os dois totais e nenhum "Aplicar"', async () => {
+    await mountCard();
+    const card = makeCheckCard();
+    serveCard(card);
+    await setFileOn('card-ofx-file', 'fatura-inventada.ofx');
+    await click(btn(/^Pré-visualizar$/));
+    await flush(20);
+    assert.equal(checkCount('card-ofx-check-matched'), '1');
+    assert.equal(checkCount('card-ofx-check-missing'), '2');
+    assert.equal(checkCount('card-ofx-check-extra'), '1');
+    assert.equal(document.querySelector('[data-check-total="statement"]').textContent, 'R$ 87.63');
+    assert.equal(document.querySelector('[data-check-total="prumo"]').textContent, 'R$ 92.00');
+    assert.equal(confirmBtn(), undefined, 'no "Confirmar importação" in the check');
+    assert.equal(btn(/Aplicar/), undefined, 'no "Aplicar tudo"');
+    assert.equal(all('input[type=checkbox]').length, 0, 'nothing to tick');
+    // Closed blocks: the items show only when "Falta" opens.
+    assert.doesNotMatch(bodyText(), /Banca Exemplo/);
+    await click(checkToggle('card-ofx-check-missing'));
+    assert.match(bodyText(), /Banca Exemplo/);
+    assert.ok(btn(/^Lançar esta$/), '"Lançar esta" on the new purchase');
+    assert.ok(btn(/^Lançar o estorno$/), '"Lançar o estorno" on the refund');
+    await click(checkToggle('card-ofx-check-extra'));
+    assert.match(bodyText(), /Cafe Inventado/);
+  });
+
+  cardScenario('P50-09b "Lançar esta" manda um confirmar com um grupo só e a tela volta atualizada; "Concluir" manda só referências e fecha', async () => {
+    const mounted = await mountCard();
+    const card = makeCheckCard();
+    serveCard(card);
+    await setFileOn('card-ofx-file', 'fatura-inventada.ofx');
+    await click(btn(/^Pré-visualizar$/));
+    await flush(20);
+    await click(checkToggle('card-ofx-check-missing'));
+    fake.cardConfirm = async (_u, payload) => {
+      if (!payload.refsOnly) for (const g of payload.selectedGroups) card.applied.add(g);
+      return { data: { ...OK, enriched: 0, consumedFutures: 0, created: payload.refsOnly ? 0 : 1, futureInstallments: 0, payment: null, createdCategories: [], refsRecorded: payload.refsOnly ? 1 : 0 } };
+    };
+    await click(btn(/^Lançar esta$/));
+    await flush(30);
+    const [one] = cardConfirmCalls();
+    assert.deepEqual(one.payload.selectedGroups, ['c-new']);
+    assert.equal(one.payload.payment, null);
+    assert.equal(one.payload.refsOnly, undefined);
+    assert.deepEqual(one.payload.categoryMap.map((e) => e.key), ['Banca Exemplo']);
+    assert.equal(cardPreviewCalls().length, 2, 'the check runs again after the correction');
+    assert.equal(checkCount('card-ofx-check-missing'), '1');
+    assert.equal(checkCount('card-ofx-check-matched'), '2');
+    assert.equal(mounted.closed, 0);
+    await click(btn(/^Concluir conferência$/));
+    await flush(30);
+    const last = cardConfirmCalls().at(-1);
+    assert.equal(cardConfirmCalls().length, 2);
+    assert.equal(last.payload.refsOnly, true);
+    assert.deepEqual(last.payload.selectedGroups, []);
+    assert.equal(last.payload.payment, null);
+    assert.equal(mounted.closed, 1, 'the dialog closes after recording the refs');
+  });
+
+  cardScenario('P50-09c fechar pelo X grava as referências do que bate antes de fechar', async () => {
+    const mounted = await mountCard();
+    serveCard(makeCheckCard());
+    await setFileOn('card-ofx-file', 'fatura-inventada.ofx');
+    await click(btn(/^Pré-visualizar$/));
+    await flush(20);
+    fake.cardConfirm = async () => ({ data: { ...OK, enriched: 0, consumedFutures: 0, created: 0, futureInstallments: 0, payment: null, createdCategories: [], refsRecorded: 1 } });
+    await click(document.querySelector('button[aria-label="Fechar modal"]') ?? btn(/^$/));
+    await flush(30);
+    assert.equal(cardConfirmCalls().length, 1);
+    assert.equal(cardConfirmCalls()[0].payload.refsOnly, true);
+    assert.equal(mounted.closed, 1);
+  });
 }
