@@ -4,6 +4,7 @@ import type { TransferBody } from '../../utils/captureTransfer';
 import type { CapturePaymentBody, CapturePaymentOptions } from '../../utils/captureBillPayment';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
+import { parseCaptureBacklog, type CaptureBacklog } from '../../utils/homeMobile';
 import type { CaptureItem, CaptureStatus, ConfirmBody } from '../../utils/captureInbox';
 import type { AccountRule, RulesDraft } from '../../utils/captureRules';
 import { buildRulesBody } from '../../utils/captureRules';
@@ -53,21 +54,41 @@ export function useCaptures(params: { householdId?: string; status: CaptureStatu
   });
 }
 
-/** How many captures wait for a decision (the menu badge). Refreshed every minute while the app is open. */
-export function useCapturesCount(householdId: string | undefined, status: CaptureStatus = 'PENDING') {
+interface CapturesCountAnswer {
+  count: number;
+  /** P50 ticket 01: only with status PENDING, and only from a server that already sends it. */
+  backlog: CaptureBacklog | null;
+}
+
+/** GET /captures/count, one query for the count and the backlog: a confirm or dismiss refreshes both at once. */
+function useCapturesCountQuery<T>(householdId: string | undefined, status: CaptureStatus, select: (answer: CapturesCountAnswer) => T) {
   const { currentUser } = useAuth();
   return useQuery({
     queryKey: ['captures', 'count', householdId ?? null, status],
     enabled: !!currentUser && !!householdId,
-    queryFn: async () => {
+    queryFn: async (): Promise<CapturesCountAnswer> => {
       const query: Record<string, unknown> = { status };
       if (householdId) query.householdId = householdId;
-      const body = bodyOf<{ count: number }>(await apiClient.get<{ count: number }>('/captures/count', query));
-      return body.data?.count ?? 0;
+      const body = bodyOf<{ count: number; backlog?: unknown }>(await apiClient.get<{ count: number; backlog?: unknown }>('/captures/count', query));
+      return { count: body.data?.count ?? 0, backlog: parseCaptureBacklog(body.data?.backlog) };
     },
+    select,
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   });
+}
+
+const selectCount = (answer: CapturesCountAnswer) => answer.count;
+const selectBacklog = (answer: CapturesCountAnswer) => answer.backlog;
+
+/** How many captures wait for a decision (the menu badge). Refreshed every minute while the app is open. */
+export function useCapturesCount(householdId: string | undefined, status: CaptureStatus = 'PENDING') {
+  return useCapturesCountQuery(householdId, status, selectCount);
+}
+
+/** P50 ticket 01: whether the Caixa is over the limit (null with an older server: no line). */
+export function useCaptureBacklog(householdId: string | undefined) {
+  return useCapturesCountQuery(householdId, 'PENDING', selectBacklog);
 }
 
 /** A confirm, dismiss or restore changes the lists and the balances: refresh them all. */

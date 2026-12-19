@@ -80,6 +80,13 @@ export const HOME_TEXTS_PT = {
   homeCapturesOther: '{count} capturas a confirmar',
   homeCapturesOut: '{head} · {amount} em saídas',
   homeStripCapturesSubtitle: 'Notificações do banco esperando você',
+  // P50 ticket 01: the Caixa de capturas over the limit (one number on the line; the age opens with the "i")
+  homeBacklogTitleOne: 'Caixa com {count} captura esperando',
+  homeBacklogTitleOther: 'Caixa com {count} capturas esperando',
+  homeBacklogOldestToday: 'A mais antiga chegou hoje',
+  homeBacklogOldestOne: 'A mais antiga espera há {count} dia',
+  homeBacklogOldestOther: 'A mais antiga espera há {count} dias',
+  homeBacklogAbout: 'Sobre a Caixa acumulada',
   homeStripBalanceTitle: '{account}: saldo diferente do banco',
   homeStripBalanceMore: 'O banco tem {amount} a mais que o Prumo{estimate}{pending}',
   homeStripBalanceLess: 'O banco tem {amount} a menos que o Prumo{estimate}{pending}',
@@ -301,7 +308,7 @@ export const homeTextPt: HomeTx = (key, vars) => homeText(null, key, vars);
 /** Builds the text function of a screen from the translations (`t` of useI18n). */
 export const homeTx = (translations: unknown): HomeTx => (key, vars) => homeText(translations, key, vars);
 
-type CountBase = 'savingsGoalsInInvestments' | 'homeLate' | 'homeBillCount' | 'savingsGoals' | 'savingsAssets' | 'homeWatchEntries' | 'homeMoreAccounts' | 'homeCaptures' | 'savingsNoCharge';
+type CountBase = 'savingsGoalsInInvestments' | 'homeLate' | 'homeBillCount' | 'savingsGoals' | 'savingsAssets' | 'homeWatchEntries' | 'homeMoreAccounts' | 'homeCaptures' | 'savingsNoCharge' | 'homeBacklogTitle' | 'homeBacklogOldest';
 
 /** "1 conta" / "2 contas": picks the `...One` or `...Other` key of a count. */
 export function homeCount(tx: HomeTx, base: CountBase, count: number): string {

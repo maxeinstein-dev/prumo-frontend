@@ -5,7 +5,7 @@ import { SHORT_FILTERS, activeFilterCount, showDayTotal, type ShortFilter } from
 import { TransactionFilters, type TransactionFiltersProps } from './TransactionFilters';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { LoadFailureNotice } from '../LoadFailureNotice';
-import { BalanceNoticeStrip } from '../BankNoticeStrip';
+import { BalanceNoticeStrip, CaptureBacklogStrip } from '../BankNoticeStrip';
 import { useI18n } from '../../context/I18nContext';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 
@@ -110,6 +110,8 @@ const MobileExtrato = ({
 
       {/* P27 L8: a balance different from the bank's is the number of this screen and of the Fluxo. */}
       <BalanceNoticeStrip className="mt-3" />
+      {/* P50 ticket 01: the Caixa de capturas over the limit */}
+      <CaptureBacklogStrip className="my-3" />
 
       {/* The 44 px rule reaches the buttons of the panels the Extrato embeds (they are sized for the desktop). */}
       <div className="[&_button]:min-h-[44px]">{dueBox}</div>

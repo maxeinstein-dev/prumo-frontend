@@ -30,6 +30,7 @@ import type { AccountsListResponse } from '../hooks/api/useAccounts';
 import type { CreditCardInvoiceResponse, DashboardOverviewData, Transaction } from '../hooks/api/useTransactions';
 import type { RecurringTransaction } from '../hooks/api/useRecurringTransactions';
 import type { CashFlowResponse } from '../utils/cashFlow';
+import type { CaptureBacklog } from '../utils/homeMobile';
 import type { HomeSummaryData } from '../utils/homeMobile';
 import type { SavingsScreenData } from '../utils/savingsScreen';
 import type { CardDebtData } from '../utils/moneyDefinitions';
@@ -820,7 +821,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
       return detail ? ok(detail) : fail(404, 'NOT_FOUND', 'Posição não encontrada');
     },
   },
-  { pattern: '/captures/count', sample: '/captures/count', answer: (w, q) => ok({ count: demoCaptures(w, q).length }) },
+  { pattern: '/captures/count', sample: '/captures/count', answer: (w, q) => ok(demoCapturesCount(w, q)) },
   { pattern: '/captures', sample: '/captures', answer: (w, q) => ok(demoCaptures(w, q), { pagination: { nextCursor: null, hasMore: false } }) },
   { pattern: '/open-finance/balances', sample: '/open-finance/balances', answer: () => ok({ balances: [] }) },
   {
@@ -989,9 +990,21 @@ function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): Demo
  * The pending tab (and a list without a status) has it; the other tabs stay empty. Confirming it is refused like every
  * write of the demo.
  */
+/**
+ * P50 ticket 01: the example capture arrived DEMO_CAPTURE_AGE_DAYS days ago, so the Início and the Extrato show the line
+ * of the Caixa over the limit (more than 2 days). Same count as before; captures are in no balance nor total.
+ */
+const DEMO_CAPTURE_AGE_DAYS = 3;
+
+function demoCapturesCount(w: DemoWorld, q: Record<string, string>): { count: number; backlog?: CaptureBacklog } {
+  const count = demoCaptures(w, q).length;
+  if (q.status && q.status !== 'PENDING') return { count };
+  return { count, backlog: { pending: count, oldestWaitingDays: count > 0 ? DEMO_CAPTURE_AGE_DAYS : null, overLimit: count > 0 } };
+}
+
 function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
   if (q.status && q.status !== 'PENDING') return [];
-  const postedAt = `${w.today}T12:00:00.000Z`;
+  const postedAt = `${addDays(w.today, -DEMO_CAPTURE_AGE_DAYS)}T12:00:00.000Z`;
   return [{
     id: 'demo-captura-padaria',
     package: 'com.nu.production',
