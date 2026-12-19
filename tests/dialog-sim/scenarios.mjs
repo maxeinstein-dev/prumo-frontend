@@ -1485,7 +1485,7 @@ if (B.AdjustDialog) {
 // Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
 {
   const { registerInstallmentScenarios } = await import('./installment-scenarios.mjs');
-  registerInstallmentScenarios({ B, w, scenario, flush, all, btn, bodyText, click });
+  registerInstallmentScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click });
 }
 
 // ---- P31 L2: the confirmation of a captured purchase opens Parcelada em with the installments the reading found ----

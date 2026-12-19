@@ -23,7 +23,9 @@ import { usePeople, usePutTransactionShares, useConvertPayer } from '../hooks/ap
 import { PayerPills } from './people/PayerPills';
 import { payerChanged, payerConversionBody, payerEditable, payerFromBank, payerNeedsAccount, payerPreviewLines, payerRowVisible } from '../utils/payerExpense';
 import { peopleTx } from '../utils/peopleTexts';
-import { getErrorMessage } from '../utils/apiError';
+import { ApiError, getErrorMessage } from '../utils/apiError';
+import { useInstallmentPlan } from '../hooks/api/useInstallmentPlan';
+import { canReplanInstallments, installmentPlanLines, wantsInstallmentPlan, type InstallmentPlanDto } from '../utils/installmentPlan';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
 import { splitAfterLaunchMessage } from '../utils/people';
 import { statementText, type StatementTextKey } from '../utils/statementTexts';
@@ -257,6 +259,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     formState: { errors, isSubmitting, isDirty },
     reset,
     setValue,
+    setError,
     watch,
     control,
   } = useForm<TransactionFormData>({
@@ -722,6 +725,39 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payerDirty, payerId, selectedAccountId, transaction?.id]);
 
+  // P48 04: a card purchase in cash becomes installments. The field opens on the edit of such a purchase (on its own card);
+  // the plan shown is the server's (preview, nothing written) and "Salvar" sends it. A server without the route (404)
+  // keeps the field locked.
+  const installmentPlan = useInstallmentPlan();
+  const [planUnsupported, setPlanUnsupported] = useState(false);
+  const [planPreview, setPlanPreview] = useState<{ status: 'loading' | 'ready' | 'failed'; plan?: InstallmentPlanDto; message?: string } | null>(null);
+  const planOffered = !!transaction?.id && !readOnly && !payerNow && canReplanInstallments(transaction, storedAccountType) && selectedAccountId === transaction.accountId;
+  const planInstallments = Number(watch('installments'));
+  const planWanted = planOffered && !planUnsupported && wantsInstallmentPlan(planInstallments);
+  useEffect(() => {
+    if (!planWanted || !transaction?.id) {
+      setPlanPreview(null);
+      return;
+    }
+    let cancelled = false;
+    setPlanPreview({ status: 'loading' });
+    installmentPlan
+      .mutateAsync({ transactionId: transaction.id, installments: planInstallments, preview: true })
+      .then((plan) => { if (!cancelled) setPlanPreview({ status: 'ready', plan }); })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 404 && err.code !== 'TRANSACTION_NOT_FOUND') {
+          setPlanUnsupported(true);
+          setValue('installments', 1);
+          setPlanPreview(null);
+          return;
+        }
+        setPlanPreview({ status: 'failed', message: getErrorMessage(err, st('statementPlanFailed')) });
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planWanted, planInstallments, transaction?.id]);
+
   // Observar valor de 'paid' para validar saldos
   const transactionPaid = watch('paid');
 
@@ -953,6 +989,17 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           }
           const outcome = await updateTransaction(transaction.id, amountChanged(transaction.amount, editedAmount) ? transactionData : withoutAmount);
           success(t.transactionUpdated);
+          // P48 04: the purchase in cash becomes installments, after the rest of the edit (the server splits what is stored)
+          if (planOffered && !planUnsupported && wantsInstallmentPlan(data.installments)) {
+            try {
+              const plan = await installmentPlan.mutateAsync({ transactionId: transaction.id, installments: data.installments, preview: false });
+              success(st('statementPlanSaved', { count: plan.installments }));
+            } catch (err) {
+              flushSync(() => setMoreOpen(true));
+              setError('installments', { type: 'server', message: getErrorMessage(err, st('statementPlanFailed')) });
+              return;
+            }
+          }
           // Phase 5: the server moved the amount of the recurrence this occurrence belongs to.
           const recurrenceMessage = recurrenceUpdatedMessage(outcome?.recurringUpdated, (value) => formatCurrency(value, baseCurrency));
           if (recurrenceMessage) success(recurrenceMessage);
@@ -1368,6 +1415,24 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                   }`
                 }
               />
+            )}
+
+            {planOffered && (
+              <div data-testid="installment-plan">
+                <InstallmentsField register={register} errors={errors} disabled={readOnly || planUnsupported} />
+                {planPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanLoading')}</p>}
+                {planPreview?.status === 'ready' && planPreview.plan && (
+                  <div role="status" aria-live="polite" data-testid="installment-plan-preview" className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                    <p>{st('statementPlanTitle')}</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {installmentPlanLines(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st).map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {planPreview?.status === 'failed' && <p role="alert" data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{planPreview.message}</p>}
+              </div>
             )}
 
             {!transaction && transactionType !== TransactionType.TRANSFER && offers.recurring && (

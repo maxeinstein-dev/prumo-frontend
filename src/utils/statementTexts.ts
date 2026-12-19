@@ -142,6 +142,12 @@ export const STATEMENT_TEXTS_PT = {
   statementSaveFailed: 'Não foi possível salvar o lançamento.',
   statementUnlinkFailed: 'Não foi possível desfazer o vínculo com a recorrência.',
   statementSplitNotApplied: 'A divisão com {name} não foi aplicada: o lançamento já tem outra divisão ou é recorrente. Divida pelo Extrato.',
+  // P48 04: the preview of a card purchase in cash that becomes installments (the lines come from the server)
+  statementPlanLine: '{number}/{count} · {amount} em {date} · fatura de {month}',
+  statementPlanLoading: 'Calculando as parcelas…',
+  statementPlanTitle: 'Como fica:',
+  statementPlanSaved: 'Compra dividida em {count} parcelas.',
+  statementPlanFailed: 'Não foi possível calcular as parcelas.',
 } as const;
 
 export type StatementTextKey = keyof typeof STATEMENT_TEXTS_PT;
