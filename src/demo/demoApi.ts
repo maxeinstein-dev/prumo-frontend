@@ -134,13 +134,28 @@ function page<T>(items: T[], query: Record<string, string>, fallbackLimit: numbe
 }
 
 /**
- * P48 ticket 01: what the server says about refunds on a row. The demo has no linked refund, so a purchase of the
- * household (an expense nobody else paid) can be refunded in full; anything else has nothing to refund.
+ * P48 ticket 02: one example of a purchase with a linked refund, so the seal ("estorno parcial") and both sides of the
+ * link can be seen: the newest card purchase of R$ 20 or more, with a refund of a quarter of it. The refund is only in the
+ * detail (`DEMO_REFUND_ID`), never in the lists, so no total of the demo changes.
  */
-function withRefundFields<T extends DemoTransaction>(t: T): T & { refundedAmount?: number; refundableAmount?: number; refundOfTransactionId: null } {
-  if (t.type !== 'EXPENSE') return { ...t, refundOfTransactionId: null };
-  return { ...t, refundOfTransactionId: null, refundedAmount: 0, refundableAmount: t.paidByPerson ? 0 : t.amount };
+const DEMO_REFUND_ID = 'demo-estorno-exemplo';
+function refundExample(world: DemoWorld): { purchase: DemoTransaction; refund: { id: string; amount: number; date: string; description: string } } | null {
+  const purchase = world.transactions.find((t) => t.type === 'EXPENSE' && t.accountId === DEMO_CARD_ID && !t.paidByPerson && t.amount >= 20);
+  if (!purchase) return null;
+  const amount = Math.round(purchase.amount * 25) / 100;
+  return { purchase, refund: { id: DEMO_REFUND_ID, amount, date: purchase.date, description: `Estorno: ${purchase.description}` } };
 }
+
+/**
+ * P48 ticket 01: what the server says about refunds on a row. A purchase of the household (an expense nobody else paid)
+ * can be refunded in full, except the example of ticket 02 (refundExample); anything else has nothing to refund.
+ */
+const withRefundFields = (world: DemoWorld) => <T extends DemoTransaction>(t: T): T & { refundedAmount?: number; refundableAmount?: number; refundOfTransactionId: null } => {
+  if (t.type !== 'EXPENSE') return { ...t, refundOfTransactionId: null };
+  const example = refundExample(world);
+  const refunded = example?.purchase.id === t.id ? example.refund.amount : 0;
+  return { ...t, refundOfTransactionId: null, refundedAmount: refunded, refundableAmount: t.paidByPerson ? 0 : Math.round((t.amount - refunded) * 100) / 100 };
+};
 
 function filterTransactions(world: DemoWorld, query: Record<string, string>): DemoTransaction[] {
   const start = dateOnly(query.startDate);
@@ -691,7 +706,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
     pattern: '/transactions',
     sample: '/transactions',
     answer: (w, q) => {
-      const p = page<Transaction>(filterTransactions(w, q).map(withRefundFields), q, 25);
+      const p = page<Transaction>(filterTransactions(w, q).map(withRefundFields(w)), q, 25);
       return ok(p.data, { pagination: p.pagination });
     },
   },
@@ -702,9 +717,27 @@ export const DEMO_ROUTES: DemoRoute[] = [
     answer: (w, _q, [id]) => {
       // Only the demo's own entries; `demo-exemplo` (the sample of the guard t109) is the newest purchase
       if (!id.startsWith('demo-')) return fail(404, 'DEMO_NOT_AVAILABLE', 'Esta parte não está na demonstração.');
+      const example = refundExample(w);
+      // P48 ticket 02: the refund of the example, linked to its purchase (only in the detail)
+      if (id === DEMO_REFUND_ID && example) {
+        const { purchase, refund } = example;
+        const detail: Transaction = {
+          ...withRefundFields(w)({ ...purchase, id: refund.id, type: 'INCOME', amount: refund.amount, description: refund.description }),
+          isRefund: true,
+          refundOfTransactionId: purchase.id,
+          refundedAmount: 0,
+          refundableAmount: 0,
+          refunds: [],
+          refundOf: { id: purchase.id, amount: purchase.amount, date: purchase.date, description: purchase.description },
+          captureLocation: null,
+        };
+        return ok(detail);
+      }
       const row = id === 'demo-exemplo' ? w.transactions.find((t) => t.type === 'EXPENSE') : w.transactions.find((t) => t.id === id);
       if (!row) return fail(404, 'TRANSACTION_NOT_FOUND', 'Lançamento não encontrado');
-      const detail: Transaction = { ...withRefundFields(row), refundableAmount: withRefundFields(row).refundableAmount ?? 0, refundedAmount: 0, refunds: [], refundOf: null, captureLocation: null };
+      const fields = withRefundFields(w)(row);
+      const refunds = example?.purchase.id === row.id ? [example.refund] : [];
+      const detail: Transaction = { ...fields, refundableAmount: fields.refundableAmount ?? 0, refundedAmount: fields.refundedAmount ?? 0, refunds, refundOf: null, captureLocation: null };
       return ok(detail);
     },
   },

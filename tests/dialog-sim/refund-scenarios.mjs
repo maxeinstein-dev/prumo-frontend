@@ -336,4 +336,74 @@ export function registerRefundScenarios({ B, w, fake, scenario, flush, all, btn,
       assert.equal(section(), null, 'an empty block shows (P47: an empty block does not appear)');
     });
   });
+
+  // ---- P48 ticket 02: several refunds, the seal of the row, deleting a refunded purchase, "Desligar da compra" ----
+  asP48('P48-02a the second refund opens with what is left: 150,00 of a purchase of 200,00 with 50,00 refunded', async () => {
+    await mountP48(async (show) => {
+      const tapRefund = await openRefundFromRow({ ...PURCHASE, amount: 200, refundedAmount: 50, refundableAmount: 150 }, show);
+      assert.ok(refundAction(), '"Estornar" is still offered while something is left');
+      await tapRefund();
+      assert.match(amountInput().value, /150,00$/, 'the form opens with what is left to refund');
+    });
+  });
+
+  asP48('P48-02b the row of a refunded purchase shows the seal and one amount only', async () => {
+    await mountP48(async (show) => {
+      const Icon = () => null;
+      const seal = (refundedAmount, refundableAmount) => B.refundSealText(B.refundSeal({ type: 'EXPENSE', amount: 200, refundedAmount, refundableAmount }));
+      const row = (id, s) => ({ id, name: 'Loja Inventada', meta: 'Vestuário', card: true, seal: s || undefined, icon: Icon, amountText: '−R$ 200.00', positive: false, transaction: { ...PURCHASE, id, amount: 200 } });
+      const days = [{ dayKey: '2026-12-05', label: 'Sex, 5', totalText: '−R$ 600.00', totalPositive: false, rows: [row('r-parcial', seal(50, 150)), row('r-total', seal(200, 0)), row('r-nada', seal(0, 200))] }];
+      await show(B.createElement(B.MemoryRouter, null, B.createElement(B.MobileExtrato, {
+        captureBox: null, dueBox: null, searchInput: '', onSearchChange() {}, shortFilter: 'todos', onShortFilterChange() {}, days,
+        loading: false, hasMore: false, isLoadingMore: false, onLoadMore() {}, onOpen() {}, onExport() {},
+        accountOptions: [], accountId: 'all', onAccountChange() {}, summaryText: '', filters: {},
+      })));
+      const seals = [...document.querySelectorAll('[data-testid="extrato-refund-seal"]')].map((el) => el.textContent.trim());
+      assert.deepEqual(seals, ['estorno parcial', 'estornada'], 'one seal per refunded purchase, none without a refund');
+      for (const li of document.querySelectorAll('li')) {
+        const amounts = (li.textContent.match(/R\$/g) ?? []).length;
+        assert.equal(amounts, 1, `a row shows one amount only: ${li.textContent}`);
+      }
+    });
+  });
+
+  asP48('P48-02c deleting a purchase with 2 refunds asks; each choice is handed over', async () => {
+    await mountP48(async (show) => {
+      const chosen = [];
+      await show(B.createElement(B.RefundsDeleteModal, { count: 2, description: 'Loja Inventada', onChoose: (c) => chosen.push(c), onClose: () => {} }));
+      const dialog = document.querySelector('[data-testid="refunds-delete"]');
+      assert.ok(dialog, 'no window');
+      assert.match(dialog.textContent, /Esta compra tem 2 estornos ligados\./);
+      const button = (re) => [...dialog.querySelectorAll('button')].find((b) => re.test(b.textContent ?? ''));
+      await click(button(/Apagar também os estornos/));
+      await click(button(/Manter os estornos/));
+      assert.deepEqual(chosen, ['delete', 'keep']);
+    });
+    await unmountP48();
+    await mountP48(async (show) => {
+      await show(B.createElement(B.RefundsDeleteModal, { count: null, description: '', onChoose: () => {}, onClose: () => {} }));
+      assert.equal(document.querySelector('[data-testid="refunds-delete"]'), null, 'closed without a count');
+    });
+  });
+
+  asP48('P48-02d the detail of a linked refund offers "Desligar da compra" and hands over the refund', async () => {
+    await mountP48(async (show) => {
+      const unlinked = [];
+      await openDetail(show, { id: 'estorno-p48', description: 'Estorno: Loja Inventada', amount: 40, type: 'INCOME', isRefund: true, categoryName: 'CLOTHING', category: 'Vestuário', accountId: 'acc-card', date: new Date(2026, 11, 8), paid: true, refundOfTransactionId: 'compra-p48' },
+        { refundedAmount: 0, refundableAmount: 0, refunds: [], refundOf: { id: 'compra-p48', amount: 120, date: '2026-12-05', description: 'Loja Inventada' } },
+        { onOpenLinked: () => {}, onUnlinkRefund: (id) => unlinked.push(id) });
+      const unlink = [...section().querySelectorAll('button')].find((b) => /Desligar da compra/.test(b.textContent ?? ''));
+      assert.ok(unlink, 'no "Desligar da compra"');
+      await click(unlink);
+      assert.deepEqual(unlinked, ['estorno-p48']);
+    });
+    await unmountP48();
+    await mountP48(async (show) => {
+      // a purchase never offers it
+      await openDetail(show, { ...PURCHASE, refundedAmount: 40, refundableAmount: 80 },
+        { refundedAmount: 40, refundableAmount: 80, refunds: [{ id: 'estorno-p48', amount: 40, date: '2026-12-08', description: 'x' }], refundOf: null },
+        { onOpenLinked: () => {}, onUnlinkRefund: () => {} });
+      assert.doesNotMatch(section()?.textContent ?? '', /Desligar da compra/);
+    });
+  });
 }

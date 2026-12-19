@@ -44,7 +44,10 @@ import MobileExtrato, { type ExtratoDayView } from '../components/transactions/M
 import { AccountType } from '../lib/enums';
 import MobileRowActions from '../components/transactions/MobileRowActions';
 import { rowActions, type RowAction } from '../utils/extratoMobile';
-import { canRefund, refundFieldsOf, refundPrefill } from '../utils/refundLink';
+import { canRefund, hasLinkedRefunds, refundFieldsOf, refundPrefill, refundSeal, refundSealText, refundsCountOfDeleteRefusal, type RefundsOnDelete } from '../utils/refundLink';
+import RefundsDeleteModal from '../components/transactions/RefundsDeleteModal';
+import { getErrorMessage } from '../utils/apiError';
+import { useUpdateTransaction } from '../hooks/api/useTransactions';
 import { confirmCopy, isConfirmable } from '../utils/confirmReceipt';
 import { normalizeDecimalText } from '../utils/locale';
 
@@ -63,7 +66,9 @@ const getCategoryIcon = (categoryName: string | undefined, customCategories?: { 
 };
 
 const Transactions = () => {
-  const { error: showError } = useToastContext();
+  const { error: showError, success: showSuccess } = useToastContext();
+  // P48 ticket 02: "Desligar da compra" in the detail of a refund (PATCH refundOfTransactionId: null)
+  const updateEntry = useUpdateTransaction();
   const { exportToCSV, accounts, deleteTransaction, updateTransaction, customCategories } = useTransactionsContext();
   const { baseCurrency } = useCurrency();
   const { t, locale } = useI18n();
@@ -80,6 +85,8 @@ const Transactions = () => {
   const [sharingTransaction, setSharingTransaction] = useState<Transaction | null>(null);
   // P48 ticket 01: the form of a refund opened from a purchase ("Estornar")
   const [refundForm, setRefundForm] = useState<TransactionModalPrefill | null>(null);
+  // P48 ticket 02: deleting a purchase with linked refunds asks what happens to them
+  const [refundsDelete, setRefundsDelete] = useState<{ id: string; description: string; count: number } | null>(null);
 
   // P41 L2: "Comece por aqui" opens the registration with ?new=1
   useEffect(() => {
@@ -537,13 +544,70 @@ const Transactions = () => {
       });
       return;
     }
+    // P48 ticket 02: a purchase with linked refunds asks whether they go too (the detail says how many there are)
+    if (transaction && hasLinkedRefunds(transaction)) {
+      void askRefundsDelete(id, transaction.description);
+      return;
+    }
     setConfirmModal({ isOpen: true, transactionId: id });
+  };
+
+  /** P48 ticket 02: how many refunds the purchase has (GET /transactions/:id), then the window with the two choices. */
+  const askRefundsDelete = async (id: string, description: string): Promise<void> => {
+    let count = 1;
+    try {
+      const raw = (await apiClient.get<StoredTransaction>(`/transactions/${id}`)).data;
+      count = raw?.refunds?.length ?? 1;
+    } catch {
+      // the window still asks; the server refuses again if the list was stale
+    }
+    if (count === 0) {
+      setConfirmModal({ isOpen: true, transactionId: id });
+      return;
+    }
+    setRefundsDelete({ id, description, count });
   };
 
   const handleConfirmDelete = async (): Promise<void> => {
     if (confirmModal.transactionId) {
-      await deleteTransaction(confirmModal.transactionId);
-      setConfirmModal({ isOpen: false, transactionId: null });
+      const id = confirmModal.transactionId;
+      try {
+        await deleteTransaction(id);
+        setConfirmModal({ isOpen: false, transactionId: null });
+      } catch (err) {
+        setConfirmModal({ isOpen: false, transactionId: null });
+        // P48 ticket 02: a refund was linked after the list was read: the server says how many, the window asks
+        const count = refundsCountOfDeleteRefusal(err);
+        if (count !== null) {
+          setRefundsDelete({ id, description: transactions.find((tx) => tx.id === id)?.description ?? '', count });
+          return;
+        }
+        showError(getErrorMessage(err, statementText(t, 'statementRefundsDeleteFailed')));
+      }
+    }
+  };
+
+  const handleRefundsDelete = async (refunds: RefundsOnDelete): Promise<void> => {
+    if (!refundsDelete) return;
+    const { id } = refundsDelete;
+    setRefundsDelete(null);
+    try {
+      await deleteTransaction(id, { refunds });
+    } catch (err) {
+      showError(getErrorMessage(err, statementText(t, 'statementRefundsDeleteFailed')));
+    }
+  };
+
+  /** P48 ticket 02: "Desligar da compra": the refund stays a refund (still off the spending of the category), unlinked. */
+  const unlinkRefund = async (refundId: string): Promise<void> => {
+    try {
+      await updateEntry.mutateAsync({ id: refundId, refundOfTransactionId: null });
+      setIsModalOpen(false);
+      setViewingTransaction(null);
+      setEditingTransaction(null);
+      showSuccess(statementText(t, 'statementRefundUnlinked'));
+    } catch (err) {
+      showError(getErrorMessage(err, statementText(t, 'statementRefundUnlinkFailed')));
     }
   };
 
@@ -669,6 +733,7 @@ const Transactions = () => {
           readOnly={!!viewingTransaction}
           onRefund={canSplitShares ? startRefund : undefined}
           onOpenLinked={(id) => void openLinked(id)}
+          onUnlinkRefund={canSplitShares ? (id) => void unlinkRefund(id) : undefined}
         />
       )}
 
@@ -685,6 +750,13 @@ const Transactions = () => {
         totalInstallments={installmentTarget?.totalInstallments}
         amount={installmentTarget?.amount ?? 0}
         closedCounts={installmentClosedCounts}
+      />
+
+      <RefundsDeleteModal
+        count={refundsDelete?.count ?? null}
+        description={refundsDelete?.description ?? ''}
+        onChoose={(refunds) => void handleRefundsDelete(refunds)}
+        onClose={() => setRefundsDelete(null)}
       />
 
       <ConfirmModal
@@ -800,6 +872,8 @@ const Transactions = () => {
         ...row,
         meta: meta.text,
         card: meta.card,
+        // P48 ticket 02: "estornada" / "estorno parcial" (words only: the amounts are in the detail, P47)
+        seal: refundSealText(refundSeal(tx), (key, vars) => statementText(t, key, vars)) || undefined,
         icon: getCategoryIcon(tx.categoryName, customCategories),
         amountText: `${sign}${formatCurrency(Math.abs(tx.amount || 0), baseCurrency)}`,
         positive: tx.type === TransactionType.INCOME,

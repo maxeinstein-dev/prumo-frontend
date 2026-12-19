@@ -86,3 +86,54 @@ export function refundPrefill(purchase: RefundablePurchase, today: Date, text: S
     refundOf: purchase.id,
   };
 }
+
+/**
+ * P48 ticket 02: the seal of a purchase in the Extrato list. "full" when nothing is left to refund, "partial" when
+ * something is; null without a linked refund (and on anything that is not an expense). The server's numbers; an older
+ * server without `refundableAmount` is compared with the amount of the purchase, in cents.
+ */
+export type RefundSeal = 'full' | 'partial' | null;
+
+export function refundSeal(tx: { type: string; amount?: number; refundedAmount?: number; refundableAmount?: number }): RefundSeal {
+  if (tx.type !== 'EXPENSE' || !finite(tx.refundedAmount) || tx.refundedAmount <= 0) return null;
+  if (finite(tx.refundableAmount)) return tx.refundableAmount > 0 ? 'partial' : 'full';
+  const left = Math.round(Math.abs(Number(tx.amount) || 0) * 100) - Math.round(tx.refundedAmount * 100);
+  return left > 0 ? 'partial' : 'full';
+}
+
+/** The words of the seal (never a number: the amounts are in the detail, P47). */
+export function refundSealText(seal: RefundSeal, text: StatementTextFn = statementTextPt): string {
+  if (seal === 'full') return text('statementRefundSealFull');
+  if (seal === 'partial') return text('statementRefundSealPartial');
+  return '';
+}
+
+/** A purchase with linked refunds: deleting it asks what to do with them. An older server (no field) deletes as before. */
+export function hasLinkedRefunds(tx: { refundedAmount?: number }): boolean {
+  return finite(tx.refundedAmount) && tx.refundedAmount > 0;
+}
+
+/**
+ * How many refunds the server says a purchase has when it refused to delete it without a choice (409
+ * TRANSACTION_PURCHASE_HAS_REFUNDS, `params.count`); null for any other failure.
+ */
+export function refundsCountOfDeleteRefusal(err: unknown): number | null {
+  if (!err || typeof err !== 'object') return null;
+  const { code, params } = err as { code?: unknown; params?: Record<string, unknown> };
+  if (code !== 'TRANSACTION_PURCHASE_HAS_REFUNDS') return null;
+  const count = Number(params?.count);
+  return Number.isFinite(count) && count > 0 ? count : 1;
+}
+
+/** "Esta compra tem N estorno(s) ligado(s)." */
+export function refundsDeleteMessage(count: number, text: StatementTextFn = statementTextPt): string {
+  return count === 1 ? text('statementRefundsDeleteOne') : text('statementRefundsDeleteMany', { count });
+}
+
+/** What to do with the refunds linked to a purchase being deleted (DELETE /transactions/:id?refunds=). */
+export type RefundsOnDelete = 'delete' | 'keep';
+
+/** The path of DELETE /transactions/:id, with the choice about the refunds when there is one. */
+export function deleteTransactionPath(id: string, refunds?: RefundsOnDelete): string {
+  return refunds ? `/transactions/${id}?refunds=${refunds}` : `/transactions/${id}`;
+}

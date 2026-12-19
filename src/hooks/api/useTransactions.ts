@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { deleteTransactionPath, type RefundsOnDelete } from '../../utils/refundLink';
 import type { InstallmentPurchaseBody } from '../../utils/installmentPurchase';
 import { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../utils/api';
@@ -599,8 +600,10 @@ export function useDeleteTransaction() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (transactionId: string) => {
-      await apiClient.delete(`/transactions/${transactionId}`);
+    // P48 ticket 02: a purchase with linked refunds is deleted with the choice about them (`refunds=delete|keep`)
+    mutationFn: async (target: string | { id: string; refunds?: RefundsOnDelete }) => {
+      const { id, refunds } = typeof target === 'string' ? { id: target, refunds: undefined } : target;
+      await apiClient.delete(deleteTransactionPath(id, refunds));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });

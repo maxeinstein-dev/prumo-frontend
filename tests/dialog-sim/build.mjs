@@ -273,9 +273,10 @@ export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, Cash
 
 // P48 ticket 01: "Estornar" a purchase of the Extrato (the row's actions and the prefill of the form).
 fs.appendFileSync(entryPath, `
-import { canRefund, refundPrefill } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/refundLink.ts')))};
+import { canRefund, refundPrefill, refundSeal, refundSealText } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/refundLink.ts')))};
 import { rowActions } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/extratoMobile.ts')))};
-export { canRefund, refundPrefill, rowActions };
+import RefundsDeleteModal from ${JSON.stringify(posix(path.join(srcRoot, 'components/transactions/RefundsDeleteModal.tsx')))};
+export { canRefund, refundPrefill, rowActions, refundSeal, refundSealText, RefundsDeleteModal };
 `);
 
 // P47 #12: the page of Metas.
