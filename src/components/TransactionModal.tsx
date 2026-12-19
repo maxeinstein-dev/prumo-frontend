@@ -37,6 +37,7 @@ import CaptureMapLink from './captures/CaptureMapLink';
 import RefundLinkBlock from './transactions/RefundLinkBlock';
 import { useTransaction } from '../hooks/api/useTransactions';
 import { competenceToSend, defaultReferenceMonth, isMonthKey, offsetToSend } from '../utils/referenceMonth';
+import { launchReference, payrollEventLabel } from '../utils/launchFromFlow';
 import { categoryMustBeCleared, initialFormType, refundToSend, shouldAutoAdjustType } from '../utils/refund';
 import { transferCategoryToSend } from '../utils/investmentContribution';
 import { Transaction, RecurringTransaction } from '../types';
@@ -89,6 +90,13 @@ export interface TransactionModalPrefill {
   isRefund?: boolean;
   /** P48 ticket 01: the purchase of the refund, sent as `refundOfTransactionId` while "É estorno" stays ticked. */
   refundOf?: string;
+  /**
+   * P48 08: "Lançar a partir deste" on a 13th, vacation or FGTS withdrawal: the new income covers this event of the
+   * employment. Sent only by the plain creation of an income that is not a refund.
+   */
+  payrollEvent?: { employmentId: string; key: string };
+  /** P48 08: 'YYYY-MM' of that event: the reference month when the entry is dated in another month (editable). */
+  competenceMonth?: string;
 }
 
 interface TransactionModalProps {
@@ -106,7 +114,7 @@ interface TransactionModalProps {
 }
 
 const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill, onRefund, onOpenLinked }: TransactionModalProps) => {
-  const { addTransactionLinked, unlinkRecurrence, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
+  const { addTransactionLinked, unlinkRecurrence, uncoverPayrollEvent, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
   const { success, successWithAction, warning: showWarning, error: showError } = useToastContext();
   const ax = useAppTx();
   const { t } = useI18n();
@@ -143,6 +151,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const occurrenceSent = useRef(false);
   // P48 ticket 01: the refund of the prefill was already saved linked to its purchase (a second one goes loose)
   const refundLinkSent = useRef(false);
+  // P48 08: the user changed the reference month by hand: the date no longer drives it
+  const refTouched = useRef(false);
   const [refMonth, setRefMonth] = useState('');
 
   // P37 L3: the split with a person ("Metade com Ana"), as in the quick sheet; it comes from the sheet through the prefill
@@ -159,6 +169,11 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   // P46 #04: an entry born from a capture keeps where the phone was; only the read of one entry carries it (not the list)
   const storedEntry = useTransaction(transaction?.id ?? '');
   const storedPayer = transaction?.paidByPersonId ?? null;
+  // P48 08: "Cobre: Férias · previsto R$ X" on an entry that covers an event of an employment (the full comparison is ticket 09)
+  const coveredKey = transaction ? (storedEntry.data?.payrollEventKey ?? transaction.payrollEventKey ?? null) : null;
+  const coveredLabel = payrollEventLabel(coveredKey);
+  const coveredPlanned = storedEntry.data?.plannedAmount ?? transaction?.plannedAmount ?? null;
+  const coverLine = coveredLabel && coveredPlanned != null ? ax('appPayrollCovers', { event: coveredLabel, amount: formatCurrency(Number(coveredPlanned), baseCurrency) }) : null;
   const [payerId, setPayerId] = useState<string | null>(transaction?.paidByPersonId ?? prefill?.paidByPersonId ?? null);
   const convertPayer = useConvertPayer();
   const [payerPreview, setPayerPreview] = useState<{ status: 'loading' | 'ready' | 'failed'; lines: string[]; message?: string } | null>(null);
@@ -293,6 +308,16 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const transactionType = watch('type');
   const transactionCategory = watch('category');
   const selectedAccountId = watch('accountId');
+  // P48 08 (user's decision, 18/12/2026): while the user has not set it by hand, the reference month follows the date:
+  // dated in another month than the event, it is the event's month; in the same month, off
+  const eventMonth = transaction ? undefined : prefill?.competenceMonth;
+  useEffect(() => {
+    if (!eventMonth || refTouched.current || !transactionDate) return;
+    const ref = launchReference(eventMonth, transactionDate instanceof Date ? transactionDate : new Date(transactionDate));
+    if (!ref) return;
+    setRefEnabled(ref.enabled);
+    setRefMonth(ref.month);
+  }, [eventMonth, transactionDate]);
   const transactionAmount = watch('amount') || 0;
   // A lançamento that uses a field of "Mais opções" opens it once; after that it obeys the tap (it never closes under the finger)
   const moreInUse = refEnabled || isRefund || isSplit || isRecurring || quickSplit !== 'mine' || Number(watch('installments')) > 1;
@@ -501,6 +526,13 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       setRefEnabled(false);
       setIsRefund(prefill?.isRefund === true);
       setRefMonth(defaultReferenceMonth(defaultDate));
+      // P48 08: an event of another month comes with its month as the reference month
+      refTouched.current = false;
+      const eventRef = launchReference(prefill?.competenceMonth, prefill?.date ?? defaultDate);
+      if (eventRef) {
+        setRefEnabled(eventRef.enabled);
+        setRefMonth(eventRef.month);
+      }
       // Limpar splits quando for nova transação
       setIsSplit(false);
       setSplits([]);
@@ -1032,14 +1064,23 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         const occurrenceOf = prefill?.occurrenceOf && !occurrenceSent.current && (data.type === TransactionType.INCOME || data.type === TransactionType.EXPENSE) ? prefill.occurrenceOf : undefined;
         // P48 ticket 01: "Estornar" on a purchase links the refund to it, while "É estorno" stays ticked on an income
         const refundOfTransactionId = prefill?.refundOf && !refundLinkSent.current && isRefund && data.type === TransactionType.INCOME ? prefill.refundOf : undefined;
-        const { id: createdId, linked } = await addTransactionLinked({ ...transactionData, ...(occurrenceOf && { occurrenceOf }), ...(refundOfTransactionId && { refundOfTransactionId }) });
-        if (occurrenceOf) occurrenceSent.current = true;
+        // P48 08: the same once-per-form rule for the event of an employment, and only on an income that is not a refund
+        const payrollEvent = prefill?.payrollEvent && !occurrenceSent.current && data.type === TransactionType.INCOME && !isRefund ? prefill.payrollEvent : undefined;
+        const { id: createdId, linked, coversPayrollEvent } = await addTransactionLinked({ ...transactionData, ...(occurrenceOf && { occurrenceOf }), ...(refundOfTransactionId && { refundOfTransactionId }), ...(payrollEvent && { payrollEvent }) });
+        if (occurrenceOf || payrollEvent) occurrenceSent.current = true;
         if (refundOfTransactionId) refundLinkSent.current = true;
         if (!(await saveSplitOf(createdId, 1))) return;
         setQuickSplit('mine');
         // P34 L3: an entry the server took as the occurrence of a recurrence says so, and can be let go
         const notice = createdNotice(t.transactionCreated, linked);
-        if (notice.undo && createdId && linked) {
+        const coveredEvent = payrollEvent && coversPayrollEvent && createdId ? (payrollEventLabel(payrollEvent.key) ?? data.description) : null;
+        if (coveredEvent && createdId) {
+          // P48 08: "Lançado. O previsto de Férias saiu do Fluxo." with Desfazer (the entry stays, the forecast comes back)
+          successWithAction(ax('appPayrollCoveredNotice', { event: coveredEvent }), {
+            label: ax('appOccUndo'),
+            onClick: () => void uncoverPayrollEvent(createdId).catch((err: unknown) => showError(getErrorMessage(err, ax('appPayrollUndoFail')))),
+          });
+        } else if (notice.undo && createdId && linked) {
           successWithAction(notice.message, {
             label: notice.undo.label,
             onClick: () => void unlinkRecurrence(linked.id, createdId).catch((err: unknown) => showError(getErrorMessage(err, st('statementUnlinkFailed')))),
@@ -1125,6 +1166,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
             {readOnly && transaction && (
               <RefundLinkBlock transaction={transaction} stored={storedEntry.data} onRefund={onRefund} onOpenLinked={onOpenLinked} />
             )}
+            {coverLine && <p data-testid="payroll-cover" className="text-sm text-gray-600 dark:text-gray-300">{coverLine}</p>}
             {!isCreditCardContext && (
               <TransactionTypeSelector
                 control={control}
@@ -1246,10 +1288,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                 month={refMonth}
                 date={transactionDate || new Date()}
                 onEnabledChange={(enabled) => {
+                  refTouched.current = true;
                   setRefEnabled(enabled);
                   if (enabled && !refMonth) setRefMonth(defaultReferenceMonth(transactionDate || new Date()));
                 }}
-                onMonthChange={setRefMonth}
+                onMonthChange={(month) => {
+                  refTouched.current = true;
+                  setRefMonth(month);
+                }}
                 disabled={readOnly}
               />
             )}

@@ -34,17 +34,39 @@ export interface CashFlowEvent {
   invoiceMonth: string | null;
   /** Recurrence with an early-payment discount still valid: `amount` is already the discounted one. */
   earlyDiscount?: CashFlowEarlyDiscount;
-  /** P48 07: only on the next occurrence of a recurrence ("Lançar a partir deste"); absent otherwise and on an older backend. */
+  /**
+   * P48 07: on the next occurrence of a recurrence; P48 08: on the 13th, vacation and FGTS birthday withdrawal of an
+   * employment ("Lançar a partir deste"). Absent otherwise (benefits, invoices) and on an older backend.
+   */
   launch?: CashFlowLaunch;
 }
 
+export type CashFlowLaunch = CashFlowRecurrenceLaunch | CashFlowPayrollLaunch;
+
 /** P48 07: what "Lançar a partir deste" opens the form with. `amount` is the full forecast, unsigned. */
-export interface CashFlowLaunch {
+export interface CashFlowRecurrenceLaunch {
   kind: 'recurrence';
   recurringId: string;
   /** 'YYYY-MM-DD' of the occurrence. */
   dueDate: string;
   type: 'INCOME' | 'EXPENSE';
+  categoryName: string;
+  accountId: string;
+  description: string;
+  amount: number;
+}
+
+/**
+ * P48 08: the same on an event of an employment: always an income on the account that receives the salary, with the
+ * category of the salary recurrence. Saving sends `payrollEvent: { employmentId, key: eventKey }`. `dueDate` is the day
+ * of the event (its month fills the reference month when the entry is dated in another one).
+ */
+export interface CashFlowPayrollLaunch {
+  kind: 'payroll';
+  employmentId: string;
+  eventKey: string;
+  dueDate: string;
+  type: 'INCOME';
   categoryName: string;
   accountId: string;
   description: string;

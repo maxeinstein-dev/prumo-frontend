@@ -307,7 +307,8 @@ function DayItem({ event, open, onToggle, endOfDay, currency, today, pay, keepNo
 }
 
 /**
- * P48 07: "Lançar a partir deste": only on the event the server marked with `launch` (the next occurrence of a recurrence).
+ * P48 07/08: "Lançar a partir deste": only on the event the server marked with `launch` (the next occurrence of a recurrence;
+ * a 13th, vacation or FGTS birthday withdrawal of an employment, never a benefit).
  * An older server sends no `launch`, so the button never shows there.
  */
 function LaunchButton({ event, name, onLaunch, tx }: {

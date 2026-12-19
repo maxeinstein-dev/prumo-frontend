@@ -62,6 +62,13 @@ export interface Transaction {
   sourceRef?: string | null;
   /** P44: the person who paid this expense (it has no account). */
   paidByPerson?: { id: string; name: string } | null;
+  /** P48 08: the event of an employment this income covers (13th, vacation, FGTS birthday withdrawal); null = none. */
+  payrollEmploymentId?: string | null;
+  payrollEventKey?: string | null;
+  /** The forecast the entry came from (a recurrence occurrence or a covered event of an employment); null = none. */
+  plannedAmount?: number | string | null;
+  /** PATCH only: null = the entry stops covering the event of the employment (P48 08). */
+  payrollEvent?: null;
   createdAt: string;
   updatedAt: string;
 }
@@ -540,6 +547,7 @@ export function useCreateTransaction() {
       type?: 'INCOME' | 'EXPENSE'; // Sent with a refund; otherwise the server infers it from the category
       occurrenceOf?: { recurringId: string; dueDate: string }; // P48 07: the entry is this occurrence (linked, recurrence moved on)
       refundOfTransactionId?: string; // P48 01: the purchase this refund gives back
+      payrollEvent?: { employmentId: string; key: string }; // P48 08: the entry covers this event of an employment
     }) => {
       const response = await apiClient.post<Transaction>('/transactions', data);
       return response.data!;

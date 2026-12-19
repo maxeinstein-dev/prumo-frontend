@@ -135,6 +135,8 @@ const convertTransactionFromBackend = (t: BackendTransaction, translations?: Rec
       competenceMonth: t.competenceMonth ?? null,
       ...refundFieldsOf(t),
       sourceRef: t.sourceRef ?? null,
+      payrollEventKey: t.payrollEventKey ?? null,
+      plannedAmount: t.plannedAmount == null ? null : Number(t.plannedAmount),
       paidByPersonId: t.paidByPerson?.id,
       paidByPersonName: t.paidByPerson?.name,
       isSplit: (t as any).isSplit || false,
@@ -191,6 +193,8 @@ const convertTransactionFromBackend = (t: BackendTransaction, translations?: Rec
     competenceMonth: t.competenceMonth ?? null,
     ...refundFieldsOf(t),
     sourceRef: t.sourceRef ?? null,
+    payrollEventKey: t.payrollEventKey ?? null,
+    plannedAmount: t.plannedAmount == null ? null : Number(t.plannedAmount),
     paidByPersonId: t.paidByPerson?.id,
     paidByPersonName: t.paidByPerson?.name,
     isSplit: (t as any).isSplit || false,
@@ -545,7 +549,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
   }, [failedTransactions, failedAccounts, failedBudgets, failedRecurring, failedSavingsGoals, refetchTransactions, refetchAccounts, refetchBudgets, refetchRecurring, refetchSavingsGoals]);
 
   // Transaction functions
-  const addTransactionLinked = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>): Promise<{ id?: string; linked: LinkedRecurring | null }> => {
+  const addTransactionLinked = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>): Promise<{ id?: string; linked: LinkedRecurring | null; coversPayrollEvent?: boolean }> => {
     if (!currentUser) return { linked: null };
 
     const categoryName = toCategoryName(transaction.category, t as unknown as Record<string, string>, custom as CustomCategoryInfo[] | undefined) ?? transaction.category;
@@ -577,6 +581,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       ...(transaction.competenceMonth && { competenceMonth: transaction.competenceMonth }),
       // P48 07: "Lançar a partir deste" in the Fluxo: the server links the entry and moves the recurrence on in one go
       ...(transaction.occurrenceOf && { occurrenceOf: transaction.occurrenceOf }),
+      // P48 08: "Lançar a partir deste" on a 13th, vacation or FGTS withdrawal: the entry covers that event of the employment
+      ...(transaction.payrollEvent && { payrollEvent: transaction.payrollEvent, type: TransactionType.INCOME }),
       // A refund is an income in the category of the purchase: say so, or the server reads the category as an expense.
       // An expense marked as refund is not converted: the server refuses it with its own message.
       ...(transaction.isRefund && {
@@ -594,7 +600,11 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     );
     // P19: the add sheet splits the new expense right after (PUT shares needs its id)
     // P34 L3: the server may have taken the entry as the occurrence of a recurrence: the screen says so, with Desfazer
-    return { id: (created as { id?: string } | undefined)?.id, linked: linkedRecurringOf(created) };
+    return {
+      id: (created as { id?: string } | undefined)?.id,
+      linked: linkedRecurringOf(created),
+      coversPayrollEvent: !!(created as { payrollEventKey?: string | null } | undefined)?.payrollEventKey,
+    };
   }, [householdId, currentUser, accounts, createTransaction, t, custom]);
 
   const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id' | 'userId'>): Promise<string | undefined> => (await addTransactionLinked(transaction)).id, [addTransactionLinked]);
@@ -609,6 +619,12 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
     ]);
   }, [unlinkOccurrence, queryClient]);
+
+  /** P48 08: undo of "Lançar a partir deste" on an event of an employment: the entry stays, the forecast comes back to the Fluxo. */
+  const uncoverPayrollEvent = useCallback(async (transactionId: string): Promise<void> => {
+    await updateTransaction.mutateAsync({ id: transactionId, payrollEvent: null });
+    await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+  }, [updateTransaction, queryClient]);
 
   const updateTransactionFn = useCallback(async (id: string, transaction: Partial<Transaction>): Promise<TransactionUpdateOutcome> => {
     const updateData: Record<string, unknown> = {};
@@ -1158,6 +1174,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     addTransaction,
     addTransactionLinked,
     unlinkRecurrence,
+    uncoverPayrollEvent,
     updateTransaction: updateTransactionFn,
     deleteTransaction: deleteTransactionFn,
     addCategory,
@@ -1193,6 +1210,7 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     addTransaction,
     addTransactionLinked,
     unlinkRecurrence,
+    uncoverPayrollEvent,
     updateTransactionFn,
     deleteTransactionFn,
     addCategory,

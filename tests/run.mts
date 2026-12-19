@@ -190,6 +190,7 @@ await import('./t185_simuladores_no_ci.mts');
 await import('./t183_csp_cloudflare_analytics.mts');
 await import('./t186_erros_por_codigo.mts');
 await import('./t187_lancar_da_recorrencia.mts');
+await import('./t205_lancar_da_renda.mts');
 await import('./t188_erros_lancamento.mts');
 await import('./t189_erros_capturas.mts');
 await import('./t191_erros_contas_saldo.mts');

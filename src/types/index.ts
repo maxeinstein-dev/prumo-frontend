@@ -47,6 +47,12 @@ export interface Transaction {
   accountAmount?: number;
   /** P48 07: sent only on creation ("Lançar a partir deste" in the Fluxo): the entry IS this occurrence of the recurrence. */
   occurrenceOf?: { recurringId: string; dueDate: string };
+  /** P48 08: sent only on creation ("Lançar a partir deste" on a 13th, vacation or FGTS withdrawal): the entry covers that event. */
+  payrollEvent?: { employmentId: string; key: string };
+  /** P48 08: the key of the event of an employment the entry covers (read); null = none. */
+  payrollEventKey?: string | null;
+  /** The forecast the entry came from (read); null = none. */
+  plannedAmount?: number | null;
 }
 
 export interface Category {
@@ -233,9 +239,11 @@ export interface TransactionsContextType {
   /** Resolves with the id of the created transaction (undefined when the server did not answer one). */
   addTransaction: (transaction: Omit<Transaction, 'id' | 'userId'>) => Promise<string | undefined | void>;
   /** Like addTransaction, also saying whether the server linked the entry to a recurrence (P34 L3). */
-  addTransactionLinked: (transaction: Omit<Transaction, 'id' | 'userId'>) => Promise<{ id?: string; linked: { id: string; description: string; differentAccount: boolean } | null }>;
+  addTransactionLinked: (transaction: Omit<Transaction, 'id' | 'userId'>) => Promise<{ id?: string; linked: { id: string; description: string; differentAccount: boolean } | null; coversPayrollEvent?: boolean }>;
   /** Undo of that link (PATCH with recurringTransactionId null). */
   unlinkRecurrence: (recurringId: string, transactionId: string) => Promise<void>;
+  /** P48 08: the entry stops covering the event of the employment (PATCH with payrollEvent null); the forecast comes back. */
+  uncoverPayrollEvent: (transactionId: string) => Promise<void>;
   /** Resolves with the notice of the recurrence the server updated (phase 5), when it did. */
   updateTransaction: (id: string, transaction: Partial<Transaction>) => Promise<TransactionUpdateOutcome | void>;
   deleteTransaction: (id: string) => Promise<void>;

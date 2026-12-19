@@ -13,7 +13,7 @@ export function registerLaunchFromFlowScenarios({ B, w, fake, scenario, flush, a
   let restore = null;
   let originalMatchMedia;
 
-  async function mount(wide = false) {
+  async function mount(wide = false, payroll = false) {
     document.body.innerHTML = '<div id="root"></div>';
     restore = lendDom(w);
     originalMatchMedia = w.matchMedia;
@@ -26,6 +26,7 @@ export function registerLaunchFromFlowScenarios({ B, w, fake, scenario, flush, a
     globalThis.__toastActions = [];
     fake.calls = [];
     serveDemo(fake, B);
+    if (payroll) addPayrollEvents();
     globalThis.__accountsPayload = B.handleDemoRequest({ method: 'get', url: '/accounts', params: { householdId: 'demo-casa' } }, new Date()).body.data;
     const client = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
     const root = B.createRoot(document.getElementById('root'));
@@ -48,6 +49,32 @@ export function registerLaunchFromFlowScenarios({ B, w, fake, scenario, flush, a
     if (originalMatchMedia !== undefined) w.matchMedia = originalMatchMedia;
     restore?.();
     restore = null;
+  }
+  /**
+   * P48 08: the demo has no employment, so its Fluxo gets two invented payroll events, as the server sends them: "Férias"
+   * (with `launch` of kind payroll) and a benefit paid per business day (never a `launch`).
+   */
+  const VACATION = { employmentId: 'emp-exemplo', key: 'vacation:vac-exemplo' };
+  function addPayrollEvents() {
+    const demo = fake.people;
+    fake.people = async (method, url, params) => {
+      const res = await demo(method, url, params);
+      if (method === 'GET' && url.startsWith('/dashboard/cash-flow')) {
+        const data = structuredClone(res.body.data);
+        const day = data.days[0];
+        const accountId = day.events[0].accountId;
+        day.events.push(
+          { date: day.date, description: 'Férias', amount: 2900, source: 'payroll', certainty: 'estimated', overdue: false, originalDate: day.date,
+            sourceId: VACATION.employmentId, accountId, invoiceMonth: null,
+            launch: { kind: 'payroll', employmentId: VACATION.employmentId, eventKey: VACATION.key, dueDate: day.date, type: 'INCOME',
+              categoryName: 'SALARY', accountId, description: 'Férias', amount: 2900 } },
+          { date: day.date, description: 'Vale-refeição', amount: 300, source: 'payroll', certainty: 'estimated', overdue: false, originalDate: day.date,
+            sourceId: VACATION.employmentId, accountId, invoiceMonth: null },
+        );
+        return { status: res.status, body: { ...res.body, data } };
+      }
+      return res;
+    };
   }
   const as = (name, fn) => scenario(name, async () => { try { await fn(); } finally { await unmount(); } });
 
@@ -137,6 +164,57 @@ export function registerLaunchFromFlowScenarios({ B, w, fake, scenario, flush, a
       await B.act(async () => { createBtn().click(); });
       await flush(60);
       assert.deepEqual(toasts(), ['error | Essa conta já foi lançada, paga ou pulada. Atualize o Fluxo.']);
+    });
+
+    as(`P48-08a "Férias" of the employment shows "Lançar a partir deste"; the benefit does not${suffix}`, async () => {
+      await mount(wide, true);
+      const vacation = itemsNamed('Férias')[0];
+      assert.ok(vacation, 'no "Férias" in the Fluxo');
+      await openItem(vacation);
+      assert.ok(launchButton(vacation), 'no button on the open "Férias"');
+      const benefit = itemsNamed('Vale-refeição')[0];
+      assert.ok(benefit, 'no benefit in the Fluxo');
+      await openItem(benefit);
+      assert.equal(launchButton(benefit), null, 'the benefit shows the button');
+    });
+
+    as(`P48-08b the form opens as an income with 2.900,00; saving 2.750,00 sends payrollEvent, the notice has Desfazer${suffix}`, async () => {
+      await mount(wide, true);
+      fake.createAnswer = { id: 't-ferias', payrollEmploymentId: VACATION.employmentId, payrollEventKey: VACATION.key, plannedAmount: 2900, linkedRecurring: null };
+      const vacation = itemsNamed('Férias')[0];
+      await openItem(vacation);
+      await click(launchButton(vacation));
+      for (let i = 0; i < 20 && !amountField(); i += 1) await flush(20);
+      assert.ok(amountField(), 'the form did not open');
+      assert.equal(document.querySelector('input[name="description"]')?.value, 'Férias');
+      assert.match(amountField().value, /2\.?900,00$/, 'the forecast amount');
+      await typeInto(amountField(), '275000');
+      assert.match(amountField().value, /2\.?750,00$/);
+      await B.act(async () => { createBtn().click(); });
+      await flush(60);
+      assert.equal(sent().length, 1, 'one request');
+      const body = sent()[0];
+      assert.deepEqual(body.payrollEvent, VACATION);
+      assert.equal(body.type, 'INCOME');
+      assert.equal(body.amount, 2750);
+      assert.equal(body.categoryName, 'SALARY');
+      assert.equal(body.occurrenceOf, undefined);
+      assert.deepEqual(toasts(), ['success | Lançado. O previsto de Férias saiu do Fluxo. | Desfazer']);
+      await B.act(async () => { globalThis.__toastActions.at(-1).onClick(); });
+      await flush(30);
+      assert.deepEqual(fake.calls.filter((c) => c.kind === 'update-transaction').map((c) => c.payload), [{ id: 't-ferias', payrollEvent: null }]);
+    });
+
+    as(`P48-08c a second entry for the same event (409 PAYROLL_EVENT_COVERED) shows the text of the code${suffix}`, async () => {
+      await mount(wide, true);
+      fake.createError = B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'PAYROLL_EVENT_COVERED', message: 'SERVER_SENTENCE_NEVER_SHOWN' } });
+      const vacation = itemsNamed('Férias')[0];
+      await openItem(vacation);
+      await click(launchButton(vacation));
+      for (let i = 0; i < 20 && !amountField(); i += 1) await flush(20);
+      await B.act(async () => { createBtn().click(); });
+      await flush(60);
+      assert.deepEqual(toasts(), ['error | Esse evento já tem um lançamento. Atualize o Fluxo.']);
     });
   }
 }
