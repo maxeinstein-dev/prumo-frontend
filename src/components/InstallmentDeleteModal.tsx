@@ -5,6 +5,7 @@ import { useI18n } from '../context/I18nContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { formatCurrency } from '../utils/format';
 import { closedInvoiceWarning, deleteScopes, installmentTag, type InstallmentDeleteScope } from '../utils/installmentScreens';
+import { statementText } from '../utils/statementTexts';
 import { AlertTriangle, X, Trash2, Layers, ListEnd } from 'lucide-react';
 
 interface InstallmentDeleteModalProps {
@@ -19,6 +20,8 @@ interface InstallmentDeleteModalProps {
   amount: number;
   /** How many installments each option would delete that already sit in a closed invoice. */
   closedCounts?: { following: number; all: number };
+  /** P48 ticket 03: the purchase has linked refunds: the dialog says the next step asks what to do with them. */
+  hasRefunds?: boolean;
 }
 
 const InstallmentDeleteModal = ({
@@ -30,6 +33,7 @@ const InstallmentDeleteModal = ({
   totalInstallments,
   amount,
   closedCounts,
+  hasRefunds,
 }: InstallmentDeleteModalProps) => {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
@@ -97,6 +101,11 @@ const InstallmentDeleteModal = ({
               <span className="whitespace-nowrap font-semibold text-gray-900 dark:text-gray-100">{formatCurrency(amount, baseCurrency)}</span>
             </div>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t.installmentDeleteMessage}</p>
+            {hasRefunds && (
+              <p data-testid="installment-refunds-warning" className="mt-2 text-sm font-medium text-amber-700 dark:text-amber-400">
+                {statementText(t, 'statementInstallmentRefundsWarning')}
+              </p>
+            )}
           </div>
 
           <div className="space-y-3">

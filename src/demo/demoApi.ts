@@ -147,14 +147,48 @@ function refundExample(world: DemoWorld): { purchase: DemoTransaction; refund: {
 }
 
 /**
- * P48 ticket 01: what the server says about refunds on a row. A purchase of the household (an expense nobody else paid)
- * can be refunded in full, except the example of ticket 02 (refundExample); anything else has nothing to refund.
+ * P48 ticket 03: one example of an installment with a refund of the whole purchase: the next card purchase of R$ 20 or
+ * more (after the one of ticket 02) is shown as installment 2/3 of a purchase of three times its amount, with a refund of
+ * one installment's worth. Only labels and the detail change (`DEMO_INSTALLMENT_REFUND_ID` is never in the lists), so no
+ * total of the demo changes.
  */
-const withRefundFields = (world: DemoWorld) => <T extends DemoTransaction>(t: T): T & { refundedAmount?: number; refundableAmount?: number; refundOfTransactionId: null } => {
+const DEMO_INSTALLMENT_REFUND_ID = 'demo-estorno-parcelada';
+function installmentRefundExample(world: DemoWorld): { purchase: DemoTransaction; total: number; refund: { id: string; amount: number; date: string; description: string } } | null {
+  const first = refundExample(world)?.purchase.id;
+  const purchase = world.transactions.find((t) => t.type === 'EXPENSE' && t.accountId === DEMO_CARD_ID && !t.paidByPerson && t.amount >= 20 && t.id !== first);
+  if (!purchase) return null;
+  const total = Math.round(purchase.amount * 300) / 100;
+  return { purchase, total, refund: { id: DEMO_INSTALLMENT_REFUND_ID, amount: purchase.amount, date: purchase.date, description: `Estorno: ${purchase.description}` } };
+}
+
+interface DemoRefundFields {
+  refundedAmount?: number;
+  refundableAmount?: number;
+  purchaseTotal?: number;
+  refundOfTransactionId: null;
+  installmentId?: string;
+  installmentNumber?: number;
+  totalInstallments?: number;
+}
+
+/**
+ * P48 ticket 01: what the server says about refunds on a row. A purchase of the household (an expense nobody else paid)
+ * can be refunded in full, except the examples of tickets 02 and 03 (refundExample, installmentRefundExample); anything
+ * else has nothing to refund.
+ */
+const withRefundFields = (world: DemoWorld) => <T extends DemoTransaction>(t: T): T & DemoRefundFields => {
   if (t.type !== 'EXPENSE') return { ...t, refundOfTransactionId: null };
+  const parcel = installmentRefundExample(world);
+  if (parcel?.purchase.id === t.id) {
+    const refunded = parcel.refund.amount;
+    return {
+      ...t, refundOfTransactionId: null, installmentId: 'demo-parcelada', installmentNumber: 2, totalInstallments: 3,
+      refundedAmount: refunded, refundableAmount: Math.round((parcel.total - refunded) * 100) / 100, purchaseTotal: parcel.total,
+    };
+  }
   const example = refundExample(world);
   const refunded = example?.purchase.id === t.id ? example.refund.amount : 0;
-  return { ...t, refundOfTransactionId: null, refundedAmount: refunded, refundableAmount: t.paidByPerson ? 0 : Math.round((t.amount - refunded) * 100) / 100 };
+  return { ...t, refundOfTransactionId: null, refundedAmount: refunded, refundableAmount: t.paidByPerson ? 0 : Math.round((t.amount - refunded) * 100) / 100, purchaseTotal: t.amount };
 };
 
 function filterTransactions(world: DemoWorld, query: Record<string, string>): DemoTransaction[] {
@@ -718,9 +752,11 @@ export const DEMO_ROUTES: DemoRoute[] = [
       // Only the demo's own entries; `demo-exemplo` (the sample of the guard t109) is the newest purchase
       if (!id.startsWith('demo-')) return fail(404, 'DEMO_NOT_AVAILABLE', 'Esta parte não está na demonstração.');
       const example = refundExample(w);
-      // P48 ticket 02: the refund of the example, linked to its purchase (only in the detail)
-      if (id === DEMO_REFUND_ID && example) {
-        const { purchase, refund } = example;
+      const parcel = installmentRefundExample(w);
+      // P48 tickets 02 and 03: the refund of an example, linked to its purchase (only in the detail)
+      const linkedExample = id === DEMO_REFUND_ID ? example : id === DEMO_INSTALLMENT_REFUND_ID ? parcel : null;
+      if (linkedExample) {
+        const { purchase, refund } = linkedExample;
         const detail: Transaction = {
           ...withRefundFields(w)({ ...purchase, id: refund.id, type: 'INCOME', amount: refund.amount, description: refund.description }),
           isRefund: true,
@@ -736,7 +772,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
       const row = id === 'demo-exemplo' ? w.transactions.find((t) => t.type === 'EXPENSE') : w.transactions.find((t) => t.id === id);
       if (!row) return fail(404, 'TRANSACTION_NOT_FOUND', 'Lançamento não encontrado');
       const fields = withRefundFields(w)(row);
-      const refunds = example?.purchase.id === row.id ? [example.refund] : [];
+      const refunds = example?.purchase.id === row.id ? [example.refund] : parcel?.purchase.id === row.id ? [parcel.refund] : [];
       const detail: Transaction = { ...fields, refundableAmount: fields.refundableAmount ?? 0, refundedAmount: fields.refundedAmount ?? 0, refunds, refundOf: null, captureLocation: null };
       return ok(detail);
     },

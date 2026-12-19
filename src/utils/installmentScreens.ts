@@ -137,9 +137,19 @@ export function closedInvoiceWarning(count: number, texts: { one: string; many: 
   return (count === 1 ? texts.one : texts.many).replace('{n}', String(count));
 }
 
-/** The route that deletes a series: the household always goes along (only its rows are deleted); fromNumber only for "following". */
-export function installmentSeriesPath(installmentId: string, opts: { householdId?: string | null; fromNumber?: number }): string {
-  const query = [opts.householdId ? `householdId=${encodeURIComponent(opts.householdId)}` : '', opts.fromNumber ? `fromNumber=${opts.fromNumber}` : ''].filter(Boolean).join('&');
+/** What to do with the refunds linked to the installments being deleted (P48 ticket 03, same choice as ticket 02). */
+export type InstallmentRefundsChoice = 'delete' | 'keep';
+
+/**
+ * The route that deletes a series: the household always goes along (only its rows are deleted); fromNumber only for
+ * "following"; `refunds` only once the user chose what happens to the linked refunds (P48 ticket 03).
+ */
+export function installmentSeriesPath(installmentId: string, opts: { householdId?: string | null; fromNumber?: number; refunds?: InstallmentRefundsChoice }): string {
+  const query = [
+    opts.householdId ? `householdId=${encodeURIComponent(opts.householdId)}` : '',
+    opts.fromNumber ? `fromNumber=${opts.fromNumber}` : '',
+    opts.refunds ? `refunds=${opts.refunds}` : '',
+  ].filter(Boolean).join('&');
   return `/transactions/installments/${encodeURIComponent(installmentId)}${query ? `?${query}` : ''}`;
 }
 
@@ -158,14 +168,17 @@ export interface DeleteInstallmentsResult {
 export async function deleteInstallmentScope(input: {
   current: { id?: string; installmentId?: string | null; installmentNumber?: number | null };
   scope: InstallmentDeleteScope;
-  deleteOne: (id: string) => Promise<unknown>;
-  deleteSeries: (installmentId: string, fromNumber?: number) => Promise<{ deletedIds: string[] }>;
+  deleteOne: (id: string, options?: { refunds: InstallmentRefundsChoice }) => Promise<unknown>;
+  deleteSeries: (installmentId: string, fromNumber?: number, refunds?: InstallmentRefundsChoice) => Promise<{ deletedIds: string[] }>;
+  /** P48 ticket 03: the choice about the linked refunds, once the server asked for it (409 TRANSACTION_PURCHASE_HAS_REFUNDS). */
+  refunds?: InstallmentRefundsChoice;
 }): Promise<DeleteInstallmentsResult> {
-  const { current, scope, deleteOne, deleteSeries } = input;
+  const { current, scope, deleteOne, deleteSeries, refunds } = input;
   try {
     if (scope === 'one') {
       if (!current.id) return { deleted: [], error: null };
-      await deleteOne(current.id);
+      if (refunds) await deleteOne(current.id, { refunds });
+      else await deleteOne(current.id);
       return { deleted: [current.id], error: null };
     }
     // "following" and "all" are the series route only: a row that cannot be placed in a series (no installmentId, or
@@ -173,7 +186,8 @@ export async function deleteInstallmentScope(input: {
     if (!current.installmentId || (scope === 'following' && !current.installmentNumber)) {
       throw new Error('This purchase does not belong to any installment series: nothing was deleted');
     }
-    const result = await deleteSeries(current.installmentId, scope === 'following' ? current.installmentNumber ?? undefined : undefined);
+    const fromNumber = scope === 'following' ? current.installmentNumber ?? undefined : undefined;
+    const result = refunds ? await deleteSeries(current.installmentId, fromNumber, refunds) : await deleteSeries(current.installmentId, fromNumber);
     return { deleted: result.deletedIds, error: null };
   } catch (err) {
     return { deleted: [], error: err instanceof Error ? err : new Error(String(err)) };

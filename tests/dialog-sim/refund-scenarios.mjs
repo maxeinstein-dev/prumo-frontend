@@ -406,4 +406,44 @@ export function registerRefundScenarios({ B, w, fake, scenario, flush, all, btn,
       assert.doesNotMatch(section()?.textContent ?? '', /Desligar da compra/);
     });
   });
+
+  // ---- P48 ticket 03: the refund of a purchase in installments ----
+  const PARCEL = {
+    ...PURCHASE, id: 'parcela-p48', description: 'Loja Inventada (2/3)', amount: 100, installmentId: 'inst:p48', installmentNumber: 2,
+    totalInstallments: 3, refundedAmount: 0, refundableAmount: 300, purchaseTotal: 300,
+  };
+
+  asP48('P48-03a "Estornar" on installment 2/3 of 100,00 opens with 300,00 and the description without "2/3"', async () => {
+    await mountP48(async (show) => {
+      const tapRefund = await openRefundFromRow(PARCEL, show);
+      await tapRefund();
+      assert.match(amountInput().value, /300,00$/, 'the whole purchase, not the installment');
+      assert.equal(document.querySelector('input[name="description"]')?.value, 'Estorno: Loja Inventada');
+      await B.act(async () => { btn(/^Criar$/).click(); });
+      await flush(60);
+      const [body] = createdBodies();
+      assert.equal(body.amount, 300);
+      assert.equal(body.refundOfTransactionId, 'parcela-p48', 'the link points at the installment that was tapped');
+      assert.equal(body.accountId, 'acc-card');
+    });
+  });
+
+  asP48('P48-03b the detail of any installment says what was refunded of the whole purchase', async () => {
+    await mountP48(async (show) => {
+      await openDetail(show, { ...PARCEL, id: 'parcela-3', installmentNumber: 3, refundedAmount: 100, refundableAmount: 200 },
+        { refundedAmount: 100, refundableAmount: 200, purchaseTotal: 300, refunds: [{ id: 'estorno-p48', amount: 100, date: '2027-01-10', description: 'Estorno: Loja Inventada' }], refundOf: null },
+        { onOpenLinked: () => {}, onRefund: () => {} });
+      assert.match(section()?.textContent ?? '', /Estornado R\$ 100\.00 de R\$ 300\.00 \(compra inteira\)/);
+    });
+  });
+
+  asP48('P48-03c the window that deletes installments warns when the purchase has refunds', async () => {
+    await mountP48(async (show) => {
+      const props = { isOpen: true, onClose: () => {}, onDelete: () => {}, description: 'Loja Inventada', installmentNumber: 2, totalInstallments: 3, amount: 100 };
+      await show(B.createElement(B.InstallmentDeleteModal, { ...props, hasRefunds: true }));
+      assert.match(document.body.textContent ?? '', /Esta compra tem estornos ligados/);
+      await show(B.createElement(B.InstallmentDeleteModal, { ...props, hasRefunds: false }));
+      assert.doesNotMatch(document.body.textContent ?? '', /estornos ligados/);
+    });
+  });
 }

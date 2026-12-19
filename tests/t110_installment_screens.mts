@@ -218,8 +218,9 @@ check('the delete flow makes one call to the series route: no window read, no lo
   assert.match(hook, /useDeleteInstallmentSeries\(/);
   assert.doesNotMatch(hook, /apiClient\.get|getPage|seriesWindow|deleteInstallments/, 'the hook no longer reads the rows of the card');
   const api = read('hooks/api/useTransactions.ts');
-  assert.match(api, /installmentSeriesPath\(installmentId, \{ householdId, fromNumber \}\)/);
-  assert.match(hook, /deleteSeries\(\{ installmentId, householdId, fromNumber \}\)/, 'the hook sends the household');
+  // P48 ticket 03: the choice about the linked refunds goes along too, once asked
+  assert.match(api, /installmentSeriesPath\(installmentId, \{ householdId, fromNumber, refunds \}\)/);
+  assert.match(hook, /deleteSeries\(\{ installmentId, householdId, fromNumber, refunds: choice \}\)/, 'the hook sends the household');
   const screens = read('utils/installmentScreens.ts');
   assert.doesNotMatch(screens, /seriesWindow|seriesToDelete|deleteInstallments\b/, 'the helpers of the loop are gone');
 });

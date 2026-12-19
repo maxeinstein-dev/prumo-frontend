@@ -63,6 +63,8 @@ export const STATEMENT_TEXTS_PT = {
   statementRefundDescription: 'Estorno: {description}',
   statementRefundDescriptionEmpty: 'Estorno',
   statementRefundedOf: 'Estornado {refunded} de {total}',
+  statementRefundedOfWhole: 'Estornado {refunded} de {total} (compra inteira)',
+  statementInstallmentRefundsWarning: 'Esta compra tem estornos ligados: depois da escolha, perguntamos o que fazer com eles.',
   statementRefundItem: 'Estorno de {amount} em {date}',
   statementRefundOf: 'Estorno de: {description}',
   statementRefundOfNoName: 'Estorno de uma compra',

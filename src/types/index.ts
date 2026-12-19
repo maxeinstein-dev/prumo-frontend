@@ -38,6 +38,8 @@ export interface Transaction {
   /** P48 ticket 01, on a purchase: how much was refunded and how much can still be (the server's numbers; absent from an older server). */
   refundedAmount?: number;
   refundableAmount?: number;
+  /** P48 ticket 03: what the refunds are counted against: the row, or the sum of its installments (the whole purchase). */
+  purchaseTotal?: number;
   /** Where the row came from (ofx:, pluggy:, notif:, maxfin:); null = typed by hand. A bank or notification row really left the account. */
   sourceRef?: string | null;
   /** P44: the person who paid this expense (no account; the share "I owe" is kept by the server). */

@@ -2546,6 +2546,8 @@
   "statementRefundDescription": "Refund: {description}",
   "statementRefundDescriptionEmpty": "Refund",
   "statementRefundedOf": "Refunded {refunded} of {total}",
+  "statementRefundedOfWhole": "Refunded {refunded} of {total} (whole purchase)",
+  "statementInstallmentRefundsWarning": "This purchase has linked refunds: after you choose, we ask what to do with them.",
   "statementRefundItem": "Refund of {amount} on {date}",
   "statementRefundOf": "Refund of: {description}",
   "statementRefundOfNoName": "Refund of a purchase",

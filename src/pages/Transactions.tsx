@@ -521,7 +521,7 @@ const Transactions = () => {
     setIsModalOpen(true);
   };
 
-  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete, closedCounts: installmentClosedCounts } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete, closedCounts: installmentClosedCounts, refundsQuestion: installmentRefundsQuestion, answerRefunds: answerInstallmentRefunds, dismissRefunds: dismissInstallmentRefunds } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
 
   const handleDelete = (id: string): void => {
     const transaction = transactions.find(t => t.id === id);
@@ -541,6 +541,7 @@ const Transactions = () => {
         installmentNumber: transaction.installmentNumber,
         totalInstallments: transaction.totalInstallments,
         closingDay: effectiveClosingDay(accounts.find((a) => a.id === transaction.accountId)),
+        hasRefunds: hasLinkedRefunds(transaction),
       });
       return;
     }
@@ -750,6 +751,14 @@ const Transactions = () => {
         totalInstallments={installmentTarget?.totalInstallments}
         amount={installmentTarget?.amount ?? 0}
         closedCounts={installmentClosedCounts}
+        hasRefunds={installmentTarget?.hasRefunds}
+      />
+      {/* P48 ticket 03: deleting installments with linked refunds asks what happens to them (same window as ticket 02) */}
+      <RefundsDeleteModal
+        count={installmentRefundsQuestion?.count ?? null}
+        description={installmentRefundsQuestion?.target.description ?? ''}
+        onChoose={(refunds) => void answerInstallmentRefunds(refunds)}
+        onClose={dismissInstallmentRefunds}
       />
 
       <RefundsDeleteModal

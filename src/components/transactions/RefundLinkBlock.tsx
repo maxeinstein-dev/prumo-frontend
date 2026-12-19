@@ -3,7 +3,7 @@ import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency, formatDate, parseDateFromAPI } from '../../utils/format';
 import { statementText } from '../../utils/statementTexts';
-import { canRefund } from '../../utils/refundLink';
+import { canRefund, isWholePurchase, refundTotalOf } from '../../utils/refundLink';
 import type { Transaction } from '../../types';
 import type { Transaction as StoredTransaction } from '../../hooks/api/useTransactions';
 
@@ -38,6 +38,7 @@ export default function RefundLinkBlock({ transaction, stored, onRefund, onOpenL
     ...transaction,
     ...(typeof stored?.refundedAmount === 'number' && { refundedAmount: stored.refundedAmount }),
     ...(typeof stored?.refundableAmount === 'number' && { refundableAmount: stored.refundableAmount }),
+    ...(typeof stored?.purchaseTotal === 'number' && { purchaseTotal: stored.purchaseTotal }),
   };
   const refundable = !!onRefund && canRefund(purchase);
   const refunded = purchase.refundedAmount ?? 0;
@@ -74,7 +75,8 @@ export default function RefundLinkBlock({ transaction, stored, onRefund, onOpenL
       {refunds.length > 0 && (
         <>
           <p className="text-sm font-medium">
-            {statementText(t, 'statementRefundedOf', { refunded: money(refunded), total: money(Math.abs(Number(transaction.amount) || 0)) })}
+            {/* P48 ticket 03: on an installment the numbers are of the whole purchase (the sum of the series) */}
+            {statementText(t, isWholePurchase(transaction) ? 'statementRefundedOfWhole' : 'statementRefundedOf', { refunded: money(refunded), total: money(refundTotalOf(purchase)) })}
           </p>
           {refunds.map((r) => line(r.id, statementText(t, 'statementRefundItem', { amount: money(r.amount), date: formatDate(parseDateFromAPI(r.date)) })))}
         </>

@@ -16,18 +16,45 @@ export interface RefundFields {
   refundedAmount?: number;
   /** What can still be refunded (the server's number). Absent from an older server: then no "Estornar". */
   refundableAmount?: number;
+  /** P48 ticket 03: what the refunds are counted against: the row, or the sum of its installments. Absent from an older server. */
+  purchaseTotal?: number;
 }
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 /** Reads the refund fields of a row as the server sent it. */
-export function refundFieldsOf(raw: { isRefund?: boolean | null; refundOfTransactionId?: string | null; refundedAmount?: unknown; refundableAmount?: unknown }): RefundFields {
+export function refundFieldsOf(raw: { isRefund?: boolean | null; refundOfTransactionId?: string | null; refundedAmount?: unknown; refundableAmount?: unknown; purchaseTotal?: unknown }): RefundFields {
   return {
     isRefund: raw.isRefund === true,
     refundOfTransactionId: typeof raw.refundOfTransactionId === 'string' && raw.refundOfTransactionId ? raw.refundOfTransactionId : null,
     ...(finite(raw.refundedAmount) && { refundedAmount: raw.refundedAmount }),
     ...(finite(raw.refundableAmount) && { refundableAmount: raw.refundableAmount }),
+    ...(finite(raw.purchaseTotal) && { purchaseTotal: raw.purchaseTotal }),
   };
+}
+
+/** P48 ticket 03: an installment of a series ("2/3") stands for the whole purchase ("Estornado R$ X de R$ Y (compra inteira)"). */
+export function isWholePurchase(tx: { installmentNumber?: number | null; totalInstallments?: number | null }): boolean {
+  const number = tx.installmentNumber ?? 0;
+  const total = tx.totalInstallments ?? 0;
+  return total >= 2 && number >= 1 && number <= total;
+}
+
+/** The total the refunds are counted against: the server's (the sum of the series on an installment), else the row's amount. */
+export function refundTotalOf(tx: { amount?: number | string; purchaseTotal?: number }): number {
+  return finite(tx.purchaseTotal) ? tx.purchaseTotal : Math.abs(Number(tx.amount) || 0);
+}
+
+/**
+ * P48 ticket 03: the name of the purchase without the number of the installment at its end ("Loja (2/3)", "Loja 2/3",
+ * "Loja 02/03" and "Loja - 2/3" are all "Loja"). Only the number of THIS installment is taken off, and only on an
+ * installment: a single purchase keeps its description as it is.
+ */
+export function purchaseNameOf(description: string, installmentNumber?: number | null, totalInstallments?: number | null): string {
+  if (!isWholePurchase({ installmentNumber, totalInstallments })) return description;
+  const tag = new RegExp(`[\\s\\-–]*\\(?\\s*(?<!\\d)0*${installmentNumber}\\s*/\\s*0*${totalInstallments}\\s*\\)?\\s*$`);
+  const name = description.replace(tag, '').trim();
+  return name || description.trim();
 }
 
 /** The fields of a purchase that "Estornar" reads. */
@@ -42,6 +69,8 @@ export interface RefundablePurchase {
   paidByPersonId?: string;
   isRefund?: boolean;
   refundableAmount?: number;
+  installmentNumber?: number | null;
+  totalInstallments?: number | null;
 }
 
 /** A paid purchase the server says still has something to refund. An older server (no field) never offers it. */
@@ -77,7 +106,7 @@ export function refundPrefill(purchase: RefundablePurchase, today: Date, text: S
   return {
     type: 'INCOME',
     amount: purchase.refundableAmount as number,
-    description: refundDescription(purchase.description ?? '', text),
+    description: refundDescription(purchaseNameOf(purchase.description ?? '', purchase.installmentNumber, purchase.totalInstallments), text),
     category: purchase.categoryName ?? '',
     accountId: purchase.accountId ?? '',
     date: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
