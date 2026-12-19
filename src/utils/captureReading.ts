@@ -7,7 +7,7 @@
  * it as it came and never computes it again from `parsed.amountCents`.
  */
 import { appTx, type AppTextKey } from './appTexts';
-import { buildConfirmBody, draftFromSuggestion, type CaptureItem, type CaptureSuggestion, type ConfirmBodyResult } from './captureInbox';
+import { appLabel, buildConfirmBody, draftFromSuggestion, type CaptureItem, type CaptureSuggestion, type ConfirmBodyResult } from './captureInbox';
 
 /** The only warning the server sends today (buildSuggestion). */
 export const CAPTURE_WARNINGS = ['POSSIBLE_OWN_TRANSFER'] as const;
@@ -72,6 +72,19 @@ export function readingOf(item: Pick<CaptureItem, 'parsed'> & { suggestion: Read
     refund: field(item.parsed, 'kind') === 'REFUND',
     warning: (CAPTURE_WARNINGS as readonly string[]).includes(s.warning ?? '') ? (s.warning as CaptureWarning) : null,
   };
+}
+
+/** P50 02: package of the captures the Open Finance import writes (the bank, not a phone app). */
+export const OPEN_FINANCE_PACKAGE = 'open-finance';
+
+/** Where a capture came from, in the language in effect: the bank for an Open Finance capture, else the app's name. */
+export function captureOrigin(pkg: string): string {
+  return pkg === OPEN_FINANCE_PACKAGE ? appTx('appRdOriginBank') : appLabel(pkg);
+}
+
+/** P50 02: a card purchase only the bank saw (an Open Finance capture of kind CARD_PURCHASE). */
+export function isBankCardPurchase(item: Pick<CaptureItem, 'package' | 'parsed'>): boolean {
+  return item.package === OPEN_FINANCE_PACKAGE && field(item.parsed, 'kind') === 'CARD_PURCHASE';
 }
 
 /** The text of a warning, or null when there is none. */

@@ -100,6 +100,27 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     } finally { await view.cleanup(); }
   });
 
+  // P50 02: a card purchase only the bank saw (Open Finance): the form names the bank as the origin, opens with the card
+  // already chosen, and confirming sends the body of every capture (no installments, nothing new).
+  scenario('P50-02a a card purchase from the bank: origin "Banco (Open Finance)", the card chosen, the usual body on confirm', async () => {
+    const view = await open({
+      id: 'cap-of', package: 'open-finance', title: 'Open Finance', text: 'Mercado Inventado',
+      postedAt: '2026-12-07T15:00:00.000Z', status: 'PENDING', transactionId: null,
+      parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 5630, amount: 56.3, merchant: 'Mercado Inventado', description: 'Mercado Inventado', accountId: 'acc-card', source: 'open-finance', pluggyTransactionId: 'linha-inventada' },
+      suggestion: { type: 'EXPENSE', accountId: 'acc-card', categoryName: 'FOOD', amount: 56.3, description: 'Mercado Inventado', date: '2026-12-07T15:00:00.000Z', cardLast4: null, warning: null },
+    });
+    try {
+      assert.match(bodyText(), /Banco \(Open Finance\)/);
+      assert.equal(accountSelect()?.value, 'acc-card', 'the card is already chosen');
+      await click(confirmBtn());
+      await flush(20);
+      const sent = confirmedBodies();
+      assert.equal(sent.length, 1, 'one confirm request');
+      assert.deepEqual(sent[0], { type: 'EXPENSE', accountId: 'acc-card', categoryName: 'FOOD', amount: 56.3, date: '2026-12-07', paid: true, description: 'Mercado Inventado' });
+      assert.equal(view.done.count, 1);
+    } finally { await view.cleanup(); }
+  });
+
   scenario('P46-1 a capture with a location shows "Ver no mapa", opening the map at the point in a new tab', async () => {
     const view = await open({ ...capture(), location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: '2026-12-07T12:00:04.000Z' } });
     try {

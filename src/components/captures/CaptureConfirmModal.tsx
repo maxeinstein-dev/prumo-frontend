@@ -11,7 +11,6 @@ import { useCapturePaymentOptions, useConfirmCapture, useConfirmCapturePayment, 
 import { TransactionType, getCategoriesByType, CategoryType } from '../../lib/enums';
 import { formatDateForAPI } from '../../utils/format';
 import {
-  appLabel,
   buildConfirmBody,
   captureAccountOptions,
   dateFromDayKey,
@@ -23,7 +22,7 @@ import {
   type CaptureItem,
 } from '../../utils/captureInbox';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
-import { readingOf, warningText } from '../../utils/captureReading';
+import { captureOrigin, readingOf, warningText } from '../../utils/captureReading';
 import { cardToRemember, linkLoses, matchQueryOfDraft, matchSearchKey, matchTitle, type MatchQuery, type PossibleMatch } from '../../utils/captureMatches';
 import { dayMonth } from '../../utils/locale';
 import SelectCombobox from '../SelectCombobox';
@@ -308,7 +307,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
         <p className={`text-xs font-light ${MUTED_CLS}`}>
-          {appLabel(item.package)} · {tx('captureFormIntro')}
+          {captureOrigin(item.package)} · {tx('captureFormIntro')}
         </p>
         {readNote && (
           <p className="text-sm font-light text-gray-800 dark:text-gray-200 break-words">

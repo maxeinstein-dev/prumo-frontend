@@ -95,5 +95,21 @@ export function registerCaptureCardScenarios({ B, w, scenario, flush, click }) {
         assert.deepEqual(calls, ['invest']);
       });
     });
+
+    // P50 02: a card purchase only the bank saw (Open Finance) is "Compra no cartão" on the card; its origin opens with a tap.
+    as(`P50-02b a card purchase from the bank: "Compra no cartão · conta · data", origin "Banco (Open Finance)" with a tap${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount(capture({
+          package: 'open-finance', title: 'Open Finance', text: 'Mercado Inventado',
+          parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 5630, merchant: 'Mercado Inventado', source: 'open-finance' },
+          suggestion: { type: 'EXPENSE', accountId: 'acc-card', categoryName: null, amount: 56.3, description: 'Mercado Inventado', date: '2026-12-07T15:00:00.000Z', cardLast4: null, warning: null },
+        }));
+        assert.equal(countMoney(text()), 1, text().slice(0, 200));
+        assert.match(text(), /Compra no cartão · Conta inventada · /);
+        assert.doesNotMatch(text(), /Banco \(Open Finance\)/, 'the origin is on the front');
+        await click(document.querySelector('[data-testid="capture-toggle"]'));
+        assert.match(text(), /Banco \(Open Finance\)/);
+      });
+    });
   }
 }
