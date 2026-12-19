@@ -183,4 +183,157 @@ export function registerRefundScenarios({ B, w, fake, scenario, flush, all, btn,
       } finally { await cleanup(); }
     });
   });
+
+  // ---- P48 ticket 01: "Estornar" a purchase from the Extrato ----
+  // The REAL row sheet (MobileRowActions, actions from rowActions) and the REAL form (TransactionModal) with the prefill the
+  // page builds (refundPrefill), inside the REAL transactions context; the detail is the read-only form, whose GET
+  // /transactions/:id is answered here. Every value is invented.
+  const PURCHASE = {
+    id: 'compra-p48', description: 'Loja Inventada', amount: 120, type: 'EXPENSE', categoryName: 'CLOTHING', category: 'Vestuário',
+    accountId: 'acc-card', date: new Date(2026, 11, 5), paid: true, refundedAmount: 0, refundableAmount: 120,
+  };
+  let p48 = null;
+  async function mountP48(render) {
+    const qc = reset();
+    globalThis.__translations = ptBR;
+    globalThis.__household = { id: 'h1', name: 'Pessoal' };
+    globalThis.__categoriesPayload = [];
+    const restoreDom = lendDom(w);
+    const root = B.createRoot(document.getElementById('root'));
+    const show = async (element) => {
+      await B.act(async () => {
+        root.render(B.createElement(B.QueryClientProvider, { client: qc }, B.createElement(B.TransactionsProvider, null, element)));
+      });
+      await flush(40);
+    };
+    p48 = { root, restoreDom };
+    await render(show);
+  }
+  async function unmountP48() {
+    if (!p48) return;
+    const { root, restoreDom } = p48;
+    p48 = null;
+    await B.act(async () => { root.unmount(); });
+    document.body.innerHTML = '';
+    delete globalThis.__translations;
+    restoreDom();
+  }
+  const asP48 = (name, fn) => scenario(name, async () => { try { await fn(); } finally { await unmountP48(); } });
+  const factsOf = (tx) => ({ paid: tx.paid, readOnly: false, canConfirm: false, canSplit: true, canRefund: B.canRefund(tx) });
+  const refundAction = () => all('[role="dialog"] button').find((b) => /^Estornar$/.test((b.textContent ?? '').trim())) ?? null;
+  const amountInput = () => document.querySelector('form input[inputmode="numeric"]');
+  const createdBodies = () => fake.calls.filter((c) => c.kind === 'create-transaction').map((c) => c.payload);
+
+  /**
+   * The sheet of the row; tapping "Estornar" (`tapRefund`) opens the form with the prefill the page builds (the page's
+   * runRowAction calls refundPrefill the same way). The form is drawn after the tap, never inside its act().
+   */
+  async function openRefundFromRow(purchase, show) {
+    let chosen = null;
+    await show(B.createElement(B.MobileRowActions, {
+      title: purchase.description, actions: B.rowActions(factsOf(purchase)), confirmLabel: 'Confirmar pagamento',
+      onAction: (action) => { if (action === 'refund') chosen = B.refundPrefill(purchase, new Date(2026, 11, 18)); },
+      onClose: () => {},
+    }));
+    return async function tapRefund() {
+      await click(refundAction());
+      assert.ok(chosen, '"Estornar" built no form');
+      await show(B.createElement(B.TransactionModal, { transaction: null, onClose: () => {}, defaultAccountId: null, prefill: chosen }));
+      for (let i = 0; i < 20 && !amountInput(); i += 1) await flush(20);
+      assert.ok(amountInput(), 'the form did not open');
+    };
+  }
+
+  asP48('P48-01a "Estornar" on a purchase of 120,00 opens the form as a refund, filled, and saving sends the link', async () => {
+    await mountP48(async (show) => {
+      const tapRefund = await openRefundFromRow(PURCHASE, show);
+      assert.ok(refundAction(), 'no "Estornar" in the actions of a paid purchase');
+      await tapRefund();
+      assert.equal(refundBox()?.checked, true, '"É estorno" is not ticked');
+      assert.match(amountInput().value, /120,00$/, 'the amount of the purchase');
+      assert.equal(document.querySelector('input[name="description"]')?.value, 'Estorno: Loja Inventada');
+      await B.act(async () => { btn(/^Criar$/).click(); });
+      await flush(60);
+      const sent = createdBodies();
+      assert.equal(sent.length, 1, 'one request');
+      assert.equal(sent[0].type, 'INCOME');
+      assert.equal(sent[0].isRefund, true);
+      assert.equal(sent[0].refundOfTransactionId, 'compra-p48');
+      assert.equal(sent[0].accountId, 'acc-card');
+      assert.equal(sent[0].categoryName, 'CLOTHING');
+      assert.equal(sent[0].amount, 120);
+    });
+  });
+
+  asP48('P48-01b the amount can be lowered: a partial refund of 40,00 keeps the link', async () => {
+    await mountP48(async (show) => {
+      const tapRefund = await openRefundFromRow(PURCHASE, show);
+      await tapRefund();
+      const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+      await B.act(async () => { setter.call(amountInput(), '4000'); amountInput().dispatchEvent(new w.Event('input', { bubbles: true })); });
+      await flush(5);
+      await B.act(async () => { btn(/^Criar$/).click(); });
+      await flush(60);
+      const [body] = createdBodies();
+      assert.equal(body.amount, 40);
+      assert.equal(body.refundOfTransactionId, 'compra-p48');
+    });
+  });
+
+  asP48('P48-01c a purchase refunded in full, an income and an old server (no refundableAmount) do not offer "Estornar"', async () => {
+    await mountP48(async (show) => {
+      for (const tx of [{ ...PURCHASE, refundedAmount: 120, refundableAmount: 0 }, { ...PURCHASE, type: 'INCOME' }, { ...PURCHASE, refundableAmount: undefined }]) {
+        await openRefundFromRow(tx, show);
+        assert.equal(refundAction(), null, `"Estornar" offered for ${JSON.stringify({ type: tx.type, refundableAmount: tx.refundableAmount })}`);
+      }
+    });
+  });
+
+  /** The detail (the read-only form) of a row; GET /transactions/:id answers `detail`. */
+  async function openDetail(show, transaction, detail, handlers) {
+    fake.people = async (method, url) => {
+      if (method === 'GET' && url === `/transactions/${transaction.id}`) return { status: 200, body: { success: true, data: { id: transaction.id, householdId: 'h1', ...detail } } };
+      return { status: 200, body: { success: true, data: [] } };
+    };
+    await show(B.createElement(B.TransactionModal, { transaction, onClose: () => {}, readOnly: true, ...handlers }));
+  }
+  const section = () => document.querySelector('[data-testid="refund-link"]');
+
+  asP48('P48-01d the detail of the purchase says "Estornado R$ X de R$ Y", lists the refund and leads to it; "Estornar" opens the rest', async () => {
+    await mountP48(async (show) => {
+      const opened = [];
+      const refunded = [];
+      await openDetail(show, { ...PURCHASE, refundedAmount: 40, refundableAmount: 80 },
+        { refundedAmount: 40, refundableAmount: 80, refunds: [{ id: 'estorno-p48', amount: 40, date: '2026-12-08', description: 'Estorno: Loja Inventada' }], refundOf: null },
+        { onOpenLinked: (id) => opened.push(id), onRefund: (tx) => refunded.push(tx) });
+      assert.ok(section(), 'no refund block in the detail');
+      assert.match(section().textContent, /Estornado R\$ 40\.00 de R\$ 120\.00/);
+      const link = [...section().querySelectorAll('button')].find((b) => /R\$ 40\.00/.test(b.textContent ?? ''));
+      assert.ok(link, 'the refund is not listed as a link');
+      await click(link);
+      assert.deepEqual(opened, ['estorno-p48']);
+      const action = [...section().querySelectorAll('button')].find((b) => /^Estornar$/.test((b.textContent ?? '').trim()));
+      assert.ok(action, 'no "Estornar" in the detail of a purchase with something left to refund');
+      await click(action);
+      assert.equal(refunded.length, 1);
+      assert.equal(refunded[0].refundableAmount, 80, 'the detail hands over what the server says is left');
+    });
+  });
+
+  asP48('P48-01e the detail of a refund says "Estorno de: <compra>" and leads to it; a purchase with nothing linked has no block', async () => {
+    await mountP48(async (show) => {
+      const opened = [];
+      await openDetail(show, { id: 'estorno-p48', description: 'Estorno: Loja Inventada', amount: 40, type: 'INCOME', isRefund: true, categoryName: 'CLOTHING', category: 'Vestuário', accountId: 'acc-card', date: new Date(2026, 11, 8), paid: true, refundOfTransactionId: 'compra-p48' },
+        { refundedAmount: 0, refundableAmount: 0, refunds: [], refundOf: { id: 'compra-p48', amount: 120, date: '2026-12-05', description: 'Loja Inventada' } },
+        { onOpenLinked: (id) => opened.push(id) });
+      assert.match(section()?.textContent ?? '', /Estorno de: Loja Inventada/);
+      await click(section().querySelector('button'));
+      assert.deepEqual(opened, ['compra-p48']);
+    });
+    await unmountP48();
+    await mountP48(async (show) => {
+      await openDetail(show, { ...PURCHASE, refundableAmount: 120 }, { refundedAmount: 0, refundableAmount: 120, refunds: [], refundOf: null }, { onOpenLinked: () => {} });
+      assert.equal(section(), null, 'an empty block shows (P47: an empty block does not appear)');
+    });
+  });
 }

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { CheckCircle, Clock, Edit, Eye, Trash2, Users, X } from 'lucide-react';
+import { CheckCircle, Clock, Edit, Eye, Trash2, Undo2, Users, X } from 'lucide-react';
 import type { RowAction } from '../../utils/extratoMobile';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -15,6 +15,7 @@ const LABEL_KEYS: Record<RowAction, StatementTextKey> = {
   markAsPending: 'statementActionMarkAsPending',
   edit: 'statementActionEdit',
   split: 'statementActionSplit',
+  refund: 'statementActionRefund',
   delete: 'statementActionDelete',
 };
 
@@ -25,6 +26,7 @@ const ICONS: Record<RowAction, typeof Eye> = {
   markAsPending: Clock,
   edit: Edit,
   split: Users,
+  refund: Undo2,
   delete: Trash2,
 };
 

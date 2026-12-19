@@ -33,6 +33,11 @@ export interface Transaction {
   competenceMonth?: string | null;
   /** Estorno: an INCOME that cancels an expense; it is not income (the totals and budgets take it off the spending). */
   isRefund?: boolean;
+  /** P48 ticket 01: the purchase this refund gives back (null = a loose refund, or not a refund). */
+  refundOfTransactionId?: string | null;
+  /** P48 ticket 01, on a purchase: how much was refunded and how much can still be (the server's numbers; absent from an older server). */
+  refundedAmount?: number;
+  refundableAmount?: number;
   /** Where the row came from (ofx:, pluggy:, notif:, maxfin:); null = typed by hand. A bank or notification row really left the account. */
   sourceRef?: string | null;
   /** P44: the person who paid this expense (no account; the share "I owe" is kept by the server). */

@@ -68,6 +68,7 @@ import { conflictMessage, isConflict } from '../utils/transactionConflict';
 import { limitFromApi } from '../utils/spendingScreen';
 import { normalizeStrategy } from '../utils/forecastStrategy';
 import { linkedRecurringOf, type LinkedRecurring } from '../utils/recurrenceOccurrence';
+import { refundFieldsOf } from '../utils/refundLink';
 
 const TransactionsContext = createContext<TransactionsContextType>({} as TransactionsContextType);
 
@@ -132,7 +133,7 @@ const convertTransactionFromBackend = (t: BackendTransaction, translations?: Rec
       totalInstallments: t.totalInstallments,
       notes: (t as any).notes,
       competenceMonth: t.competenceMonth ?? null,
-      isRefund: t.isRefund === true,
+      ...refundFieldsOf(t),
       sourceRef: t.sourceRef ?? null,
       paidByPersonId: t.paidByPerson?.id,
       paidByPersonName: t.paidByPerson?.name,
@@ -188,7 +189,7 @@ const convertTransactionFromBackend = (t: BackendTransaction, translations?: Rec
     totalInstallments: t.totalInstallments,
     notes: (t as any).notes,
     competenceMonth: t.competenceMonth ?? null,
-    isRefund: t.isRefund === true,
+    ...refundFieldsOf(t),
     sourceRef: t.sourceRef ?? null,
     paidByPersonId: t.paidByPerson?.id,
     paidByPersonName: t.paidByPerson?.name,
@@ -581,6 +582,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
       ...(transaction.isRefund && {
         isRefund: true,
         ...(!transaction.type || transaction.type === TransactionType.INCOME ? { type: TransactionType.INCOME } : {}),
+        // P48 ticket 01: "Estornar" on a purchase: the refund is linked to it (the server keeps the ceiling)
+        ...(transaction.refundOfTransactionId && { refundOfTransactionId: transaction.refundOfTransactionId }),
       }),
     });
 

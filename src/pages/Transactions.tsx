@@ -18,7 +18,9 @@ import {
   Zap, CreditCard, ShoppingCart, ShoppingBasket, Utensils, Droplet, Pill, MoreHorizontal, Circle,
   ArrowLeftRight
 } from 'lucide-react';
-import TransactionModal from '../components/TransactionModal';
+import TransactionModal, { type TransactionModalPrefill } from '../components/TransactionModal';
+import { apiClient } from '../utils/api';
+import type { Transaction as StoredTransaction } from '../hooks/api/useTransactions';
 import DivideTransactionDialog from '../components/people/DivideTransactionDialog';
 import { canWritePeople } from '../utils/people';
 import { isLoadFailure } from '../utils/loadFailure';
@@ -42,6 +44,7 @@ import MobileExtrato, { type ExtratoDayView } from '../components/transactions/M
 import { AccountType } from '../lib/enums';
 import MobileRowActions from '../components/transactions/MobileRowActions';
 import { rowActions, type RowAction } from '../utils/extratoMobile';
+import { canRefund, refundFieldsOf, refundPrefill } from '../utils/refundLink';
 import { confirmCopy, isConfirmable } from '../utils/confirmReceipt';
 import { normalizeDecimalText } from '../utils/locale';
 
@@ -75,6 +78,8 @@ const Transactions = () => {
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
   const [viewingTransaction, setViewingTransaction] = useState<Transaction | null>(null);
   const [sharingTransaction, setSharingTransaction] = useState<Transaction | null>(null);
+  // P48 ticket 01: the form of a refund opened from a purchase ("Estornar")
+  const [refundForm, setRefundForm] = useState<TransactionModalPrefill | null>(null);
 
   // P41 L2: "Comece por aqui" opens the registration with ?new=1
   useEffect(() => {
@@ -275,6 +280,8 @@ const Transactions = () => {
           competenceMonth: (raw as { competenceMonth?: string | null }).competenceMonth ?? null,
           notes: raw.notes,
           sourceRef: raw.sourceRef ?? null,
+          // P48 ticket 01: the refund mark (the edit form keeps it), the link and what is left to refund
+          ...refundFieldsOf(raw as Parameters<typeof refundFieldsOf>[0]),
           paidByPersonId: raw.paidByPerson?.id,
           paidByPersonName: raw.paidByPerson?.name,
           isSplit: (raw as any).isSplit || false,
@@ -650,6 +657,8 @@ const Transactions = () => {
     <>
       {isModalOpen && (
         <TransactionModal
+          // A new key per entry: the detail of the other side of a refund link opens fresh
+          key={(editingTransaction || viewingTransaction)?.id ?? 'new'}
           transaction={editingTransaction || viewingTransaction}
           onClose={() => {
             setIsModalOpen(false);
@@ -658,7 +667,13 @@ const Transactions = () => {
           }}
           defaultAccountId={null}
           readOnly={!!viewingTransaction}
+          onRefund={canSplitShares ? startRefund : undefined}
+          onOpenLinked={(id) => void openLinked(id)}
         />
+      )}
+
+      {refundForm && (
+        <TransactionModal transaction={null} prefill={refundForm} defaultAccountId={null} onClose={() => setRefundForm(null)} />
       )}
 
       <InstallmentDeleteModal
@@ -792,6 +807,46 @@ const Transactions = () => {
       };
     }),
   }));
+  /** P48 ticket 01: "Estornar" a purchase: the usual form, as a refund of what is left of it (the server's number). */
+  function startRefund(purchase: Transaction): void {
+    const prefill = refundPrefill(purchase, new Date(), (key, vars) => statementText(t, key, vars));
+    if (!prefill) return;
+    setIsModalOpen(false);
+    setEditingTransaction(null);
+    setViewingTransaction(null);
+    setRefundForm(prefill);
+  }
+  /** P48 ticket 01: the detail of the other side of a refund link (from the list when it is loaded, else from the server). */
+  async function openLinked(id: string): Promise<void> {
+    let row: Transaction | undefined = transactions.find((tx) => tx.id === id);
+    if (!row) {
+      try {
+        const raw = (await apiClient.get<StoredTransaction>(`/transactions/${id}`)).data;
+        if (!raw) return;
+        const catName = raw.categoryName || 'OTHER_EXPENSES';
+        row = {
+          id: raw.id,
+          description: raw.description,
+          amount: Number(raw.amount),
+          type: (raw.type ?? TransactionType.EXPENSE) as TransactionType,
+          category: getCategoryDisplayName(catName, t as unknown as Record<string, string>, customCategories),
+          categoryName: catName,
+          date: parseDateFromAPI(raw.date),
+          paid: raw.paid,
+          accountId: raw.accountId,
+          notes: (raw as { notes?: string }).notes,
+          competenceMonth: raw.competenceMonth ?? null,
+          ...refundFieldsOf(raw),
+        };
+      } catch {
+        showError(statementText(t, 'statementRefundOpenFailed'));
+        return;
+      }
+    }
+    setEditingTransaction(null);
+    setViewingTransaction(row);
+    setIsModalOpen(true);
+  }
   // The same actions of the desktop row menu, each wired to the handler the desktop uses.
   const runRowAction = (action: RowAction, tx: Transaction): void => {
     switch (action) {
@@ -815,6 +870,9 @@ const Transactions = () => {
       case 'split':
         setSharingTransaction(tx);
         return;
+      case 'refund':
+        startRefund(tx);
+        return;
       case 'delete':
         if (tx.id) handleDelete(tx.id);
         return;
@@ -825,6 +883,7 @@ const Transactions = () => {
     readOnly: false,
     canConfirm: canSplitShares && isConfirmable({ id: tx.id, type: tx.type, paid: tx.paid }),
     canSplit: canSplitShares && tx.type === TransactionType.EXPENSE && !tx.paidByPersonId && !tx.attachmentUrl?.startsWith('invoice_pay:') && !!tx.id,
+    canRefund: canSplitShares && canRefund(tx),
   });
   // P47 #24: from 768 px up the same screen sits in a centered column, like the other main screens
   return (

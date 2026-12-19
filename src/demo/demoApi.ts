@@ -133,6 +133,15 @@ function page<T>(items: T[], query: Record<string, string>, fallbackLimit: numbe
   return { data: slice, pagination: { nextCursor: hasMore ? String(start + limit) : null, hasMore, total: items.length } };
 }
 
+/**
+ * P48 ticket 01: what the server says about refunds on a row. The demo has no linked refund, so a purchase of the
+ * household (an expense nobody else paid) can be refunded in full; anything else has nothing to refund.
+ */
+function withRefundFields<T extends DemoTransaction>(t: T): T & { refundedAmount?: number; refundableAmount?: number; refundOfTransactionId: null } {
+  if (t.type !== 'EXPENSE') return { ...t, refundOfTransactionId: null };
+  return { ...t, refundOfTransactionId: null, refundedAmount: 0, refundableAmount: t.paidByPerson ? 0 : t.amount };
+}
+
 function filterTransactions(world: DemoWorld, query: Record<string, string>): DemoTransaction[] {
   const start = dateOnly(query.startDate);
   const end = dateOnly(query.endDate);
@@ -682,8 +691,21 @@ export const DEMO_ROUTES: DemoRoute[] = [
     pattern: '/transactions',
     sample: '/transactions',
     answer: (w, q) => {
-      const p = page<Transaction>(filterTransactions(w, q), q, 25);
+      const p = page<Transaction>(filterTransactions(w, q).map(withRefundFields), q, 25);
       return ok(p.data, { pagination: p.pagination });
+    },
+  },
+  {
+    // P48 ticket 01: the detail of an entry (refund block; no capture location in the demo)
+    pattern: '/transactions/:p',
+    sample: '/transactions/demo-exemplo',
+    answer: (w, _q, [id]) => {
+      // Only the demo's own entries; `demo-exemplo` (the sample of the guard t109) is the newest purchase
+      if (!id.startsWith('demo-')) return fail(404, 'DEMO_NOT_AVAILABLE', 'Esta parte não está na demonstração.');
+      const row = id === 'demo-exemplo' ? w.transactions.find((t) => t.type === 'EXPENSE') : w.transactions.find((t) => t.id === id);
+      if (!row) return fail(404, 'TRANSACTION_NOT_FOUND', 'Lançamento não encontrado');
+      const detail: Transaction = { ...withRefundFields(row), refundableAmount: withRefundFields(row).refundableAmount ?? 0, refundedAmount: 0, refunds: [], refundOf: null, captureLocation: null };
+      return ok(detail);
     },
   },
   {
@@ -850,8 +872,6 @@ export const OUTSIDE_DEMO: Record<string, string> = {
   '/review/reductions': 'revisão de gastos: tela fora das cinco abas',
   '/savings-goals/:p': EDIT,
   '/savings-goals/:p/contributions': 'aportes de uma meta: tela de metas fora da demonstração',
-  // P46 #04: the detail of an entry reads it for the location of its capture; a 404 just shows no map link
-  '/transactions/:p': 'leitura de um lançamento (local da captura): os lançamentos de exemplo não têm local',
   '/transactions/:p/shares': PEOPLE,
   '/transactions/:p/splits': PEOPLE,
   '/transactions/by-category': OUTSIDE_TABS,

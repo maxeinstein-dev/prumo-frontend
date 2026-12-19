@@ -128,7 +128,7 @@ export function captureVisibleCount(total: number, open: boolean): { visible: nu
 }
 
 /** The actions of a row, in the order of the desktop menu (TransactionActionsMenu). */
-export type RowAction = 'view' | 'confirm' | 'markAsPaid' | 'markAsPending' | 'edit' | 'split' | 'delete';
+export type RowAction = 'view' | 'confirm' | 'markAsPaid' | 'markAsPending' | 'edit' | 'split' | 'refund' | 'delete';
 
 export interface RowFacts {
   /** `paid` as the row has it: only `false` means pending. */
@@ -139,6 +139,8 @@ export interface RowFacts {
   canConfirm: boolean;
   /** The page can split this row now: an expense, not an invoice payment, with a dividing permission. */
   canSplit: boolean;
+  /** P48 ticket 01: a paid purchase with something left to refund (canRefund in utils/refundLink). */
+  canRefund?: boolean;
 }
 
 /**
@@ -154,6 +156,7 @@ export function rowActions(f: RowFacts): RowAction[] {
   if (isPaid) actions.push('markAsPending');
   actions.push('edit');
   if (f.canSplit) actions.push('split');
+  if (f.canRefund) actions.push('refund');
   actions.push('delete');
   return actions;
 }

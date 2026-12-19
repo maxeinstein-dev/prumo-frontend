@@ -133,6 +133,11 @@ export const ERROR_TEXTS_PT = {
   // Creating, editing and deleting a transaction: refund, installments, transfers, splits (P49 ticket 04)
   err_HOUSEHOLD_REQUIRED: 'Não deu para saber de qual casa é este lançamento. Atualize a tela e tente de novo.',
   err_TRANSACTION_REFUND_ONLY_INCOME: 'Estorno só vale para receita: lance como receita ou desmarque "É estorno".',
+  // P48 ticket 01: the refund linked to its purchase (params.remaining is money in reais)
+  err_TRANSACTION_REFUND_LINK_NOT_REFUND: 'Só um estorno pode ficar ligado a uma compra: marque "É estorno" ou lance sem a compra.',
+  err_TRANSACTION_REFUND_TARGET_NOT_FOUND: 'A compra deste estorno não foi encontrada. Atualize o Extrato e tente de novo.',
+  err_TRANSACTION_REFUND_TARGET_NOT_PURCHASE: 'Só uma compra comum pode ser estornada (não transferência, pagamento de fatura, outro estorno nem despesa paga por outra pessoa).',
+  err_TRANSACTION_REFUND_OVER_PURCHASE: 'O estorno passa do valor da compra. Ainda pode ser estornado até {remaining:money}.',
   err_TRANSACTION_COMPETENCE_TYPE: 'Mês de referência só vale para receita e despesa.',
   err_TRANSACTION_COMPETENCE_OUT_OF_RANGE: 'O mês de referência precisa ficar a até {months} meses da data do lançamento.',
   err_TRANSACTION_TYPE_CHANGE_NOT_ALLOWED: 'Transferência não pode virar receita ou despesa, nem o contrário. Apague e lance de novo.',
