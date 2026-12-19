@@ -3,7 +3,7 @@ import { deleteTransactionPath, type RefundsOnDelete } from '../../utils/refundL
 import type { InstallmentPurchaseBody } from '../../utils/installmentPurchase';
 import { useState, useEffect, useMemo } from 'react';
 import { apiClient } from '../../utils/api';
-import { installmentSeriesPath } from '../../utils/installmentScreens';
+import { installmentSeriesPath, type InstallmentRefundsChoice } from '../../utils/installmentScreens';
 import { CategoryType, CategoryName } from '../../lib/enums';
 import { formatDateForAPI } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
@@ -56,6 +56,8 @@ export interface Transaction {
   refundOfTransactionId?: string | null;
   refundedAmount?: number;
   refundableAmount?: number;
+  /** P48 ticket 03: what the refunds are counted against (the sum of the series on an installment). */
+  purchaseTotal?: number;
   /** GET /transactions/:id only: the refunds linked to a purchase, and the purchase of a refund. */
   refunds?: LinkedRefund[];
   refundOf?: LinkedRefund | null;
@@ -624,8 +626,8 @@ export function useDeleteInstallmentSeries() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ installmentId, householdId, fromNumber }: { installmentId: string; householdId?: string | null; fromNumber?: number }) => {
-      const response = await apiClient.delete<{ installmentId: string; deletedIds: string[] }>(installmentSeriesPath(installmentId, { householdId, fromNumber }));
+    mutationFn: async ({ installmentId, householdId, fromNumber, refunds }: { installmentId: string; householdId?: string | null; fromNumber?: number; refunds?: InstallmentRefundsChoice }) => {
+      const response = await apiClient.delete<{ installmentId: string; deletedIds: string[] }>(installmentSeriesPath(installmentId, { householdId, fromNumber, refunds }));
       return response.data ?? { installmentId, deletedIds: [] };
     },
     onSuccess: () => {

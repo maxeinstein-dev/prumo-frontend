@@ -25,6 +25,7 @@ import TransactionModal from "../components/TransactionModal";
 import { CreditCardModal } from "../components/CreditCardModal";
 import ConfirmModal from "../components/ConfirmModal";
 import InstallmentDeleteModal from "../components/InstallmentDeleteModal";
+import RefundsDeleteModal from "../components/transactions/RefundsDeleteModal";
 import { useInstallmentDelete } from "../hooks/useInstallmentDelete";
 import ImportHubDialog from "../components/ImportHubDialog";
 import { invoiceRowCategoryLabel } from "../utils/categoryLabel";
@@ -158,7 +159,7 @@ const CreditCards = () => {
     isOpen: false,
     accountId: null,
   });
-  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete, closedCounts: installmentClosedCounts } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
+  const { target: installmentTarget, ask: askInstallmentDelete, close: closeInstallmentDelete, run: runInstallmentDelete, closedCounts: installmentClosedCounts, refundsQuestion: installmentRefundsQuestion, answerRefunds: answerInstallmentRefunds, dismissRefunds: dismissInstallmentRefunds } = useInstallmentDelete({ householdId, deleteOne: deleteTransaction });
 
   const currentLocale = useMemo(() => {
     switch (locale) {
@@ -647,6 +648,14 @@ const CreditCards = () => {
     totalInstallments={installmentTarget?.totalInstallments}
     amount={installmentTarget?.amount ?? 0}
     closedCounts={installmentClosedCounts}
+    hasRefunds={installmentTarget?.hasRefunds}
+  />
+  {/* P48 ticket 03: deleting installments with linked refunds asks what happens to them */}
+  <RefundsDeleteModal
+    count={installmentRefundsQuestion?.count ?? null}
+    description={installmentRefundsQuestion?.target.description ?? ""}
+    onChoose={(refunds) => void answerInstallmentRefunds(refunds)}
+    onClose={dismissInstallmentRefunds}
   />
     </>
   );
