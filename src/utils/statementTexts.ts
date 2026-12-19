@@ -71,6 +71,10 @@ export const STATEMENT_TEXTS_PT = {
   statementRefundOpenFailed: 'Não foi possível abrir o lançamento ligado.',
   statementRefundSealFull: 'estornada',
   statementRefundSealPartial: 'estorno parcial',
+  // The word on the row of a credit that is not plain income (utils/cardCredit.ts; never a number, P47)
+  statementCreditLabelRefund: 'estorno',
+  statementCreditLabelPayment: 'pagamento da fatura',
+  statementCreditLabelDiscount: 'desconto na fatura',
   statementRefundUnlink: 'Desligar da compra',
   statementRefundUnlinked: 'Estorno desligado da compra. Ele continua descontando do gasto da categoria.',
   statementRefundUnlinkFailed: 'Não foi possível desligar o estorno.',

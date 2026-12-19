@@ -194,6 +194,29 @@ const withRefundFields = (world: DemoWorld) => <T extends DemoTransaction>(t: T)
   return { ...t, refundOfTransactionId: null, refundedAmount: refunded, refundableAmount: t.paidByPerson ? 0 : Math.round((t.amount - refunded) * 100) / 100, purchaseTotal: t.amount };
 };
 
+/**
+ * Credits on the card that are not purchases, one of each label (utils/cardCredit.ts): a credit marked as refund, the
+ * bank's "Pagamento recebido" and "Desconto Antecipação". Only in the lists of the Extrato and of the invoice (and the
+ * detail of each): they never enter the world, so no total of another screen moves. Invented values.
+ */
+function cardCredits(world: DemoWorld): Array<DemoTransaction & { isRefund?: boolean }> {
+  const today = Number(world.today.slice(8, 10));
+  const at = (day: number) => `${world.month}-${String(Math.min(day, today)).padStart(2, '0')}`;
+  const stamp = `${world.today}T12:00:00.000Z`;
+  const base = { householdId: DEMO_HOUSEHOLD_ID, type: 'INCOME' as const, accountId: DEMO_CARD_ID, paid: true, createdAt: stamp, updatedAt: stamp };
+  return [
+    { ...base, id: 'demo-credito-estorno', description: 'Livraria de exemplo', amount: 45.9, categoryName: CategoryName.ONLINE_SHOPPING, date: at(4), isRefund: true },
+    { ...base, id: 'demo-credito-pagamento', description: 'Pagamento recebido', amount: 300, categoryName: CategoryName.OTHER_INCOME, date: at(3) },
+    { ...base, id: 'demo-credito-desconto', description: 'Desconto Antecipação', amount: 2.35, categoryName: CategoryName.OTHER_INCOME, date: at(3) },
+  ];
+}
+
+/** The world with the card credits, for the lists that show them (newest first, like the world). */
+function withCardCredits(world: DemoWorld): DemoWorld {
+  const transactions = [...world.transactions, ...cardCredits(world)].sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : b.date.localeCompare(a.date)));
+  return { ...world, transactions };
+}
+
 function filterTransactions(world: DemoWorld, query: Record<string, string>): DemoTransaction[] {
   const start = dateOnly(query.startDate);
   const end = dateOnly(query.endDate);
@@ -642,7 +665,9 @@ function invoice(world: DemoWorld, key: string, query: Record<string, string>): 
     }))
     : [];
   const forecastTotal = sum(forecastItems);
-  const paged = page(lines, query, 25);
+  // The card credits of the window show in the list (display only: the totals stay those of the purchases)
+  const credits = cardCredits(world).filter((t) => t.date >= from && t.date <= closingDate);
+  const paged = page([...lines, ...credits].sort((a, b) => b.date.localeCompare(a.date)), query, 25);
   const data = {
     invoiceTransactions: paged.data,
     paymentTransactions: payments,
@@ -743,7 +768,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
     pattern: '/transactions',
     sample: '/transactions',
     answer: (w, q) => {
-      const p = page<Transaction>(filterTransactions(w, q).map(withRefundFields(w)), q, 25);
+      const p = page<Transaction>(filterTransactions(withCardCredits(w), q).map(withRefundFields(w)), q, 25);
       return ok(p.data, { pagination: p.pagination });
     },
   },
@@ -772,7 +797,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
         };
         return ok(detail);
       }
-      const row = id === 'demo-exemplo' ? w.transactions.find((t) => t.type === 'EXPENSE') : w.transactions.find((t) => t.id === id);
+      const row = id === 'demo-exemplo' ? w.transactions.find((t) => t.type === 'EXPENSE') : withCardCredits(w).transactions.find((t) => t.id === id);
       if (!row) return fail(404, 'TRANSACTION_NOT_FOUND', 'Lançamento não encontrado');
       const fields = withRefundFields(w)(row);
       const refunds = example?.purchase.id === row.id ? [example.refund] : parcel?.purchase.id === row.id ? [parcel.refund] : [];

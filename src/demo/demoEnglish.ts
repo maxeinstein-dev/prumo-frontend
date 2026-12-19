@@ -34,6 +34,7 @@ const EN: Record<string, string> = {
   'Streaming de vídeo': 'Video streaming',
   'Streaming de música': 'Music streaming',
   'Loja online': 'Online store',
+  'Livraria de exemplo': 'Sample bookstore',
   'Cinema': 'Movies',
   'Academia': 'Gym',
   'Pagamento da fatura do cartão': 'Credit card bill payment',

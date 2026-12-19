@@ -268,7 +268,7 @@ const CreditCards = () => {
   );
 
   const convertTransaction = useMemo(() => {
-    return (t: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number }): Transaction | null => {
+    return (t: { id: string; description: string; amount: number | string; categoryName?: string; type?: string; date: string | Date; paid: boolean; accountId?: string; recurringTransactionId?: string; attachmentUrl?: string; installmentId?: string; installmentNumber?: number; totalInstallments?: number; isRefund?: boolean | null }): Transaction | null => {
       // Use type from backend first, fallback to categoryName inference
       let transactionType: TransactionType;
       if (t.type === 'INCOME' || t.type === 'EXPENSE' || t.type === 'TRANSFER' || t.type === 'ALLOCATION') {
@@ -307,6 +307,8 @@ const CreditCards = () => {
         installmentNumber: t.installmentNumber,
         totalInstallments: t.totalInstallments,
         competenceMonth: (t as { competenceMonth?: string | null }).competenceMonth ?? null,
+        // The server sends it on every invoice row; the row shows "estorno" from it (utils/cardCredit.ts)
+        isRefund: t.isRefund === true,
       };
     };
   }, [invoiceCategoryLabel]);
