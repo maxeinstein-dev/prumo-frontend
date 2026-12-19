@@ -51,12 +51,28 @@ export interface Transaction {
   competenceMonth?: string | null;
   /** Estorno: an INCOME that cancels an expense. */
   isRefund?: boolean;
+  /** P48 ticket 01: the purchase of a refund; on a purchase, what was refunded and what is left (server's numbers). */
+  refundOfTransactionId?: string | null;
+  refundedAmount?: number;
+  refundableAmount?: number;
+  /** GET /transactions/:id only: the refunds linked to a purchase, and the purchase of a refund. */
+  refunds?: LinkedRefund[];
+  refundOf?: LinkedRefund | null;
   /** Where the row came from (ofx:, pluggy:, notif:, maxfin:); null = typed by hand. */
   sourceRef?: string | null;
   /** P44: the person who paid this expense (it has no account). */
   paidByPerson?: { id: string; name: string } | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** P48 ticket 01: one side of the link between a purchase and its refund, as GET /transactions/:id sends it. */
+export interface LinkedRefund {
+  id: string;
+  amount: number;
+  /** 'YYYY-MM-DD' */
+  date: string;
+  description: string | null;
 }
 
 export interface TransactionSummary {
@@ -523,6 +539,7 @@ export function useCreateTransaction() {
       isRefund?: boolean; // Estorno (INCOME only)
       type?: 'INCOME' | 'EXPENSE'; // Sent with a refund; otherwise the server infers it from the category
       occurrenceOf?: { recurringId: string; dueDate: string }; // P48 07: the entry is this occurrence (linked, recurrence moved on)
+      refundOfTransactionId?: string; // P48 01: the purchase this refund gives back
     }) => {
       const response = await apiClient.post<Transaction>('/transactions', data);
       return response.data!;

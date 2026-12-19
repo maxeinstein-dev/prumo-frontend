@@ -205,6 +205,7 @@ await import('./t200_erros_maxfin.mts');
 await import('./t201_erros_casa_login.mts');
 await import('./t202_erros_open_finance.mts');
 await import('./t203_erros_ultima_importacao.mts');
+await import('./t204_estornar_pela_compra.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

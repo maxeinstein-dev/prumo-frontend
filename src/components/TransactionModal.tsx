@@ -34,6 +34,7 @@ import { amountChanged, followLastHint, recurrenceUpdatedMessage } from '../util
 import { splitEditNotices } from '../utils/settlementScreens';
 import DivideTransactionDialog from './people/DivideTransactionDialog';
 import CaptureMapLink from './captures/CaptureMapLink';
+import RefundLinkBlock from './transactions/RefundLinkBlock';
 import { useTransaction } from '../hooks/api/useTransactions';
 import { competenceToSend, defaultReferenceMonth, isMonthKey, offsetToSend } from '../utils/referenceMonth';
 import { categoryMustBeCleared, initialFormType, refundToSend, shouldAutoAdjustType } from '../utils/refund';
@@ -84,6 +85,10 @@ export interface TransactionModalPrefill {
    * creation (not when the user turns it into a recurrence, installments or a transfer).
    */
   occurrenceOf?: { recurringId: string; dueDate: string };
+  /** P48 ticket 01: "Estornar" on a purchase: the form opens with "É estorno" ticked. */
+  isRefund?: boolean;
+  /** P48 ticket 01: the purchase of the refund, sent as `refundOfTransactionId` while "É estorno" stays ticked. */
+  refundOf?: string;
 }
 
 interface TransactionModalProps {
@@ -94,9 +99,13 @@ interface TransactionModalProps {
   readOnly?: boolean;
   /** Opens a new lançamento with these values. */
   prefill?: TransactionModalPrefill;
+  /** P48 ticket 01, in the detail: "Estornar" on a purchase with something left to refund (absent: no button). */
+  onRefund?: (purchase: Transaction) => void;
+  /** P48 ticket 01, in the detail: opens the other side of the link between a purchase and its refunds. */
+  onOpenLinked?: (id: string) => void;
 }
 
-const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill }: TransactionModalProps) => {
+const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill, onRefund, onOpenLinked }: TransactionModalProps) => {
   const { addTransactionLinked, unlinkRecurrence, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
   const { success, successWithAction, warning: showWarning, error: showError } = useToastContext();
   const ax = useAppTx();
@@ -126,12 +135,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const [recurringDiscount, setRecurringDiscount] = useState<EarlyDiscountDraft>(emptyDiscountDraft());
   // Reference month (competencia) of this transaction: off = the month of its date
   const [refEnabled, setRefEnabled] = useState(false);
-  const [isRefund, setIsRefund] = useState(false);
+  const [isRefund, setIsRefund] = useState(prefill?.isRefund === true);
   // "Pago/Recebido" follows the date of a new lançamento until the user ticks or unticks it (then it is theirs)
   const todayKey = useToday();
   const paidChosen = useRef(false);
   // P48 07: the occurrence of the prefill was already saved (a second entry from the same form is a plain one)
   const occurrenceSent = useRef(false);
+  // P48 ticket 01: the refund of the prefill was already saved linked to its purchase (a second one goes loose)
+  const refundLinkSent = useRef(false);
   const [refMonth, setRefMonth] = useState('');
 
   // P37 L3: the split with a person ("Metade com Ana"), as in the quick sheet; it comes from the sheet through the prefill
@@ -488,7 +499,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       setRecurringNextDueDate(calculateNextDueDate(defaultDate, 'monthly'));
       setRecurringCompetenceOffset(null);
       setRefEnabled(false);
-      setIsRefund(false);
+      setIsRefund(prefill?.isRefund === true);
       setRefMonth(defaultReferenceMonth(defaultDate));
       // Limpar splits quando for nova transação
       setIsSplit(false);
@@ -1019,8 +1030,11 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
         // Criar transação simples
         // P48 07: only the first entry saved from this form is the occurrence ("Salvar e criar outro" sends a plain one next)
         const occurrenceOf = prefill?.occurrenceOf && !occurrenceSent.current && (data.type === TransactionType.INCOME || data.type === TransactionType.EXPENSE) ? prefill.occurrenceOf : undefined;
-        const { id: createdId, linked } = await addTransactionLinked({ ...transactionData, ...(occurrenceOf && { occurrenceOf }) });
+        // P48 ticket 01: "Estornar" on a purchase links the refund to it, while "É estorno" stays ticked on an income
+        const refundOfTransactionId = prefill?.refundOf && !refundLinkSent.current && isRefund && data.type === TransactionType.INCOME ? prefill.refundOf : undefined;
+        const { id: createdId, linked } = await addTransactionLinked({ ...transactionData, ...(occurrenceOf && { occurrenceOf }), ...(refundOfTransactionId && { refundOfTransactionId }) });
         if (occurrenceOf) occurrenceSent.current = true;
+        if (refundOfTransactionId) refundLinkSent.current = true;
         if (!(await saveSplitOf(createdId, 1))) return;
         setQuickSplit('mine');
         // P34 L3: an entry the server took as the occurrence of a recurrence says so, and can be let go
@@ -1108,6 +1122,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               (installments min="1") would block the submit with nothing on the screen */}
           <form ref={formRef} noValidate onSubmit={handleSubmit((data) => onSubmit(data, false), onInvalid)} className="space-y-4 min-w-0">
             <CaptureMapLink location={storedEntry.data?.captureLocation} />
+            {readOnly && transaction && (
+              <RefundLinkBlock transaction={transaction} stored={storedEntry.data} onRefund={onRefund} onOpenLinked={onOpenLinked} />
+            )}
             {!isCreditCardContext && (
               <TransactionTypeSelector
                 control={control}

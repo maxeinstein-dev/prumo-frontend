@@ -271,6 +271,13 @@ import { DialogShell } from ${JSON.stringify(posix(path.join(srcRoot, 'component
 export { SpendingPage, ReduceCategoryDialog, reviewText, handleDemoRequest, CashFlowPage, MobileExtrato, DueToConfirmPanel, ConfirmModal, DiscardConfirm, MobileRowActions, DialogShell };
 `));
 
+// P48 ticket 01: "Estornar" a purchase of the Extrato (the row's actions and the prefill of the form).
+fs.appendFileSync(entryPath, `
+import { canRefund, refundPrefill } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/refundLink.ts')))};
+import { rowActions } from ${JSON.stringify(posix(path.join(srcRoot, 'utils/extratoMobile.ts')))};
+export { canRefund, refundPrefill, rowActions };
+`);
+
 // P47 #12: the page of Metas.
 fs.appendFileSync(entryPath, dropMissingImports(`
 import SavingsGoalsPage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/SavingsGoals.tsx')))};
