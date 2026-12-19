@@ -23,6 +23,7 @@ import {
 } from './demoData';
 // The shapes the screens expect. The demo answers are typed with them, and scripts/tsc-ceiling.mjs allows no type error
 // in src/demo: when a screen starts to expect something else from the API, the demo stops compiling (tests/t109).
+import { DEMO_CARD_OFX_REFS_ONLY, demoCardOfxCheckPreview, isRefsOnlyConfirm } from './demoCardOfxCheck';
 import type { User as AppUser } from '../hooks/api/useUsers';
 import type { User as AuthMeUser } from '../hooks/api/useAuth';
 import type { Household } from '../hooks/api/useHouseholds';
@@ -1012,6 +1013,9 @@ function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): Demo
     if ('plan' in answer) return ok(answer.plan);
     if (answer.code !== 'DEMO_READ_ONLY') return fail(answer.status, answer.code, 'Esta parte não está na demonstração.');
   }
+  // P50 09: the card invoice OFX only checks; the demo answers an invented check, and closing it writes nothing
+  if (method === 'post' && path === '/transactions/import/card-ofx/preview') return ok(demoCardOfxCheckPreview(buildWorld(now)));
+  if (method === 'post' && path === '/transactions/import/card-ofx/confirm' && isRefsOnlyConfirm(req.data)) return ok(DEMO_CARD_OFX_REFS_ONLY);
   if (method !== 'get' && method !== 'head') {
     if (HARMLESS_WRITES.some((rule) => rule.test(`${method} ${path}`))) {
       // The app keeps what these answer as the user: answer the demo user, or the welcome tour would open.
