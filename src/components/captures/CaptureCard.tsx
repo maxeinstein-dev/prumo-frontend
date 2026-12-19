@@ -4,7 +4,7 @@ import { useI18n } from '../../context/I18nContext';
 import { formatCurrency } from '../../utils/format';
 import { AlertTriangle } from 'lucide-react';
 import { appLabel, formatCaptureDateTime, type CaptureItem } from '../../utils/captureInbox';
-import { captureOrigin, isBankCardPurchase, methodText, canConfirmInOneTap, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
+import { bankMergeOf, captureOrigin, isBankCardPurchase, methodText, canConfirmInOneTap, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
 import { BTN_PRIMARY, BTN_SECONDARY, MUTED_CLS } from '../people/ui';
 import { duplicateNote } from '../../utils/captureTransfer';
@@ -67,11 +67,14 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const warning = warningText(reading.warning);
   const repeat = dismissed ? duplicateNote(item) : null;
   const investment = investmentOf(item);
+  // P50 04: the notification that took the bank data; with another value, the two values show on the tap
+  const merge = bankMergeOf(item);
+  const twoValues = merge?.differs && merge.notificationAmount !== null ? merge : null;
   // The two lines of the row, as the capture box of the Extrato draws them
   const desc = investment ? investmentTitle(investment) : reading.title || item.title || appLabel(item.package);
   const rowAmount = investment ? investment.amount : reading.amount;
   const sign = captureAmountSign(item.suggestion.type);
-  const typeLabel = investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
+  const typeLabel = investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) || (merge && reading.installments && reading.installments > 1) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
   const accountLine = reading.cardLast4 ? st('statementCaptureCardEnding', { account: account ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : account;
   // A capture the reader did not understand has only its text: it shows right away
   const unread = !investment && !hasAnySuggestion;
@@ -112,7 +115,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
 
       {(unread || open) && (
       <div className="min-w-0">
-        <p className={`text-xs font-light mb-1 ${MUTED_CLS}`}>{tx('captureRawText')} · {captureOrigin(item.package)}</p>
+        <p className={`text-xs font-light mb-1 ${MUTED_CLS}`}>{tx('captureRawText')} · {captureOrigin(item.package, item.parsed)}</p>
         <p
           className={`text-sm font-light whitespace-pre-line break-words text-gray-800 dark:text-gray-200 ${
             folded && !expanded ? 'line-clamp-3' : ''
@@ -162,8 +165,14 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm font-light">
             {amount && (
               <>
-                <dt className={MUTED_CLS}>{tx('captureFormAmount')}</dt>
+                <dt className={MUTED_CLS}>{twoValues ? ax('appCcdBankAmount') : tx('captureFormAmount')}</dt>
                 <dd className="text-base font-medium tabular-nums text-gray-900 dark:text-white break-words">{amount}</dd>
+              </>
+            )}
+            {twoValues && (
+              <>
+                <dt className={MUTED_CLS}>{ax('appCcdNotifAmount')}</dt>
+                <dd className="tabular-nums text-gray-900 dark:text-white break-words">{formatCurrency(twoValues.notificationAmount!)}</dd>
               </>
             )}
             {reading.type && (

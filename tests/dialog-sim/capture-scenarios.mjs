@@ -161,6 +161,28 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     } finally { await view.cleanup(); }
   });
 
+  // P50 04: a notification that took the bank data with another value: the form opens with the bank's value, says both,
+  // and confirming sends the bank's value.
+  scenario('P50-04a notification + bank with another value: the form has the bank value, the note says both, confirm sends it', async () => {
+    const view = await open({
+      id: 'cap-nb', package: 'com.nu.production', title: 'Compra no crédito aprovada', text: 'texto inventado',
+      postedAt: '2026-12-07T18:05:00.000Z', status: 'PENDING', transactionId: null,
+      parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', amountCents: 5990, merchant: 'FARMACIA INVENTADA', cardLast4: '1234', warning: 'BANK_VALUE_DIFFERS', bank: { pluggyTransactionId: 'linha-inventada', amountCents: 6140, date: '2026-12-07' } },
+      suggestion: { type: 'EXPENSE', accountId: 'acc-card', categoryName: 'PHARMACY', amount: 61.4, description: 'Farmácia inventada', date: '2026-12-07T18:05:00.000Z', cardLast4: '1234', warning: 'BANK_VALUE_DIFFERS' },
+    });
+    try {
+      const text = bodyText();
+      assert.match(text, /Notificação \+ banco/);
+      assert.match(text, /O banco registrou outro valor: R\$\s?59[.,]90 na notificação, R\$\s?61[.,]40 no banco\./);
+      await click(confirmBtn());
+      await flush(20);
+      const sent = confirmedBodies();
+      assert.equal(sent.length, 1, 'one confirm request');
+      assert.equal(sent[0].amount, 61.4, 'the value of the bank');
+      assert.ok(!('installments' in sent[0]));
+    } finally { await view.cleanup(); }
+  });
+
   scenario('P46-1 a capture with a location shows "Ver no mapa", opening the map at the point in a new tab', async () => {
     const view = await open({ ...capture(), location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: '2026-12-07T12:00:04.000Z' } });
     try {
