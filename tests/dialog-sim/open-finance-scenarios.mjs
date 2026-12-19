@@ -132,4 +132,39 @@ export function registerOpenFinanceScenarios({ B, w, fake, scenario, flush, all,
       assert.ok(!document.body.textContent.includes(SERVER_SENTENCE), 'the server text is on the screen');
     } finally { await s.close(); }
   });
+  // P50 08: the time of the bank data, on the tap of the sync line of the connection (P47); nothing without it.
+  for (const locale of ['pt-BR', 'en-US']) {
+    scenario(`P50-08a (${locale}): tapping the sync line shows the time of the bank data, and tapping again hides it`, async () => {
+      const bankUpdatedAt = new Date(2026, 11, 19, 9, 12).toISOString();
+      const lastSyncAt = new Date(2026, 11, 19, 12, 4).toISOString();
+      const s = await mountCard({ locale, items: [{ ...ITEMS[0], lastSyncAt, bankUpdatedAt }] });
+      try {
+        const texts = locale === 'en-US' ? enUS : ptBR;
+        const line = all('button').find((b) => /^(Lido pela importação|Read by the import)/.test((b.textContent ?? '').trim()));
+        assert.ok(line, 'the sync line is not a button');
+        assert.equal(line.getAttribute('aria-expanded'), 'false');
+        assert.ok(!document.body.textContent.includes(':12'), 'the bank time shows before the tap');
+        await click(line);
+        await flush(5);
+        assert.equal(line.getAttribute('aria-expanded'), 'true');
+        const day = new Date().toDateString() === new Date(2026, 11, 19).toDateString() ? texts.invOfBankDataToday : null;
+        const shown = document.body.textContent;
+        assert.ok(shown.includes('09:12'), shown);
+        if (day) assert.ok(shown.includes(day.replace('{time}', '09:12')), shown);
+        else assert.ok(shown.includes(texts.invOfBankDataOn.split('{date}')[0]), shown);
+        await click(line);
+        await flush(5);
+        assert.ok(!document.body.textContent.includes('09:12'), 'the bank time did not hide');
+      } finally { await s.close(); }
+    });
+  }
+
+  scenario('P50-08b: an older server (no bankUpdatedAt) keeps the sync line as plain text, with nothing to tap', async () => {
+    const s = await mountCard({ items: [{ ...ITEMS[0], lastSyncAt: new Date(2026, 11, 19, 12, 4).toISOString() }] });
+    try {
+      assert.equal(all('button').filter((b) => /^(Lido pela importação|Read by the import)/.test((b.textContent ?? '').trim())).length, 0);
+      assert.ok(document.body.textContent.includes('Lido pela importação em'), 'the sync line is gone');
+      assert.ok(!document.body.textContent.includes(ptBR.invOfBankDataOn.split('{date}')[0]));
+    } finally { await s.close(); }
+  });
 }

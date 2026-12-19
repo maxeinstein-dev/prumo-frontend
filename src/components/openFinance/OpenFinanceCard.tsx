@@ -14,6 +14,7 @@ import {
 } from '../../hooks/api/useOpenFinance';
 import {
   accountOptionsFor,
+  bankDataText,
   draftFromItems,
   duplicateChoice,
   isDraftChanged,
@@ -164,6 +165,8 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
   const [replaceText, setReplaceText] = useState('');
   const [replaceError, setReplaceError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  // P50 08: the connection whose time of the bank data is open (shown on the tap of its sync line, P47).
+  const [bankShown, setBankShown] = useState<string | null>(null);
   const busy = save.isPending || add.isPending || replace.isPending || remove.isPending;
 
   const handleSave = async () => {
@@ -307,7 +310,24 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
                 </div>
               )}
 
-              <p className={`text-xs font-light mb-2 ${MUTED_CLS}`}>{syncText({ lastSyncAt: item.lastSyncAt ?? null })}</p>
+              {bankDataText(item.bankUpdatedAt) ? (
+                <>
+                  <button
+                    type="button"
+                    className={`block text-left text-xs font-light mb-2 underline decoration-dotted underline-offset-2 ${MUTED_CLS}`}
+                    aria-expanded={bankShown === item.itemId}
+                    title={investTx('invOfBankDataHint')}
+                    onClick={() => setBankShown(bankShown === item.itemId ? null : item.itemId)}
+                  >
+                    {syncText({ lastSyncAt: item.lastSyncAt ?? null })}
+                  </button>
+                  {bankShown === item.itemId && (
+                    <p className={`text-xs font-light mb-2 ${MUTED_CLS}`}>{bankDataText(item.bankUpdatedAt)}</p>
+                  )}
+                </>
+              ) : (
+                <p className={`text-xs font-light mb-2 ${MUTED_CLS}`}>{syncText({ lastSyncAt: item.lastSyncAt ?? null })}</p>
+              )}
               {lastErrorText(item) && <p role="alert" className={`${ERROR_CLS} mb-3`}>{lastErrorText(item)}</p>}
               {item.error !== null && <p className={`${ERROR_CLS} mb-3`}>{TX.itemError}</p>}
               {orphans > 0 && <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>{TX.orphan(orphans)}</p>}

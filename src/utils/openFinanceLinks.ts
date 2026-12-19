@@ -12,6 +12,7 @@ import { investTx } from './investTexts';
 import { accountLabels } from './accountLabels';
 import { isShowableCode } from './apiError';
 import { errorText, errorTextKey } from './errorTexts';
+import { dayMonth } from './locale';
 
 export interface PluggyLinkAccount {
   id: string;
@@ -33,13 +34,15 @@ export interface LinksItem {
   error: string | null;
   accounts: PluggyLinkAccount[];
   orphanLinks: Array<{ pluggyAccountId: string; accountId: string | null }>;
-  /** Last successful daily import of this connection (ISO); null = not yet. */
+  /** Last successful import of this connection (ISO); null = not yet. */
   lastSyncAt?: string | null;
   /** Why the last import could not read it, as the server wrote it (log text: Portuguese, or Pluggy's English sentence).
    * Only says that there is an error: the screen never shows it (lastErrorText; the guard of t203). */
   lastError?: string | null;
   /** P49 ticket 21: the code of lastError (catalog of the backend); the screen shows its text, never lastError. */
   lastErrorCode?: string | null;
+  /** P50 08: when the bank data of this connection was last updated at Pluggy (ISO); absent from an older server. */
+  bankUpdatedAt?: string | null;
 }
 
 export interface PrumoAccount {
@@ -145,4 +148,21 @@ export function lastErrorText(item: { lastError?: string | null; lastErrorCode?:
   if (!item.lastError && !code) return null;
   const key = isShowableCode(code) ? errorTextKey(`err_${code}`) : null;
   return key ? errorText(key) : investTx('invOfLastErrorGeneric');
+}
+
+/**
+ * P50 08: when the bank data of a connection was last updated, in the device's time: "Dado do banco de hoje, 09:12",
+ * "de ontem, 21:05" or "de 16/12, 08:00". null when the server does not send it (then the screen shows nothing).
+ */
+export function bankDataText(bankUpdatedAt: string | null | undefined, now: Date = new Date()): string | null {
+  if (!bankUpdatedAt) return null;
+  const date = new Date(bankUpdatedAt);
+  if (Number.isNaN(date.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (dayKey(date) === dayKey(now)) return investTx('invOfBankDataToday', { time });
+  if (dayKey(date) === dayKey(yesterday)) return investTx('invOfBankDataYesterday', { time });
+  return investTx('invOfBankDataOn', { date: dayMonth(dayKey(date)), time });
 }
