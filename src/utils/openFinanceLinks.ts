@@ -10,6 +10,8 @@
  */
 import { investTx } from './investTexts';
 import { accountLabels } from './accountLabels';
+import { isShowableCode } from './apiError';
+import { errorText, errorTextKey } from './errorTexts';
 
 export interface PluggyLinkAccount {
   id: string;
@@ -33,8 +35,11 @@ export interface LinksItem {
   orphanLinks: Array<{ pluggyAccountId: string; accountId: string | null }>;
   /** Last successful daily import of this connection (ISO); null = not yet. */
   lastSyncAt?: string | null;
-  /** Why the last import could not read it (e.g. expired authorization). */
+  /** Why the last import could not read it, as the server wrote it (log text: Portuguese, or Pluggy's English sentence).
+   * Only says that there is an error: the screen never shows it (lastErrorText; the guard of t203). */
   lastError?: string | null;
+  /** P49 ticket 21: the code of lastError (catalog of the backend); the screen shows its text, never lastError. */
+  lastErrorCode?: string | null;
 }
 
 export interface PrumoAccount {
@@ -128,4 +133,16 @@ export function pluggyAccountLabel(account: Pick<PluggyLinkAccount, 'type' | 'nu
   const kind = account.type === 'CREDIT' ? investTx('invCreditCard') : investTx('invAccountWord');
   const number = (account.number ?? '').trim();
   return number ? investTx('invKindEnding', { kind: kind, number: number.slice(-8) }) : kind;
+}
+
+/**
+ * The reason of the last import of a connection on the screen (P49 ticket 21): the app's text of `lastErrorCode`; with no
+ * code (an older server, a text the server does not know) the screen's own sentence. Never `lastError`, the server's text.
+ * null when the last import read the connection.
+ */
+export function lastErrorText(item: { lastError?: string | null; lastErrorCode?: string | null }): string | null {
+  const code = item.lastErrorCode;
+  if (!item.lastError && !code) return null;
+  const key = isShowableCode(code) ? errorTextKey(`err_${code}`) : null;
+  return key ? errorText(key) : investTx('invOfLastErrorGeneric');
 }

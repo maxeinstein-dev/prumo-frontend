@@ -18,6 +18,7 @@ import {
   duplicateChoice,
   isDraftChanged,
   itemTitle,
+  lastErrorText,
   normalizeItemId,
   pluggyAccountLabel,
   type LinksDraft,
@@ -306,8 +307,8 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
                 </div>
               )}
 
-              <p className={`text-xs font-light mb-2 ${MUTED_CLS}`}>{syncText({ lastSyncAt: item.lastSyncAt ?? null, lastError: item.lastError ?? null })}</p>
-              {item.lastError && <p role="alert" className={`${ERROR_CLS} mb-3`}>{item.lastError}</p>}
+              <p className={`text-xs font-light mb-2 ${MUTED_CLS}`}>{syncText({ lastSyncAt: item.lastSyncAt ?? null })}</p>
+              {lastErrorText(item) && <p role="alert" className={`${ERROR_CLS} mb-3`}>{lastErrorText(item)}</p>}
               {item.error !== null && <p className={`${ERROR_CLS} mb-3`}>{TX.itemError}</p>}
               {orphans > 0 && <p className={`text-xs font-light mb-3 ${MUTED_CLS}`}>{TX.orphan(orphans)}</p>}
 

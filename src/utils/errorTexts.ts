@@ -83,6 +83,9 @@ export const ERROR_TEXTS_PT = {
   err_OPEN_FINANCE_LINK_REPEATED: 'A mesma conta aparece em dois vínculos: escolha uma conta do Prumo diferente para cada vínculo.',
   err_OPEN_FINANCE_SAVINGS_NAME_REPEATED: 'O nome "{name}" aparece duas vezes nos cofrinhos: use cada nome uma vez só, contando os outros nomes.',
   err_OPEN_FINANCE_ITEM_NOT_FOUND: 'Essa conexão não existe mais. Atualize a tela.',
+  // P49 ticket 21: o motivo da última importação (lastErrorCode de GET /open-finance/links), nunca lançados
+  err_OPEN_FINANCE_AUTHORIZATION_EXPIRED: 'A autorização deste banco venceu: reconecte no Meu Pluggy.',
+  err_OPEN_FINANCE_WAITING_USER_ACTION: 'O banco espera uma ação no Meu Pluggy antes de atualizar.',
 
   // "not found" by resource (P49 ticket 02 sends them; the texts come first so that ticket needs no frontend PR)
   err_ACCOUNT_NOT_FOUND: 'Essa conta não existe mais.',

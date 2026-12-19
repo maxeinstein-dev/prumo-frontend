@@ -61,6 +61,6 @@ check('isSavingsChanged: false for what the server has, true after an edit', () 
 
 check('syncText: when the import last read the connection, or that it has not yet', () => {
   const at = new Date(2026, 10, 28, 10, 5).toISOString();
-  assert.equal(S.syncText({ lastSyncAt: at, lastError: null }), 'Lido pela importação em 28/11/2026 10:05');
-  assert.equal(S.syncText({ lastSyncAt: null, lastError: null }), 'Ainda não lido pela importação diária');
+  assert.equal(S.syncText({ lastSyncAt: at }), 'Lido pela importação em 28/11/2026 10:05');
+  assert.equal(S.syncText({ lastSyncAt: null }), 'Ainda não lido pela importação diária');
 });

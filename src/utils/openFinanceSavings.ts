@@ -96,6 +96,6 @@ export function buildSavingsBody(rows: readonly SavingsRow[]) {
 }
 
 /** The sync line of a connection on the screen. */
-export function syncText(item: { lastSyncAt: string | null; lastError: string | null }): string {
+export function syncText(item: { lastSyncAt: string | null }): string {
   return item.lastSyncAt ? investTx('invReadOn', { when: formatCaptureDateTime(item.lastSyncAt) }) : investTx('invNotReadYet');
 }
