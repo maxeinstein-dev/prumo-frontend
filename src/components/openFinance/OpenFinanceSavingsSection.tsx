@@ -2,6 +2,7 @@ import { investTx, useInvestTx } from '../../utils/investTexts';
 import { useState } from 'react';
 import { PiggyBank, Plus, Trash2 } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
+import { getErrorMessage } from '../../utils/apiError';
 import { useOpenFinanceSavings, useSaveOpenFinanceSavings } from '../../hooks/api/useOpenFinance';
 import { draftFromSavings, isSavingsChanged, savingsError, type SavingsRow } from '../../utils/openFinanceSavings';
 import { BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, ERROR_CLS, INPUT_CLS, MUTED_CLS } from '../people/ui';
@@ -78,8 +79,8 @@ const OpenFinanceSavingsSection = ({ householdId, canEdit }: { householdId?: str
       await save.mutateAsync(draft);
       setDraft(null);
       success(TX.saved);
-    } catch {
-      showError(TX.saveFailed);
+    } catch (err) {
+      showError(getErrorMessage(err, TX.saveFailed));
     }
   };
 

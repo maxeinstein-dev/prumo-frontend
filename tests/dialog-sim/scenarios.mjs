@@ -1614,6 +1614,13 @@ if (B.AdjustDialog) {
   registerFirstUseScenarios({ B, w, fake, scenario, flush, bodyText, click });
 }
 
+// ---- P49 ticket 20: Ajustes > Conexões (Open Finance) com as recusas pelo código ---------------------------------------
+// Not guarded by `if (B.X)`: a missing component must fail the run, not skip it.
+{
+  const { registerOpenFinanceScenarios } = await import('./open-finance-scenarios.mjs');
+  registerOpenFinanceScenarios({ B, w, fake, scenario, flush, all, btn, click });
+}
+
 // ---- run ---------------------------------------------------------------------------------------------------------
 let pass = 0; let pending = 0; const failed = [];
 for (const s of scenarios) {

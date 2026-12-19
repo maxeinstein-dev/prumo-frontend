@@ -3,6 +3,7 @@ import { usePanelInfo } from '../PanelInfo';
 import { useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { useToastContext } from '../../context/ToastContext';
+import { getErrorMessage } from '../../utils/apiError';
 import { useAccounts } from '../../hooks/api/useAccounts';
 import {
   useAddOpenFinanceItem,
@@ -38,12 +39,6 @@ const TX = {
   },
   get loadError() {
     return investTx('invOfLoadError');
-  },
-  get notConfigured() {
-    return investTx('invOfNotConfigured');
-  },
-  get authFailed() {
-    return investTx('invOfAuthFailed');
   },
   get empty() {
     return investTx('invOfEmpty');
@@ -130,11 +125,9 @@ const TX = {
 };
 
 function loadErrorText(error: unknown): string {
-  // The API error carries the server's code (utils/apiError.ts); the raw body never reaches the screen.
-  const code = (error as { code?: unknown } | null)?.code;
-  if (code === 'OPEN_FINANCE_NOT_CONFIGURED') return TX.notConfigured;
-  if (code === 'OPEN_FINANCE_AUTH_FAILED') return TX.authFailed;
-  return TX.loadError;
+  // P49: the text of the code (keys missing or refused, Pluggy down: err_OPEN_FINANCE_* of utils/errorTexts.ts), or the
+  // card's own sentence; the server's sentence never reaches the screen.
+  return getErrorMessage(error, TX.loadError);
 }
 
 interface OpenFinanceCardProps {
@@ -178,8 +171,8 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
       await save.mutateAsync({ draft, items });
       setDraft(null);
       success(TX.saved);
-    } catch {
-      showError(TX.saveFailed);
+    } catch (err) {
+      showError(getErrorMessage(err, TX.saveFailed));
     }
   };
 
@@ -194,8 +187,8 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
       await add.mutateAsync(id);
       setNewItem('');
       success(TX.added);
-    } catch {
-      showError(TX.addFailed);
+    } catch (err) {
+      showError(getErrorMessage(err, TX.addFailed));
     }
   };
 
@@ -211,8 +204,8 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
       setReplacing(null);
       setReplaceText('');
       success(TX.replaced);
-    } catch {
-      showError(TX.replaceFailed);
+    } catch (err) {
+      showError(getErrorMessage(err, TX.replaceFailed));
     }
   };
 
@@ -222,8 +215,8 @@ const OpenFinanceCard = ({ householdId, canEdit }: OpenFinanceCardProps) => {
       setRemoving(null);
       setDraft(null);
       success(TX.removed);
-    } catch {
-      showError(TX.removeFailed);
+    } catch (err) {
+      showError(getErrorMessage(err, TX.removeFailed));
     }
   };
 

@@ -43,8 +43,16 @@ export const axiosInstance = {
     return { status, data: body };
   },
 };
+// P49 ticket 20: Ajustes > Conexões. `openFinance(method, url, payload)` answers the envelope or throws (an ApiError).
+const openFinance = async (method: string, url: string, payload?: unknown) => {
+  g.__fake.calls.push({ kind: 'open-finance', method, url, payload });
+  return g.__fake.openFinance(method, url, payload);
+};
+// Only while a scenario programs it: the other screens that read /open-finance/... keep the `people` handler.
+const isOpenFinanceUrl = (url: string) => url.startsWith('/open-finance/') && typeof g.__fake.openFinance === 'function';
 export const apiClient = {
   get: async (url: string, params?: unknown) => {
+    if (isOpenFinanceUrl(url)) return openFinance('GET', url, params);
     // P38 L1: GET /captures/possible-matches; the scenario programs `fake.possibleMatches(params)` ({ data: [...] })
     if (url === '/captures/possible-matches') {
       g.__fake.calls.push({ kind: 'possible-matches', url, payload: params });
@@ -56,13 +64,15 @@ export const apiClient = {
     }
     return (await people('GET', url, params)).body;
   },
-  put: async (url: string, payload?: unknown) => (await people('PUT', url, payload)).body,
+  put: async (url: string, payload?: unknown) => (isOpenFinanceUrl(url) ? openFinance('PUT', url, payload) : (await people('PUT', url, payload)).body),
   patch: async (url: string, payload?: unknown) => (await people('PATCH', url, payload)).body,
   delete: async (url: string) => {
+    if (isOpenFinanceUrl(url)) return openFinance('DELETE', url);
     const { status, body } = await people('DELETE', url);
     return status === 204 ? { success: true } : body;
   },
   post: async (url: string, payload: unknown, cfg?: unknown) => {
+    if (isOpenFinanceUrl(url)) return openFinance('POST', url, payload);
     // "Ajustar saldo": POST /accounts/:id/adjust-balance answers the envelope { success, data: { account, adjustment } }.
     if (/^\/accounts\/[^/]+\/adjust-balance$/.test(url)) {
       g.__fake.calls.push({ kind: 'adjust', url, payload });

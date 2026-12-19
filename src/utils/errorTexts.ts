@@ -77,6 +77,13 @@ export const ERROR_TEXTS_PT = {
   err_OPEN_FINANCE_AUTH_FAILED: 'A Pluggy recusou as chaves do servidor. Confira se o segredo venceu.',
   err_OPEN_FINANCE_UNAVAILABLE: 'A Pluggy não respondeu agora. Tente de novo em instantes.',
 
+  // P49 ticket 20: Ajustes > Conexões (register and renew a connection, link its accounts, the savings boxes). The two
+  // texts the card had for the Pluggy failures (invOfNotConfigured, invOfAuthFailed) were the ones above: moved here.
+  err_OPEN_FINANCE_LINK_TAKEN: 'Esta conexão já está cadastrada: confira o id copiado do Meu Pluggy.',
+  err_OPEN_FINANCE_LINK_REPEATED: 'A mesma conta aparece em dois vínculos: escolha uma conta do Prumo diferente para cada vínculo.',
+  err_OPEN_FINANCE_SAVINGS_NAME_REPEATED: 'O nome "{name}" aparece duas vezes nos cofrinhos: use cada nome uma vez só, contando os outros nomes.',
+  err_OPEN_FINANCE_ITEM_NOT_FOUND: 'Essa conexão não existe mais. Atualize a tela.',
+
   // "not found" by resource (P49 ticket 02 sends them; the texts come first so that ticket needs no frontend PR)
   err_ACCOUNT_NOT_FOUND: 'Essa conta não existe mais.',
   err_TRANSACTION_NOT_FOUND: 'Essa transação não existe mais.',
