@@ -8,6 +8,8 @@ import CaptureCard, { type CaptureBusy } from '../components/captures/CaptureCar
 import CaptureConfirmModal from '../components/captures/CaptureConfirmModal';
 import CaptureTransferBlock from '../components/captures/CaptureTransferBlock';
 import InvestmentCaptureDialog from '../components/captures/InvestmentCaptureDialog';
+import BankAdjustDialog from '../components/captures/BankAdjustDialog';
+import { applyAdjustBody } from '../utils/captureAdjust';
 import StudyCaptureList from '../components/captures/StudyCaptureList';
 import { hiddenPairSides, transferPairOf, type TransferBody } from '../utils/captureTransfer';
 import { useI18n } from '../context/I18nContext';
@@ -23,6 +25,7 @@ import {
   useConfirmTransferPair,
   useDismissCapture,
   useRestoreCapture,
+  useApplyCaptureAdjust,
 } from '../hooks/api/useCaptures';
 import { getCategoryDisplayName } from '../lib/enums';
 import { canWritePeople } from '../utils/people';
@@ -73,6 +76,8 @@ const Captures = () => {
     }, { replace: true });
   const [editing, setEditing] = useState<CaptureItem | null>(null);
   const [investing, setInvesting] = useState<CaptureItem | null>(null);
+  // P50 06: the item "O banco mostra diferente" whose fix is open
+  const [adjusting, setAdjusting] = useState<CaptureItem | null>(null);
 
   const list = useCaptures({ householdId, status });
   const pendingCount = useCapturesCount(householdId, 'PENDING');
@@ -80,6 +85,7 @@ const Captures = () => {
   const dismiss = useDismissCapture();
   const restore = useRestoreCapture();
   const confirmTransfer = useConfirmTransferPair();
+  const applyAdjust = useApplyCaptureAdjust();
   const { data: availableAccounts } = useAvailableAccounts(householdId ?? '', false);
   const { data: categories } = useCategories({ householdId });
 
@@ -128,6 +134,7 @@ const Captures = () => {
     if (confirm.isPending && confirm.variables?.id === id) return 'confirm';
     if (dismiss.isPending && dismiss.variables?.id === id) return 'dismiss';
     if (restore.isPending && restore.variables?.id === id) return 'restore';
+    if (applyAdjust.isPending && applyAdjust.variables?.id === id) return 'dismiss';
     return null;
   };
 
@@ -162,6 +169,17 @@ const Captures = () => {
     try {
       await dismiss.mutateAsync({ id: item.id, householdId });
       success(tx('captureDismissedToast'));
+    } catch (error) {
+      reportFailure(error);
+    }
+  };
+
+  // P50 06: "Deixar como está" keeps the purchase and closes the item for good
+  const handleKeep = async (item: CaptureItem) => {
+    if (!householdId) return;
+    try {
+      await applyAdjust.mutateAsync({ id: item.id, householdId, body: applyAdjustBody('keep') });
+      success(ax('appBadKept'));
     } catch (error) {
       reportFailure(error);
     }
@@ -243,6 +261,8 @@ const Captures = () => {
               onDismiss={() => void handleDismiss(item)}
               onRestore={() => void handleRestore(item)}
               onInvest={() => setInvesting(item)}
+              onAdjust={() => setAdjusting(item)}
+              onKeep={() => void handleKeep(item)}
               transfer={transferPairOf(item) ? (
                 <CaptureTransferBlock
                   item={item}
@@ -303,6 +323,7 @@ const Captures = () => {
       <div className="max-w-2xl">{body}</div>
 
       <InvestmentCaptureDialog item={investing} householdId={householdId} onClose={() => setInvesting(null)} />
+      <BankAdjustDialog item={adjusting} householdId={householdId} onClose={() => setAdjusting(null)} />
 
       {editing && householdId && (
         <CaptureConfirmModal

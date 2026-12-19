@@ -85,6 +85,11 @@ export const apiClient = {
       if (g.__fake.linkFails) throw Object.assign(new Error('conflict'), { status: g.__fake.linkFails });
       return { data: { created: false, capture: { id: url.split('/')[2], status: 'CONFIRMED', transactionId: (payload as { transactionId: string }).transactionId }, transaction: { id: (payload as { transactionId: string }).transactionId } } };
     }
+    // P50 06: "O banco mostra diferente" (apply or keep)
+    if (/^\/captures\/[^/?]+\/apply-adjust/.test(url)) {
+      g.__fake.calls.push({ kind: 'apply-adjust', url, payload });
+      return g.__fake.applyAdjust(url, payload);
+    }
     if (url === '/captures/card-rules') {
       g.__fake.calls.push({ kind: 'remember-card', url, payload });
       if (g.__fake.rememberFails) throw new Error('offline');
