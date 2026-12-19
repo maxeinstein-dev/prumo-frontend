@@ -58,8 +58,9 @@ check('demo: the Caixa has a card purchase from the bank (invented), on a card o
   const get = (url: string, params: Record<string, string> = {}) =>
     A.handleDemoRequest({ method: 'get', url, params: { householdId: A.DEMO_HOUSEHOLD_ID, ...params } }, NOW).body.data;
   const list = get('/captures', { status: 'PENDING' });
-  const bank = list.filter((c: { package: string; parsed: unknown }) => R.isBankCardPurchase(c));
-  assert.equal(bank.length, 1, 'one card purchase from the bank');
+  // P50 03 added a purchase in installments from the bank: this one is the purchase paid at once.
+  const bank = list.filter((c: { package: string; parsed: unknown; suggestion: { installments?: number | null } }) => R.isBankCardPurchase(c) && !c.suggestion.installments);
+  assert.equal(bank.length, 1, 'one card purchase from the bank paid at once');
   const cards = get('/accounts').accounts.filter((a: { type: string }) => a.type === 'CREDIT').map((a: { id: string }) => a.id);
   assert.ok(cards.includes(bank[0].suggestion.accountId), 'the card is already chosen');
   assert.equal(bank[0].suggestion.type, 'EXPENSE');

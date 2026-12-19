@@ -103,6 +103,8 @@ export function fallbackCategory(type: 'INCOME' | 'EXPENSE'): string {
  */
 export function oneTapConfirmBody(suggestion: CaptureSuggestion, todayKey: string): ConfirmBodyResult {
   const draft = draftFromSuggestion(suggestion, todayKey);
+  // P50 03: a purchase in installments never goes in one tap (it would post the whole total at once): the form opens in Nx.
+  if (typeof suggestion.installments === 'number' && suggestion.installments >= 2) return { ok: false, missing: [] };
   if ((draft.type === 'INCOME' || draft.type === 'EXPENSE') && !draft.categoryName) {
     draft.categoryName = fallbackCategory(draft.type);
   }

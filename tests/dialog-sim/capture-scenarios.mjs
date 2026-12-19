@@ -121,6 +121,46 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     } finally { await view.cleanup(); }
   });
 
+  // P50 03: a purchase in installments the bank listed (installment 1 of 3): the form opens in 3x with the total, says
+  // the invoice of the first installment and, since the bank puts it in another one, warns; confirming sends 3 and the total.
+  scenario('P50-03a a purchase in 3x from the bank: Parcelada em opens at 3, the preview and the bank warning, confirm sends 3 and the total', async () => {
+    const view = await open({
+      id: 'cap-of-3x', package: 'open-finance', title: 'Open Finance', text: 'Loja Inventada',
+      postedAt: '2026-12-07T15:00:00.000Z', status: 'PENDING', transactionId: null,
+      parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 30000, amount: 300, installments: 3, installmentAmountCents: 10000, billMonth: '2027-01', merchant: 'Loja Inventada', description: 'Loja Inventada', accountId: 'acc-card', source: 'open-finance', pluggyTransactionId: 'linha-inventada-3x' },
+      suggestion: { type: 'EXPENSE', accountId: 'acc-card', categoryName: 'SHOPPING', amount: 300, description: 'Loja Inventada', date: '2026-12-07T15:00:00.000Z', cardLast4: null, warning: null, installments: 3, installmentAmount: 100, bankInvoiceMonth: '2027-01' },
+    });
+    try {
+      assert.equal(installmentsSelect()?.value, '3', 'the form opens in 3x');
+      const text = bodyText();
+      assert.match(text, /3x de R\$ 100,00/);
+      // The card of the simulation has no closing day: the invoice is the calendar month of the purchase.
+      assert.match(text, /1ª parcela na fatura de dezembro de 2026\./);
+      assert.match(text, /O banco põe a 1ª parcela na fatura de janeiro de 2027\./);
+      await click(confirmBtn());
+      await flush(20);
+      const sent = confirmedBodies();
+      assert.equal(sent.length, 1, 'one confirm request');
+      assert.equal(sent[0].installments, 3);
+      assert.equal(sent[0].amount, 300, 'the amount is the total of the purchase');
+      assert.ok(!('installmentAmount' in sent[0]), 'the server splits it (P31): no part value is sent');
+      assert.equal(view.done.count, 1);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('P50-03b a purchase in 3x from the bank whose bill Prumo agrees with: no warning', async () => {
+    const view = await open({
+      id: 'cap-of-3y', package: 'open-finance', title: 'Open Finance', text: 'Loja Inventada',
+      postedAt: '2026-12-07T15:00:00.000Z', status: 'PENDING', transactionId: null,
+      parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 30000, amount: 300, installments: 3, installmentAmountCents: 10000, accountId: 'acc-card', source: 'open-finance' },
+      suggestion: { type: 'EXPENSE', accountId: 'acc-card', categoryName: 'SHOPPING', amount: 300, description: 'Loja Inventada', date: '2026-12-07T15:00:00.000Z', cardLast4: null, warning: null, installments: 3, installmentAmount: 100, bankInvoiceMonth: null },
+    });
+    try {
+      assert.match(bodyText(), /1ª parcela na fatura de dezembro de 2026\./);
+      assert.doesNotMatch(bodyText(), /O banco põe/);
+    } finally { await view.cleanup(); }
+  });
+
   scenario('P46-1 a capture with a location shows "Ver no mapa", opening the map at the point in a new tab', async () => {
     const view = await open({ ...capture(), location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: '2026-12-07T12:00:04.000Z' } });
     try {

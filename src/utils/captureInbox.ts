@@ -34,6 +34,12 @@ export interface CaptureSuggestion {
   date: string;
   /** P21 L7: only on XP drafts (a dividend or a reinvestment), which become investment movements. */
   investment?: CaptureInvestment | null;
+  /** P50 03: installments the reading knows (2..24); `amount` is then the total. Absent on an older server. */
+  installments?: number | null;
+  /** P50 03: reais of one installment as the bank charged it (informative; the server splits the total, P31). */
+  installmentAmount?: number | null;
+  /** P50 03: 'YYYY-MM' of the bank's bill for installment 1, only when Prumo would put it in another one. */
+  bankInvoiceMonth?: string | null;
 }
 
 /** One row of GET /captures (and of the transition answers, without the suggestion). */

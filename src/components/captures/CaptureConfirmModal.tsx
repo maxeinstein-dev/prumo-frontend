@@ -33,7 +33,8 @@ import { QuickSplitPills } from '../people/QuickSplitPills';
 import { usePeople, type Person } from '../../hooks/api/usePeople';
 import { shareFailureMessage } from '../../utils/people';
 import { confirmExtras, quickSplitPerson, readLastSplitPerson, writeLastSplitPerson, type QuickSplit } from '../../utils/defaultSplit';
-import { installmentHint, installmentOptions, installmentsAllowed, openingInstallments, withInstallments } from '../../utils/captureInstallments';
+import { bankInvoiceNote, firstInvoiceNote, installmentHint, installmentOptions, installmentsAllowed, openingInstallments, withInstallments } from '../../utils/captureInstallments';
+import { effectiveClosingDay } from '../../utils/closingDay';
 import { initialSelection, paymentBody, type PaymentAmounts, type PaymentMissing } from '../../utils/captureBillPayment';
 import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
 import { RefundField } from '../transactions/RefundField';
@@ -157,6 +158,10 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   }, [moreInUse]);
   const partValue = partCurrency.numericValue > 0 ? partCurrency.numericValue : null;
   const hint = installmentHint(amountValue, installmentCount, partValue);
+  // P50 03: where the series starts (the card's window) and, when the bank says another bill, its warning
+  const chosenAccount = (availableAccounts?.accounts ?? []).find((account) => account.id === draft.accountId);
+  const firstInvoice = firstInvoiceNote({ count: installmentCount, date: draft.date, closingDay: effectiveClosingDay(chosenAccount), isCard: accountType === 'CREDIT' });
+  const bankInvoice = bankInvoiceNote(item.suggestion.bankInvoiceMonth, installmentCount);
 
   // P38 L1: a transaction already in the books with the same account, amount and a close day. Typing an amount asks again once
   // it settles (300 ms); a purchase in installments is not compared (its amount is the total, the books hold the parts).
@@ -500,6 +505,12 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
               </div>
             )}
             {hint && <p id="capture-installments-hint" className={`text-xs font-light ${MUTED_CLS}`}>{ax('appCcmHintTail', { hint })}</p>}
+            {firstInvoice && <p className={`text-xs font-light ${MUTED_CLS}`}>{firstInvoice}</p>}
+            {bankInvoice && (
+              <p className="flex items-start gap-1.5 rounded-md bg-amber-50 dark:bg-amber-900/30 px-2 py-1.5 text-xs font-light text-amber-800 dark:text-amber-200" role="status">
+                {bankInvoice}
+              </p>
+            )}
           </div>
         )}
 
