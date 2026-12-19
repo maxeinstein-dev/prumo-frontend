@@ -1030,7 +1030,29 @@ function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
     transferPair: null,
     mayPayBills: false,
     location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: postedAt, address: 'Rua de Exemplo, Centro' },
-  }];
+  }, demoBankCardCapture(w)];
+}
+
+/**
+ * P50 ticket 02: a card purchase only the bank saw (Open Finance), invented: it waits in the Caixa with the bank as its
+ * origin and the demo card already chosen. Newer than the purchase above, so the oldest one stays the same.
+ */
+function demoBankCardCapture(w: DemoWorld): CaptureItem {
+  const postedAt = `${addDays(w.today, -1)}T15:00:00.000Z`;
+  return {
+    id: 'demo-captura-banco-mercado',
+    package: 'open-finance',
+    title: 'Open Finance',
+    text: 'Mercado Exemplo',
+    postedAt,
+    status: 'PENDING',
+    parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 5630, amount: 56.3, description: 'Mercado Exemplo', merchant: 'Mercado Exemplo', accountId: DEMO_CARD_ID, source: 'open-finance' },
+    transactionId: null,
+    suggestion: { type: 'EXPENSE', accountId: DEMO_CARD_ID, categoryName: CategoryName.FOOD, amount: 56.3, description: 'Mercado Exemplo', date: postedAt },
+    transferPair: null,
+    mayPayBills: false,
+    location: null,
+  };
 }
 
 /** The axios adapter of the demo: the same answers, shaped as an axios response; errors carry it as `response`. */
