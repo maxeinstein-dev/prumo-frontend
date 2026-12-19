@@ -79,10 +79,10 @@ check('demo: /captures/count answers a backlog over the limit (the example captu
   const NOW = new Date('2026-12-08T15:00:00Z');
   const res = A.handleDemoRequest({ method: 'get', url: '/captures/count', params: { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID } }, NOW);
   assert.equal(res.status, 200);
-  assert.equal(res.body.data.count, 4); // P50 02: + a card purchase from the bank; P50 03: + one in 3x; P50 04: + notification + bank
+  assert.equal(res.body.data.count, 5); // P50 02: + a card purchase from the bank; P50 03: + one in 3x; P50 04: + notification + bank; P50 05: + a Pix of e-mail + bank
   const backlog = H.parseCaptureBacklog(res.body.data.backlog);
   assert.ok(backlog, 'the demo sends a backlog');
-  assert.equal(backlog.pending, 4);
+  assert.equal(backlog.pending, 5);
   assert.equal(backlog.overLimit, true);
   assert.ok(backlog.oldestWaitingDays > 2);
   const list = A.handleDemoRequest({ method: 'get', url: '/captures', params: { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID } }, NOW).body.data;

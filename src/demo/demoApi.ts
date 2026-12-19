@@ -1065,7 +1065,32 @@ function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
     transferPair: null,
     mayPayBills: false,
     location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: postedAt, address: 'Rua de Exemplo, Centro' },
-  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w), demoMergedCapture(w)];
+  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w), demoMergedCapture(w), demoMergedPixCapture(w)];
+}
+
+/**
+ * P50 ticket 05: the Mercado Pago e-mail of a Pix sent and the bank line of the same Pix, invented, joined in one capture
+ * of the checking account: the same value, so no warning; the tap says "Notificação + banco".
+ */
+function demoMergedPixCapture(w: DemoWorld): CaptureItem {
+  const postedAt = `${addDays(w.today, -1)}T13:20:00.000Z`;
+  return {
+    id: 'demo-captura-pix-banco',
+    package: 'com.google.android.gm',
+    title: 'Mercado Pago',
+    text: 'Seu Pix foi enviado\nSeu Pix de R$ 45,00 foi enviado\nFULANO EXEMPLO\nMercado Pago',
+    postedAt,
+    status: 'PENDING',
+    parsed: {
+      kind: 'PIX_OUT', type: 'EXPENSE', method: 'PIX', amountCents: 4500, amount: 45, description: 'FULANO EXEMPLO',
+      bank: { pluggyTransactionId: 'demo-linha-pix', amountCents: 4500, date: postedAt.slice(0, 10) },
+    },
+    transactionId: null,
+    suggestion: { type: 'EXPENSE', accountId: DEMO_CHECKING_ID, categoryName: CategoryName.OTHER_EXPENSES, amount: 45, description: 'FULANO EXEMPLO', date: postedAt } as CaptureItem['suggestion'],
+    transferPair: null,
+    mayPayBills: false,
+    location: null,
+  };
 }
 
 /**

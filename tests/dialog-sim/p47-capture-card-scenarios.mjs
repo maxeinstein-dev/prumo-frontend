@@ -130,5 +130,23 @@ export function registerCaptureCardScenarios({ B, w, scenario, flush, click }) {
         assert.match(text(), /Na notificação\s*R\$\s?42[.,]90/);
       });
     });
+
+    // P50 05: the Mercado Pago e-mail of a Pix sent and the bank line of the same Pix are one capture: one number, no
+    // warning (same value), and the origin "Notificação + banco" on the tap, with no second value.
+    as(`P50-05a Pix of e-mail + bank with the same value: one number, no warning, the joined origin on the tap${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount(capture({
+          package: 'com.google.android.gm', title: 'Mercado Pago', text: 'Seu Pix de R$ 45,00 foi enviado\nFULANO INVENTADO\nMercado Pago',
+          parsed: { kind: 'PIX_OUT', type: 'EXPENSE', amountCents: 4500, method: 'PIX', description: 'FULANO INVENTADO', bank: { pluggyTransactionId: 'linha-inventada', amountCents: 4500, date: '2026-12-07' } },
+          suggestion: { type: 'EXPENSE', accountId: 'acc-1', categoryName: 'OTHER_EXPENSES', amount: 45, description: 'Fulano inventado', date: '2026-12-07T12:00:00.000Z', cardLast4: null, warning: null },
+        }));
+        assert.equal(countMoney(text()), 1, text().slice(0, 300));
+        assert.match(text(), /R\$\s?45[.,]00/);
+        assert.doesNotMatch(text(), /O banco registrou outro valor/);
+        await click(document.querySelector('[data-testid="capture-toggle"]'));
+        assert.match(text(), /Notificação \+ banco/);
+        assert.doesNotMatch(text(), /Na notificação/, 'the same value: no second number');
+      });
+    });
   }
 }
