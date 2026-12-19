@@ -26,7 +26,7 @@ export function registerOpenFinanceScenarios({ B, w, fake, scenario, flush, all,
     B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: SERVER_SENTENCE, ...(params ? { params } : {}) } });
 
   /** Mounts the card; `refuse` = { [method + ' ' + path]: { status, code } } makes that call fail like the server would. */
-  async function mountCard({ locale = 'pt-BR', refuse = {} } = {}) {
+  async function mountCard({ locale = 'pt-BR', refuse = {}, items = ITEMS } = {}) {
     document.body.innerHTML = '<div id="root"></div>';
     B.LocaleLogic.setActiveLocale(locale);
     globalThis.__translations = locale === 'en-US' ? enUS : ptBR;
@@ -37,7 +37,7 @@ export function registerOpenFinanceScenarios({ B, w, fake, scenario, flush, all,
     fake.openFinance = async (method, url) => {
       const key = `${method} ${url.split('?')[0]}`;
       if (refuse[key]) throw refusalOf(refuse[key]);
-      if (key === 'GET /open-finance/links') return { success: true, data: { items: JSON.parse(JSON.stringify(ITEMS)) } };
+      if (key === 'GET /open-finance/links') return { success: true, data: { items: JSON.parse(JSON.stringify(items)) } };
       if (key === 'GET /open-finance/savings') return { success: true, data: { savings: [] } };
       return { success: true, data: {} };
     };
@@ -109,6 +109,27 @@ export function registerOpenFinanceScenarios({ B, w, fake, scenario, flush, all,
     const s = await mountCard({ refuse: { 'GET /open-finance/links': { status: 503, code: 'OPEN_FINANCE_NOT_CONFIGURED' } } });
     try {
       assert.ok(s.alerts().includes(ptBR.err_OPEN_FINANCE_NOT_CONFIGURED), JSON.stringify(s.alerts()));
+    } finally { await s.close(); }
+  });
+
+  // P49 ticket 21: the reason of the last import (lastError, the server's text in a 200) never reaches the screen.
+  for (const locale of ['pt-BR', 'en-US']) {
+    scenario(`P49-21a (${locale}): a connection the last import could not read shows the app's text of lastErrorCode, never lastError`, async () => {
+      const items = [{ ...ITEMS[0], lastError: SERVER_SENTENCE, lastErrorCode: 'OPEN_FINANCE_UNAVAILABLE' }];
+      const s = await mountCard({ locale, items });
+      try {
+        const texts = locale === 'en-US' ? enUS : ptBR;
+        assert.ok(s.alerts().includes(texts.err_OPEN_FINANCE_UNAVAILABLE), JSON.stringify(s.alerts()));
+        assert.ok(!document.body.textContent.includes(SERVER_SENTENCE), 'the server text is on the screen');
+      } finally { await s.close(); }
+    });
+  }
+
+  scenario('P49-21b: an older server (lastError without lastErrorCode) shows the screen\'s own sentence', async () => {
+    const s = await mountCard({ items: [{ ...ITEMS[0], lastError: SERVER_SENTENCE }] });
+    try {
+      assert.ok(s.alerts().includes(ptBR.invOfLastErrorGeneric), JSON.stringify(s.alerts()));
+      assert.ok(!document.body.textContent.includes(SERVER_SENTENCE), 'the server text is on the screen');
     } finally { await s.close(); }
   });
 }

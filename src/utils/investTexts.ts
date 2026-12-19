@@ -431,6 +431,7 @@ export const INVEST_TEXTS_PT = {
   invOfLoadError: 'Não foi possível ler as conexões agora.',
   invOfEmpty: 'Nenhuma conexão cadastrada. Cole abaixo o id de uma conexão do Meu Pluggy.',
   invOfItemError: 'A Pluggy não conseguiu ler esta conexão agora. Os vínculos salvos dela continuam valendo.',
+  invOfLastErrorGeneric: 'A última importação não conseguiu ler esta conexão. Abra o Meu Pluggy e confira se ela está ativa.',
   invOfOrphanOne: '1 vínculo aponta para uma conta que este banco não lista mais; ele sai quando você salvar.',
   invOfIgnore: 'Não vincular (ignorar)',
   invOfDuplicate: 'A mesma conta do Prumo foi escolhida para duas contas do banco. Escolha só uma.',

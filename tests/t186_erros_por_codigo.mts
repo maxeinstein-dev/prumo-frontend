@@ -8,8 +8,11 @@ import { check, checkAsync, frontSrc } from './harness.mts';
 // erro por utils/apiError.ts › toApiError(status, corpo): `message` é sempre do app, escolhida pelo código; a frase do
 // servidor fica em `serverMessage`/`serverDetails`, só para log. Três partes de guarda (specs/planos/P49):
 // 1. comportamento: uma sentinela em todo lugar onde o servidor escreve texto nunca chega a `message`;
-// 2. varredura de src: ninguém lê o corpo cru do erro nem a frase do servidor fora de SERVER_MESSAGE_READERS;
-// 3. lista honesta: SERVER_MESSAGE_READERS só lista arquivo que existe, com motivo e ticket, e que de fato lê a frase.
+// 2. varredura de src: ninguém lê o corpo cru do erro nem a frase do servidor (serverMessage/serverDetails) fora de
+//    utils/apiError.ts e de quem só a escreve no console (SERVER_MESSAGE_CONSOLE, lista fechada); nenhum
+//    `err instanceof Error ? err.message : <frase>` à mão (getErrorMessage decide);
+// 3. lista honesta: SERVER_MESSAGE_CONSOLE só lista arquivo que existe, com motivo, e que de fato escreve a frase no
+//    console, só no console. Desde o ticket 21 a ponte SERVER_MESSAGE_READERS (quem ainda lia a frase) não existe mais.
 // Todos os valores são inventados. API_ERROR_MODULE aponta para uma cópia alterada do módulo (sabotagem).
 
 console.log('\n[erros por código] a tela nunca mostra texto do servidor (P49 ticket 01)');
@@ -17,11 +20,16 @@ console.log('\n[erros por código] a tela nunca mostra texto do servidor (P49 ti
 const SENTINEL = 'SERVIDOR_NAO_PODE_APARECER';
 
 /**
- * Files that may still read the server's English sentence (`serverMessage`/`serverDetails`), with the reason and the
- * P49 ticket that removes them. The list only shrinks: the area ticket reads the code instead and takes its entry out;
- * ticket 21 empties it.
+ * Files that may write the server's English sentence (`serverMessage`/`serverDetails`) to the console, and only to the
+ * console (every line that names it calls console.*), with the reason. Closed list: no screen reads the sentence (P49
+ * ticket 21 removed the bridge SERVER_MESSAGE_READERS). Empty today: nobody logs it besides utils/apiError.ts.
  */
-export const SERVER_MESSAGE_READERS: Record<string, { why: string; ticket: number }> = {};
+export const SERVER_MESSAGE_CONSOLE: Record<string, string> = {};
+
+/** Files where `x instanceof Error ? x.message : …` is not a text for the screen (closed list, with the reason). */
+export const ERROR_MESSAGE_BY_HAND: Record<string, string> = {
+  'main.tsx': 'os avisos globais de erro só testam se é falha ao carregar um pedaço do app (Sentry), nada vai para a tela',
+};
 
 /** Codes only the app emits (the demonstration's invented server): they have a text and are not in the backend copy. */
 export const APP_ONLY_CODES: Record<string, string> = {
@@ -255,21 +263,34 @@ const walk = (dir: string): string[] =>
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
 const rel = (file: string) => file.split(String.fromCharCode(92)).join('/').split('/src/').pop() as string;
-const appFiles = () =>
-  walk(frontSrc(''))
+const srcRoot = process.env.ERRORS_SCAN_DIR || frontSrc('');
+const allFiles = () =>
+  walk(srcRoot)
     .map((f) => [f, rel(f)] as const)
-    .filter(([, r]) => /\.(ts|tsx)$/.test(r) && !r.startsWith('demo/') && !r.startsWith('i18n/') && r !== 'utils/apiError.ts');
+    .filter(([, r]) => /\.(ts|tsx)$/.test(r) && !r.startsWith('i18n/') && r !== 'utils/apiError.ts');
+const appFiles = () => allFiles().filter(([, r]) => !r.startsWith('demo/'));
 const filesOf = (hits: string[]) => [...new Set(hits.map((h) => h.split(':')[0]))].join(', ');
 const codeLines = (file: string) =>
   readFileSync(file, 'utf8').split('\n').map((line, i) => [line, i + 1] as const).filter(([line]) => !/^\s*(\/\/|\*|\/\*)/.test(line));
 
-check('guarda: só os arquivos de SERVER_MESSAGE_READERS leem a frase do servidor (serverMessage/serverDetails)', () => {
+check('guarda: ninguém em src lê a frase do servidor (serverMessage/serverDetails) fora de utils/apiError.ts e do console', () => {
   const hits: string[] = [];
-  for (const [file, r] of appFiles()) {
-    if (r in SERVER_MESSAGE_READERS) continue;
-    for (const [line, n] of codeLines(file)) if (/\bserver(Message|Details)\b/.test(line)) hits.push(`${r}:${n}: ${line.trim().slice(0, 80)}`);
+  for (const [file, r] of allFiles()) {
+    const consoleOnly = r in SERVER_MESSAGE_CONSOLE;
+    for (const [line, n] of codeLines(file)) {
+      if (/\bserver(Message|Details)\b/.test(line) && !(consoleOnly && /\bconsole\.\w+\(/.test(line))) hits.push(`${r}:${n}: ${line.trim().slice(0, 80)}`);
+    }
   }
   assert.deepEqual(hits, [], `a tela leria a frase do servidor em ${filesOf(hits)}`);
+});
+
+check('guarda: nenhum `err instanceof Error ? err.message : …` à mão (getErrorMessage decide a frase)', () => {
+  const hits: string[] = [];
+  for (const [file, r] of allFiles()) {
+    if (r in ERROR_MESSAGE_BY_HAND) continue;
+    for (const [line, n] of codeLines(file)) if (/instanceof Error\s*\?\s*[\w.]+\.message\s*:/.test(line)) hits.push(`${r}:${n}: ${line.trim().slice(0, 80)}`);
+  }
+  assert.deepEqual(hits, [], `frase de erro montada à mão em ${filesOf(hits)}`);
 });
 
 check('guarda: ninguém lê o corpo cru do erro (response.data.error/message, .error.message)', () => {
@@ -290,14 +311,19 @@ check('guarda: o interceptor de utils/api.ts cria o erro por toApiError e não m
 
 // ---- 3. lista honesta ------------------------------------------------------------------------------------------------
 
-check('SERVER_MESSAGE_READERS: arquivo existe, tem motivo e ticket, e de fato lê a frase do servidor', () => {
+check('SERVER_MESSAGE_CONSOLE e ERROR_MESSAGE_BY_HAND: arquivo existe, tem motivo e de fato faz o que a lista diz', () => {
   const problems: string[] = [];
-  for (const [r, { why, ticket }] of Object.entries(SERVER_MESSAGE_READERS)) {
+  for (const [r, why] of Object.entries(SERVER_MESSAGE_CONSOLE)) {
     const path = frontSrc(r);
     if (!existsSync(path)) { problems.push(`${r}: não existe`); continue; }
     if (why.trim().length < 20) problems.push(`${r}: motivo curto demais`);
-    if (!Number.isInteger(ticket) || ticket < 2 || ticket > 21) problems.push(`${r}: ticket ${ticket} fora do P49`);
-    if (!codeLines(path).some(([line]) => /\bserver(Message|Details)\b/.test(line))) problems.push(`${r}: não usa serverMessage/serverDetails (tire da lista)`);
+    if (!codeLines(path).some(([line]) => /\bserver(Message|Details)\b/.test(line) && /\bconsole\.\w+\(/.test(line))) problems.push(`${r}: não escreve a frase no console (tire da lista)`);
+  }
+  for (const [r, why] of Object.entries(ERROR_MESSAGE_BY_HAND)) {
+    const path = frontSrc(r);
+    if (!existsSync(path)) { problems.push(`${r}: não existe`); continue; }
+    if (why.trim().length < 20) problems.push(`${r}: motivo curto demais`);
+    if (!codeLines(path).some(([line]) => /instanceof Error\s*\?\s*[\w.]+\.message\s*:/.test(line))) problems.push(`${r}: não tem o padrão (tire da lista)`);
   }
   assert.deepEqual(problems, [], problems.join(' | '));
 });

@@ -119,16 +119,11 @@ check('recorrência parecida com o salário: a janela lê o candidato de params 
   assert.equal(I.similarRecurrenceOf(undefined), null);
 });
 
-check('nenhuma regex sobre a frase do servidor sobra na Renda; os três arquivos saíram de SERVER_MESSAGE_READERS', () => {
+check('nenhuma regex sobre a frase do servidor sobra na Renda (a lista de leitores do t186 acabou no ticket 21)', () => {
   const files = ['utils/income.ts', 'utils/incomeSimulator.ts', 'components/income/EmploymentFormDialog.tsx', 'components/income/shared.tsx',
     'components/income/SimulatorPanel.tsx'];
   for (const file of files) {
     const src = readFileSync(frontSrc(file), 'utf8');
     assert.doesNotMatch(src, /serverMessage|serverDetails|out of reach|cannot be a credit card|already feeds|payDay is required/i, file);
-  }
-  const guard = readFileSync(new URL('./t186_erros_por_codigo.mts', import.meta.url), 'utf8');
-  const readers = guard.slice(guard.indexOf('SERVER_MESSAGE_READERS'), guard.indexOf('};', guard.indexOf('SERVER_MESSAGE_READERS')));
-  for (const file of ['utils/income.ts', 'utils/incomeSimulator.ts', 'components/income/EmploymentFormDialog.tsx']) {
-    assert.ok(!readers.includes(`'${file}'`), `${file} ainda está em SERVER_MESSAGE_READERS`);
   }
 });
