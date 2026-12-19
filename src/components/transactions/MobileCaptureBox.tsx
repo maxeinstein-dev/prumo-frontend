@@ -11,6 +11,7 @@ import { fetchPossibleMatches, useCaptures, useCapturesCount, useConfirmCapture,
 import { hasPossibleMatch, matchQueryOfBody } from '../../utils/captureMatches';
 import { appLabel, formatCaptureDateTime, localDayKey, type CaptureItem } from '../../utils/captureInbox';
 import { oneTapConfirmBody, readingOf, warningText } from '../../utils/captureReading';
+import { refundNeedsForm } from '../../utils/captureRefund';
 import { needsBillCheck } from '../../utils/captureBillPayment';
 import { captureText } from '../../utils/captureTexts';
 import { captureAmountSign, captureLineMeta, captureVisibleCount } from '../../utils/extratoMobile';
@@ -135,8 +136,9 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
       return;
     }
     const result = oneTapConfirmBody(item.suggestion, localDayKey(new Date().toISOString()) ?? '');
-    // An outflow that may be the payment of bills opens the form (one tap would count it twice)
-    if (!result.ok || needsBillCheck(item)) {
+    // An outflow that may be the payment of bills opens the form (one tap would count it twice); P50 07: so does a refund
+    // with a purchase to show ("Estorno de")
+    if (!result.ok || needsBillCheck(item) || refundNeedsForm(item)) {
       setEditing(item);
       return;
     }
@@ -215,7 +217,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           // Reais as the server sent them; the screen only formats.
           const amount = investment ? investment.amount : reading.amount;
           const warning = warningText(reading.warning);
-          const oneTap = oneTapConfirmBody(item.suggestion, '0000-01-01').ok && !needsBillCheck(item);
+          const oneTap = oneTapConfirmBody(item.suggestion, '0000-01-01').ok && !needsBillCheck(item) && !refundNeedsForm(item);
           const sign = captureAmountSign(item.suggestion.type);
           const typeLabel = investment
             ? st('statementCaptureInvestment')

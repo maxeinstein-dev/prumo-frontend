@@ -112,6 +112,24 @@ export function registerCaptureCardScenarios({ B, w, scenario, flush, click }) {
       });
     });
 
+    // P50 07: a refund from the bank with its purchase: "Estorno" on the front, no one tap, "Estorno de" on the tap.
+    as(`P50-07c a refund from the bank: "Estorno", no one tap, "Estorno de <compra>, <data>" on the tap${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        const origin = { transactionId: 'compra-inventada-1', description: 'Streaming Inventado', date: '2026-11-28', amountCents: 3990, categoryName: 'SUBSCRIPTIONS' };
+        await mount(capture({
+          package: 'open-finance', title: 'Open Finance', text: 'Estorno de Streaming Inventado',
+          parsed: { kind: 'REFUND', type: 'INCOME', method: 'CREDIT', amountCents: 3990, merchant: 'Estorno de Streaming Inventado', source: 'open-finance', refundOf: origin, refundCandidates: [origin] },
+          suggestion: { type: 'INCOME', accountId: 'acc-1', categoryName: 'SUBSCRIPTIONS', amount: 39.9, description: 'Estorno de Streaming Inventado', date: '2026-12-07T15:00:00.000Z', cardLast4: null, warning: null },
+        }));
+        assert.equal(countMoney(text()), 1, text().slice(0, 200));
+        assert.match(text(), /Estorno · /);
+        assert.ok([...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Completar'), 'the form opens instead of one tap');
+        assert.doesNotMatch(text(), /Streaming Inventado, 28\/11\/2026/, 'the origin is on the tap');
+        await click(document.querySelector('[data-testid="capture-toggle"]'));
+        assert.match(document.querySelector('[data-testid="capture-refund-of"]')?.textContent ?? '', /^Streaming Inventado, 28\/11\/2026$/);
+      });
+    });
+
     // P50 04: the notification and the bank line of the same purchase are one capture: one number on the front (the
     // bank's), the warning, and the two values with the origin "Notificação + banco" on the tap.
     as(`P50-04b notification + bank with another value: one number, the warning, both values on the tap${suffix}`, async () => {

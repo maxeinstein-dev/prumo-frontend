@@ -39,6 +39,7 @@ import { initialSelection, paymentBody, type PaymentAmounts, type PaymentMissing
 import CaptureBillPaymentBlock from './CaptureBillPaymentBlock';
 import { RefundField } from '../transactions/RefundField';
 import { categoryListType } from '../../utils/refund';
+import { refundCategory, refundOptionsOf, refundOptionText, refundOriginOf, withRefundOrigin } from '../../utils/captureRefund';
 import CaptureMapLink from './CaptureMapLink';
 import { captureFailureText } from '../../utils/captureFailure';
 
@@ -99,9 +100,14 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const { data: availableAccounts } = useAvailableAccounts(householdId, false);
   const accountOptions = captureAccountOptions(availableAccounts?.accounts ?? []);
 
-  const [draft, setDraft] = useState<CaptureDraft>(() =>
-    draftFromSuggestion(item.suggestion, localDayKey(new Date().toISOString()) ?? ''),
-  );
+  const [draft, setDraft] = useState<CaptureDraft>(() => {
+    const start = draftFromSuggestion(item.suggestion, localDayKey(new Date().toISOString()) ?? '');
+    // P50 07: a refund keeps the category of the purchase it gives back, when the server suggests none
+    return { ...start, categoryName: refundCategory(item.parsed, start.categoryName) };
+  });
+  // P50 07: the purchase this refund gives back (the server's suggestion); the user changes it or takes it out
+  const refundOptions = refundOptionsOf(item.parsed);
+  const [refundOfId, setRefundOfId] = useState<string | null>(() => refundOriginOf(item.parsed)?.transactionId ?? null);
   const currency = useCurrencyMask(item.suggestion.amount ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const saving = confirm.isPending || confirmPayment.isPending || linkCapture.isPending;
@@ -261,7 +267,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     setProblem(null);
     const extras = confirmExtras({ settlement: isSettlement, split, person: splitPerson, type: result.body.type, installments: installmentCount });
     try {
-      await confirm.mutateAsync({ id: item.id, householdId, body: { ...parts.body, ...extras } });
+      await confirm.mutateAsync({ id: item.id, householdId, body: withRefundOrigin({ ...parts.body, ...extras }, { refund: reading.refund, originId: refundOfId }) });
       if ((extras.shares || extras.settlement) && splitPerson) writeLastSplitPerson(splitPerson.id);
       await rememberIfAsked();
       success(tx('captureConfirmedToast'));
@@ -361,6 +367,24 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
 
         {/* The server confirms a REFUND capture as a refund unless the user turns it into an expense */}
         {!asBills && refundNow && <RefundField checked onChange={() => undefined} disabled />}
+
+        {!asBills && refundNow && refundOptions.length > 0 && (
+          <div>
+            <label htmlFor="capture-refund-of" className={LABEL_CLS}>{ax('appCcmRefundOf')}</label>
+            <select
+              id="capture-refund-of"
+              value={refundOfId ?? ''}
+              disabled={saving}
+              onChange={(e) => setRefundOfId(e.target.value || null)}
+              className={`${INPUT_CLS} ${TOUCH}`}
+            >
+              {refundOptions.map((option) => (
+                <option key={option.transactionId} value={option.transactionId}>{refundOptionText(option)}</option>
+              ))}
+              <option value="">{ax('appCcmRefundNone')}</option>
+            </select>
+          </div>
+        )}
 
         {!asBills && <div>
           <label htmlFor="capture-amount" className={LABEL_CLS}>{tx('captureFormAmount')}</label>
