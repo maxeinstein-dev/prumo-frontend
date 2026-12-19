@@ -212,6 +212,7 @@ await import('./t206_varios_estornos.mts');
 await import('./t208_estorno_de_parcelada.mts');
 await import('./t210_caixa_acumulada.mts');
 await import('./t211_a_vista_vira_parcelada.mts');
+await import('./t212_parcelada_vira_a_vista.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

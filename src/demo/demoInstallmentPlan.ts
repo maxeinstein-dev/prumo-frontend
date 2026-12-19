@@ -1,36 +1,58 @@
 /**
- * P48 ticket 04 in the demo: the preview of a card purchase in cash that becomes installments
- * (PUT /transactions/:id/installment-plan with `preview: true`), so the visitor sees the plan; saving it is refused like
- * every write of the demo. Same rule as the server: integer cents, the rest on the first installment, the first on the
+ * P48 tickets 04 and 05 in the demo: the preview of a card purchase that gets another number of installments
+ * (PUT /transactions/:id/installment-plan with `preview: true`), so the visitor sees the plan and what the purchase is now
+ * (`current`); saving it is refused like every write of the demo. Same rule as the server: integer cents, the rest on the first installment, the first on the
  * purchase day, one per month, the invoice by the card's closing day. Invented data only.
  */
 import type { DemoWorld } from './demoData';
 import { installmentAmountsCents, invoiceMonthOf } from '../utils/installmentScreens';
-import { canReplanInstallments, wantsInstallmentPlan, type InstallmentPlanDto } from '../utils/installmentPlan';
+import { canReplanInstallments, MAX_PLAN_INSTALLMENTS, type InstallmentPlanDto } from '../utils/installmentPlan';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** The plan of the demo row `id`, or the reason it is not given (code of the server's catalog). */
-export function demoInstallmentPlan(world: DemoWorld, id: string, body: unknown): { plan: InstallmentPlanDto } | { status: number; code: string } {
-  const input = (typeof body === 'string' ? safeJson(body) : body) as { installments?: unknown; preview?: unknown } | null;
-  const installments = Number(input?.installments);
-  if (!wantsInstallmentPlan(installments)) return { status: 400, code: 'VALIDATION_ERROR' };
-  if (input?.preview !== true) return { status: 403, code: 'DEMO_READ_ONLY' };
-  const row = world.transactions.find((t) => t.id === id);
-  if (!row) return { status: 404, code: 'TRANSACTION_NOT_FOUND' };
-  const account = world.accounts.find((a) => a.id === row.accountId) as { type?: string; closingDay?: number } | undefined;
-  if (!canReplanInstallments(row, account?.type)) return { status: 409, code: 'INSTALLMENT_PLAN_NOT_PURCHASE' };
-  const cents = installmentAmountsCents(Math.round(Number(row.amount) * 100), installments);
-  const [y, m, d] = String(row.date).slice(0, 10).split('-').map(Number);
-  const rows = cents.map((amount, i) => {
+/** The installments of `totalCents` bought on `day` ('YYYY-MM-DD'), one per month, with the invoice of the card. */
+function rowsOf(totalCents: number, installments: number, day: string, closingDay: number | undefined) {
+  const [y, m, d] = day.split('-').map(Number);
+  return installmentAmountsCents(totalCents, installments).map((amount, i) => {
     const month0 = m - 1 + i;
     const year = y + Math.floor(month0 / 12);
     const month = (month0 % 12) + 1;
     const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const date = `${year}-${pad(month)}-${pad(Math.min(d, last))}`;
-    return { number: i + 1, amount: amount / 100, date, invoiceMonth: invoiceMonthOf(date, account?.closingDay), invoiceState: 'open' as const };
+    return { number: i + 1, amount: amount / 100, date, invoiceMonth: invoiceMonthOf(date, closingDay), invoiceState: 'open' as const };
   });
-  return { plan: { transactionId: id, preview: true, installments, installmentId: null, total: Number(row.amount), rows, paidInvoices: [], transactionIds: [] } };
+}
+
+/** The demo's purchase in installments the row belongs to (P48 03 example): its number, count and total. */
+export interface DemoSeries {
+  installmentNumber: number;
+  totalInstallments: number;
+  total: number;
+}
+
+/** The plan of the demo row `id`, or the reason it is not given (code of the server's catalog). */
+export function demoInstallmentPlan(world: DemoWorld, id: string, body: unknown, series?: DemoSeries): { plan: InstallmentPlanDto } | { status: number; code: string } {
+  const input = (typeof body === 'string' ? safeJson(body) : body) as { installments?: unknown; preview?: unknown } | null;
+  const installments = Number(input?.installments);
+  if (!Number.isInteger(installments) || installments < 1 || installments > MAX_PLAN_INSTALLMENTS) return { status: 400, code: 'VALIDATION_ERROR' };
+  if (input?.preview !== true) return { status: 403, code: 'DEMO_READ_ONLY' };
+  const row = world.transactions.find((t) => t.id === id);
+  if (!row) return { status: 404, code: 'TRANSACTION_NOT_FOUND' };
+  const account = world.accounts.find((a) => a.id === row.accountId) as { type?: string; closingDay?: number } | undefined;
+  if (!canReplanInstallments(row, account?.type)) return { status: 409, code: 'INSTALLMENT_PLAN_NOT_PURCHASE' };
+  const current = series?.totalInstallments ?? 1;
+  const totalCents = Math.round((series?.total ?? Number(row.amount)) * 100);
+  // The purchase day: the row's own day moved back to installment 1
+  const [y, m, d] = String(row.date).slice(0, 10).split('-').map(Number);
+  const back = m - 1 - ((series?.installmentNumber ?? 1) - 1);
+  const firstYear = y + Math.floor(back / 12);
+  const firstMonth = (((back % 12) + 12) % 12) + 1;
+  const purchaseDay = `${firstYear}-${pad(firstMonth)}-${pad(Math.min(d, new Date(Date.UTC(firstYear, firstMonth, 0)).getUTCDate()))}`;
+  const rows = rowsOf(totalCents, installments, purchaseDay, account?.closingDay);
+  const now = rowsOf(totalCents, current, purchaseDay, account?.closingDay).map(({ number, amount, date, invoiceMonth }) => ({ number, amount, date, invoiceMonth }));
+  return {
+    plan: { transactionId: id, preview: true, installments, installmentId: null, total: totalCents / 100, rows, paidInvoices: [], transactionIds: [], current: { installments: current, rows: now } },
+  };
 }
 
 function safeJson(text: string): unknown {

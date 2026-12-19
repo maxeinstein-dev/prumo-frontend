@@ -157,10 +157,13 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
         invoiceMonth: `2027-${String(i + 1).padStart(2, '0')}`, invoiceState: 'open',
       })),
       transactionIds: preview ? [] : Array.from({ length: installments }, (_, i) => (i === 0 ? 'compra-04' : `parcela-${i + 1}`)),
+      ...(currentOf && { current: currentOf }),
     });
+    let currentOf = null;
     let p04 = null;
     // eslint-disable-next-line no-inner-declarations -- helpers of the P48-04 scenarios share the mounted modal
-    async function mountEdit(transaction = PURCHASE, { saveError, oldServer } = {}) {
+    async function mountEdit(transaction = PURCHASE, { saveError, oldServer, current = null, previewError } = {}) {
+      currentOf = current;
       document.body.innerHTML = '<div id="root"></div>';
       w.localStorage.clear();
       const restoreDom = lendDom(w);
@@ -176,6 +179,7 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       fake.people = async (method, url, payload) => {
         if (method === 'PUT' && url === PLAN_URL) {
           if (oldServer) throw B.ApiErrorLogic.toApiError(404, { success: false, error: { code: 'NOT_FOUND', message: 'SERVER_SENTENCE_NEVER_SHOWN' } });
+          if (previewError) throw previewError;
           if (!payload.preview && saveError) throw saveError;
           return { status: 200, body: { success: true, data: planOf(payload.installments, payload.preview === true) } };
         }
@@ -254,12 +258,9 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       assert.equal(p04.closed, 0, 'the form closed');
     });
 
-    asEdit('P48-04c no field for a purchase on a bank account, already in installments or refunded; a server without the route keeps it locked', async () => {
+    asEdit('P48-04c no field for a purchase on a bank account or refunded; a server without the route keeps it locked', async () => {
       await mountEdit({ ...PURCHASE, accountId: 'acc-main' });
       assert.equal(planBlock(), null, 'a bank account offers installments');
-      await unmountEdit();
-      await mountEdit({ ...PURCHASE, installmentId: 'inst:x', installmentNumber: 1, totalInstallments: 3, amount: 100 });
-      assert.equal(planBlock(), null, 'an installment offers it (ticket 05)');
       await unmountEdit();
       await mountEdit({ ...PURCHASE, type: 'INCOME', isRefund: true });
       assert.equal(planBlock(), null, 'a refund offers it');
@@ -270,6 +271,56 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       assert.equal(document.querySelector('[data-testid="installment-plan-preview"]'), null);
       await save();
       assert.deepEqual(planCalls(), [{ installments: 3, preview: true }], 'the save called the missing route');
+    });
+
+    // ---- P48 05: a purchase already in installments becomes in cash or another number, from any installment ----------
+    const PARCEL = { ...PURCHASE, amount: 100, date: new Date(2027, 0, 7), installmentId: 'inst:exemplo', installmentNumber: 2, totalInstallments: 3 };
+    const CURRENT_3X = {
+      installments: 3,
+      rows: [1, 2, 3].map((n) => ({ number: n, amount: 100, date: `202${n === 1 ? '6-12' : `7-0${n - 1}`}-07`, invoiceMonth: `2027-0${n}` })),
+    };
+
+    asEdit('P48-05a editing installment 2/3: the field shows 3, "1" reads "À vista", the preview says what leaves and comes in, "Salvar" sends installments 1', async () => {
+      await mountEdit(PARCEL, { current: CURRENT_3X });
+      assert.ok(planBlock(), 'no installments field in the edit of an installment');
+      assert.equal(field().value, '3', 'the field does not show the current number');
+      assert.equal(planCalls().length, 0, 'a preview was asked before choosing');
+      await typeInstallments(1);
+      assert.match(planBlock().textContent, /À vista/, '"1" is not shown as "À vista"');
+      assert.deepEqual(planCalls(), [{ installments: 1, preview: true }], 'the preview asks the server');
+      const preview = document.querySelector('[data-testid="installment-plan-preview"]');
+      assert.ok(preview, 'no preview on the screen');
+      assert.match(preview.textContent, /Sai: 3 parcelas de R\$ 100\.00; entra: à vista, R\$ 300\.00\./);
+      assert.match(preview.textContent, /À vista · R\$ 300\.00 em 07\/12 · fatura de janeiro/);
+      assert.equal(fake.calls.filter((c) => c.kind === 'update-transaction').length, 0, 'nothing saved before "Salvar"');
+      await save();
+      assert.deepEqual(planCalls().at(-1), { installments: 1 }, 'the save goes to the route with installments 1');
+      assert.ok(globalThis.__toasts.some((t) => /Compra voltou a ser à vista/.test(t.join(' '))), 'no notice of the change');
+    });
+
+    asEdit('P48-05b 3x becomes 5x: "Sai: 3 parcelas de R$ 100,00; entra: 5 parcelas de R$ 60,00"; going back to 3 asks nothing', async () => {
+      await mountEdit(PARCEL, { current: CURRENT_3X });
+      await typeInstallments(5);
+      assert.match(document.querySelector('[data-testid="installment-plan-preview"]').textContent, /Sai: 3 parcelas de R\$ 100\.00; entra: 5 parcelas de R\$ 60\.00\./);
+      await typeInstallments(3);
+      assert.equal(document.querySelector('[data-testid="installment-plan-preview"]'), null, 'a preview for the current number');
+      assert.deepEqual(planCalls(), [{ installments: 5, preview: true }]);
+      await save();
+      assert.deepEqual(planCalls(), [{ installments: 5, preview: true }], 'the current number went to the route');
+    });
+
+    asEdit('P48-05c a refusal of the series (an installment the bank already showed) says which one and why; an older server locks the field back', async () => {
+      const linked = B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'INSTALLMENT_PLAN_INSTALLMENT_BANK_LINE', message: 'SERVER_SENTENCE_NEVER_SHOWN', params: { number: 2, total: 3 } } });
+      await mountEdit(PARCEL, { current: CURRENT_3X, previewError: linked });
+      await typeInstallments(1);
+      assert.match(planBlock().textContent, /O banco já mostrou a parcela 2\/3/);
+      assert.doesNotMatch(document.body.textContent, /SERVER_SENTENCE_NEVER_SHOWN/);
+      await unmountEdit();
+      const older = B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'INSTALLMENT_PLAN_ALREADY_INSTALLMENTS', message: 'SERVER_SENTENCE_NEVER_SHOWN' } });
+      await mountEdit(PARCEL, { previewError: older });
+      await typeInstallments(1);
+      assert.equal(field().disabled, true, 'a server before ticket 05 leaves the field open');
+      assert.equal(field().value, '3', 'the field did not go back to the current number');
     });
   }
 }

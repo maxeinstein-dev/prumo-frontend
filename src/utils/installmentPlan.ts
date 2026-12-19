@@ -1,5 +1,6 @@
 /**
- * P48 ticket 04: a card purchase in cash becomes a purchase in installments, from its edit form. The server computes the
+ * P48 tickets 04 and 05: a card purchase gets another number of installments from its edit form (in cash -> N, N -> in
+ * cash, N -> M, from any installment). The server computes the
  * plan (PUT /transactions/:id/installment-plan, `preview: true` writes nothing); the screen only says when the field opens,
  * builds the body and shows the lines the server sent. Pure: no React, no network.
  */
@@ -28,6 +29,8 @@ export interface InstallmentPlanDto {
   /** Paid invoices whose amount would change (refused until ticket 06). */
   paidInvoices: Array<{ month: string; before: number; after: number; difference: number }>;
   transactionIds?: string[];
+  /** P48 05: what the purchase is now (1 installment when in cash). Absent on a server before ticket 05. */
+  current?: { installments: number; rows: Array<Pick<InstallmentPlanRowDto, 'number' | 'amount' | 'date' | 'invoiceMonth'>> };
 }
 
 /** What the rule reads of the stored row. */
@@ -48,20 +51,25 @@ export interface ReplannableRow {
 export const MAX_PLAN_INSTALLMENTS = 120;
 
 /**
- * The installments field opens on the edit of a plain purchase in cash on a credit card, already saved and paid. The
- * server checks again (and refuses the rest with its own code); a purchase already in installments waits for ticket 05.
+ * The installments field opens on the edit of a plain purchase on a credit card, already saved and paid, in cash or in
+ * installments (P48 05: any installment of the series). The server checks again (and refuses the rest with its own code:
+ * a series that is not whole, an installment the bank already showed, a series edited by hand).
  */
 export function canReplanInstallments(row: ReplannableRow, accountType: string | undefined): boolean {
   if (!row.id || accountType !== 'CREDIT') return false;
   if (row.type !== 'EXPENSE' || row.paid === false || row.isRefund) return false;
-  if (row.installmentId || (row.totalInstallments ?? 0) > 1 || row.installmentNumber) return false;
   if (row.recurringTransactionId || row.paidByPersonId) return false;
   return !row.attachmentUrl?.startsWith('invoice_pay:');
 }
 
-/** A number of installments the server can plan (2..120, whole). */
-export function wantsInstallmentPlan(installments: number): boolean {
-  return Number.isInteger(installments) && installments >= 2 && installments <= MAX_PLAN_INSTALLMENTS;
+/** How many installments the purchase has now: its series, or 1 in cash (the number the field starts with). */
+export function currentInstallments(row: ReplannableRow): number {
+  return row.installmentId && (row.totalInstallments ?? 0) > 0 ? row.totalInstallments! : 1;
+}
+
+/** A number of installments the server can plan (1..120, whole) that is not the current one (1 = in cash). */
+export function wantsInstallmentPlan(installments: number, current = 1): boolean {
+  return Number.isInteger(installments) && installments >= 1 && installments <= MAX_PLAN_INSTALLMENTS && installments !== current;
 }
 
 export const installmentPlanPath = (transactionId: string): string => `/transactions/${transactionId}/installment-plan`;
@@ -72,10 +80,10 @@ export function installmentPlanBody(installments: number, preview: boolean): { i
 
 const pad = (n: string) => n.padStart(2, '0');
 
-/** "1/3 · R$ 100,00 em 07/12 · fatura de janeiro", one per installment, with the server's numbers. */
+/** "1/3 · R$ 100,00 em 07/12 · fatura de janeiro", one per installment, with the server's numbers ("À vista · …" for 1). */
 export function installmentPlanLines(plan: Pick<InstallmentPlanDto, 'installments' | 'rows'>, money: (value: number) => string, text: StatementTextFn): string[] {
   return plan.rows.map((row) =>
-    text('statementPlanLine', {
+    text(plan.installments === 1 ? 'statementPlanLineInCash' : 'statementPlanLine', {
       number: row.number,
       count: plan.installments,
       amount: money(row.amount),
@@ -83,4 +91,22 @@ export function installmentPlanLines(plan: Pick<InstallmentPlanDto, 'installment
       month: investMonthLong(Number(row.invoiceMonth.slice(5, 7)) - 1) ?? row.invoiceMonth,
     }),
   );
+}
+
+/** "à vista, R$ 300,00", "3 parcelas de R$ 100,00" or "3 parcelas, a primeira de R$ 33,34 e as outras de R$ 33,33". */
+function describeInstallments(rows: Array<{ amount: number }>, money: (value: number) => string, text: StatementTextFn): string {
+  const first = rows[0]?.amount ?? 0;
+  if (rows.length <= 1) return text('statementPlanInCash', { amount: money(first) });
+  const other = rows[rows.length - 1]!.amount;
+  if (rows.every((r) => r.amount === first)) return text('statementPlanEqual', { count: rows.length, amount: money(first) });
+  return text('statementPlanUneven', { count: rows.length, first: money(first), other: money(other) });
+}
+
+/**
+ * P48 05: "Sai: 3 parcelas de R$ 100,00; entra: 5 parcelas de R$ 60,00." from the server's `current` and `rows`. Null on
+ * a server before ticket 05 (no `current`).
+ */
+export function installmentPlanSwap(plan: Pick<InstallmentPlanDto, 'installments' | 'rows' | 'current'>, money: (value: number) => string, text: StatementTextFn): string | null {
+  if (!plan.current) return null;
+  return text('statementPlanSwap', { before: describeInstallments(plan.current.rows, money, text), after: describeInstallments(plan.rows, money, text) });
 }
