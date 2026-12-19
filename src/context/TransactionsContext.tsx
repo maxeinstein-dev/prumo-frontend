@@ -676,8 +676,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     };
   }, [updateTransaction, t, custom]);
 
-  const deleteTransactionFn = useCallback(async (id: string): Promise<void> => {
-    await deleteTransaction.mutateAsync(id);
+  const deleteTransactionFn = useCallback(async (id: string, options?: { refunds?: 'delete' | 'keep' }): Promise<void> => {
+    await deleteTransaction.mutateAsync(options?.refunds ? { id, refunds: options.refunds } : id);
     analyticsHelpers.logTransactionDeleted();
   }, [deleteTransaction]);
 

@@ -1,4 +1,4 @@
-import { Undo2 } from 'lucide-react';
+import { Undo2, Unlink } from 'lucide-react';
 import { useI18n } from '../../context/I18nContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency, formatDate, parseDateFromAPI } from '../../utils/format';
@@ -16,6 +16,8 @@ interface RefundLinkBlockProps {
   onRefund?: (purchase: Transaction) => void;
   /** Opens the detail of the other side of the link (absent: the lines are plain text). */
   onOpenLinked?: (id: string) => void;
+  /** P48 ticket 02, on a linked refund: "Desligar da compra" (absent: no button). */
+  onUnlinkRefund?: (refundId: string) => void;
 }
 
 const LINK = 'flex min-h-[44px] w-full items-center text-left text-sm text-primary-600 dark:text-primary-400 underline underline-offset-2';
@@ -25,7 +27,7 @@ const LINK = 'flex min-h-[44px] w-full items-center text-left text-sm text-prima
  * and "Estornar" while something is left; on a refund "Estorno de: <compra>" (opens the purchase). The numbers are the
  * server's. Nothing is drawn when there is nothing to say (P47: an empty block does not appear).
  */
-export default function RefundLinkBlock({ transaction, stored, onRefund, onOpenLinked }: RefundLinkBlockProps) {
+export default function RefundLinkBlock({ transaction, stored, onRefund, onOpenLinked, onUnlinkRefund }: RefundLinkBlockProps) {
   const { t } = useI18n();
   const { baseCurrency } = useCurrency();
   const money = (value: number) => formatCurrency(value, baseCurrency);
@@ -59,6 +61,16 @@ export default function RefundLinkBlock({ transaction, stored, onRefund, onOpenL
             ? statementText(t, 'statementRefundOf', { description: refundOf.description.trim() })
             : statementText(t, 'statementRefundOfNoName'),
         )}
+      {refundOf && onUnlinkRefund && transaction.id && (
+        <button
+          type="button"
+          onClick={() => onUnlinkRefund(transaction.id as string)}
+          className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-1 text-left text-sm font-medium text-gray-600 dark:text-gray-300"
+        >
+          <Unlink className="h-4 w-4 flex-none" aria-hidden="true" />
+          {statementText(t, 'statementRefundUnlink')}
+        </button>
+      )}
       {refunds.length > 0 && (
         <>
           <p className="text-sm font-medium">

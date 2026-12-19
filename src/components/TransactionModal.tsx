@@ -111,9 +111,11 @@ interface TransactionModalProps {
   onRefund?: (purchase: Transaction) => void;
   /** P48 ticket 01, in the detail: opens the other side of the link between a purchase and its refunds. */
   onOpenLinked?: (id: string) => void;
+  /** P48 ticket 02, in the detail of a linked refund: "Desligar da compra". */
+  onUnlinkRefund?: (refundId: string) => void;
 }
 
-const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill, onRefund, onOpenLinked }: TransactionModalProps) => {
+const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid, readOnly = false, prefill, onRefund, onOpenLinked, onUnlinkRefund }: TransactionModalProps) => {
   const { addTransactionLinked, unlinkRecurrence, uncoverPayrollEvent, updateTransaction, createInstallments, addRecurringTransaction, createTransfer, transactions: knownTransactions, recurringTransactions } = useTransactions();
   const { success, successWithAction, warning: showWarning, error: showError } = useToastContext();
   const ax = useAppTx();
@@ -1164,7 +1166,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           <form ref={formRef} noValidate onSubmit={handleSubmit((data) => onSubmit(data, false), onInvalid)} className="space-y-4 min-w-0">
             <CaptureMapLink location={storedEntry.data?.captureLocation} />
             {readOnly && transaction && (
-              <RefundLinkBlock transaction={transaction} stored={storedEntry.data} onRefund={onRefund} onOpenLinked={onOpenLinked} />
+              <RefundLinkBlock transaction={transaction} stored={storedEntry.data} onRefund={onRefund} onOpenLinked={onOpenLinked} onUnlinkRefund={onUnlinkRefund} />
             )}
             {coverLine && <p data-testid="payroll-cover" className="text-sm text-gray-600 dark:text-gray-300">{coverLine}</p>}
             {!isCreditCardContext && (

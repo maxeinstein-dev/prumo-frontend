@@ -246,7 +246,8 @@ export interface TransactionsContextType {
   uncoverPayrollEvent: (transactionId: string) => Promise<void>;
   /** Resolves with the notice of the recurrence the server updated (phase 5), when it did. */
   updateTransaction: (id: string, transaction: Partial<Transaction>) => Promise<TransactionUpdateOutcome | void>;
-  deleteTransaction: (id: string) => Promise<void>;
+  /** P48 ticket 02: `refunds` says what happens to the refunds linked to a purchase (without it the server refuses one that has any). */
+  deleteTransaction: (id: string, options?: { refunds?: 'delete' | 'keep' }) => Promise<void>;
   addCategory: (category: Omit<Category, 'id' | 'userId'>) => Promise<void>;
   updateCategory: (id: string, category: Partial<Category>) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
