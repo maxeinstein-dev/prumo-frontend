@@ -95,6 +95,8 @@ export const ERROR_TEXTS_PT = {
   // P48 07: "Lançar a partir deste" in the Fluxo
   err_RECURRING_OCCURRENCE_MOVED: 'Essa conta já foi lançada, paga ou pulada. Atualize o Fluxo.',
   err_RECURRING_OCCURRENCE_HELD: 'Este mês já tem um lançamento ligado a esta recorrência.',
+  err_PAYROLL_EVENT_COVERED: 'Esse evento já tem um lançamento. Atualize o Fluxo.',
+  err_PAYROLL_EVENT_UNKNOWN: 'Esse evento não existe mais no vínculo. Atualize o Fluxo.',
   err_SAVINGS_GOAL_NOT_FOUND: 'Essa meta não existe mais.',
   err_PERSON_NOT_FOUND: 'Essa pessoa não existe mais.',
   err_USER_NOT_FOUND: 'Esse usuário não existe mais.',
