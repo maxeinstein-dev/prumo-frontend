@@ -178,6 +178,8 @@ import CaptureConfirmModal from ${JSON.stringify(posix(path.join(srcRoot, 'compo
 export { CaptureConfirmModal };
 import CaptureCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/captures/CaptureCard.tsx')))};
 export { CaptureCard };
+import BankAdjustDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/captures/BankAdjustDialog.tsx')))};
+export { BankAdjustDialog };
 import CaptureRulesCard from ${JSON.stringify(posix(path.join(srcRoot, 'components/capture/CaptureRulesCard.tsx')))};
 export { CaptureRulesCard };
 import IncomePage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/Income.tsx')))};

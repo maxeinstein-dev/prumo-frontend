@@ -1578,6 +1578,12 @@ if (B.AdjustDialog) {
   registerCaptureCardScenarios({ B, w, scenario, flush, click });
 }
 
+// ---- P50 06: O banco mostra diferente (a purchase already in the books) -------------------------------------------------
+{
+  const { registerBankAdjustScenarios } = await import('./bank-adjust-scenarios.mjs');
+  registerBankAdjustScenarios({ B, w, fake, scenario, flush, click });
+}
+
 // ---- P47 #12: Metas com quanto falta e o aporte uma vez -------------------------------------------------------------------
 {
   const { registerGoalsScenarios } = await import('./p47-goals-scenarios.mjs');

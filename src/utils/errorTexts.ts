@@ -254,6 +254,9 @@ export const ERROR_TEXTS_PT = {
   err_CAPTURE_LINK_TAKEN: 'Este lançamento já está ligado a outra captura.',
   err_CAPTURE_TRANSFER_NOT_PENDING: 'As duas capturas precisam estar pendentes para virar uma transferência, e uma delas já mudou.',
   err_CAPTURE_TRANSFER_PAIR_INVALID: 'Essas capturas não são uma saída e uma entrada sua do mesmo valor, então não viram uma transferência.',
+  err_CAPTURE_IS_ADJUST: 'Esta compra já está no Prumo: use "Virar parcelada", "Usar o valor do banco" ou "Deixar como está".',
+  err_CAPTURE_NOT_ADJUST: 'Esta captura não é uma compra que o banco mostra diferente.',
+  err_CAPTURE_ADJUST_BLOCKED: 'O valor desta compra não pode ser trocado pelo do banco (ela está dividida com pessoas, é parcela ou vem de uma recorrência): deixe como está ou ajuste pelo Extrato.',
   // P49 ticket 08: the register of people, settlements and "Organizar divisões" (a custom category that is gone reuses
   // err_CATEGORY_UNAVAILABLE). The organize refusals also send `position` (the manual line), which the screen does not
   // show: the user never sees that order.

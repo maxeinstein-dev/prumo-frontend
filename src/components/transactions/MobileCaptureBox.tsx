@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react';
 import CaptureConfirmModal from '../captures/CaptureConfirmModal';
 import InvestmentCaptureDialog from '../captures/InvestmentCaptureDialog';
+import BankAdjustDialog from '../captures/BankAdjustDialog';
+import { adjustAction, applyAdjustBody, captureAdjustOf } from '../../utils/captureAdjust';
+import { useAppTx } from '../../utils/appTexts';
 import { investmentOf, investmentTitle } from '../../utils/captureInvestment';
 import CaptureTransferBlock from '../captures/CaptureTransferBlock';
 import { hiddenPairSides, transferPairOf, type TransferBody } from '../../utils/captureTransfer';
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
-import { fetchPossibleMatches, useCaptures, useCapturesCount, useConfirmCapture, useConfirmTransferPair, useDismissCapture } from '../../hooks/api/useCaptures';
+import { fetchPossibleMatches, useApplyCaptureAdjust, useCaptures, useCapturesCount, useConfirmCapture, useConfirmTransferPair, useDismissCapture } from '../../hooks/api/useCaptures';
 import { hasPossibleMatch, matchQueryOfBody } from '../../utils/captureMatches';
 import { appLabel, formatCaptureDateTime, localDayKey, type CaptureItem } from '../../utils/captureInbox';
 import { oneTapConfirmBody, readingOf, warningText } from '../../utils/captureReading';
@@ -48,6 +51,10 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
   const confirm = useConfirmCapture();
   const dismiss = useDismissCapture();
   const confirmTransfer = useConfirmTransferPair();
+  const applyAdjust = useApplyCaptureAdjust();
+  const ax = useAppTx();
+  // P50 06: the item "O banco mostra diferente" whose fix is open
+  const [adjusting, setAdjusting] = useState<CaptureItem | null>(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<CaptureItem | null>(null);
   const [investing, setInvesting] = useState<CaptureItem | null>(null);
@@ -72,6 +79,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           <CaptureConfirmModal item={editing} householdId={householdId} onDone={() => setEditing(null)} onClose={() => setEditing(null)} />
         )}
         <InvestmentCaptureDialog item={investing} householdId={householdId} onClose={() => setInvesting(null)} />
+        <BankAdjustDialog item={adjusting} householdId={householdId} onClose={() => setAdjusting(null)} />
       </>
     );
   }
@@ -169,6 +177,19 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
     });
   };
 
+  // P50 06: "Deixar como está" keeps the purchase and closes the item for good
+  const handleKeep = async (item: CaptureItem) => {
+    if (!householdId) return;
+    await guarded([item.id], async () => {
+      try {
+        await applyAdjust.mutateAsync({ id: item.id, householdId, body: applyAdjustBody('keep') });
+        success(ax('appBadKept'));
+      } catch (error) {
+        reportFailure(error);
+      }
+    });
+  };
+
   const handleConfirmTransfer = async (item: CaptureItem, body: TransferBody) => {
     if (!householdId) return;
     const pair = transferPairOf(item);
@@ -219,7 +240,11 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           const warning = warningText(reading.warning);
           const oneTap = oneTapConfirmBody(item.suggestion, '0000-01-01').ok && !needsBillCheck(item) && !refundNeedsForm(item);
           const sign = captureAmountSign(item.suggestion.type);
-          const typeLabel = investment
+          const adjust = captureAdjustOf(item.parsed);
+          const fix = adjust ? adjustAction(adjust) : null;
+          const typeLabel = adjust
+            ? ax('appBadLabel')
+            : investment
             ? st('statementCaptureInvestment')
             : item.suggestion.type === 'INCOME'
             ? tx('captureFormIncome')
@@ -231,7 +256,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           const accountName = reading.cardLast4 ? st('statementCaptureCardEnding', { account: accountBase ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : accountBase;
           // P22: the one tap posts the purchase as paid in full; a card purchase can open the form to split it instead.
           const canSplit = oneTap && installmentsAllowed(item.suggestion.type, accounts.find((a) => a.id === suggested)?.type);
-          const busy = (confirm.isPending && confirm.variables?.id === item.id) || (dismiss.isPending && dismiss.variables?.id === item.id);
+          const busy = (confirm.isPending && confirm.variables?.id === item.id) || (dismiss.isPending && dismiss.variables?.id === item.id) || (applyAdjust.isPending && applyAdjust.variables?.id === item.id);
           return (
             <li key={item.id} className="border-t border-rc-line py-2.5 first:border-t-0 last:pb-0">
               <div className="flex min-w-0 items-baseline gap-2">
@@ -245,7 +270,28 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
               </p>
               {warning && !transferPairOf(item) && <p className="mt-1 text-[12.5px] font-medium text-rc-amber">{warning}</p>}
               {needsBillCheck(item) && <p className="mt-1 text-[12.5px] font-medium text-rc-amber">{st('statementCaptureBillWarning')}</p>}
-              {transferPairOf(item) ? (
+              {adjust ? (
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  disabled={!canEdit || busy}
+                  onClick={() => void handleKeep(item)}
+                  className={`${TOUCH} flex-1 rounded-xl border border-rc-line px-3 text-sm font-medium text-rc-ink2 disabled:opacity-50`}
+                >
+                  {ax('appBadKeep')}
+                </button>
+                {fix && (
+                  <button
+                    type="button"
+                    disabled={!canEdit || busy}
+                    onClick={() => setAdjusting(item)}
+                    className={`${TOUCH} flex-1 rounded-xl bg-rc-accent px-3 text-sm font-semibold text-rc-onAccent disabled:opacity-50`}
+                  >
+                    {ax(fix.key, fix.vars)}
+                  </button>
+                )}
+              </div>
+              ) : transferPairOf(item) ? (
                 <div className="mt-2">
                   <CaptureTransferBlock
                     item={item}
@@ -302,6 +348,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
       )}
 
       <InvestmentCaptureDialog item={investing} householdId={householdId} onClose={() => setInvesting(null)} />
+      <BankAdjustDialog item={adjusting} householdId={householdId} onClose={() => setAdjusting(null)} />
 
       {editing && householdId && (
         <CaptureConfirmModal item={editing} householdId={householdId} onDone={() => setEditing(null)} onClose={() => setEditing(null)} />

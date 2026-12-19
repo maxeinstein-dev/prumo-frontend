@@ -62,6 +62,7 @@ import {
 import { DEMO_JOB_ID, demoCategoryGroups, demoEmployments, demoNetWorth, demoPayrollEvents } from './demoInner';
 import { localizeDemo } from './demoEnglish';
 import { demoInstallmentPlan } from './demoInstallmentPlan';
+import { canReplanInstallments } from '../utils/installmentPlan';
 import { invoiceMonthOf } from '../utils/installmentScreens';
 import { currentLocale, type AppLocale } from '../utils/locale';
 
@@ -1065,7 +1066,49 @@ function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
     transferPair: null,
     mayPayBills: false,
     location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: postedAt, address: 'Rua de Exemplo, Centro' },
-  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w), demoMergedCapture(w), demoMergedPixCapture(w), ...demoBankRefundCapture(w)];
+  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w), demoMergedCapture(w), demoMergedPixCapture(w), ...demoBankRefundCapture(w), ...demoBankAdjustCaptures(w)];
+}
+
+/**
+ * P50 ticket 06: "O banco mostra diferente", invented. Two card purchases of the demo already in the books (paid in cash,
+ * not taken by the other examples): the bank shows the first in 2x (the dialog asks the demo's preview of P48 04) and the
+ * second with R$ 2,30 more. Applying or keeping is refused like every write of the demo. None when the demo lacks them.
+ */
+function demoBankAdjustCaptures(w: DemoWorld): CaptureItem[] {
+  const refunded = (demoBankRefundCapture(w)[0]?.parsed as { refundOf?: { transactionId: string } } | undefined)?.refundOf?.transactionId;
+  const takenIds = new Set([refundExample(w)?.purchase.id, installmentRefundExample(w)?.purchase.id, refunded]);
+  const plain = w.transactions.filter(
+    (t) => t.type === 'EXPENSE' && t.accountId === DEMO_CARD_ID && !t.paidByPerson && t.paid !== false && !t.recurringTransactionId && t.amount >= 20 && !takenIds.has(t.id) && canReplanInstallments(t, 'CREDIT'),
+  );
+  const [first, second] = [...plain].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+  if (!first || !second) return [];
+  const postedAt = `${addDays(w.today, -1)}T17:00:00.000Z`;
+  const prumoOf = (t: typeof first) => ({ amountCents: Math.round(t.amount * 100), date: t.date.slice(0, 10), description: t.description });
+  const totalCents = Math.round(first.amount * 100);
+  const half = Math.floor(totalCents / 2);
+  const otherCents = Math.round(second.amount * 100) + 230;
+  const item = (id: string, cents: number, description: string, parsed: Record<string, unknown>, extra: Record<string, unknown> = {}): CaptureItem => ({
+    id,
+    package: 'open-finance',
+    title: 'Open Finance',
+    text: description,
+    postedAt,
+    status: 'PENDING',
+    parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: cents, amount: cents / 100, description, merchant: description, accountId: DEMO_CARD_ID, source: 'open-finance', ...parsed },
+    transactionId: null,
+    suggestion: { type: 'EXPENSE', accountId: DEMO_CARD_ID, categoryName: null, amount: cents / 100, description, date: postedAt, ...extra } as CaptureItem['suggestion'],
+    transferPair: null,
+    mayPayBills: false,
+    location: null,
+  });
+  return [
+    item('demo-captura-banco-em-2x', totalCents, first.description, {
+      installments: 2, installmentAmountCents: totalCents - half, adjust: { transactionId: first.id, kind: 'INSTALLMENTS', installments: 2, prumo: prumoOf(first) },
+    }, { installments: 2, installmentAmount: (totalCents - half) / 100 }),
+    item('demo-captura-banco-outro-valor', otherCents, second.description, {
+      adjust: { transactionId: second.id, kind: 'AMOUNT', bankAmountCents: otherCents, prumo: prumoOf(second) },
+    }),
+  ];
 }
 
 /**

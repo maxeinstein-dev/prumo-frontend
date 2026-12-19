@@ -26,6 +26,17 @@ export function useConfirmCapture() {
   });
 }
 
+// P50 06: the same request as the real hook (the household in the query); it goes through the api stub (fake.applyAdjust).
+export function useApplyCaptureAdjust() {
+  return useMutation({
+    mutationFn: async (input: { id: string; householdId?: string; body: unknown }) => {
+      const url = `/captures/${input.id}/apply-adjust${input.householdId ? `?householdId=${encodeURIComponent(input.householdId)}` : ''}`;
+      const response: any = await apiClient.post(url, input.body);
+      return response?.data;
+    },
+  });
+}
+
 // P49 06: the same request as the real hook; it goes through the api stub (fake.confirm), so a scenario can refuse it.
 export function useConfirmCapturePayment() {
   return useMutation({
