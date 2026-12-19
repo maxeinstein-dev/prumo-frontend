@@ -37,7 +37,6 @@ check('fora do cartão, receita, estorno, parcela, recorrência, paga por outra 
   assert.equal(P.canReplanInstallments(purchase(), undefined), false, 'conta desconhecida');
   assert.equal(P.canReplanInstallments(purchase({ type: 'INCOME' }), 'CREDIT'), false, 'receita');
   assert.equal(P.canReplanInstallments(purchase({ isRefund: true }), 'CREDIT'), false, 'estorno');
-  assert.equal(P.canReplanInstallments(purchase({ installmentId: 'inst:x', installmentNumber: 1, totalInstallments: 3 }), 'CREDIT'), false, 'já parcelada (ticket 05)');
   assert.equal(P.canReplanInstallments(purchase({ recurringTransactionId: 'rec-1' }), 'CREDIT'), false, 'ocorrência de recorrência');
   assert.equal(P.canReplanInstallments(purchase({ paidByPersonId: 'p-1' }), 'CREDIT'), false, 'paga por outra pessoa');
   assert.equal(P.canReplanInstallments(purchase({ paid: false }), 'CREDIT'), false, 'pendente');

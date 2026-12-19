@@ -970,10 +970,14 @@ export function handleDemoRequest(req: DemoRequest, now: Date, locale: AppLocale
 
 function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): DemoResponse {
   const { method, path, query } = parseRequest(req);
-  // P48 04: the preview of a purchase in cash that becomes installments answers (saving it is refused below)
+  // P48 04/05: the preview of a card purchase that gets another number of installments answers (saving it is refused below)
   const planOf = method === 'put' ? path.match(/^\/transactions\/([^/]+)\/installment-plan$/) : null;
   if (planOf) {
-    const answer = demoInstallmentPlan(buildWorld(now), planOf[1], req.data);
+    const world = buildWorld(now);
+    // P48 05: the installment 2/3 of the demo (the example of ticket 03) is planned from its whole series
+    const parcel = installmentRefundExample(world);
+    const series = parcel?.purchase.id === planOf[1] ? { installmentNumber: 2, totalInstallments: 3, total: parcel.total } : undefined;
+    const answer = demoInstallmentPlan(world, planOf[1], req.data, series);
     if ('plan' in answer) return ok(answer.plan);
     if (answer.code !== 'DEMO_READ_ONLY') return fail(answer.status, answer.code, 'Esta parte não está na demonstração.');
   }

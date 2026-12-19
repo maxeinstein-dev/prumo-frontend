@@ -161,6 +161,12 @@ export const ERROR_TEXTS_PT = {
   err_INSTALLMENT_PLAN_SPLIT_NOT_PROPORTIONAL: 'A divisão desta compra foi feita em valores exatos. Desfaça a divisão antes de parcelar.',
   err_INSTALLMENT_PLAN_PAID_INVOICE: 'A fatura {month} já foi paga e mudaria de valor com o parcelamento. Por enquanto, esta compra não pode ser parcelada.',
   err_INSTALLMENT_PLAN_REF_TAKEN: 'Uma parcela desta compra já veio do banco. Concilie a parcela em vez de parcelar de novo.',
+  // P48 05: a purchase in installments that cannot be redone (which installment and why)
+  err_INSTALLMENT_PLAN_SERIES_INCOMPLETE: 'Falta a parcela {missing}/{total} desta compra (a história começa no meio). Não dá para refazer as parcelas.',
+  err_INSTALLMENT_PLAN_SERIES_MIXED: 'A parcela {number} está em outra conta, categoria ou divisão. Iguale as parcelas antes de mudar o número.',
+  err_INSTALLMENT_PLAN_INSTALLMENT_BANK_LINE: 'O banco já mostrou a parcela {number}/{total}. Não dá para tirá-la da compra.',
+  err_INSTALLMENT_PLAN_INSTALLMENT_CAPTURE: 'A parcela {number}/{total} veio de uma captura. Não dá para tirá-la da compra.',
+  err_INSTALLMENT_PLAN_INSTALLMENT_SETTLEMENT: 'A parcela {number}/{total} está num acerto com uma pessoa. Desfaça o acerto antes.',
   err_TRANSFER_SAME_ACCOUNT: 'A conta de origem e a de destino são a mesma. Escolha outra.',
   err_TRANSFER_CURRENCY_MISMATCH: 'As duas contas usam moedas diferentes: a transferência precisa ser entre contas da mesma moeda.',
   err_TRANSFER_INCOME_CATEGORY: 'A categoria de uma transferência precisa ser de despesa.',

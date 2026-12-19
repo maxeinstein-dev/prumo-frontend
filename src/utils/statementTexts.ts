@@ -148,6 +148,14 @@ export const STATEMENT_TEXTS_PT = {
   statementPlanTitle: 'Como fica:',
   statementPlanSaved: 'Compra dividida em {count} parcelas.',
   statementPlanFailed: 'Não foi possível calcular as parcelas.',
+  // P48 05: a purchase in installments becomes in cash or another number (what leaves and what comes in, server numbers)
+  statementPlanLineInCash: 'À vista · {amount} em {date} · fatura de {month}',
+  statementPlanInCashOption: 'À vista',
+  statementPlanInCash: 'à vista, {amount}',
+  statementPlanEqual: '{count} parcelas de {amount}',
+  statementPlanUneven: '{count} parcelas, a primeira de {first} e as outras de {other}',
+  statementPlanSwap: 'Sai: {before}; entra: {after}.',
+  statementPlanSavedInCash: 'Compra voltou a ser à vista.',
 } as const;
 
 export type StatementTextKey = keyof typeof STATEMENT_TEXTS_PT;

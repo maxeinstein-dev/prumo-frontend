@@ -25,7 +25,7 @@ import { payerChanged, payerConversionBody, payerEditable, payerFromBank, payerN
 import { peopleTx } from '../utils/peopleTexts';
 import { ApiError, getErrorMessage } from '../utils/apiError';
 import { useInstallmentPlan } from '../hooks/api/useInstallmentPlan';
-import { canReplanInstallments, installmentPlanLines, wantsInstallmentPlan, type InstallmentPlanDto } from '../utils/installmentPlan';
+import { canReplanInstallments, currentInstallments, installmentPlanLines, installmentPlanSwap, wantsInstallmentPlan, type InstallmentPlanDto } from '../utils/installmentPlan';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
 import { splitAfterLaunchMessage } from '../utils/people';
 import { statementText, type StatementTextKey } from '../utils/statementTexts';
@@ -733,7 +733,9 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const [planPreview, setPlanPreview] = useState<{ status: 'loading' | 'ready' | 'failed'; plan?: InstallmentPlanDto; message?: string } | null>(null);
   const planOffered = !!transaction?.id && !readOnly && !payerNow && canReplanInstallments(transaction, storedAccountType) && selectedAccountId === transaction.accountId;
   const planInstallments = Number(watch('installments'));
-  const planWanted = planOffered && !planUnsupported && wantsInstallmentPlan(planInstallments);
+  // P48 05: a purchase in installments too (any installment): the field starts at its number, 1 is "in cash"
+  const planCurrent = transaction ? currentInstallments(transaction) : 1;
+  const planWanted = planOffered && !planUnsupported && wantsInstallmentPlan(planInstallments, planCurrent);
   useEffect(() => {
     if (!planWanted || !transaction?.id) {
       setPlanPreview(null);
@@ -746,9 +748,11 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       .then((plan) => { if (!cancelled) setPlanPreview({ status: 'ready', plan }); })
       .catch((err: unknown) => {
         if (cancelled) return;
-        if (err instanceof ApiError && err.status === 404 && err.code !== 'TRANSACTION_NOT_FOUND') {
+        // A server without the route (404), or before ticket 05 for a purchase in installments: the field locks back
+        const oldServer = err instanceof ApiError && ((err.status === 404 && err.code !== 'TRANSACTION_NOT_FOUND') || err.code === 'INSTALLMENT_PLAN_ALREADY_INSTALLMENTS');
+        if (oldServer) {
           setPlanUnsupported(true);
-          setValue('installments', 1);
+          setValue('installments', planCurrent);
           setPlanPreview(null);
           return;
         }
@@ -757,6 +761,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planWanted, planInstallments, transaction?.id]);
+  const planSwap = planPreview?.plan ? installmentPlanSwap(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st) : null;
 
   // Observar valor de 'paid' para validar saldos
   const transactionPaid = watch('paid');
@@ -990,10 +995,10 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           const outcome = await updateTransaction(transaction.id, amountChanged(transaction.amount, editedAmount) ? transactionData : withoutAmount);
           success(t.transactionUpdated);
           // P48 04: the purchase in cash becomes installments, after the rest of the edit (the server splits what is stored)
-          if (planOffered && !planUnsupported && wantsInstallmentPlan(data.installments)) {
+          if (planOffered && !planUnsupported && wantsInstallmentPlan(data.installments, planCurrent)) {
             try {
               const plan = await installmentPlan.mutateAsync({ transactionId: transaction.id, installments: data.installments, preview: false });
-              success(st('statementPlanSaved', { count: plan.installments }));
+              success(plan.installments === 1 ? st('statementPlanSavedInCash') : st('statementPlanSaved', { count: plan.installments }));
             } catch (err) {
               flushSync(() => setMoreOpen(true));
               setError('installments', { type: 'server', message: getErrorMessage(err, st('statementPlanFailed')) });
@@ -1420,9 +1425,11 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
             {planOffered && (
               <div data-testid="installment-plan">
                 <InstallmentsField register={register} errors={errors} disabled={readOnly || planUnsupported} />
+                {planInstallments === 1 && planCurrent > 1 && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanInCashOption')}</p>}
                 {planPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanLoading')}</p>}
                 {planPreview?.status === 'ready' && planPreview.plan && (
                   <div role="status" aria-live="polite" data-testid="installment-plan-preview" className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                    {planSwap && <p className="mb-1 font-medium">{planSwap}</p>}
                     <p>{st('statementPlanTitle')}</p>
                     <ul className="mt-1 space-y-0.5">
                       {installmentPlanLines(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st).map((line) => (
