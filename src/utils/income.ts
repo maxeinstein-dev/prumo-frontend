@@ -11,6 +11,7 @@ import { appTx } from './appTexts';
 import type { IncomeTextKey } from './incomeTexts';
 import { getErrorMessage } from './apiError';
 import { dayMonth, dayMonthYear } from './locale';
+import type { PayrollReceived } from './payrollReceived';
 
 // ---- Shapes of the API (the backend serializes money in reais; see payroll.service.ts) ---------------------------
 
@@ -160,6 +161,8 @@ export interface ThirteenthEvent {
   date: string;
   net: number;
   estimated: boolean;
+  /** P48 09: the entry that covers the installment; null or absent (older API) when none. */
+  received?: PayrollReceived | null;
   thirteenth: {
     avos: number;
     total: number;
@@ -176,6 +179,8 @@ export interface VacationEvent {
   net: number;
   estimated: boolean;
   vacation: { warnings: PayrollWarning[] };
+  /** P48 09: the entry that covers the vacation; null or absent (older API) when none. */
+  received?: PayrollReceived | null;
 }
 
 export interface BirthdayForecast {
@@ -184,6 +189,8 @@ export interface BirthdayForecast {
   amount: number;
   /** 'recorded': a real withdrawal already registered (only when the events are asked with `includePast`). */
   source: 'table' | 'informed' | 'recorded';
+  /** P48 09: the entry that covers the withdrawal; null or absent (older API) when none. */
+  received?: PayrollReceived | null;
   balance: number;
   tableId: string | null;
   /** Only with `includePast`: true when dated before today. */
@@ -491,15 +498,15 @@ export function upcomingEvents(sets: readonly PayrollEvents[], today: string): U
       out.push({ key: `sal:${set.employmentId}:${nextSalary.competence}`, kind: 'salary', date: nextSalary.paymentDate, employmentId: set.employmentId, amountCents: toCents(nextSalary.net), estimated: nextSalary.estimated, availableCash: true });
     }
     for (const t of set.thirteenth) {
-      if (t.date < today) continue;
+      if (t.date < today || t.received) continue;
       out.push({ key: `13:${set.employmentId}:${t.year}:${t.installment}`, kind: 'thirteenth', date: t.date, employmentId: set.employmentId, amountCents: toCents(t.net), estimated: t.estimated, installment: t.installment, availableCash: true });
     }
     for (const v of set.vacations) {
-      if (v.paymentDate < today) continue;
+      if (v.paymentDate < today || v.received) continue;
       out.push({ key: `vac:${set.employmentId}:${v.id}`, kind: 'vacation', date: v.paymentDate, employmentId: set.employmentId, amountCents: toCents(v.net), estimated: v.estimated, availableCash: true });
     }
     for (const b of set.birthdayWithdrawals) {
-      if (b.date < today) continue;
+      if (b.date < today || b.received) continue;
       out.push({ key: `bday:${set.employmentId}:${b.date}`, kind: 'birthday', date: b.date, employmentId: set.employmentId, amountCents: toCents(b.amount), estimated: true, availableCash: true });
     }
     for (const b of set.benefits) {

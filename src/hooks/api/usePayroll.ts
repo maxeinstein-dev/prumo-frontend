@@ -192,3 +192,13 @@ export function useCreateItemValue() {
     await apiClient.post(withQuery(`/payroll/employments/${employmentId}/items/${subId}/values`, { householdId }), body);
   });
 }
+
+/**
+ * P48 09: "Já recebi" (`payrollEvent: { employmentId, key }`) or undo (`null`): the entry covers, or stops covering, an
+ * event of the employment (PATCH /transactions/:id). The events, the cash flow and the expected income read again.
+ */
+export function useCoverPayrollEvent() {
+  return usePayrollWrite(async ({ transactionId, payrollEvent }: { transactionId: string; payrollEvent: { employmentId: string; key: string } | null }) => {
+    await apiClient.patch(`/transactions/${transactionId}`, { payrollEvent });
+  });
+}

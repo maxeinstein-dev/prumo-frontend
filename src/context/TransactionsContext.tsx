@@ -623,7 +623,8 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
   /** P48 08: undo of "Lançar a partir deste" on an event of an employment: the entry stays, the forecast comes back to the Fluxo. */
   const uncoverPayrollEvent = useCallback(async (transactionId: string): Promise<void> => {
     await updateTransaction.mutateAsync({ id: transactionId, payrollEvent: null });
-    await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    // P48 09: the events of the job (previsto × recebido) and the expected income of the month read again too
+    await Promise.all([queryClient.invalidateQueries({ queryKey: ['dashboard'] }), queryClient.invalidateQueries({ queryKey: ['payroll'] })]);
   }, [updateTransaction, queryClient]);
 
   const updateTransactionFn = useCallback(async (id: string, transaction: Partial<Transaction>): Promise<TransactionUpdateOutcome> => {

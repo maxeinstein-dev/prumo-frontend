@@ -1554,6 +1554,12 @@ if (B.AdjustDialog) {
   registerJobDetailScenarios({ B, w, fake, scenario, flush, click });
 }
 
+// ---- P48 09: previsto × recebido e "Já recebi" no detalhe do trabalho ------------------------------------------------------
+{
+  const { registerReceivedScenarios } = await import('./p48-received-scenarios.mjs');
+  registerReceivedScenarios({ B, w, fake, scenario, flush, click });
+}
+
 // ---- P47 #17: Contas com a lista primeiro e o extrato da conta no toque ------------------------------------------------
 {
   const { registerAccountsScenarios } = await import('./p47-accounts-scenarios.mjs');

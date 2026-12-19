@@ -48,6 +48,8 @@ import {
   SalaryFormDialog,
   VacationFormDialog,
 } from './PayrollEntryDialogs';
+import { EventReceipt } from './EventReceipt';
+import { payrollEventKey } from '../../utils/payrollReceived';
 
 // The sections of the Renda detail page. Each one reads the employment (with its sub-resources) and its forecast
 // (events). Writes go through the entry dialogs above, and the row deletes through one confirmation per section.
@@ -64,6 +66,9 @@ export interface DetailCtx {
   recurrenceName: (id: string | null) => string;
   ownerName: string;
 }
+
+/** P48 09: what every EventReceipt of the job shares. */
+const receiptBase = (ctx: DetailCtx) => ({ householdId: ctx.householdId, employmentId: ctx.employment.id, accountId: ctx.employment.accountId, canEdit: ctx.canEdit, today: ctx.today });
 
 const BTN_ICON = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-gray-600 hover:opacity-70 dark:text-gray-300';
 const BTN_ADD = `${BTN_SECONDARY_TOUCH} px-3`;
@@ -180,7 +185,13 @@ export function DataSection({ ctx }: { ctx: DetailCtx }) {
         <Pair label={tx('incomeFieldRecurrence')}>
           {e.recurringTransactionId ? ctx.recurrenceName(e.recurringTransactionId) : tx('incomeNoRecurrence')}
         </Pair>
-        <Pair label={tx('incomeFieldThirteenth')}>{tx('incomeThirteenthLine', { first: thirteenth.first, second: thirteenth.second })}</Pair>
+        <Pair label={tx('incomeFieldThirteenth')}>
+          {tx('incomeThirteenthLine', { first: thirteenth.first, second: thirteenth.second })}
+          {/* P48 09: forecast x received, or the button to link an entry, on the installments of the forecast */}
+          {(ctx.events?.thirteenth ?? []).map((t) => (
+            <EventReceipt key={`${t.year}:${t.installment}`} {...receiptBase(ctx)} eventKey={payrollEventKey({ kind: 'thirteenth', year: t.year, installment: t.installment })} date={t.date} forecast={t.net} received={t.received} />
+          ))}
+        </Pair>
       </dl>
       {e.recurringTransactionId && <LaunchCompare ctx={ctx} recurringId={e.recurringTransactionId} forSalary money={money} />}
     </section>
@@ -466,7 +477,8 @@ export function VacationsSection({ ctx }: { ctx: DetailCtx }) {
   const [adding, setAdding] = useState(false);
   const remove = useRowDelete(ctx);
   const rows = [...ctx.employment.vacations].sort((a, b) => (a.startDate ?? `${a.month ?? ''}-00`).localeCompare(b.startDate ?? `${b.month ?? ''}-00`));
-  const paidOn = (v: Vacation) => ctx.events?.vacations.find((e) => e.id === v.id)?.paymentDate ?? null;
+  const eventOf = (v: Vacation) => ctx.events?.vacations.find((e) => e.id === v.id) ?? null;
+  const paidOn = (v: Vacation) => eventOf(v)?.paymentDate ?? null;
   const span = (v: Vacation): string => {
     const days = v.days ?? 30;
     if (v.startDate) return tx('incomeVacationDates', { start: shortDay(v.startDate), end: shortDay(addDayKey(v.startDate, days - 1)), days });
@@ -482,6 +494,7 @@ export function VacationsSection({ ctx }: { ctx: DetailCtx }) {
         <ul className="divide-y divide-gray-100 dark:divide-gray-800">
           {rows.map((v) => {
             const pay = paidOn(v);
+            const ev = eventOf(v);
             return (
               <li key={v.id} className="flex min-h-[44px] items-start justify-between gap-3 py-2">
                 <div className="min-w-0 space-y-0.5">
@@ -489,6 +502,7 @@ export function VacationsSection({ ctx }: { ctx: DetailCtx }) {
                   {v.estimated && <p className={`text-xs ${MUTED}`}>{tx('incomeVacationEstimated')}</p>}
                   {v.sellDays > 0 && <p className={`text-xs ${MUTED}`}>{tx('incomeVacationSold', { days: v.sellDays })}</p>}
                   {pay && <p className={`text-xs ${MUTED}`}>{tx('incomeVacationPaidOn', { date: longDay(pay) })}</p>}
+                  {ev && <EventReceipt {...receiptBase(ctx)} eventKey={payrollEventKey({ kind: 'vacation', vacationId: ev.id })} date={ev.paymentDate} forecast={ev.net} received={ev.received} />}
                   {v.note && <p className={`text-xs ${MUTED}`}>{v.note}</p>}
                 </div>
                 <RowActions canEdit={ctx.canEdit} onDelete={() => remove.ask('vacations', v.id)} />
@@ -562,6 +576,7 @@ export function FgtsSection({ ctx }: { ctx: DetailCtx }) {
         {next ? (
           <>
             <p className="text-sm text-gray-900 dark:text-white">{tx('incomeFgtsNextLine', { date: longDay(next.date), amount: money(next.amount) })}</p>
+            <EventReceipt {...receiptBase(ctx)} eventKey={payrollEventKey({ kind: 'fgts_birthday', year: next.year })} date={next.date} forecast={next.amount} received={next.received} />
             <p className={`text-xs ${MUTED}`}>
               {next.source === 'informed' ? tx('incomeFgtsNextInformed') : tx('incomeFgtsNextTable', { table: next.tableId ?? '—', balance: money(next.balance) })}
             </p>
