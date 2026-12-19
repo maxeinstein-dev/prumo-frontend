@@ -150,20 +150,24 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       accountId: 'acc-card', date: new Date(2026, 11, 7), paid: true,
     };
     const PLAN_URL = '/transactions/compra-04/installment-plan';
+    // P48 06: `firstState` is the state of the invoice of installment 1 (January); a paid one comes in paidInvoices
     const planOf = (installments, preview) => ({
-      transactionId: 'compra-04', preview, installments, installmentId: preview ? null : 'inst:exemplo', total: 300, paidInvoices: [],
+      transactionId: 'compra-04', preview, installments, installmentId: preview ? null : 'inst:exemplo', total: 300,
+      paidInvoices: firstState === 'paid' ? [{ month: '2027-01', before: 300, after: 300 / installments, difference: 300 / installments - 300 }] : [],
       rows: Array.from({ length: installments }, (_, i) => ({
         number: i + 1, amount: 300 / installments, date: `${i === 0 ? '2026-12' : `2027-${String(i).padStart(2, '0')}`}-07`,
-        invoiceMonth: `2027-${String(i + 1).padStart(2, '0')}`, invoiceState: 'open',
+        invoiceMonth: `2027-${String(i + 1).padStart(2, '0')}`, invoiceState: i === 0 ? firstState : 'open',
       })),
       transactionIds: preview ? [] : Array.from({ length: installments }, (_, i) => (i === 0 ? 'compra-04' : `parcela-${i + 1}`)),
       ...(currentOf && { current: currentOf }),
     });
     let currentOf = null;
+    let firstState = 'open';
     let p04 = null;
     // eslint-disable-next-line no-inner-declarations -- helpers of the P48-04 scenarios share the mounted modal
-    async function mountEdit(transaction = PURCHASE, { saveError, oldServer, current = null, previewError } = {}) {
+    async function mountEdit(transaction = PURCHASE, { saveError, oldServer, current = null, previewError, invoiceState = 'open' } = {}) {
       currentOf = current;
+      firstState = invoiceState;
       document.body.innerHTML = '<div id="root"></div>';
       w.localStorage.clear();
       const restoreDom = lendDom(w);
@@ -321,6 +325,52 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       await typeInstallments(1);
       assert.equal(field().disabled, true, 'a server before ticket 05 leaves the field open');
       assert.equal(field().value, '3', 'the field did not go back to the current number');
+    });
+    // ---- P48 06: an invoice already paid changes: the warning with the server's numbers and a second confirmation ------
+    const submitText = () => document.querySelector('form button[type="submit"]').textContent;
+    const updates = () => fake.calls.filter((c) => c.kind === 'update-transaction').length;
+
+    asEdit('P48-06a a paid invoice: the warning says month, before, after and the credit; "Salvar mesmo assim" asks again; the second tap sends acknowledgePaidInvoices', async () => {
+      await mountEdit(PURCHASE, { invoiceState: 'paid' });
+      await typeInstallments(3);
+      const preview = document.querySelector('[data-testid="installment-plan-preview"]');
+      assert.ok(preview, 'no preview on the screen');
+      assert.match(preview.textContent, /A fatura de janeiro já foi paga\. Com esta mudança ela passa de R\$ 300\.00 para R\$ 100\.00 e fica com R\$ 200\.00 de crédito\./);
+      assert.match(submitText(), /Salvar mesmo assim/, 'the button does not say "Salvar mesmo assim"');
+      await save();
+      assert.equal(updates(), 0, 'the first tap saved the edit');
+      assert.deepEqual(planCalls(), [{ installments: 3, preview: true }], 'the first tap called the save route');
+      assert.match(submitText(), /Confirmar e salvar/, 'no second confirmation');
+      assert.match(planBlock().textContent, /O pagamento da fatura não muda/);
+      assert.equal(p04.closed, 0, 'the form closed');
+      await save();
+      assert.equal(updates(), 1, 'the second tap did not save the edit');
+      assert.deepEqual(planCalls().at(-1), { installments: 3, acknowledgePaidInvoices: true }, 'the confirmation did not go in the body');
+    });
+
+    asEdit('P48-06b changing the number again after arming asks again; a closed (not paid) invoice only warns: one tap, no field in the body', async () => {
+      await mountEdit(PURCHASE, { invoiceState: 'paid' });
+      await typeInstallments(3);
+      await save();
+      assert.match(submitText(), /Confirmar e salvar/);
+      await typeInstallments(2);
+      assert.match(submitText(), /Salvar mesmo assim/, 'a new plan kept the old confirmation');
+      await unmountEdit();
+      await mountEdit(PURCHASE, { invoiceState: 'closed' });
+      await typeInstallments(3);
+      assert.match(document.querySelector('[data-testid="installment-plan-preview"]').textContent, /A fatura de janeiro já fechou e ainda não foi paga/);
+      assert.doesNotMatch(submitText(), /mesmo assim|Confirmar/);
+      await save();
+      assert.equal(updates(), 1);
+      assert.deepEqual(planCalls().at(-1), { installments: 3 }, 'a closed invoice sent the confirmation');
+    });
+
+    asEdit('P48-06c an open invoice: no warning, one tap, no field in the body', async () => {
+      await mountEdit(PURCHASE);
+      await typeInstallments(3);
+      assert.doesNotMatch(document.querySelector('[data-testid="installment-plan-preview"]').textContent, /já foi paga|já fechou/);
+      await save();
+      assert.deepEqual(planCalls().at(-1), { installments: 3 });
     });
   }
 }

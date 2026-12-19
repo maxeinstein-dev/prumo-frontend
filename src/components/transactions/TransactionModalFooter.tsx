@@ -7,6 +7,8 @@ interface TransactionModalFooterProps {
   hasErrors: boolean;
   isUpdate?: boolean;
   onSaveAndCreateNew?: () => void;
+  /** P48 06: the text of the main button when the save needs a word of its own ("Salvar mesmo assim"). */
+  submitLabel?: string;
 }
 
 // On a phone the buttons stack, the primary one last at the bottom (thumb reach), each 44 px tall; from sm they sit in a row.
@@ -22,7 +24,8 @@ export const TransactionModalFooter = ({
   isSubmitting,
   hasErrors,
   isUpdate = false,
-  onSaveAndCreateNew
+  onSaveAndCreateNew,
+  submitLabel
 }: TransactionModalFooterProps) => {
   const { t } = useI18n();
 
@@ -60,7 +63,7 @@ export const TransactionModalFooter = ({
             disabled={isSubmitting || hasErrors}
             className={PRIMARY_CLS}
           >
-            {isSubmitting ? t.loading : isUpdate ? t.update : t.create}
+            {isSubmitting ? t.loading : submitLabel ?? (isUpdate ? t.update : t.create)}
           </button>
         </>
       )}
