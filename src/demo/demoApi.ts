@@ -1061,7 +1061,35 @@ function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
     transferPair: null,
     mayPayBills: false,
     location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: postedAt, address: 'Rua de Exemplo, Centro' },
-  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w)];
+  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w), demoMergedCapture(w)];
+}
+
+/**
+ * P50 ticket 04: the notification and the bank line of the same purchase, invented, joined in one capture: the
+ * notification read R$ 34,90 and the bank has R$ 36,40, so the capture warns and the tap shows the two values.
+ */
+function demoMergedCapture(w: DemoWorld): CaptureItem {
+  const postedAt = `${addDays(w.today, -1)}T18:10:00.000Z`;
+  return {
+    id: 'demo-captura-farmacia-banco',
+    package: 'com.nu.production',
+    title: 'Compra no crédito aprovada',
+    text: 'Compra de R$ 34,90 APROVADA em FARMACIA EXEMPLO para o cartão com final 0000.',
+    postedAt,
+    status: 'PENDING',
+    parsed: {
+      kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 3490, amount: 34.9, description: 'FARMACIA EXEMPLO', merchant: 'FARMACIA EXEMPLO',
+      cardLast4: '0000', warning: 'BANK_VALUE_DIFFERS', bank: { pluggyTransactionId: 'demo-linha-farmacia', amountCents: 3640, date: postedAt.slice(0, 10) },
+    },
+    transactionId: null,
+    suggestion: {
+      type: 'EXPENSE', accountId: DEMO_CARD_ID, categoryName: CategoryName.PHARMACY, amount: 36.4, description: 'FARMACIA EXEMPLO', date: postedAt,
+      cardLast4: '0000', warning: 'BANK_VALUE_DIFFERS',
+    } as CaptureItem['suggestion'],
+    transferPair: null,
+    mayPayBills: false,
+    location: null,
+  };
 }
 
 /**

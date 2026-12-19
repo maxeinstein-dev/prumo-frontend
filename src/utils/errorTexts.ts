@@ -297,6 +297,7 @@ export const ERROR_TEXTS_PT = {
   err_CAPTURE_PAYMENT_ACCOUNT_REQUIRED: 'Escolha a conta de onde saiu o pagamento.',
   err_CAPTURE_PAYMENT_FROM_CARD: 'As contas são pagas de uma conta de banco, não de um cartão de crédito: escolha outra conta.',
   err_CAPTURE_XP_NOT_INVESTMENT: 'Esta captura não é um movimento de investimento da XP.',
+  err_CAPTURE_MERGED: 'Esta linha do banco foi juntada a outra captura (a da notificação) e não volta para a Caixa.',
   err_CAPTURE_MOVEMENT_REMOVED: 'O movimento criado por esta captura foi apagado. A captura continua confirmada e não pode ser confirmada de novo.',
   err_CAPTURE_XP_POSITION_REQUIRED: 'Escolha uma posição existente ou uma posição nova, só uma das duas.',
   err_CAPTURE_XP_INCOME_NO_QUANTITY: 'Rendimento leva só o valor, sem quantidade.',

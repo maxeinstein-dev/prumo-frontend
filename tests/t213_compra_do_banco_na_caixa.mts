@@ -48,9 +48,9 @@ check('the texts exist in Portuguese and in English', () => {
 });
 
 check('the Caixa and the form name the origin through captureOrigin (not the raw package label)', () => {
-  assert.match(read('components/captures/CaptureCard.tsx'), /captureOrigin\(item\.package\)/);
+  assert.match(read('components/captures/CaptureCard.tsx'), /captureOrigin\(item\.package(, item\.parsed)?\)/);
   assert.match(read('components/captures/CaptureCard.tsx'), /isBankCardPurchase\(item\)/);
-  assert.match(read('components/captures/CaptureConfirmModal.tsx'), /captureOrigin\(item\.package\)/);
+  assert.match(read('components/captures/CaptureConfirmModal.tsx'), /captureOrigin\(item\.package(, item\.parsed)?\)/);
 });
 
 check('demo: the Caixa has a card purchase from the bank (invented), on a card of the demo, and the count follows the list', () => {

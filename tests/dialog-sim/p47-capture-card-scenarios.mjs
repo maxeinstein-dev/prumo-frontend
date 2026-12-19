@@ -111,5 +111,24 @@ export function registerCaptureCardScenarios({ B, w, scenario, flush, click }) {
         assert.match(text(), /Banco \(Open Finance\)/);
       });
     });
+
+    // P50 04: the notification and the bank line of the same purchase are one capture: one number on the front (the
+    // bank's), the warning, and the two values with the origin "Notificação + banco" on the tap.
+    as(`P50-04b notification + bank with another value: one number, the warning, both values on the tap${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount(capture({
+          parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', amountCents: 4290, merchant: 'PADARIA INVENTADA', warning: 'BANK_VALUE_DIFFERS', bank: { pluggyTransactionId: 'linha-inventada', amountCents: 4490, date: '2026-12-07' } },
+          suggestion: { type: 'EXPENSE', accountId: 'acc-1', categoryName: 'FOOD', amount: 44.9, description: 'Padaria inventada', date: '2026-12-07T12:00:00.000Z', cardLast4: null, warning: 'BANK_VALUE_DIFFERS' },
+        }));
+        assert.equal(countMoney(text()), 1, text().slice(0, 300));
+        assert.match(text(), /R\$\s?44[.,]90/, 'the front shows the value of the bank');
+        assert.match(text(), /O banco registrou outro valor\. Confira antes de confirmar\./);
+        assert.doesNotMatch(text(), /Notificação \+ banco/, 'the origin is on the front');
+        await click(document.querySelector('[data-testid="capture-toggle"]'));
+        assert.match(text(), /Notificação \+ banco/);
+        assert.match(text(), /No banco\s*R\$\s?44[.,]90/);
+        assert.match(text(), /Na notificação\s*R\$\s?42[.,]90/);
+      });
+    });
   }
 }

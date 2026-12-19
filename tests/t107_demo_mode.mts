@@ -209,9 +209,9 @@ check('cartão: a fatura soma as compras, e o compromisso devolve os meses pedid
 });
 
 check('P46 #06: a caixa de capturas traz uma captura de exemplo com local inventado (nenhuma coordenada real)', () => {
-  assert.equal(body('/captures/count', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data.count, 3); // P50 02: + a card purchase from the bank; P50 03: + one in 3x
+  assert.equal(body('/captures/count', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data.count, 4); // P50 02: + a card purchase from the bank; P50 03: + one in 3x; P50 04: + notification + bank
   const list = body('/captures', { status: 'PENDING', householdId: A.DEMO_HOUSEHOLD_ID }).data;
-  assert.equal(list.length, 3);
+  assert.equal(list.length, 4);
   const [capture] = list;
   assert.equal(capture.status, 'PENDING');
   assert.equal(capture.suggestion.type, 'EXPENSE');

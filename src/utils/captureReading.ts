@@ -9,8 +9,8 @@
 import { appTx, type AppTextKey } from './appTexts';
 import { appLabel, buildConfirmBody, draftFromSuggestion, type CaptureItem, type CaptureSuggestion, type ConfirmBodyResult } from './captureInbox';
 
-/** The only warning the server sends today (buildSuggestion). */
-export const CAPTURE_WARNINGS = ['POSSIBLE_OWN_TRANSFER'] as const;
+/** The warnings the server sends (buildSuggestion); BANK_VALUE_DIFFERS since P50 04 (the bank has another value). */
+export const CAPTURE_WARNINGS = ['POSSIBLE_OWN_TRANSFER', 'BANK_VALUE_DIFFERS'] as const;
 export type CaptureWarning = (typeof CAPTURE_WARNINGS)[number];
 
 /** How the money moved, as the reader names it (parsed.method), in the language in effect; null for an unknown one. */
@@ -57,7 +57,9 @@ const CARD_LAST4 = /^\d{4}$/;
 /** What the screen shows of a capture's reading. Fields of the wrong shape are dropped, never guessed. */
 export function readingOf(item: Pick<CaptureItem, 'parsed'> & { suggestion: ReadSuggestion }): CaptureReading {
   const s = item.suggestion;
-  const installments = field(item.parsed, 'installments');
+  // P50 04: a notification that took the bank data has the installments of the bank
+  const bank = bankField(item.parsed);
+  const installments = bank ? bank.installments : field(item.parsed, 'installments');
   const last4 = s.cardLast4;
   return {
     amount: typeof s.amount === 'number' && Number.isFinite(s.amount) ? s.amount : null,
@@ -77,9 +79,45 @@ export function readingOf(item: Pick<CaptureItem, 'parsed'> & { suggestion: Read
 /** P50 02: package of the captures the Open Finance import writes (the bank, not a phone app). */
 export const OPEN_FINANCE_PACKAGE = 'open-finance';
 
-/** Where a capture came from, in the language in effect: the bank for an Open Finance capture, else the app's name. */
-export function captureOrigin(pkg: string): string {
-  return pkg === OPEN_FINANCE_PACKAGE ? appTx('appRdOriginBank') : appLabel(pkg);
+/** The bank data a notification took (`parsed.bank`, P50 04), when it has a valid shape; null otherwise. */
+function bankField(parsed: unknown): Record<string, unknown> | null {
+  const bank = field(parsed, 'bank');
+  if (!bank || typeof bank !== 'object') return null;
+  const cents = (bank as Record<string, unknown>).amountCents;
+  return typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0 ? (bank as Record<string, unknown>) : null;
+}
+
+export interface BankMerge {
+  /** Reais the notification read; null when it read none. */
+  notificationAmount: number | null;
+  /** Reais the bank has (the total of a purchase in installments). */
+  bankAmount: number;
+  /** The bank has another value (not the notification's, nor one installment of it). */
+  differs: boolean;
+}
+
+/**
+ * P50 04: the notification and the bank line of the same purchase are one capture, the notification's, with the bank data.
+ * Both values, for the tap; null for a capture without bank data (and for a bank draft, which is the bank itself).
+ */
+export function bankMergeOf(item: Pick<CaptureItem, 'package' | 'parsed'>): BankMerge | null {
+  if (item.package === OPEN_FINANCE_PACKAGE) return null;
+  const bank = bankField(item.parsed);
+  if (!bank) return null;
+  const read = field(item.parsed, 'amountCents');
+  const cents = typeof read === 'number' && Number.isSafeInteger(read) && read > 0 ? read : null;
+  const bankCents = bank.amountCents as number;
+  const differs = cents !== null && cents !== bankCents && cents !== bank.installmentAmountCents;
+  return { notificationAmount: cents === null ? null : cents / 100, bankAmount: bankCents / 100, differs };
+}
+
+/**
+ * Where a capture came from, in the language in effect: the bank for an Open Finance capture, "Notificação + banco" for a
+ * notification that took the bank data (P50 04), else the app's name.
+ */
+export function captureOrigin(pkg: string, parsed?: unknown): string {
+  if (pkg === OPEN_FINANCE_PACKAGE) return appTx('appRdOriginBank');
+  return bankField(parsed) ? appTx('appRdOriginNotifBank') : appLabel(pkg);
 }
 
 /** P50 02: a card purchase only the bank saw (an Open Finance capture of kind CARD_PURCHASE). */
@@ -89,6 +127,7 @@ export function isBankCardPurchase(item: Pick<CaptureItem, 'package' | 'parsed'>
 
 /** The text of a warning, or null when there is none. */
 export function warningText(warning: CaptureWarning | null | undefined): string | null {
+  if (warning === 'BANK_VALUE_DIFFERS') return appTx('appRdWarnBankValue');
   return warning === 'POSSIBLE_OWN_TRANSFER' ? appTx('appRdWarnOwnTransfer') : null;
 }
 

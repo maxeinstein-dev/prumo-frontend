@@ -9,7 +9,7 @@ import MoneyInput from '../MoneyInput';
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
 import { useCapturePaymentOptions, useConfirmCapture, useConfirmCapturePayment, useLinkCapture, usePossibleMatches, useRememberCardRule } from '../../hooks/api/useCaptures';
 import { TransactionType, getCategoriesByType, CategoryType } from '../../lib/enums';
-import { formatDateForAPI } from '../../utils/format';
+import { formatCurrency, formatDateForAPI } from '../../utils/format';
 import {
   buildConfirmBody,
   captureAccountOptions,
@@ -22,7 +22,7 @@ import {
   type CaptureItem,
 } from '../../utils/captureInbox';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
-import { captureOrigin, readingOf, warningText } from '../../utils/captureReading';
+import { bankMergeOf, captureOrigin, readingOf, warningText } from '../../utils/captureReading';
 import { cardToRemember, linkLoses, matchQueryOfDraft, matchSearchKey, matchTitle, type MatchQuery, type PossibleMatch } from '../../utils/captureMatches';
 import { dayMonth } from '../../utils/locale';
 import SelectCombobox from '../SelectCombobox';
@@ -280,6 +280,9 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
 
   const noAccounts = accountOptions.length === 0;
   const warning = warningText(reading.warning);
+  // P50 04: the bank has another value than the notification: the form has the bank's, the note says both
+  const merge = bankMergeOf(item);
+  const bankValue = reading.warning === 'BANK_VALUE_DIFFERS' && merge?.differs && merge.notificationAmount !== null ? merge : null;
   // What the reader understood that the form has no field for: the merchant and the card ending.
   const readNote = [reading.merchant, reading.cardLast4 ? ax('appCcdCardEnding', { last4: reading.cardLast4 }) : null].filter(Boolean).join(' · ');
   const typeButton = (type: 'INCOME' | 'EXPENSE', label: string) => {
@@ -312,7 +315,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
         <p className={`text-xs font-light ${MUTED_CLS}`}>
-          {captureOrigin(item.package)} · {tx('captureFormIntro')}
+          {captureOrigin(item.package, item.parsed)} · {tx('captureFormIntro')}
         </p>
         {readNote && (
           <p className="text-sm font-light text-gray-800 dark:text-gray-200 break-words">
@@ -322,7 +325,9 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
         <CaptureMapLink location={item.location} />
         {warning && (
           <p role="note" className="rounded-md bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-xs font-light text-amber-800 dark:text-amber-200">
-            {ax('appCcmWarnTransfer', { warning })}
+            {bankValue
+              ? ax('appCcmWarnBankValue', { warning, notif: formatCurrency(bankValue.notificationAmount!), bank: formatCurrency(bankValue.bankAmount) })
+              : ax('appCcmWarnTransfer', { warning })}
           </p>
         )}
 
