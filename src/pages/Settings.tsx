@@ -1,4 +1,5 @@
 import { useCurrency } from "../context/CurrencyContext";
+import { getErrorMessage } from "../utils/apiError";
 import { usePanelInfo } from '../components/PanelInfo';
 import { useI18n } from "../context/I18nContext";
 import { useTheme } from "../context/ThemeContext";
@@ -120,8 +121,7 @@ const SettingsPage = () => {
       const { analyticsHelpers } = await import('../utils/analytics');
       analyticsHelpers.logDisplayNameUpdated();
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : hx('settingsProfileError');
+      const message = getErrorMessage(error, hx('settingsProfileError'));
       showError(message);
     } finally {
       setIsSavingName(false);
@@ -228,8 +228,7 @@ const SettingsPage = () => {
           // Usuário cancelou o popup do Google
           showError(t.cancel || hx('settingsCancelled'));
         } else {
-          const message =
-            error?.message || hx('settingsDeleteError');
+          const message = getErrorMessage(error, hx('settingsDeleteError'));
           showError(message);
         }
       }
@@ -271,8 +270,7 @@ const SettingsPage = () => {
         // Reload page to trigger onboarding
         window.location.reload();
       } catch (error: any) {
-        const message =
-          error?.message || hx('settingsResetError');
+        const message = getErrorMessage(error, hx('settingsResetError'));
         showError(message);
       }
     },
