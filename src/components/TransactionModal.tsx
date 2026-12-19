@@ -175,6 +175,8 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const coveredKey = transaction ? (storedEntry.data?.payrollEventKey ?? transaction.payrollEventKey ?? null) : null;
   const coveredLabel = payrollEventLabel(coveredKey);
   const coveredPlanned = storedEntry.data?.plannedAmount ?? transaction?.plannedAmount ?? null;
+  const [uncovering, setUncovering] = useState(false);
+  const coveredId = transaction?.id ?? null;
   const coverLine = coveredLabel && coveredPlanned != null ? ax('appPayrollCovers', { event: coveredLabel, amount: formatCurrency(Number(coveredPlanned), baseCurrency) }) : null;
   const [payerId, setPayerId] = useState<string | null>(transaction?.paidByPersonId ?? prefill?.paidByPersonId ?? null);
   const convertPayer = useConvertPayer();
@@ -1168,7 +1170,29 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
             {readOnly && transaction && (
               <RefundLinkBlock transaction={transaction} stored={storedEntry.data} onRefund={onRefund} onOpenLinked={onOpenLinked} onUnlinkRefund={onUnlinkRefund} />
             )}
-            {coverLine && <p data-testid="payroll-cover" className="text-sm text-gray-600 dark:text-gray-300">{coverLine}</p>}
+            {coverLine && (
+              <div data-testid="payroll-cover" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
+                <span>{coverLine}</span>
+                {/* P48 09: the entry stops covering the event; the forecast comes back to the Fluxo if it is still ahead */}
+                {coveredId && (
+                  <button
+                    type="button"
+                    data-testid="payroll-uncover"
+                    disabled={uncovering}
+                    onClick={() => {
+                      setUncovering(true);
+                      uncoverPayrollEvent(coveredId)
+                        .then(() => success(ax('appPayrollUncovered')))
+                        .catch((err: unknown) => showError(getErrorMessage(err, ax('appPayrollUndoFail'))))
+                        .finally(() => setUncovering(false));
+                    }}
+                    className="min-h-[44px] text-primary-600 underline disabled:opacity-50 dark:text-primary-400"
+                  >
+                    {ax('appPayrollUncover')}
+                  </button>
+                )}
+              </div>
+            )}
             {!isCreditCardContext && (
               <TransactionTypeSelector
                 control={control}

@@ -394,6 +394,15 @@ export const INCOME_TEXTS_PT = {
   incomeCalendarPastNote: 'Meses passados mostram o valor calculado pelas regras do cadastro, não o que foi de fato recebido. Só o saque-aniversário já registrado aparece com o valor real.',
   incomeCalendarSalary: 'Salário de {month}',
   incomeCalendarVacation: 'Férias de {start} a {end}, {days} dias',
+  // P48 09: previsto × recebido and "Já recebi" on the events of a job
+  incomeReceivedLine: 'Previsto {forecast} · recebido {received} em {date}',
+  incomeReceivedSame: 'Previsto {forecast} · recebido em {date}',
+  incomeReceivedOpen: 'Ver lançamento',
+  incomeAlreadyReceived: 'Já recebi',
+  incomeAlreadyReceivedTitle: 'Qual lançamento é este recebimento?',
+  incomeAlreadyReceivedHint: 'Receitas sem vínculo da conta, de 45 dias antes a 45 dias depois de {date}.',
+  incomeAlreadyReceivedEmpty: 'Nenhuma receita sem vínculo nesse período.',
+  incomeAlreadyReceivedPick: 'Ligar {description}, {amount} em {date}',
 } as const;
 
 export type IncomeTextKey = keyof typeof INCOME_TEXTS_PT;

@@ -333,6 +333,8 @@ export const APP_TEXTS_PT = {
   appPayrollCoveredNotice: 'Lançado. O previsto de {event} saiu do Fluxo.',
   appPayrollCovers: 'Cobre: {event} · previsto {amount}',
   appPayrollUndoFail: 'Não foi possível desfazer o vínculo com o evento.',
+  appPayrollUncover: 'Desfazer vínculo',
+  appPayrollUncovered: 'Vínculo desfeito. O previsto volta ao Fluxo se ainda estiver à frente.',
   appPullPulling: 'Puxe para atualizar',
   appPullReady: 'Solte para atualizar',
   appPullRefreshing: 'Atualizando…',

@@ -88,8 +88,10 @@ export function demoPayrollEvents(w: DemoWorld, from: string | undefined, to: st
       warnings: [],
     };
     return [
-      { year, installment: 1 as const, date: detail.first.date, net: half, estimated: detail.first.date > w.today, thirteenth: detail },
-      { year, installment: 2 as const, date: detail.second.date, net: detail.second.net, estimated: detail.second.date > w.today, thirteenth: detail },
+      // P48 09: a first installment already paid comes as received two days later, a little less (previsto × recebido)
+      { year, installment: 1 as const, date: detail.first.date, net: half, estimated: detail.first.date > w.today, thirteenth: detail,
+        received: detail.first.date <= w.today ? { transactionId: `demo-13-${year}`, date: `${year}-12-02`, amount: round2(half - 37.5) } : null },
+      { year, installment: 2 as const, date: detail.second.date, net: detail.second.net, estimated: detail.second.date > w.today, thirteenth: detail, received: null },
     ].filter((t) => inWindow(t.date));
   });
   const monthIncome: MonthIncome[] = months.map((month) => {
