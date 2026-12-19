@@ -977,7 +977,12 @@ function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): Demo
     // P48 05: the installment 2/3 of the demo (the example of ticket 03) is planned from its whole series
     const parcel = installmentRefundExample(world);
     const series = parcel?.purchase.id === planOf[1] ? { installmentNumber: 2, totalInstallments: 3, total: parcel.total } : undefined;
-    const answer = demoInstallmentPlan(world, planOf[1], req.data, series);
+    // P48 06: the state and total of each invoice come from the demo's own invoice answer (paid, closed or open)
+    const invoiceOf = (month: string) => {
+      const data = (invoice(world, month, {}).body as { data: { state: 'open' | 'closed' | 'paid'; statementTotal: number } }).data;
+      return { state: data.state, statementTotal: data.statementTotal };
+    };
+    const answer = demoInstallmentPlan(world, planOf[1], req.data, series, invoiceOf);
     if ('plan' in answer) return ok(answer.plan);
     if (answer.code !== 'DEMO_READ_ONLY') return fail(answer.status, answer.code, 'Esta parte não está na demonstração.');
   }

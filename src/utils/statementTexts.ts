@@ -156,6 +156,13 @@ export const STATEMENT_TEXTS_PT = {
   statementPlanUneven: '{count} parcelas, a primeira de {first} e as outras de {other}',
   statementPlanSwap: 'Sai: {before}; entra: {after}.',
   statementPlanSavedInCash: 'Compra voltou a ser à vista.',
+  // P48 06: an invoice already paid (or only closed) changes with the new installments (the numbers are the server's)
+  statementPlanPaidCredit: 'A fatura de {month} já foi paga. Com esta mudança ela passa de {before} para {after} e fica com {difference} de crédito.',
+  statementPlanPaidOwed: 'A fatura de {month} já foi paga. Com esta mudança ela passa de {before} para {after} e fica com {difference} a pagar.',
+  statementPlanClosed: 'A fatura de {month} já fechou e ainda não foi paga: o valor dela muda.',
+  statementPlanSaveAnyway: 'Salvar mesmo assim',
+  statementPlanConfirmAnyway: 'Confirmar e salvar',
+  statementPlanConfirmHint: 'O pagamento da fatura não muda. Toque em "Confirmar e salvar" para gravar.',
 } as const;
 
 export type StatementTextKey = keyof typeof STATEMENT_TEXTS_PT;

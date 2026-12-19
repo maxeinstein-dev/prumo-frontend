@@ -3,10 +3,15 @@
  * (PUT /transactions/:id/installment-plan with `preview: true`), so the visitor sees the plan and what the purchase is now
  * (`current`); saving it is refused like every write of the demo. Same rule as the server: integer cents, the rest on the first installment, the first on the
  * purchase day, one per month, the invoice by the card's closing day. Invented data only.
+ * P48 06: with `invoiceOf` (the demo's own invoice answer) each installment says if its invoice is open, closed or paid,
+ * and the paid invoices that would change come in `paidInvoices` (before, after, difference), as the server does.
  */
 import type { DemoWorld } from './demoData';
 import { installmentAmountsCents, invoiceMonthOf } from '../utils/installmentScreens';
-import { canReplanInstallments, MAX_PLAN_INSTALLMENTS, type InstallmentPlanDto } from '../utils/installmentPlan';
+import { canReplanInstallments, MAX_PLAN_INSTALLMENTS, type InstallmentPlanDto, type InvoiceState } from '../utils/installmentPlan';
+
+/** What the demo's invoice of a month says: its state and its total (in reais). */
+export type DemoInvoiceOf = (month: string) => { state: InvoiceState; statementTotal: number };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -31,7 +36,7 @@ export interface DemoSeries {
 }
 
 /** The plan of the demo row `id`, or the reason it is not given (code of the server's catalog). */
-export function demoInstallmentPlan(world: DemoWorld, id: string, body: unknown, series?: DemoSeries): { plan: InstallmentPlanDto } | { status: number; code: string } {
+export function demoInstallmentPlan(world: DemoWorld, id: string, body: unknown, series?: DemoSeries, invoiceOf?: DemoInvoiceOf): { plan: InstallmentPlanDto } | { status: number; code: string } {
   const input = (typeof body === 'string' ? safeJson(body) : body) as { installments?: unknown; preview?: unknown } | null;
   const installments = Number(input?.installments);
   if (!Number.isInteger(installments) || installments < 1 || installments > MAX_PLAN_INSTALLMENTS) return { status: 400, code: 'VALIDATION_ERROR' };
@@ -48,10 +53,27 @@ export function demoInstallmentPlan(world: DemoWorld, id: string, body: unknown,
   const firstYear = y + Math.floor(back / 12);
   const firstMonth = (((back % 12) + 12) % 12) + 1;
   const purchaseDay = `${firstYear}-${pad(firstMonth)}-${pad(Math.min(d, new Date(Date.UTC(firstYear, firstMonth, 0)).getUTCDate()))}`;
-  const rows = rowsOf(totalCents, installments, purchaseDay, account?.closingDay);
   const now = rowsOf(totalCents, current, purchaseDay, account?.closingDay).map(({ number, amount, date, invoiceMonth }) => ({ number, amount, date, invoiceMonth }));
+  const planned = rowsOf(totalCents, installments, purchaseDay, account?.closingDay);
+  const info = new Map<string, { state: InvoiceState; statementTotal: number }>();
+  const infoOf = (month: string) => {
+    if (!info.has(month)) info.set(month, invoiceOf ? invoiceOf(month) : { state: 'open', statementTotal: 0 });
+    return info.get(month)!;
+  };
+  const rows = planned.map((r) => ({ ...r, invoiceState: infoOf(r.invoiceMonth).state }));
+  // What each invoice gains or loses, in cents: the current installments leave, the new ones come in
+  const deltas = new Map<string, number>();
+  for (const r of now) deltas.set(r.invoiceMonth, (deltas.get(r.invoiceMonth) ?? 0) - Math.round(r.amount * 100));
+  for (const r of planned) deltas.set(r.invoiceMonth, (deltas.get(r.invoiceMonth) ?? 0) + Math.round(r.amount * 100));
+  const paidInvoices = [...deltas.entries()]
+    .filter(([month, delta]) => delta !== 0 && infoOf(month).state === 'paid')
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, delta]) => {
+      const before = Math.round(infoOf(month).statementTotal * 100);
+      return { month, before: before / 100, after: (before + delta) / 100, difference: delta / 100 };
+    });
   return {
-    plan: { transactionId: id, preview: true, installments, installmentId: null, total: totalCents / 100, rows, paidInvoices: [], transactionIds: [], current: { installments: current, rows: now } },
+    plan: { transactionId: id, preview: true, installments, installmentId: null, total: totalCents / 100, rows, paidInvoices, transactionIds: [], current: { installments: current, rows: now } },
   };
 }
 

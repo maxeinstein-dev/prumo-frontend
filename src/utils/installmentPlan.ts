@@ -1,6 +1,7 @@
 /**
  * P48 tickets 04 and 05: a card purchase gets another number of installments from its edit form (in cash -> N, N -> in
- * cash, N -> M, from any installment). The server computes the
+ * cash, N -> M, from any installment). P48 06: a paid invoice that would change is said with the server's numbers and
+ * only saved after a second confirmation (`acknowledgePaidInvoices: true`); a closed one only warns. The server computes the
  * plan (PUT /transactions/:id/installment-plan, `preview: true` writes nothing); the screen only says when the field opens,
  * builds the body and shows the lines the server sent. Pure: no React, no network.
  */
@@ -26,7 +27,7 @@ export interface InstallmentPlanDto {
   installmentId?: string | null;
   total: number;
   rows: InstallmentPlanRowDto[];
-  /** Paid invoices whose amount would change (refused until ticket 06). */
+  /** Paid invoices whose amount would change (P48 06: saved only with `acknowledgePaidInvoices`). */
   paidInvoices: Array<{ month: string; before: number; after: number; difference: number }>;
   transactionIds?: string[];
   /** P48 05: what the purchase is now (1 installment when in cash). Absent on a server before ticket 05. */
@@ -74,8 +75,42 @@ export function wantsInstallmentPlan(installments: number, current = 1): boolean
 
 export const installmentPlanPath = (transactionId: string): string => `/transactions/${transactionId}/installment-plan`;
 
-export function installmentPlanBody(installments: number, preview: boolean): { installments: number; preview?: true } {
-  return preview ? { installments, preview: true } : { installments };
+/** P48 06: `acknowledgePaidInvoices` goes only on a save the user confirmed after the warning of a paid invoice. */
+export function installmentPlanBody(
+  installments: number,
+  preview: boolean,
+  acknowledgePaidInvoices = false,
+): { installments: number; preview?: true; acknowledgePaidInvoices?: true } {
+  if (preview) return { installments, preview: true };
+  return acknowledgePaidInvoices ? { installments, acknowledgePaidInvoices: true } : { installments };
+}
+
+/** P48 06: the plan changes an invoice already paid, so "Salvar" asks a second time. */
+export function needsPaidInvoiceConfirmation(plan: Pick<InstallmentPlanDto, 'paidInvoices'> | Partial<InstallmentPlanDto> | undefined): boolean {
+  return (plan?.paidInvoices?.length ?? 0) > 0;
+}
+
+const monthName = (month: string) => investMonthLong(Number(month.slice(5, 7)) - 1) ?? month;
+
+/**
+ * P48 06: "A fatura de janeiro já foi paga. Com esta mudança ela passa de R$ 300,00 para R$ 100,00 e fica com R$ 200,00
+ * de crédito." (or "… a pagar"), one per paid invoice, with the server's numbers.
+ */
+export function paidInvoiceNotices(plan: Pick<InstallmentPlanDto, 'paidInvoices'>, money: (value: number) => string, text: StatementTextFn): string[] {
+  return (plan.paidInvoices ?? []).map((invoice) =>
+    text(invoice.difference < 0 ? 'statementPlanPaidCredit' : 'statementPlanPaidOwed', {
+      month: monthName(invoice.month),
+      before: money(invoice.before),
+      after: money(invoice.after),
+      difference: money(Math.abs(invoice.difference)),
+    }),
+  );
+}
+
+/** P48 06: "A fatura de dezembro já fechou e ainda não foi paga: o valor dela muda.", once per closed (not paid) invoice of the plan. */
+export function closedInvoiceNotices(plan: Pick<InstallmentPlanDto, 'rows'>, text: StatementTextFn): string[] {
+  const months = [...new Set(plan.rows.filter((row) => row.invoiceState === 'closed').map((row) => row.invoiceMonth))].sort();
+  return months.map((month) => text('statementPlanClosed', { month: monthName(month) }));
 }
 
 const pad = (n: string) => n.padStart(2, '0');
