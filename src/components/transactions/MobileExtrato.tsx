@@ -20,6 +20,8 @@ export interface ExtratoRowView {
   card?: boolean;
   /** P48 ticket 02: "estornada" / "estorno parcial" on a purchase with linked refunds (words, never a second number). */
   seal?: string;
+  /** A credit that is not plain income ("estorno", "pagamento da fatura", "desconto na fatura"; utils/cardCredit.ts). */
+  creditLabel?: string;
   icon: ComponentType<{ className?: string }>;
   amountText: string;
   positive: boolean;
@@ -242,7 +244,7 @@ const MobileExtrato = ({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-rc-ink">{row.name}</span>
-                        {(row.meta || row.card || row.seal) && (
+                        {(row.meta || row.card || row.seal || row.creditLabel) && (
                           <span className="flex min-w-0 items-center gap-1 text-xs text-rc-ink3">
                             {row.meta && <span className="truncate">{row.meta}</span>}
                             {row.meta && row.card && <span aria-hidden="true">·</span>}
@@ -250,6 +252,11 @@ const MobileExtrato = ({
                             {row.seal && (
                               <span data-testid="extrato-refund-seal" className="flex-none whitespace-nowrap rounded-full bg-rc-greenSoft px-1.5 py-px font-medium text-rc-green">
                                 {row.seal}
+                              </span>
+                            )}
+                            {row.creditLabel && (
+                              <span data-testid="extrato-credit-label" className="flex-none whitespace-nowrap rounded-full border border-rc-line px-1.5 font-medium text-rc-ink2">
+                                {row.creditLabel}
                               </span>
                             )}
                           </span>

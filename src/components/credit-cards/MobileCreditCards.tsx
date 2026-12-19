@@ -22,6 +22,8 @@ import { installmentsLeftLine } from '../../utils/creditVsDebit';
 import { monthLabel } from '../../utils/mobileShell';
 import { appLocale } from '../../utils/locale';
 import { makeCardsTx } from '../../utils/cardsTexts';
+import { cardCreditKind, cardCreditLabel } from '../../utils/cardCredit';
+import { statementText } from '../../utils/statementTexts';
 import {
   approxPrefix,
   cardVisual,
@@ -542,6 +544,8 @@ function PurchaseList({
         {purchases.map((item) => {
           const isPayment = !!item.attachmentUrl && item.attachmentUrl.startsWith('invoice_pay:');
           const when = safeDayMonth(item.date);
+          // A credit that is not a purchase: "estorno", "pagamento da fatura", "desconto na fatura" (a word, no number)
+          const creditLabel = cardCreditLabel(cardCreditKind({ type: item.type, description: item.description, isRefund: item.isRefund, onCard: true }), (key, vars) => statementText(t, key, vars));
           return (
             <li key={item.id} className="flex items-center gap-2 py-2">
               <div className="min-w-0 flex-1">
@@ -549,6 +553,14 @@ function PurchaseList({
                 <div className="truncate text-xs text-rc-ink2">
                   {when} · {item.category}
                   {item.installmentNumber ? ` · ${item.installmentNumber}/${item.totalInstallments}` : ''}
+                  {creditLabel && (
+                    <>
+                      {' · '}
+                      <span data-testid="card-credit-label" className="whitespace-nowrap rounded-full border border-rc-line px-1.5 font-medium">
+                        {creditLabel}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
               <span className={`shrink-0 text-sm font-medium tabular-nums ${isPayment ? 'text-rc-green' : 'text-rc-ink'}`}>

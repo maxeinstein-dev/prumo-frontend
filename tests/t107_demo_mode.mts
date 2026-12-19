@@ -196,7 +196,9 @@ check('cartão: a fatura soma as compras, e o compromisso devolve os meses pedid
   const r = body(`/transactions/credit-cards/${card.id}/invoice/2026-12`, { householdId: A.DEMO_HOUSEHOLD_ID, limit: 25 });
   const inv = r.data;
   assert.ok(inv.invoiceTransactions.length > 0, 'fatura vazia');
-  const sum = Math.round(inv.invoiceTransactions.reduce((s: number, t: { amount: number }) => s + Number(t.amount), 0) * 100) / 100;
+  // The purchases (the card credits of t217 show in the list only, without moving the totals of other screens)
+  const purchases = inv.invoiceTransactions.filter((t: { type: string }) => t.type === 'EXPENSE');
+  const sum = Math.round(purchases.reduce((s: number, t: { amount: number }) => s + Number(t.amount), 0) * 100) / 100;
   assert.equal(inv.currentExpenses, sum);
   assert.equal(inv.total, Math.round((inv.previousBalance + inv.currentExpenses - inv.currentPayments) * 100) / 100);
   assert.ok(['open', 'closed', 'paid'].includes(inv.state));

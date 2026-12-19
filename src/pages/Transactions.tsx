@@ -44,6 +44,7 @@ import MobileExtrato, { type ExtratoDayView } from '../components/transactions/M
 import { AccountType } from '../lib/enums';
 import MobileRowActions from '../components/transactions/MobileRowActions';
 import { rowActions, type RowAction } from '../utils/extratoMobile';
+import { cardCreditKind, cardCreditLabel } from '../utils/cardCredit';
 import { canRefund, hasLinkedRefunds, refundFieldsOf, refundPrefill, refundSeal, refundSealText, refundsCountOfDeleteRefusal, type RefundsOnDelete } from '../utils/refundLink';
 import RefundsDeleteModal from '../components/transactions/RefundsDeleteModal';
 import { getErrorMessage } from '../utils/apiError';
@@ -883,6 +884,8 @@ const Transactions = () => {
         card: meta.card,
         // P48 ticket 02: "estornada" / "estorno parcial" (words only: the amounts are in the detail, P47)
         seal: refundSealText(refundSeal(tx), (key, vars) => statementText(t, key, vars)) || undefined,
+        // A credit that is not plain income: "estorno", "pagamento da fatura", "desconto na fatura" (a word, no number)
+        creditLabel: cardCreditLabel(cardCreditKind({ type: tx.type, description: tx.description, isRefund: tx.isRefund, onCard: isCard(tx) }), (key, vars) => statementText(t, key, vars)) || undefined,
         icon: getCategoryIcon(tx.categoryName, customCategories),
         amountText: `${sign}${formatCurrency(Math.abs(tx.amount || 0), baseCurrency)}`,
         positive: tx.type === TransactionType.INCOME,
