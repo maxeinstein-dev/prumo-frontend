@@ -83,8 +83,8 @@ check('demo: the Caixa has a notification that took the bank data (invented), wi
   const get = (url: string, params: Record<string, string> = {}) =>
     A.handleDemoRequest({ method: 'get', url, params: { householdId: A.DEMO_HOUSEHOLD_ID, ...params } }, NOW).body.data;
   const list = get('/captures', { status: 'PENDING' });
-  const joined = list.filter((c: { package: string; parsed: unknown }) => R.bankMergeOf(c));
-  assert.equal(joined.length, 1, 'one capture of notification + bank');
+  const joined = list.filter((c: { package: string; parsed: { kind?: string } | null }) => R.bankMergeOf(c) && c.parsed?.kind === 'CARD_PURCHASE');
+  assert.equal(joined.length, 1, 'one card purchase of notification + bank (P50 05 adds a Pix)');
   const [capture] = joined;
   assert.equal(R.bankMergeOf(capture).differs, true);
   assert.equal(capture.suggestion.warning, 'BANK_VALUE_DIFFERS');
