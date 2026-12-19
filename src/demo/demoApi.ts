@@ -60,6 +60,7 @@ import {
 } from './demoMore';
 import { DEMO_JOB_ID, demoCategoryGroups, demoEmployments, demoNetWorth, demoPayrollEvents } from './demoInner';
 import { localizeDemo } from './demoEnglish';
+import { demoInstallmentPlan } from './demoInstallmentPlan';
 import { currentLocale, type AppLocale } from '../utils/locale';
 
 export { DEMO_HOUSEHOLD_ID };
@@ -969,6 +970,13 @@ export function handleDemoRequest(req: DemoRequest, now: Date, locale: AppLocale
 
 function answerDemoRequest(req: DemoRequest, now: Date, locale: AppLocale): DemoResponse {
   const { method, path, query } = parseRequest(req);
+  // P48 04: the preview of a purchase in cash that becomes installments answers (saving it is refused below)
+  const planOf = method === 'put' ? path.match(/^\/transactions\/([^/]+)\/installment-plan$/) : null;
+  if (planOf) {
+    const answer = demoInstallmentPlan(buildWorld(now), planOf[1], req.data);
+    if ('plan' in answer) return ok(answer.plan);
+    if (answer.code !== 'DEMO_READ_ONLY') return fail(answer.status, answer.code, 'Esta parte não está na demonstração.');
+  }
   if (method !== 'get' && method !== 'head') {
     if (HARMLESS_WRITES.some((rule) => rule.test(`${method} ${path}`))) {
       // The app keeps what these answer as the user: answer the demo user, or the welcome tour would open.

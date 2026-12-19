@@ -2,8 +2,9 @@
 // The real pt-BR texts are loaded, so a missing key shows up as an undefined text.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { lendDom } from './dom-lend.mjs';
 
-export function registerInstallmentScenarios({ B, scenario, flush, all, btn, bodyText, click }) {
+export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all, btn, bodyText, click }) {
   const ptBR = JSON.parse(fs.readFileSync(new URL('../../src/i18n/pt-BR.json', import.meta.url), 'utf8'));
   let current = null;
   async function mount(element) {
@@ -135,4 +136,140 @@ export function registerInstallmentScenarios({ B, scenario, flush, all, btn, bod
     assert.doesNotMatch(text, /Nova Transação/);
     assert.doesNotMatch(text, /\(/);
   });
+
+  // ---- P48 04: a card purchase in cash becomes installments, from its edit form -------------------------------------
+  // The REAL form (TransactionModal) in edit mode, inside the REAL transactions context. PUT /transactions/:id/installment-plan
+  // goes through stubs/api.ts to `fake.people`, so the scenario answers the plan as the server would and reads the bodies.
+  if (B.TransactionModal && B.TransactionsProvider && fake && w) {
+    const ACCOUNTS = [
+      { id: 'acc-main', householdId: 'h1', name: 'Conta Principal', type: 'CHECKING', isActive: true },
+      { id: 'acc-card', householdId: 'h1', name: 'Cartão Inventado', type: 'CREDIT', isActive: true, closingDay: 3, dueDay: 10 },
+    ];
+    const PURCHASE = {
+      id: 'compra-04', description: 'Loja Inventada', amount: 300, type: 'EXPENSE', categoryName: 'CLOTHING', category: 'Vestuário',
+      accountId: 'acc-card', date: new Date(2026, 11, 7), paid: true,
+    };
+    const PLAN_URL = '/transactions/compra-04/installment-plan';
+    const planOf = (installments, preview) => ({
+      transactionId: 'compra-04', preview, installments, installmentId: preview ? null : 'inst:exemplo', total: 300, paidInvoices: [],
+      rows: Array.from({ length: installments }, (_, i) => ({
+        number: i + 1, amount: 300 / installments, date: `${i === 0 ? '2026-12' : `2027-${String(i).padStart(2, '0')}`}-07`,
+        invoiceMonth: `2027-${String(i + 1).padStart(2, '0')}`, invoiceState: 'open',
+      })),
+      transactionIds: preview ? [] : Array.from({ length: installments }, (_, i) => (i === 0 ? 'compra-04' : `parcela-${i + 1}`)),
+    });
+    let p04 = null;
+    // eslint-disable-next-line no-inner-declarations -- helpers of the P48-04 scenarios share the mounted modal
+    async function mountEdit(transaction = PURCHASE, { saveError, oldServer } = {}) {
+      document.body.innerHTML = '<div id="root"></div>';
+      w.localStorage.clear();
+      const restoreDom = lendDom(w);
+      globalThis.__translations = ptBR;
+      globalThis.__accountsPayload = { accounts: ACCOUNTS, totals: [] };
+      globalThis.__toasts = [];
+      globalThis.__currentUser = { uid: 'u1' };
+      globalThis.__defaultHousehold = 'h1';
+      globalThis.__household = { id: 'h1', name: 'Pessoal' };
+      globalThis.__categoriesPayload = [];
+      globalThis.__updateAnswer = {};
+      fake.calls = [];
+      fake.people = async (method, url, payload) => {
+        if (method === 'PUT' && url === PLAN_URL) {
+          if (oldServer) throw B.ApiErrorLogic.toApiError(404, { success: false, error: { code: 'NOT_FOUND', message: 'SERVER_SENTENCE_NEVER_SHOWN' } });
+          if (!payload.preview && saveError) throw saveError;
+          return { status: 200, body: { success: true, data: planOf(payload.installments, payload.preview === true) } };
+        }
+        if (method === 'GET' && url === `/transactions/${transaction.id}`) return { status: 200, body: { success: true, data: { ...transaction, householdId: 'h1' } } };
+        return { status: 200, body: { success: true, data: [] } };
+      };
+      const qc = new B.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+      const root = B.createRoot(document.getElementById('root'));
+      await B.act(async () => {
+        root.render(B.createElement(B.QueryClientProvider, { client: qc }, B.createElement(B.TransactionsProvider, null,
+          B.createElement(B.TransactionModal, { transaction, onClose: () => { p04.closed += 1; } }))));
+      });
+      p04 = { root, restoreDom, closed: 0 };
+      await flush(40);
+    }
+    // eslint-disable-next-line no-inner-declarations -- helpers of the P48-04 scenarios share the mounted modal
+    async function unmountEdit() {
+      if (!p04) return;
+      const { root, restoreDom } = p04;
+      p04 = null;
+      await B.act(async () => { root.unmount(); });
+      document.body.innerHTML = '';
+      delete globalThis.__translations;
+      restoreDom();
+    }
+    const asEdit = (name, fn) => scenario(name, async () => { try { await fn(); } finally { await unmountEdit(); } });
+    const planBlock = () => document.querySelector('[data-testid="installment-plan"]');
+    const field = () => planBlock()?.querySelector('input[type="number"]') ?? null;
+    const planCalls = () => fake.calls.filter((c) => c.kind === 'people' && c.method === 'PUT' && c.url === PLAN_URL).map((c) => c.payload);
+    // eslint-disable-next-line no-inner-declarations -- helpers of the P48-04 scenarios share the mounted modal
+    async function typeInstallments(value) {
+      const setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+      await B.act(async () => {
+        setter.call(field(), String(value));
+        field().dispatchEvent(new w.Event('input', { bubbles: true }));
+        field().dispatchEvent(new w.Event('change', { bubbles: true }));
+      });
+      await flush(40);
+    }
+    // eslint-disable-next-line no-inner-declarations -- helpers of the P48-04 scenarios share the mounted modal
+    async function save() {
+      await B.act(async () => { document.querySelector('form button[type="submit"]').click(); });
+      await flush(60);
+    }
+
+    asEdit('P48-04a editing a card purchase in cash: the installments field opens, 3 shows the server preview, "Salvar" sends installments 3', async () => {
+      await mountEdit();
+      assert.ok(planBlock(), 'no installments field in the edit of a card purchase in cash');
+      assert.equal(field().disabled, false, 'the field is locked');
+      assert.equal(planCalls().length, 0, 'a preview was asked before choosing');
+      await typeInstallments(3);
+      assert.deepEqual(planCalls(), [{ installments: 3, preview: true }], 'the preview asks the server');
+      const preview = document.querySelector('[data-testid="installment-plan-preview"]');
+      assert.ok(preview, 'no preview on the screen');
+      const lines = [...preview.querySelectorAll('li')].map((li) => li.textContent);
+      assert.equal(lines.length, 3);
+      assert.match(lines[0], /^1\/3 · R\$ 100\.00 em 07\/12 · fatura de janeiro$/);
+      assert.match(lines[2], /^3\/3 · R\$ 100\.00 em 07\/02 · fatura de março$/);
+      assert.equal(fake.calls.filter((c) => c.kind === 'update-transaction').length, 0, 'nothing saved before "Salvar"');
+      await save();
+      assert.equal(fake.calls.filter((c) => c.kind === 'update-transaction').length, 1, 'the rest of the edit goes by PATCH first');
+      assert.deepEqual(planCalls().at(-1), { installments: 3 }, 'the save goes to the new route without preview');
+      assert.ok(globalThis.__toasts.some((t) => /Compra dividida em 3 parcelas/.test(t.join(' '))), 'no notice of the split');
+    });
+
+    asEdit('P48-04b the server refuses the save: the reason shows in the field, "Mais opções" stays open and the form stays', async () => {
+      const refused = B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'INSTALLMENT_PLAN_PAID_INVOICE', message: 'SERVER_SENTENCE_NEVER_SHOWN', params: { month: '2026-11', count: 1 } } });
+      await mountEdit(PURCHASE, { saveError: refused });
+      await typeInstallments(2);
+      await save();
+      const error = planBlock().querySelector('[data-field-error]');
+      assert.ok(error, 'no error in the field');
+      assert.match(error.textContent, /A fatura 2026-11 já foi paga/);
+      assert.doesNotMatch(document.body.textContent, /SERVER_SENTENCE_NEVER_SHOWN/);
+      assert.equal(document.querySelector('[data-testid="more-options"]').hidden, false, '"Mais opções" closed');
+      assert.equal(p04.closed, 0, 'the form closed');
+    });
+
+    asEdit('P48-04c no field for a purchase on a bank account, already in installments or refunded; a server without the route keeps it locked', async () => {
+      await mountEdit({ ...PURCHASE, accountId: 'acc-main' });
+      assert.equal(planBlock(), null, 'a bank account offers installments');
+      await unmountEdit();
+      await mountEdit({ ...PURCHASE, installmentId: 'inst:x', installmentNumber: 1, totalInstallments: 3, amount: 100 });
+      assert.equal(planBlock(), null, 'an installment offers it (ticket 05)');
+      await unmountEdit();
+      await mountEdit({ ...PURCHASE, type: 'INCOME', isRefund: true });
+      assert.equal(planBlock(), null, 'a refund offers it');
+      await unmountEdit();
+      await mountEdit(PURCHASE, { oldServer: true });
+      await typeInstallments(3);
+      assert.equal(field().disabled, true, 'an old server (404) leaves the field open');
+      assert.equal(document.querySelector('[data-testid="installment-plan-preview"]'), null);
+      await save();
+      assert.deepEqual(planCalls(), [{ installments: 3, preview: true }], 'the save called the missing route');
+    });
+  }
 }

@@ -155,6 +155,12 @@ export const ERROR_TEXTS_PT = {
   err_INVOICE_PAYMENT_BY_PAY_ROUTE: 'Pagamento de fatura se lança pelo botão de pagar fatura, em Cartões.',
   err_INSTALLMENT_AMOUNT_TOO_SMALL: 'O valor é pequeno demais para tantas parcelas. Diminua o número de parcelas.',
   err_INSTALLMENT_ONLY_CARD: 'Compra parcelada só vale no cartão de crédito. Escolha um cartão ou lance à vista.',
+  // P48 04: a card purchase in cash that becomes installments (PUT /transactions/:id/installment-plan)
+  err_INSTALLMENT_PLAN_NOT_PURCHASE: 'Só uma compra comum, paga e à vista no cartão pode virar parcelada.',
+  err_INSTALLMENT_PLAN_ALREADY_INSTALLMENTS: 'Esta compra já é parcelada.',
+  err_INSTALLMENT_PLAN_SPLIT_NOT_PROPORTIONAL: 'A divisão desta compra foi feita em valores exatos. Desfaça a divisão antes de parcelar.',
+  err_INSTALLMENT_PLAN_PAID_INVOICE: 'A fatura {month} já foi paga e mudaria de valor com o parcelamento. Por enquanto, esta compra não pode ser parcelada.',
+  err_INSTALLMENT_PLAN_REF_TAKEN: 'Uma parcela desta compra já veio do banco. Concilie a parcela em vez de parcelar de novo.',
   err_TRANSFER_SAME_ACCOUNT: 'A conta de origem e a de destino são a mesma. Escolha outra.',
   err_TRANSFER_CURRENCY_MISMATCH: 'As duas contas usam moedas diferentes: a transferência precisa ser entre contas da mesma moeda.',
   err_TRANSFER_INCOME_CATEGORY: 'A categoria de uma transferência precisa ser de despesa.',
