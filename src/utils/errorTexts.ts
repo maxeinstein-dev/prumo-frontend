@@ -56,6 +56,7 @@ export const ERROR_TEXTS_PT = {
   err_PAYLOAD_TOO_LARGE: 'O arquivo ou os dados são grandes demais.',
   err_UNSUPPORTED_MEDIA_TYPE: 'Esse tipo de arquivo não é aceito.',
   err_INTERNAL_ERROR: 'Erro no servidor. Tente de novo em instantes.',
+  err_TEXT_HAS_NUL: 'Um dos textos tem um caractere invisível que não pode ser salvo. Confira o arquivo ou o texto e tente de novo.',
   err_REGISTRATION_DISABLED: 'O cadastro está fechado neste servidor.',
 
   // specific codes the backend already sends (the sentences the screens already had are reused)

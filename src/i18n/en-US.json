@@ -5277,6 +5277,7 @@
   "err_PAYLOAD_TOO_LARGE": "The file or the data is too large.",
   "err_UNSUPPORTED_MEDIA_TYPE": "This file type is not accepted.",
   "err_INTERNAL_ERROR": "Server error. Try again in a moment.",
+  "err_TEXT_HAS_NUL": "One of the texts has an invisible character that cannot be saved. Check the file or the text and try again.",
   "err_REGISTRATION_DISABLED": "Registration is closed on this server.",
   "err_PERSON_IS_SELF": "You cannot split an expense with yourself.",
   "err_CATEGORY_IN_USE": "This category is still used in transactions, recurring items or budgets. Merge it with another category to move them.",
