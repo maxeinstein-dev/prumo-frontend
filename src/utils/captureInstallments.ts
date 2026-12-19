@@ -6,6 +6,7 @@
  * tools/fe-tests/t66_capture_installments.mts runs it under tsx.
  */
 import { appTx } from './appTexts';
+import { invoiceMonthOf, monthWithYear } from './installmentScreens';
 
 export const INSTALLMENTS_MAX = 24;
 
@@ -75,4 +76,22 @@ export function withInstallments<B extends { type: string; amount: number }>(
   const part = toCents(options.installmentAmount);
   if (part <= 0) return { ok: false, reason: 'partAmount' };
   return { ok: true, body: { ...body, installments: count, installmentAmount: part / 100 } };
+}
+
+/**
+ * P50 03: "1ª parcela na fatura de janeiro de 2027." under the installments of a card purchase, so the user sees where the
+ * series starts before confirming (the same window the server uses). Null for one installment or an account that is not a card.
+ */
+export function firstInvoiceNote(input: { count: number; date: string; closingDay: number | null | undefined; isCard: boolean }): string | null {
+  if (input.count < 2 || !input.isCard || !/^\d{4}-\d{2}-\d{2}/.test(input.date)) return null;
+  return appTx('appCcmFirstInvoice', { month: monthWithYear(invoiceMonthOf(input.date, input.closingDay)) });
+}
+
+/**
+ * P50 03: the bill the bank puts installment 1 in, said only when the server found it is not Prumo's (`bankInvoiceMonth`
+ * of the suggestion). Nothing changes by itself: the user checks the purchase date. Null when à vista or nothing was sent.
+ */
+export function bankInvoiceNote(bankInvoiceMonth: string | null | undefined, count: number): string | null {
+  if (count < 2 || typeof bankInvoiceMonth !== 'string' || !/^\d{4}-\d{2}$/.test(bankInvoiceMonth)) return null;
+  return appTx('appCcmBankFirstInvoice', { month: monthWithYear(bankInvoiceMonth) });
 }

@@ -215,6 +215,7 @@ await import('./t211_a_vista_vira_parcelada.mts');
 await import('./t212_parcelada_vira_a_vista.mts');
 await import('./t213_compra_do_banco_na_caixa.mts');
 await import('./t214_parcela_em_fatura_paga.mts');
+await import('./t215_parcelada_do_banco.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

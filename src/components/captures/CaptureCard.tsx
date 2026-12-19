@@ -71,7 +71,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   const desc = investment ? investmentTitle(investment) : reading.title || item.title || appLabel(item.package);
   const rowAmount = investment ? investment.amount : reading.amount;
   const sign = captureAmountSign(item.suggestion.type);
-  const typeLabel = investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) ? ax('appCcdBankCardPurchase') : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
+  const typeLabel = investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
   const accountLine = reading.cardLast4 ? st('statementCaptureCardEnding', { account: account ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : account;
   // A capture the reader did not understand has only its text: it shows right away
   const unread = !investment && !hasAnySuggestion;

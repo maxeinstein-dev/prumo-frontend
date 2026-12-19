@@ -61,6 +61,7 @@ import {
 import { DEMO_JOB_ID, demoCategoryGroups, demoEmployments, demoNetWorth, demoPayrollEvents } from './demoInner';
 import { localizeDemo } from './demoEnglish';
 import { demoInstallmentPlan } from './demoInstallmentPlan';
+import { invoiceMonthOf } from '../utils/installmentScreens';
 import { currentLocale, type AppLocale } from '../utils/locale';
 
 export { DEMO_HOUSEHOLD_ID };
@@ -1035,7 +1036,7 @@ function demoCaptures(w: DemoWorld, q: Record<string, string>): CaptureItem[] {
     transferPair: null,
     mayPayBills: false,
     location: { latitude: -10.123456, longitude: -30.654321, accuracyMeters: 12, locatedAt: postedAt, address: 'Rua de Exemplo, Centro' },
-  }, demoBankCardCapture(w)];
+  }, demoBankCardCapture(w), demoBankInstallmentsCapture(w)];
 }
 
 /**
@@ -1054,6 +1055,38 @@ function demoBankCardCapture(w: DemoWorld): CaptureItem {
     parsed: { kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 5630, amount: 56.3, description: 'Mercado Exemplo', merchant: 'Mercado Exemplo', accountId: DEMO_CARD_ID, source: 'open-finance' },
     transactionId: null,
     suggestion: { type: 'EXPENSE', accountId: DEMO_CARD_ID, categoryName: CategoryName.FOOD, amount: 56.3, description: 'Mercado Exemplo', date: postedAt },
+    transferPair: null,
+    mayPayBills: false,
+    location: null,
+  };
+}
+
+/**
+ * P50 ticket 03: a purchase in 3x the bank listed (installment 1 of 3), invented: it waits in the Caixa in 3x with the
+ * total, and the bank puts installment 1 in the bill after the one Prumo computes, so the form shows the warning.
+ */
+function demoBankInstallmentsCapture(w: DemoWorld): CaptureItem {
+  const postedAt = `${addDays(w.today, -1)}T15:30:00.000Z`;
+  const card = w.accounts.find((a) => a.id === DEMO_CARD_ID) as { closingDay?: number | null } | undefined;
+  const prumoMonth = invoiceMonthOf(postedAt.slice(0, 10), card?.closingDay ?? null);
+  const [y, m] = prumoMonth.split('-').map(Number);
+  const bankMonth = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  return {
+    id: 'demo-captura-banco-loja-3x',
+    package: 'open-finance',
+    title: 'Open Finance',
+    text: 'Loja de Exemplo',
+    postedAt,
+    status: 'PENDING',
+    parsed: {
+      kind: 'CARD_PURCHASE', type: 'EXPENSE', method: 'CREDIT', amountCents: 11970, amount: 119.7, installments: 3, installmentAmountCents: 3990,
+      billMonth: bankMonth, description: 'Loja de Exemplo', merchant: 'Loja de Exemplo', accountId: DEMO_CARD_ID, source: 'open-finance',
+    },
+    transactionId: null,
+    suggestion: {
+      type: 'EXPENSE', accountId: DEMO_CARD_ID, categoryName: CategoryName.CLOTHING, amount: 119.7, description: 'Loja de Exemplo', date: postedAt,
+      installments: 3, installmentAmount: 39.9, bankInvoiceMonth: bankMonth,
+    },
     transferPair: null,
     mayPayBills: false,
     location: null,
