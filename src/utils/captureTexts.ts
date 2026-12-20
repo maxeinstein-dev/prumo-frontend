@@ -86,6 +86,7 @@ export const CAPTURE_TEXTS_PT = {
   captureLoadMore: 'Carregar mais',
   captureLoadingMore: 'Carregando…',
   captureRawText: 'Texto da notificação',
+  captureRawTextBank: 'Texto do banco',
   captureShowFullText: 'Ver texto completo',
   captureHideText: 'Ocultar texto',
   captureSuggestionTitle: 'Sugestão',

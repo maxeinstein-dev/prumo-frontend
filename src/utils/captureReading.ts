@@ -120,6 +120,11 @@ export function captureOrigin(pkg: string, parsed?: unknown): string {
   return bankField(parsed) ? appTx('appRdOriginNotifBank') : appLabel(pkg);
 }
 
+/** P50 13: the title of the text block: "Texto do banco" when only the bank saw it (no notification), else the notification's. */
+export function rawTextTitleKey(pkg: string): 'captureRawText' | 'captureRawTextBank' {
+  return pkg === OPEN_FINANCE_PACKAGE ? 'captureRawTextBank' : 'captureRawText';
+}
+
 /** P50 02: a card purchase only the bank saw (an Open Finance capture of kind CARD_PURCHASE). */
 export function isBankCardPurchase(item: Pick<CaptureItem, 'package' | 'parsed'>): boolean {
   return item.package === OPEN_FINANCE_PACKAGE && field(item.parsed, 'kind') === 'CARD_PURCHASE';
@@ -144,6 +149,8 @@ export function oneTapConfirmBody(suggestion: CaptureSuggestion, todayKey: strin
   const draft = draftFromSuggestion(suggestion, todayKey);
   // P50 03: a purchase in installments never goes in one tap (it would post the whole total at once): the form opens in Nx.
   if (typeof suggestion.installments === 'number' && suggestion.installments >= 2) return { ok: false, missing: [] };
+  // P50 13: the bank shows another value than the notification: the form opens with both values ("Completar").
+  if ((suggestion as ReadSuggestion).warning === 'BANK_VALUE_DIFFERS') return { ok: false, missing: [] };
   if ((draft.type === 'INCOME' || draft.type === 'EXPENSE') && !draft.categoryName) {
     draft.categoryName = fallbackCategory(draft.type);
   }

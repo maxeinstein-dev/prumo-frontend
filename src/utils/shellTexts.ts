@@ -27,6 +27,7 @@ export const SHELL_TEXTS_PT = {
   shellExtratoWaitingOne: 'Extrato, {count} captura esperando confirmação',
   shellExtratoWaitingOther: 'Extrato, {count} capturas esperando confirmação',
   shellBadgeAria: '{count} capturas esperando confirmação',
+  shellBadgeAriaOne: '{count} captura esperando confirmação',
 
   // header, menus and buttons
   shellOpenMore: 'Abrir menu Mais',

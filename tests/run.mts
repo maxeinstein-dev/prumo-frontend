@@ -223,6 +223,7 @@ await import('./t219_pix_notificacao_e_banco.mts');
 await import('./t220_estorno_do_banco.mts');
 await import('./t221_banco_mostra_diferente.mts');
 await import('./t222_hora_do_dado_do_banco.mts');
+await import('./t224_acabamento_p48_p50.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

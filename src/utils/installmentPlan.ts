@@ -6,6 +6,7 @@
  * builds the body and shows the lines the server sent. Pure: no React, no network.
  */
 import { investMonthLong } from './investTexts';
+import { dayMonth } from './locale';
 import type { StatementTextFn } from './statementTexts';
 
 export type InvoiceState = 'open' | 'closed' | 'paid';
@@ -113,8 +114,6 @@ export function closedInvoiceNotices(plan: Pick<InstallmentPlanDto, 'rows'>, tex
   return months.map((month) => text('statementPlanClosed', { month: monthName(month) }));
 }
 
-const pad = (n: string) => n.padStart(2, '0');
-
 /** "1/3 · R$ 100,00 em 07/12 · fatura de janeiro", one per installment, with the server's numbers ("À vista · …" for 1). */
 export function installmentPlanLines(plan: Pick<InstallmentPlanDto, 'installments' | 'rows'>, money: (value: number) => string, text: StatementTextFn): string[] {
   return plan.rows.map((row) =>
@@ -122,7 +121,8 @@ export function installmentPlanLines(plan: Pick<InstallmentPlanDto, 'installment
       number: row.number,
       count: plan.installments,
       amount: money(row.amount),
-      date: `${pad(row.date.slice(8, 10))}/${pad(row.date.slice(5, 7))}`,
+      // P50 13: day/month in Portuguese, month/day in English
+      date: dayMonth(row.date),
       month: investMonthLong(Number(row.invoiceMonth.slice(5, 7)) - 1) ?? row.invoiceMonth,
     }),
   );

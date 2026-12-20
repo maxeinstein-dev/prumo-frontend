@@ -487,11 +487,20 @@ export function billsHeadline(progress: { paid: number; total: number }, tx: Hom
 /**
  * The line of the leftover block about captures still waiting: they are not in the balances nor in the leftover yet
  * (the balance check of P25 keeps them apart too). The sum of the expenses shows only when every capture was read and
- * has an amount; otherwise only the count, never a smaller number.
+ * has an amount; otherwise only the count, never a smaller number. Nothing when the Caixa is over the limit (`backlog`):
+ * the line on top (captureBacklogStrip) then says the count once.
  */
-export function capturesLine(count: number, items: ReadonlyArray<{ type: string | null; amount: number | null }>, money: CentsFormatter, tx: HomeTx = homeTextPt): string | null {
+export function capturesLine(
+  count: number,
+  items: ReadonlyArray<{ type: string | null; amount: number | null }>,
+  money: CentsFormatter,
+  tx: HomeTx = homeTextPt,
+  backlog: CaptureBacklog | null = null,
+): string | null {
   const n = Number.isFinite(count) ? Math.floor(count) : 0;
   if (n <= 0) return null;
+  // P50 13: one number per card (P47). With the Caixa over the limit its line on top already says the count.
+  if (captureBacklogStrip(backlog, tx)) return null;
   const head = homeCount(tx, 'homeCaptures', n);
   if (items.length !== n || items.some((i) => i.amount === null || !Number.isFinite(i.amount))) return head;
   const out = items.filter((i) => i.type === 'EXPENSE').reduce((sum, i) => sum + toCents(i.amount as number), 0);

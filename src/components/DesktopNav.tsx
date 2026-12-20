@@ -61,7 +61,7 @@ export const DesktopNav = ({ pendingCaptures, collapsed, onNavigate }: DesktopNa
                 {!collapsed && sx(tab.labelKey)}
                 {tab.badge && (
                   <span
-                    aria-label={sx('shellBadgeAria', { count: tab.badge })}
+                    aria-label={sx(tab.badgeAriaKey, { count: tab.badge })}
                     className={
                       collapsed
                         ? 'absolute top-1 right-1 min-w-[1.25rem] h-5 px-1 rounded-full bg-primary-600 text-white text-[11px] leading-5 text-center'
