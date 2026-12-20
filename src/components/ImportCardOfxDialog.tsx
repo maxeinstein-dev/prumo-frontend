@@ -41,7 +41,7 @@ import type { ClosingView } from '../utils/cardOfxClosing';
 import type { CardOfxApart, CardOfxPairChoice } from '../utils/cardOfx';
 import CardOfxReviewDialog from './CardOfxReviewDialog';
 import CardOfxCheckPanel from './CardOfxCheckPanel';
-import { buildCheckView, checkCorrectionRequest, checkRefsRequest, hasPendingRefs } from '../utils/cardOfxCheck';
+import { buildCheckView, checkCorrectionRequest, checkRefsRequest, hasPendingRefs, splitPlanRequest } from '../utils/cardOfxCheck';
 import type { CheckActionId, CheckItemView } from '../utils/cardOfxCheck';
 import { useInstallmentPlan } from '../hooks/api/useInstallmentPlan';
 import type {
@@ -1585,7 +1585,8 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
     const ok = await runCheckStep(item.key, async () => {
       if (action === 'split') {
         if (!item.fix) return;
-        await installmentPlan.mutateAsync({ transactionId: item.fix.transactionId, installments: item.fix.installments, preview: false });
+        // P50 14: with the bank installment when the fix carries it (the total takes the few cents, said in the hint)
+        await installmentPlan.mutateAsync({ ...splitPlanRequest(item.fix), preview: false });
         return;
       }
       const body = checkCorrectionRequest(preview, item, action, effectiveChoices, customIdsByType);

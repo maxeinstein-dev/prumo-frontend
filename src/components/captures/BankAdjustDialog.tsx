@@ -6,13 +6,13 @@ import { useToastContext } from '../../context/ToastContext';
 import { useApplyCaptureAdjust } from '../../hooks/api/useCaptures';
 import { useInstallmentPlan } from '../../hooks/api/useInstallmentPlan';
 import { useAppTx } from '../../utils/appTexts';
-import { adjustAction, applyAdjustBody, captureAdjustOf, type AdjustAction } from '../../utils/captureAdjust';
+import { adjustAction, adjustPlanRequest, applyAdjustBody, captureAdjustOf, type AdjustAction } from '../../utils/captureAdjust';
 import { captureFailureText } from '../../utils/captureFailure';
 import type { CaptureItem } from '../../utils/captureInbox';
 import { readingOf } from '../../utils/captureReading';
 import { captureText } from '../../utils/captureTexts';
 import { formatCurrency } from '../../utils/format';
-import { closedInvoiceNotices, installmentPlanLines, needsPaidInvoiceConfirmation, paidInvoiceNotices, type InstallmentPlanDto } from '../../utils/installmentPlan';
+import { closedInvoiceNotices, installmentPlanLines, needsPaidInvoiceConfirmation, paidInvoiceNotices, totalAdjustNotice, type InstallmentPlanDto } from '../../utils/installmentPlan';
 import { dayMonthYear } from '../../utils/locale';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 
@@ -50,7 +50,8 @@ const BankAdjustDialog = ({ item, householdId, onClose }: Props) => {
   const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const planOf = adjust?.kind === 'INSTALLMENTS' ? { transactionId: adjust.transactionId, installments: adjust.installments ?? 0 } : null;
+  // P50 14: the preview asks with the bank installment when the item carries it (the total takes the few cents)
+  const planOf = adjust ? adjustPlanRequest(adjust) : null;
   useEffect(() => {
     setArmed(false);
     setError(null);
@@ -61,7 +62,7 @@ const BankAdjustDialog = ({ item, householdId, onClose }: Props) => {
     let alive = true;
     setPreview({ status: 'loading' });
     plan
-      .mutateAsync({ transactionId: planOf.transactionId, installments: planOf.installments, preview: true })
+      .mutateAsync({ ...planOf, preview: true })
       .then((result) => alive && setPreview({ status: 'ready', plan: result }))
       .catch((failure: unknown) => alive && setPreview({ status: 'failed', message: captureFailureText(failure, st('statementPlanFailed')) }));
     return () => {
@@ -80,13 +81,14 @@ const BankAdjustDialog = ({ item, householdId, onClose }: Props) => {
   const paid = adjust.kind === 'INSTALLMENTS' && needsPaidInvoiceConfirmation(ready ?? undefined);
   const busy = apply.isPending;
   const applyBlocked = adjust.kind === 'INSTALLMENTS' && preview?.status !== 'ready';
+  const totalNotice = ready ? totalAdjustNotice(ready, money, st) : null;
 
   const prumoText = adjust.prumo
     ? ax(adjust.kind === 'INSTALLMENTS' ? 'appBadPrumoInCash' : 'appBadPrumoAmount', { amount: money(adjust.prumo.amountCents / 100), date: dayMonthYear(adjust.prumo.date) })
     : null;
   const bankText =
     adjust.kind === 'INSTALLMENTS'
-      ? ax('appBadBankInstallments', { n: adjust.installments ?? 0, amount: money(installmentCents(item.parsed) / 100 || (reading.amount ?? 0) / (adjust.installments ?? 1)) })
+      ? ax('appBadBankInstallments', { n: adjust.installments ?? 0, amount: money((adjust.installmentAmountCents ?? installmentCents(item.parsed)) / 100 || (reading.amount ?? 0) / (adjust.installments ?? 1)) })
       : money((adjust.bankAmountCents ?? 0) / 100);
 
   const send = async (kind: AdjustAction) => {
@@ -144,6 +146,7 @@ const BankAdjustDialog = ({ item, householdId, onClose }: Props) => {
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
+                {totalNotice && <p data-testid="bank-adjust-total" className="mt-2 font-medium tabular-nums">{totalNotice}</p>}
                 {[...paidInvoiceNotices(ready, money, st), ...closedInvoiceNotices(ready, st)].map((notice) => (
                   <p key={notice} className={`mt-2 ${NOTICE_BOX_CLS}`}>{notice}</p>
                 ))}

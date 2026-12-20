@@ -1129,6 +1129,38 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     assert.equal(mounted.closed, 1, 'the dialog closes after recording the refs');
   });
 
+  cardScenario('P50-14e "Parcelar em 2x" de uma compra de 57,99 que o banco cobra 2x de 29,00: a dica diz o total novo e o pedido leva a parcela do banco', async () => {
+    await mountCard();
+    const card = makeCheckCard();
+    const plain = card.build.bind(card);
+    card.build = (opts) => {
+      const data = plain(opts);
+      const line = { ref: 'ofx:C9:00000009', fitid: 'C9', date: '2026-09-10', amount: 29, type: 'EXPENSE', kind: 'purchase', memo: 'Loja Inventada - Parcela 1/2', merchant: 'Loja Inventada', installment: { number: 1, total: 2 }, status: 'proposed', group: 'c-parcel' };
+      data.lines.push(line);
+      data.proposals.push({ group: 'c-parcel', kind: 'create', refs: [line.ref], defaultSelected: false, suggested: true, ambiguous: false, target: null, result: null, futureInstallments: 1 });
+      data.check.missing.push({ group: 'c-parcel', kind: 'create', refs: [line.ref], action: 'create', fix: { kind: 'installments', transactionId: 't-loja', installments: 2, installmentAmountCents: 2900 } });
+      data.check.extra.push({ transactionId: 't-loja', description: 'Loja Inventada', amount: 57.99, type: 'EXPENSE', date: '2026-09-10', sourceRef: null });
+      return data;
+    };
+    serveCard(card);
+    const plans = [];
+    fake.people = async (method, url, payload) => {
+      if (method === 'PUT' && url === '/transactions/t-loja/installment-plan') {
+        plans.push(payload);
+        return { status: 200, body: { success: true, data: { installments: 2, total: 58, rows: [], paidInvoices: [] } } };
+      }
+      return { status: 200, body: { success: true, data: [] } };
+    };
+    await setFileOn('card-ofx-file', 'fatura-inventada.ofx');
+    await click(btn(/^Pré-visualizar$/));
+    await flush(20);
+    await click(checkToggle('card-ofx-check-missing'));
+    assert.match(bodyText(), /o banco cobra 2x de R\$ 29[.,]00\. Ao parcelar, o total passa para R\$ 58[.,]00 \(ajuste de R\$ 0[.,]01 para bater com o banco\)/);
+    await click(btn(/^Parcelar em 2x$/));
+    await flush(30);
+    assert.deepEqual(plans, [{ installments: 2, installmentAmountCents: 2900 }]);
+  });
+
   cardScenario('P50-09c fechar pelo X grava as referências do que bate antes de fechar', async () => {
     const mounted = await mountCard();
     serveCard(makeCheckCard());

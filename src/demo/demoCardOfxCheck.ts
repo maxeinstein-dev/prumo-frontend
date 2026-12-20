@@ -1,7 +1,7 @@
 /**
  * P50 ticket 09: the demo answers the preview of a card invoice OFX with the check (what matches, what is missing, what is
  * extra), whatever file is sent: two refunds the bank credited that Prumo does not have, a purchase Prumo holds in cash that
- * the bank charges in 2x, and two lines that match. Every store and amount is invented. Closing the check (`refsOnly`)
+ * the bank charges in 2x (P50 14: 179,99 in Prumo, 2 x 90,00 at the bank), and two lines that match. Every store and amount is invented. Closing the check (`refsOnly`)
  * answers that nothing was written; every correction is refused like every write of the demo.
  */
 import { DEMO_CARD_ID, DEMO_HOUSEHOLD_ID, addDays, type DemoWorld } from './demoData';
@@ -38,7 +38,7 @@ export function demoCardOfxCheckPreview(w: DemoWorld): CardOfxPreviewResponse {
     { ...create('demo-parcel', [lines[4]!.ref]), futureInstallments: 1 },
   ];
   for (const proposal of proposals) for (const ref of proposal.refs) lines.find((l) => l.ref === ref)!.group = proposal.group;
-  const inCash = { transactionId: 'demo-loja-a-vista', description: 'Loja Exemplo', amount: 180, type: 'EXPENSE' as const, date: day(-10), sourceRef: null };
+  const inCash = { transactionId: 'demo-loja-a-vista', description: 'Loja Exemplo', amount: 179.99, type: 'EXPENSE' as const, date: day(-10), sourceRef: null };
   return {
     accountId: DEMO_CARD_ID, householdId: DEMO_HOUSEHOLD_ID, month: { year, month }, monthKey: w.month, monthSource: 'statement',
     period: { start: day(-30), end: day(0) }, ofxTotal: 99.75, ledgerBalance: null, lines, proposals, sheetOnly: [], payment: null,
@@ -53,11 +53,11 @@ export function demoCardOfxCheckPreview(w: DemoWorld): CardOfxPreviewResponse {
       missing: [
         { group: 'demo-refund-1', kind: 'create', refs: [lines[2]!.ref], action: 'create', fix: null },
         { group: 'demo-refund-2', kind: 'create', refs: [lines[3]!.ref], action: 'create', fix: null },
-        { group: 'demo-parcel', kind: 'create', refs: [lines[4]!.ref], action: 'create', fix: { kind: 'installments', transactionId: inCash.transactionId, installments: 2 } },
+        { group: 'demo-parcel', kind: 'create', refs: [lines[4]!.ref], action: 'create', fix: { kind: 'installments', transactionId: inCash.transactionId, installments: 2, installmentAmountCents: 9000 } },
       ],
       extra: [inCash],
       statementTotal: 99.75,
-      prumoTotal: 288.65,
+      prumoTotal: 288.64,
     },
   };
 }
