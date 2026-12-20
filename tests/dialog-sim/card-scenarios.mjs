@@ -1174,4 +1174,105 @@ export function registerCardScenarios({ B, w, fake, scenario, flush, all, btn, b
     assert.equal(cardConfirmCalls()[0].payload.refsOnly, true);
     assert.equal(mounted.closed, 1);
   });
+
+  // ---- P50 12: "Lançar o estorno" linked to the purchase --------------------------------------------------------
+
+  const REFUND_BUY = (id, date) => ({ transactionId: id, description: 'Assinatura Exemplo', date, amountCents: 1737, categoryName: 'SUBSCRIPTIONS' });
+  /** The check card whose refund item carries the server's reading (`refund`). */
+  function makeRefundCheckCard(refund) {
+    const card = makeCheckCard();
+    const plain = card.build.bind(card);
+    card.build = (opts) => {
+      const data = plain(opts);
+      const item = data.check.missing.find((m) => m.group === 'c-refund');
+      if (item) item.refund = clone(refund);
+      return data;
+    };
+    return card;
+  }
+  async function chooseOption(select, value) {
+    assert.ok(select, 'select missing');
+    await B.act(async () => {
+      select.value = value;
+      select.dispatchEvent(new w.Event('change', { bubbles: true }));
+    });
+    await flush(0);
+  }
+  const refundPick = () => document.querySelector('[data-check-refund-pick]');
+  async function openRefundCheck(refund) {
+    await mountCard();
+    const card = makeRefundCheckCard(refund);
+    serveCard(card);
+    await setFileOn('card-ofx-file', 'fatura-inventada.ofx');
+    await click(btn(/^Pré-visualizar$/));
+    await flush(20);
+    await click(checkToggle('card-ofx-check-missing'));
+    fake.cardConfirm = async (_u, payload) => {
+      for (const g of payload.selectedGroups) card.applied.add(g);
+      return { data: { ...OK, enriched: 0, consumedFutures: 0, created: 1, futureInstallments: 0, payment: null, createdCategories: [], refsRecorded: 0 } };
+    };
+    return card;
+  }
+
+  cardScenario('P50-12a uma candidata: o item diz "Estorno de: <compra>, <data>" e "Lançar o estorno" manda refundOf com ela', async () => {
+    const one = REFUND_BUY('compra-a', '2026-09-01');
+    await openRefundCheck({ origin: one, candidates: [one] });
+    assert.match(document.querySelector('[data-check-refund-of]')?.textContent ?? '', /Estorno de: Assinatura Exemplo, 01\/09\/2026/);
+    assert.equal(refundPick(), null, 'no choice open');
+    await click(btn(/^Lançar o estorno$/));
+    await flush(30);
+    const [sent] = cardConfirmCalls();
+    assert.deepEqual(sent.payload.selectedGroups, ['c-refund']);
+    assert.deepEqual(sent.payload.refundOf, [{ group: 'c-refund', transactionId: 'compra-a' }]);
+  });
+
+  cardScenario('P50-12b duas candidatas: nada vem escolhido, o botão abre a escolha; outra compra ou "Sem compra de origem"', async () => {
+    const a = REFUND_BUY('compra-a', '2026-09-01');
+    const b = REFUND_BUY('compra-b', '2026-08-01');
+    await openRefundCheck({ origin: null, candidates: [a, b] });
+    assert.equal(document.querySelector('[data-check-refund-of]'), null, 'no purchase said');
+    await click(btn(/^Lançar o estorno$/));
+    await flush(10);
+    assert.equal(cardConfirmCalls().length, 0, 'the first tap opens the choice, nothing is sent');
+    assert.ok(refundPick(), 'the choice opens');
+    assert.equal(refundPick().value, '', 'nothing picked for the user');
+    assert.deepEqual([...refundPick().options].map((o) => o.value), ['', 'compra-a', 'compra-b', 'none']);
+    assert.match(refundPick().textContent, /Sem compra de origem/);
+    assert.equal(btn(/^Lançar o estorno$/).disabled, true, 'waits for a choice');
+    await chooseOption(refundPick(), 'compra-b');
+    await click(btn(/^Lançar o estorno$/));
+    await flush(30);
+    assert.deepEqual(cardConfirmCalls()[0].payload.refundOf, [{ group: 'c-refund', transactionId: 'compra-b' }]);
+  });
+
+  cardScenario('P50-12c "Sem compra de origem" manda o corpo sem o campo; "Trocar a compra" abre a escolha com a lida', async () => {
+    const one = REFUND_BUY('compra-a', '2026-09-01');
+    await openRefundCheck({ origin: one, candidates: [one] });
+    await click(btn(/^Trocar a compra$/));
+    await flush(5);
+    assert.equal(refundPick().value, 'compra-a');
+    await chooseOption(refundPick(), 'none');
+    await click(btn(/^Lançar o estorno$/));
+    await flush(30);
+    const [sent] = cardConfirmCalls();
+    assert.deepEqual(sent.payload.selectedGroups, ['c-refund']);
+    assert.equal('refundOf' in sent.payload, false);
+  });
+
+  cardScenario('P50-12d a recusa do teto aparece só no item do estorno, com o texto do código, e a tela não muda', async () => {
+    const one = REFUND_BUY('compra-a', '2026-09-01');
+    await openRefundCheck({ origin: one, candidates: [one] });
+    fake.cardConfirm = async () => {
+      throw B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'TRANSACTION_REFUND_OVER_PURCHASE', message: 'SERVER_SENTENCE_NEVER_SHOWN', params: { remaining: 5 } } });
+    };
+    await click(btn(/^Lançar o estorno$/));
+    await flush(30);
+    const alerts = all('[data-check-error]');
+    assert.equal(alerts.length, 1, 'one item only');
+    assert.ok(alerts[0].closest('[data-check-item="c-refund"]'), 'on the refund item');
+    assert.match(alerts[0].textContent, /O estorno passa do valor da compra\. Ainda pode ser estornado até R\$\s?5[.,]00/);
+    assert.doesNotMatch(bodyText(), /SERVER_SENTENCE_NEVER_SHOWN/);
+    assert.equal(cardPreviewCalls().length, 1, 'no new check: nothing was written');
+    assert.equal(checkCount('card-ofx-check-missing'), '2');
+  });
 }

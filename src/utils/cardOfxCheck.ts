@@ -3,6 +3,10 @@
  * instead of the ticked proposals: what matches ("Bate"), what is missing in Prumo ("Falta no Prumo", each item with its
  * own buttons, applied alone) and what Prumo has that the file does not ("Sobra no Prumo", information only). Closing the
  * check sends `refsOnly` (the server records only the refs of what matches). Pure: no React, no network.
+ *
+ * P50 12: the refund item reads the purchase it probably gives back (`refund`, the rule of the refund captures of P50 07).
+ * With one candidate "Lançar o estorno" sends it in `refundOf` (the credit is recorded linked, P48 01); with several, the
+ * button opens the choice (the candidates and "Sem compra de origem"); without any, the credit is recorded loose.
  */
 import type {
   CardOfxCheckMissing,
@@ -14,6 +18,7 @@ import type {
 } from '../hooks/api/useImportCardOfx';
 import type { MaxFinCategoryTargetInput, MaxFinTransactionType } from '../hooks/api/useImportMaxFin';
 import { buildCardOfxConfirm, defaultPaymentChoice, isValuePair, isUpdateBlocked, toConfirmLine } from './cardOfx';
+import { refundOriginOf, refundOptionsOf, refundOriginText, type RefundOriginOption } from './captureRefund';
 import { importTx } from './importTexts';
 
 /** A button of a missing item. 'split' is the P48 installment plan of the row Prumo holds in cash (not a confirm). */
@@ -26,6 +31,8 @@ export interface CheckItemView {
   proposal: CardOfxProposal | null;
   actions: CheckActionId[];
   fix: CardOfxCheckMissing['fix'];
+  /** P50 12: the refund item's purchase (`origin`, one candidate only) and the ones the user may pick; null when the server reads none. */
+  refund: { origin: RefundOriginOption | null; options: RefundOriginOption[] } | null;
 }
 
 export interface CheckView {
@@ -61,6 +68,29 @@ function actionsOf(missing: CardOfxCheckMissing, proposal: CardOfxProposal | nul
   }
 }
 
+/** P50 12: the server's reading of a refund item, in the shape of a refund capture's (the same checks: id and amount). */
+function refundReadingOf(item: CardOfxCheckMissing): CheckItemView['refund'] {
+  const raw = item.refund;
+  if (!raw || typeof raw !== 'object') return null;
+  const parsed = { kind: 'REFUND', refundOf: raw.origin, refundCandidates: raw.candidates };
+  return { origin: refundOriginOf(parsed), options: refundOptionsOf(parsed) };
+}
+
+/** The purchase "Lançar o estorno" links the credit to before the user chooses: the one candidate, else none. */
+export function refundPick(item: Pick<CheckItemView, 'refund'>): string | null {
+  return item.refund?.origin?.transactionId ?? null;
+}
+
+/** Several purchases and none read: the button opens the choice instead of recording. */
+export function refundNeedsChoice(item: Pick<CheckItemView, 'refund'>): boolean {
+  return !!item.refund && !item.refund.origin && item.refund.options.length > 0;
+}
+
+/** "Estorno de: Streaming Exemplo, 10/09/2026" (the date in the language in effect). */
+export function refundOfLabel(origin: RefundOriginOption): string {
+  return importTx('impCheckRefundOf', { purchase: refundOriginText(origin) });
+}
+
 /** The three groups of the check; null for a server before P50 09 (the dialog keeps the old screen). */
 export function buildCheckView(preview: Pick<CardOfxPreviewResponse, 'lines' | 'proposals' | 'check'>): CheckView | null {
   const check = preview.check;
@@ -70,7 +100,7 @@ export function buildCheckView(preview: Pick<CardOfxPreviewResponse, 'lines' | '
   const missing = check.missing.map((item, index) => {
     const lines = item.refs.map((ref) => lineByRef.get(ref)).filter((line): line is CardOfxLine => line !== undefined);
     const proposal = item.group ? proposalByGroup.get(item.group) ?? null : null;
-    return { key: item.group ?? `line:${item.refs[0] ?? index}`, group: item.group, lines, proposal, actions: actionsOf(item, proposal, lines), fix: item.fix };
+    return { key: item.group ?? `line:${item.refs[0] ?? index}`, group: item.group, lines, proposal, actions: actionsOf(item, proposal, lines), fix: item.fix, refund: refundReadingOf(item) };
   });
   const statementCents = cents(check.statementTotal);
   const prumoCents = cents(check.prumoTotal);
@@ -100,6 +130,8 @@ export function checkCorrectionRequest(
   action: CheckActionId,
   categoryChoices: Readonly<Record<string, MaxFinCategoryTargetInput>>,
   customIdsByType: Readonly<Record<MaxFinTransactionType, ReadonlySet<string>>>,
+  /** P50 12: the purchase the refund gives back ('refund' only; null = "Sem compra de origem"). */
+  options: { refundOfTransactionId?: string | null } = {},
 ): CardOfxConfirmRequest | null {
   if (action === 'split' || !item.group) return null;
   const apart = action === 'create-apart';
@@ -110,7 +142,8 @@ export function checkCorrectionRequest(
     NO_PAYMENT,
     { accounts: [], customIdsByType, apart: apart ? { [item.group]: true } : {} },
   );
-  return { ...built.payload, payment: null };
+  const refundOf = action === 'refund' && options.refundOfTransactionId ? [{ group: item.group, transactionId: options.refundOfTransactionId }] : null;
+  return { ...built.payload, payment: null, ...(refundOf ? { refundOf } : {}) };
 }
 
 /** Closing the check: only the refs of what matches (the server records them without touching any row). */
