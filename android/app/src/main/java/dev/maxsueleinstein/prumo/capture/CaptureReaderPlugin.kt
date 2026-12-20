@@ -84,6 +84,22 @@ class CaptureReaderPlugin : Plugin() {
         call.resolve(JSObject().put("enabled", CaptureNotifier.canNotify(context)))
     }
 
+    /**
+     * P50 10: { pending, overLimit }: the backlog of the Caixa the page read when the app opened (GET /captures/count).
+     * Over the limit the phone warns, at most once a day; below it the warning goes away.
+     */
+    @PluginMethod
+    fun syncBacklog(call: PluginCall) {
+        val pending = call.getInt("pending")
+        val overLimit = call.getBoolean("overLimit")
+        if (pending == null || overLimit == null) {
+            call.reject("Say how many wait and whether that is over the limit.", "INVALID_BACKLOG")
+            return
+        }
+        CaptureNotifier.applyBacklog(context, CaptureBacklog(pending.coerceAtLeast(0), overLimit))
+        call.resolve()
+    }
+
     /** P46 #05: { state: "on" | "off" | "no-permission", enabled, precise, background } of the location of the captures. */
     @PluginMethod
     fun getLocationState(call: PluginCall) {

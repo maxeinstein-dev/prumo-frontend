@@ -22,4 +22,11 @@
     <string name="capture_summary_text">Compras lidas das notificações do banco.</string>
     <string name="capture_channel_name">Compras capturadas</string>
     <string name="capture_channel_description">Avisa quando uma compra lida da notificação do banco espera confirmação.</string>
+    <!-- P50 10: aviso da Caixa acumulada (um por dia, some abaixo do limite). %d é quantas esperam. -->
+    <plurals name="capture_backlog_title">
+        <item quantity="one">Caixa com %d captura esperando</item>
+        <item quantity="other">Caixa com %d capturas esperando</item>
+    </plurals>
+    <string name="capture_backlog_text">Toque para abrir a Caixa e confirmar ou descartar.</string>
+    <string name="capture_backlog_locked_title">Caixa de capturas acumulada</string>
 </resources>

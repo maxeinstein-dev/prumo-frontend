@@ -155,6 +155,12 @@ object CaptureUploader {
                     } catch (e: Exception) {
                         /* the rows are delivered; the notice is a convenience */
                     }
+                    // P50 10: the answer also says whether the Caixa piled up (warn, at most once a day) or not (take it away).
+                    try {
+                        CaptureNotifier.applyBacklog(context, CaptureBacklogJson.parse(response.body))
+                    } catch (e: Exception) {
+                        /* the rows are delivered; the warning is a convenience */
+                    }
                     UploadResult.DONE
                 }
                 Action.KEEP_AND_RETRY -> settleRetry(ids, "HTTP $status", dao, config)
