@@ -4,7 +4,7 @@ import { useI18n } from '../../context/I18nContext';
 import { formatCurrency } from '../../utils/format';
 import { AlertTriangle } from 'lucide-react';
 import { appLabel, formatCaptureDateTime, type CaptureItem } from '../../utils/captureInbox';
-import { bankMergeOf, captureOrigin, isBankCardPurchase, methodText, canConfirmInOneTap, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
+import { bankMergeOf, captureOrigin, rawTextTitleKey, isBankCardPurchase, methodText, canConfirmInOneTap, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
 import { refundNeedsForm, refundOriginOf, refundOriginText } from '../../utils/captureRefund';
 import { BTN_PRIMARY, BTN_SECONDARY, MUTED_CLS } from '../people/ui';
@@ -126,7 +126,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
 
       {(unread || open) && (
       <div className="min-w-0">
-        <p className={`text-xs font-light mb-1 ${MUTED_CLS}`}>{tx('captureRawText')} · {captureOrigin(item.package, item.parsed)}</p>
+        <p className={`text-xs font-light mb-1 ${MUTED_CLS}`}>{tx(rawTextTitleKey(item.package))} · {captureOrigin(item.package, item.parsed)}</p>
         <p
           className={`text-sm font-light whitespace-pre-line break-words text-gray-800 dark:text-gray-200 ${
             folded && !expanded ? 'line-clamp-3' : ''

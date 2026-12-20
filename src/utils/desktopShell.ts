@@ -15,12 +15,14 @@ import {
   type ScreenId,
   type ShellTab,
 } from './mobileShell';
-import { SHELL_TEXTS_PT } from './shellTexts';
+import { SHELL_TEXTS_PT, type ShellTextKey } from './shellTexts';
 
 export interface DesktopTab extends ShellTab {
   active: boolean;
   /** Short text on the item (the captures waiting for a decision); empty: no badge. */
   badge: string;
+  /** The accessible name of the badge: singular for 1 (P50 13). */
+  badgeAriaKey: Extract<ShellTextKey, 'shellBadgeAria' | 'shellBadgeAriaOne'>;
 }
 
 export interface DesktopMoreItem extends MoreItem {
@@ -41,6 +43,7 @@ export function desktopNav(pathname: string, pendingCaptures: number): DesktopNa
       ...tab,
       active: activeTab === tab.id,
       badge: tab.id === 'transactions' ? extratoBadgeText(pendingCaptures) : '',
+      badgeAriaKey: Math.floor(pendingCaptures) === 1 ? 'shellBadgeAriaOne' : 'shellBadgeAria',
     })),
     more: MORE_ITEMS.map((item) => ({ ...item, active: activeMore?.screen === item.screen })),
   };

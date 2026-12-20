@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { UseFormRegister, FieldErrors } from 'react-hook-form';
 import { useI18n } from '../../context/I18nContext';
 import { TransactionFormData } from '../../schemas';
@@ -10,13 +11,16 @@ interface InstallmentsFieldProps {
 
 export const InstallmentsField = ({ register, errors, disabled }: InstallmentsFieldProps) => {
   const { t } = useI18n();
+  // P50 13: the label names the input, so a screen reader reads "Parcelas"
+  const inputId = useId();
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+      <label htmlFor={inputId} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
         {t.installments}
       </label>
       <input
+        id={inputId}
         type="number"
         min="1"
         max="120"

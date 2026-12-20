@@ -11,7 +11,7 @@ import { useSelectedMonth } from '../../context/SelectedMonthContext';
 import { useDefaultHousehold } from '../../hooks/useDefaultHousehold';
 import { useBackLayer } from '../../hooks/useBackLayer';
 import { useAccounts } from '../../hooks/api/useAccounts';
-import { useCaptures, useCapturesCount } from '../../hooks/api/useCaptures';
+import { useCaptureBacklog, useCaptures, useCapturesCount } from '../../hooks/api/useCaptures';
 import { useCategories } from '../../hooks/api/useCategories';
 import { useHomeSummary } from '../../hooks/api/useHomeSummary';
 import { useOpenFinanceBalances, useOpenFinanceCards, useOpenFinancePortfolio } from '../../hooks/api/useOpenFinance';
@@ -137,6 +137,8 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const cashFlow = useBillsCashFlow({ householdId: householdId ?? undefined });
   const captures = useCapturesCount(householdId ?? undefined);
   const captureList = useCaptures({ householdId: householdId ?? undefined, status: 'PENDING' });
+  // P50 13: with the Caixa over the limit its line on top says the count; the leftover block does not repeat it
+  const captureBacklog = useCaptureBacklog(householdId ?? undefined);
   const summary = useHomeSummary({ householdId: householdId ?? undefined, month: monthKey });
   const categories = useCategories({ householdId: householdId ?? undefined });
   const firstUse = useFirstUse(householdId);
@@ -198,6 +200,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
     (captureList.data?.pages ?? []).flatMap((p) => p.data).map((c) => ({ type: c.suggestion?.type ?? null, amount: c.suggestion?.amount ?? null })),
     money,
     hx,
+    captureBacklog.data ?? null,
   );
 
   // The leftover is a cash forecast: what moved in the cash accounts in the month (the invoice paid counts, a card
