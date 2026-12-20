@@ -55,6 +55,8 @@ object CaptureNotifier {
     const val OPEN_CAPTURES = "captures"
     private const val GROUP = "dev.maxsueleinstein.prumo.CAPTURES"
     private const val SUMMARY_ID = 0x5052554D
+    /** P50 10: one warning of the Caixa, updated in place (never stacked). */
+    const val BACKLOG_ID = 0x50524358
 
     fun canNotify(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -100,6 +102,46 @@ object CaptureNotifier {
             .setTimeoutAfter((CaptureActions.UNDO_SECONDS + 50) * 1000)
             .addAction(NotificationCompat.Action.Builder(0, context.getString(R.string.capture_button_undo), undoIntent).setAuthenticationRequired(true).build())
         post(context, notice.key, builder)
+    }
+
+    /**
+     * P50 10: the Caixa piled up. [CaptureBacklogRule] decides; the day is stored only when the warning really showed, so
+     * a refused permission does not spend the day. Below the limit the warning goes away.
+     */
+    fun applyBacklog(context: Context, backlog: CaptureBacklog?, nowMillis: Long = System.currentTimeMillis()) {
+        val settings = CaptureBacklogSettings(context)
+        val today = CaptureBacklogRule.dayOf(nowMillis)
+        when (CaptureBacklogRule.decide(backlog, settings.lastWarnedDay, today)) {
+            BacklogAction.SHOW -> if (showBacklog(context, backlog!!.pending)) settings.lastWarnedDay = today
+            BacklogAction.CANCEL -> NotificationManagerCompat.from(context).cancel(BACKLOG_ID)
+            BacklogAction.NONE -> Unit
+        }
+    }
+
+    private fun showBacklog(context: Context, pending: Int): Boolean {
+        if (!canNotify(context)) return false
+        ensureChannel(context)
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_capture)
+            .setContentTitle(context.getString(R.string.capture_backlog_locked_title))
+            .build()
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_capture)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setContentTitle(context.resources.getQuantityString(R.plurals.capture_backlog_title, pending, pending))
+            .setContentText(context.getString(R.string.capture_backlog_text))
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(openCapturesIntent(context, BACKLOG_ID))
+        return try {
+            NotificationManagerCompat.from(context).notify(BACKLOG_ID, builder.build())
+            true
+        } catch (e: SecurityException) {
+            false // permission taken away in between
+        }
     }
 
     /** The words come from res/values or res/values-en, by the phone's language; the amount follows it too. */

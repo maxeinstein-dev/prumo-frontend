@@ -18,4 +18,11 @@
     <string name="capture_summary_text">Purchases read from the bank notifications.</string>
     <string name="capture_channel_name">Captured purchases</string>
     <string name="capture_channel_description">Lets you know when a purchase read from a bank notification is waiting for confirmation.</string>
+    <!-- P50 10: aviso da Caixa acumulada (um por dia, some abaixo do limite). %d é quantas esperam. -->
+    <plurals name="capture_backlog_title">
+        <item quantity="one">Capture box: %d capture waiting</item>
+        <item quantity="other">Capture box: %d captures waiting</item>
+    </plurals>
+    <string name="capture_backlog_text">Tap to open the capture box and confirm or dismiss.</string>
+    <string name="capture_backlog_locked_title">Capture box is full</string>
 </resources>

@@ -57,6 +57,8 @@ dependencies {
     implementation "androidx.security:security-crypto:$securityCryptoVersion"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:$coroutinesVersion"
     testImplementation "junit:junit:$junitVersion"
+    // P50 10: the JVM tests read real JSON (the android.jar stub of org.json only throws)
+    testImplementation "org.json:json:20240303"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

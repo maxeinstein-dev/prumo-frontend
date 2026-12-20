@@ -16,6 +16,7 @@ import { HouseholdSelector } from "./HouseholdSelector";
 import { useDefaultHousehold } from "../hooks/useDefaultHousehold";
 import { useCapturesCount } from "../hooks/api/useCaptures";
 import { useNativeOpenRequests } from "../native/nativeOpen";
+import { useNativeBacklogSync } from "../native/nativeBacklog";
 import MobileShell from "./mobile/MobileShell";
 import AddTransactionLauncher from "./AddTransactionLauncher";
 import MonthSelector from "./mobile/MonthSelector";
@@ -40,6 +41,8 @@ const Layout = () => {
   const navigate = useNavigate();
   // P01 D3: a tap on the "compra capturada" notice opens the capture box.
   useNativeOpenRequests(navigate);
+  // P50 10: the phone warns when the Caixa piled up (and takes the warning away below the limit).
+  useNativeBacklogSync(householdId);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(false);

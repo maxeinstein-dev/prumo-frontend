@@ -55,6 +55,8 @@ export interface CaptureReaderPlugin extends CaptureLocationPlugin {
   requestNoticePermission(): Promise<{ enabled: boolean }>;
   /** P01 D3: the screen a tap on a notice asked for; taking it clears it. */
   takeOpenRequest(): Promise<{ target: string | null }>;
+  /** P50 10: the backlog of the Caixa, so the phone warns when it piled up (only in a recent APK). */
+  syncBacklog(options: { pending: number; overLimit: boolean }): Promise<void>;
   addListener(event: 'openRequest', listener: () => void): Promise<import('@capacitor/core').PluginListenerHandle>;
 }
 
