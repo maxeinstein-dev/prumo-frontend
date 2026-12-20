@@ -167,6 +167,12 @@ export const STATEMENT_TEXTS_PT = {
   statementPlanSaveAnyway: 'Salvar mesmo assim',
   statementPlanConfirmAnyway: 'Confirmar e salvar',
   statementPlanConfirmHint: 'O pagamento da fatura não muda. Toque em "Confirmar e salvar" para gravar.',
+  // P50 14: the installments as the bank charges them (the total takes the few cents)
+  statementPlanTotalAdjust: '{before} → {after}, ajuste de {difference} para bater com o banco.',
+  statementPlanTotalConfirmHint: 'O total da compra muda mais que alguns centavos. Toque em "Confirmar e salvar" para gravar.',
+  statementPlanInstallmentAmount: 'Valor de cada parcela',
+  statementPlanInstallmentAmountHint: 'Opcional: como o banco cobra. Vazio divide o total.',
+  statementPlanInstallmentAmountInvalid: 'Digite um valor maior que zero, ou deixe vazio.',
 } as const;
 
 export type StatementTextKey = keyof typeof STATEMENT_TEXTS_PT;

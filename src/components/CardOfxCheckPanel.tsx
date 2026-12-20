@@ -11,7 +11,7 @@ import { importTextFor } from '../utils/importTexts';
 import { formatCurrency, formatDate, parseDateFromAPI } from '../utils/format';
 import type { CurrencyCode } from '../context/CurrencyContext';
 import type { CardOfxLine, CardOfxSheetOnly } from '../hooks/api/useImportCardOfx';
-import { checkActionLabel, type CheckActionId, type CheckItemView, type CheckView } from '../utils/cardOfxCheck';
+import { checkActionLabel, splitBankTotals, type CheckActionId, type CheckItemView, type CheckView } from '../utils/cardOfxCheck';
 
 const MUTED_CLS = 'text-gray-600 dark:text-gray-400';
 const H4_CLS = 'text-sm font-medium text-gray-900 dark:text-white';
@@ -84,7 +84,21 @@ const CardOfxCheckPanel = ({ view, currency, busy, runningKey, onAction, payment
   const hintOf = (item: CheckItemView): string | null => {
     if (item.fix?.kind === 'installments') {
       const row = extraById.get(item.fix.transactionId) ?? (item.proposal?.target?.transactionId === item.fix.transactionId ? item.proposal.target : undefined);
-      if (row) return tx('impCheckSplitHint', { description: row.description, amount: formatCurrency(row.amount, currency), count: item.fix.installments });
+      if (row) {
+        // P50 14: split as the bank charges it: the hint says the installment and the total it becomes
+        const bank = splitBankTotals(row.amount, item.fix);
+        if (bank) {
+          return tx('impCheckSplitBankHint', {
+            description: row.description,
+            amount: formatCurrency(row.amount, currency),
+            count: item.fix.installments,
+            installment: formatCurrency(bank.installment, currency),
+            total: formatCurrency(bank.total, currency),
+            difference: formatCurrency(bank.difference, currency),
+          });
+        }
+        return tx('impCheckSplitHint', { description: row.description, amount: formatCurrency(row.amount, currency), count: item.fix.installments });
+      }
     }
     if (item.actions.includes('refund')) return tx('impCheckRefundHint');
     const target = item.proposal?.target;

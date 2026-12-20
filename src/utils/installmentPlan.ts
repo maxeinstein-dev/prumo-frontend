@@ -6,7 +6,7 @@
  * builds the body and shows the lines the server sent. Pure: no React, no network.
  */
 import { investMonthLong } from './investTexts';
-import { dayMonth } from './locale';
+import { dayMonth, parseMoneyInput } from './locale';
 import type { StatementTextFn } from './statementTexts';
 
 export type InvoiceState = 'open' | 'closed' | 'paid';
@@ -27,6 +27,11 @@ export interface InstallmentPlanDto {
   installments: number;
   installmentId?: string | null;
   total: number;
+  /** P50 14: total now and the change of the plan (total - totalBefore), in reais; absent on a server before ticket 14. */
+  totalBefore?: number;
+  totalAdjustment?: number;
+  /** P50 14: the most the total may change without `acknowledgeTotalChange`, in reais. */
+  totalAdjustLimit?: number;
   rows: InstallmentPlanRowDto[];
   /** Paid invoices whose amount would change (P48 06: saved only with `acknowledgePaidInvoices`). */
   paidInvoices: Array<{ month: string; before: number; after: number; difference: number }>;
@@ -69,21 +74,67 @@ export function currentInstallments(row: ReplannableRow): number {
   return row.installmentId && (row.totalInstallments ?? 0) > 0 ? row.totalInstallments! : 1;
 }
 
-/** A number of installments the server can plan (1..120, whole) that is not the current one (1 = in cash). */
-export function wantsInstallmentPlan(installments: number, current = 1): boolean {
-  return Number.isInteger(installments) && installments >= 1 && installments <= MAX_PLAN_INSTALLMENTS && installments !== current;
+/**
+ * A number of installments the server can plan (1..120, whole) that is not the current one (1 = in cash). P50 14: with
+ * the bank installment (`installmentAmountCents`) the same number is a plan too (29,00 + 28,99 becomes 2 x 29,00).
+ */
+export function wantsInstallmentPlan(installments: number, current = 1, installmentAmountCents?: number | null): boolean {
+  const valid = Number.isInteger(installments) && installments >= 1 && installments <= MAX_PLAN_INSTALLMENTS;
+  return valid && (installments !== current || (typeof installmentAmountCents === 'number' && installmentAmountCents > 0));
+}
+
+/** P50 14: the field "Valor de cada parcela": empty (null) divides the total as today; otherwise cents, or 'invalid'. */
+export function installmentAmountFromText(text: string | null | undefined): number | null | 'invalid' {
+  if (!text || !text.trim()) return null;
+  const value = parseMoneyInput(text);
+  if (value === null || !(value > 0)) return 'invalid';
+  return Math.round(value * 100);
 }
 
 export const installmentPlanPath = (transactionId: string): string => `/transactions/${transactionId}/installment-plan`;
 
-/** P48 06: `acknowledgePaidInvoices` goes only on a save the user confirmed after the warning of a paid invoice. */
+export interface InstallmentPlanBody {
+  installments: number;
+  preview?: true;
+  acknowledgePaidInvoices?: true;
+  installmentAmountCents?: number;
+  acknowledgeTotalChange?: true;
+}
+
+/**
+ * P48 06: `acknowledgePaidInvoices` goes only on a save the user confirmed after the warning of a paid invoice. P50 14:
+ * `installmentAmountCents` (each installment as the bank charges it) only when given, and `acknowledgeTotalChange` only on
+ * a confirmed save (never in a preview).
+ */
 export function installmentPlanBody(
   installments: number,
   preview: boolean,
   acknowledgePaidInvoices = false,
-): { installments: number; preview?: true; acknowledgePaidInvoices?: true } {
-  if (preview) return { installments, preview: true };
-  return acknowledgePaidInvoices ? { installments, acknowledgePaidInvoices: true } : { installments };
+  bank: { installmentAmountCents?: number | null; acknowledgeTotalChange?: boolean } = {},
+): InstallmentPlanBody {
+  const amount = typeof bank.installmentAmountCents === 'number' && bank.installmentAmountCents > 0 ? { installmentAmountCents: bank.installmentAmountCents } : {};
+  if (preview) return { installments, preview: true, ...amount };
+  return {
+    installments,
+    ...(acknowledgePaidInvoices ? { acknowledgePaidInvoices: true as const } : {}),
+    ...amount,
+    ...(bank.acknowledgeTotalChange && amount.installmentAmountCents !== undefined ? { acknowledgeTotalChange: true as const } : {}),
+  };
+}
+
+const toCents = (value: number) => Math.round(value * 100);
+
+/** P50 14: "R$ 57,99 → R$ 58,00, ajuste de R$ 0,01 para bater com o banco."; null when the total does not change. */
+export function totalAdjustNotice(plan: Partial<InstallmentPlanDto> | undefined, money: (value: number) => string, text: StatementTextFn): string | null {
+  if (!plan || typeof plan.totalAdjustment !== 'number' || typeof plan.totalBefore !== 'number' || typeof plan.total !== 'number') return null;
+  if (toCents(plan.totalAdjustment) === 0) return null;
+  return text('statementPlanTotalAdjust', { before: money(plan.totalBefore), after: money(plan.total), difference: money(Math.abs(plan.totalAdjustment)) });
+}
+
+/** P50 14: the total changes by more than the limit (5 cents per installment), so "Salvar" asks a second time. */
+export function needsTotalChangeConfirmation(plan: Partial<InstallmentPlanDto> | undefined): boolean {
+  if (!plan || typeof plan.totalAdjustment !== 'number' || typeof plan.totalAdjustLimit !== 'number') return false;
+  return Math.abs(toCents(plan.totalAdjustment)) > toCents(plan.totalAdjustLimit);
 }
 
 /** P48 06: the plan changes an invoice already paid, so "Salvar" asks a second time. */

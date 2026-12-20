@@ -24,8 +24,9 @@ import { PayerPills } from './people/PayerPills';
 import { payerChanged, payerConversionBody, payerEditable, payerFromBank, payerNeedsAccount, payerPreviewLines, payerRowVisible } from '../utils/payerExpense';
 import { peopleTx } from '../utils/peopleTexts';
 import { ApiError, getErrorMessage } from '../utils/apiError';
+import MoneyInput from './MoneyInput';
 import { useInstallmentPlan } from '../hooks/api/useInstallmentPlan';
-import { canReplanInstallments, closedInvoiceNotices, currentInstallments, installmentPlanLines, installmentPlanSwap, needsPaidInvoiceConfirmation, paidInvoiceNotices, wantsInstallmentPlan, type InstallmentPlanDto } from '../utils/installmentPlan';
+import { canReplanInstallments, closedInvoiceNotices, currentInstallments, installmentAmountFromText, installmentPlanLines, installmentPlanSwap, needsPaidInvoiceConfirmation, needsTotalChangeConfirmation, paidInvoiceNotices, totalAdjustNotice, wantsInstallmentPlan, type InstallmentPlanDto } from '../utils/installmentPlan';
 import { quickSplitBody, quickSplitPerson, readLastSplitPerson, sharesInputForPurchase, writeLastSplitPerson, type QuickSplit, type QuickSplitPrefill } from '../utils/defaultSplit';
 import { splitAfterLaunchMessage } from '../utils/people';
 import { statementText, type StatementTextKey } from '../utils/statementTexts';
@@ -735,7 +736,13 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const planInstallments = Number(watch('installments'));
   // P48 05: a purchase in installments too (any installment): the field starts at its number, 1 is "in cash"
   const planCurrent = transaction ? currentInstallments(transaction) : 1;
-  const planWanted = planOffered && !planUnsupported && wantsInstallmentPlan(planInstallments, planCurrent);
+  // P50 14: "Valor de cada parcela" (optional): the installments as the bank charges them; empty divides the total
+  const [planAmountText, setPlanAmountText] = useState('');
+  useEffect(() => setPlanAmountText(''), [transaction?.id]);
+  const planAmountRead = planInstallments >= 2 ? installmentAmountFromText(planAmountText) : null;
+  const planAmountCents = typeof planAmountRead === 'number' ? planAmountRead : null;
+  const planAmountInvalid = planAmountRead === 'invalid';
+  const planWanted = planOffered && !planUnsupported && !planAmountInvalid && wantsInstallmentPlan(planInstallments, planCurrent, planAmountCents);
   // P48 06: the plan changes an invoice already paid: the first tap of "Salvar mesmo assim" only arms the confirmation
   const [planPaidArmed, setPlanPaidArmed] = useState(false);
   useEffect(() => {
@@ -747,7 +754,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
     let cancelled = false;
     setPlanPreview({ status: 'loading' });
     installmentPlan
-      .mutateAsync({ transactionId: transaction.id, installments: planInstallments, preview: true })
+      .mutateAsync({ transactionId: transaction.id, installments: planInstallments, preview: true, installmentAmountCents: planAmountCents })
       .then((plan) => { if (!cancelled) setPlanPreview({ status: 'ready', plan }); })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -763,9 +770,12 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
       });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planWanted, planInstallments, transaction?.id]);
+  }, [planWanted, planInstallments, planAmountCents, transaction?.id]);
   const planSwap = planPreview?.plan ? installmentPlanSwap(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st) : null;
   const planPaid = planWanted && planPreview?.status === 'ready' && needsPaidInvoiceConfirmation(planPreview.plan);
+  // P50 14: the total changes by more than 5 cents per installment: "Salvar" asks a second time too
+  const planTotalOver = planWanted && planPreview?.status === 'ready' && needsTotalChangeConfirmation(planPreview.plan);
+  const planTotalNotice = planWanted && planPreview?.status === 'ready' ? totalAdjustNotice(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st) : null;
   const planPaidNotices = planPaid && planPreview?.plan ? paidInvoiceNotices(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st) : [];
   const planClosedNotices = planWanted && planPreview?.status === 'ready' && planPreview.plan ? closedInvoiceNotices(planPreview.plan, st) : [];
 
@@ -991,8 +1001,14 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           // update carries, so editing just a note or the paid mark must not make it adopt the stored one.
           const { amount: editedAmount, ...withoutAmount } = transactionData;
           // P48 06: an invoice already paid changes with the new installments: the first tap only asks to confirm
-          const planAcknowledged = planPaid && wantsInstallmentPlan(data.installments, planCurrent);
-          if (planAcknowledged && !planPaidArmed) {
+          const planAcknowledged = planPaid && wantsInstallmentPlan(data.installments, planCurrent, planAmountCents);
+          const planTotalAcknowledged = planTotalOver && wantsInstallmentPlan(data.installments, planCurrent, planAmountCents);
+          if (planOffered && !planUnsupported && planAmountInvalid && Number(data.installments) >= 2) {
+            flushSync(() => setMoreOpen(true));
+            setError('installments', { type: 'validate', message: st('statementPlanInstallmentAmountInvalid') });
+            return;
+          }
+          if ((planAcknowledged || planTotalAcknowledged) && !planPaidArmed) {
             setPlanPaidArmed(true);
             return;
           }
@@ -1007,9 +1023,16 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           const outcome = await updateTransaction(transaction.id, amountChanged(transaction.amount, editedAmount) ? transactionData : withoutAmount);
           success(t.transactionUpdated);
           // P48 04: the purchase in cash becomes installments, after the rest of the edit (the server splits what is stored)
-          if (planOffered && !planUnsupported && wantsInstallmentPlan(data.installments, planCurrent)) {
+          if (planOffered && !planUnsupported && wantsInstallmentPlan(data.installments, planCurrent, planAmountCents)) {
             try {
-              const plan = await installmentPlan.mutateAsync({ transactionId: transaction.id, installments: data.installments, preview: false, acknowledgePaidInvoices: planAcknowledged });
+              const plan = await installmentPlan.mutateAsync({
+                transactionId: transaction.id,
+                installments: data.installments,
+                preview: false,
+                acknowledgePaidInvoices: planAcknowledged,
+                installmentAmountCents: planAmountCents,
+                acknowledgeTotalChange: planTotalAcknowledged,
+              });
               success(plan.installments === 1 ? st('statementPlanSavedInCash') : st('statementPlanSaved', { count: plan.installments }));
             } catch (err) {
               flushSync(() => setMoreOpen(true));
@@ -1438,6 +1461,23 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               <div data-testid="installment-plan">
                 <InstallmentsField register={register} errors={errors} disabled={readOnly || planUnsupported} />
                 {planInstallments === 1 && planCurrent > 1 && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanInCashOption')}</p>}
+                {planInstallments >= 2 && !planUnsupported && (
+                  <div className="mt-3">
+                    <label htmlFor="installment-plan-amount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">{st('statementPlanInstallmentAmount')}</label>
+                    <MoneyInput
+                      id="installment-plan-amount"
+                      data-testid="installment-plan-amount"
+                      value={planAmountText}
+                      onValueChange={setPlanAmountText}
+                      disabled={readOnly || isSubmitting}
+                      aria-describedby="installment-plan-amount-hint"
+                      aria-invalid={planAmountInvalid || undefined}
+                      className="mt-1 block w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-right text-sm text-gray-900 dark:text-white"
+                    />
+                    <p id="installment-plan-amount-hint" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanInstallmentAmountHint')}</p>
+                    {planAmountInvalid && <p role="alert" data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{st('statementPlanInstallmentAmountInvalid')}</p>}
+                  </div>
+                )}
                 {planPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanLoading')}</p>}
                 {planPreview?.status === 'ready' && planPreview.plan && (
                   <div role="status" aria-live="polite" data-testid="installment-plan-preview" className="mt-2 text-sm text-gray-700 dark:text-gray-300">
@@ -1448,10 +1488,12 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                         <li key={line}>{line}</li>
                       ))}
                     </ul>
+                    {planTotalNotice && <p data-testid="installment-plan-total" className="mt-2 font-medium tabular-nums">{planTotalNotice}</p>}
                     {[...planPaidNotices, ...planClosedNotices].map((notice) => (
                       <p key={notice} data-testid="installment-plan-invoice-notice" className="mt-2 rounded-md bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-amber-800 dark:text-amber-200">{notice}</p>
                     ))}
                     {planPaid && planPaidArmed && <p role="alert" className="mt-2 font-medium">{st('statementPlanConfirmHint')}</p>}
+                    {planTotalOver && !planPaid && planPaidArmed && <p role="alert" className="mt-2 font-medium">{st('statementPlanTotalConfirmHint')}</p>}
                   </div>
                 )}
                 {planPreview?.status === 'failed' && <p role="alert" data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{planPreview.message}</p>}
@@ -1533,7 +1575,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               isSubmitting={isSubmitting}
               hasErrors={isSplit && Object.keys(splitBalanceErrors).length > 0}
               isUpdate={!!transaction}
-              submitLabel={planPaid ? st(planPaidArmed ? 'statementPlanConfirmAnyway' : 'statementPlanSaveAnyway') : undefined}
+              submitLabel={planPaid || planTotalOver ? st(planPaidArmed ? 'statementPlanConfirmAnyway' : 'statementPlanSaveAnyway') : undefined}
               onSaveAndCreateNew={!transaction ? () => {
                 handleSubmit((data) => onSubmit(data, true), onInvalid)();
               } : undefined}

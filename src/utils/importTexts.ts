@@ -810,6 +810,7 @@ export const IMPORT_TEXTS_PT = {
   impCheckActionSame: 'É a mesma',
   impCheckActionMerge: 'Juntar',
   impCheckSplitHint: 'No Prumo está à vista ({description}, {amount}); o banco cobra em {count}x. Parcele o lançamento do Prumo em vez de lançar outro.',
+  impCheckSplitBankHint: 'No Prumo está à vista ({description}, {amount}); o banco cobra {count}x de {installment}. Ao parcelar, o total passa para {total} (ajuste de {difference} para bater com o banco).',
   impCheckTargetHint: 'No Prumo: {description}, {amount}.',
   impCheckRefundHint: 'Crédito do banco que o Prumo não tem.',
   impCheckNoAction: 'Sem correção por aqui: confira no Extrato.',

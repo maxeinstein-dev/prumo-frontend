@@ -239,7 +239,8 @@ export interface CardOfxCheckMissing {
   refs: string[];
   action: CardOfxCheckAction | string | null;
   /** 'installments': Prumo holds the purchase in cash on `transactionId` and the bank charges it in `installments`. */
-  fix: null | { kind: 'installments' | string; transactionId: string; installments: number };
+  /** P50 14: `installmentAmountCents` (the bank installment) when the purchase total is a few cents off N x it. */
+  fix: null | { kind: 'installments' | string; transactionId: string; installments: number; installmentAmountCents?: number };
 }
 
 export interface CardOfxCheck {

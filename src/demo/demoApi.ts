@@ -1112,12 +1112,25 @@ function demoBankAdjustCaptures(w: DemoWorld): CaptureItem[] {
   const plain = w.transactions.filter(
     (t) => t.type === 'EXPENSE' && t.accountId === DEMO_CARD_ID && !t.paidByPerson && t.paid !== false && !t.recurringTransactionId && t.amount >= 20 && !takenIds.has(t.id) && canReplanInstallments(t, 'CREDIT'),
   );
-  const [first, second] = [...plain].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+  const sorted = [...plain].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+  // P50 14: the item in installments is a purchase whose total is 1 cent off N equal installments of the bank (89,90 in
+  // 3 x 29,97 = 89,91), so the demo shows the adjustment; without one, 2x of the plain division as before
+  const oneCentOff = (t: (typeof sorted)[number]) => {
+    const cents = Math.round(t.amount * 100);
+    for (let n = 2; n <= 12; n++) for (const total of [cents + 1, cents - 1]) if (total % n === 0) return { n, each: total / n };
+    return null;
+  };
+  const first = sorted.find((t) => oneCentOff(t) !== null) ?? sorted[0];
+  const second = sorted.find((t) => t !== first);
   if (!first || !second) return [];
   const postedAt = `${addDays(w.today, -1)}T17:00:00.000Z`;
   const prumoOf = (t: typeof first) => ({ amountCents: Math.round(t.amount * 100), date: t.date.slice(0, 10), description: t.description });
   const totalCents = Math.round(first.amount * 100);
-  const half = Math.floor(totalCents / 2);
+  const off = oneCentOff(first);
+  const count = off?.n ?? 2;
+  const bankInstallment = off?.each ?? Math.ceil(totalCents / 2);
+  const bankTotal = off ? bankInstallment * count : totalCents;
+  const bankInstallmentOf = off ? { installmentAmountCents: bankInstallment } : {};
   const otherCents = Math.round(second.amount * 100) + 230;
   const item = (id: string, cents: number, description: string, parsed: Record<string, unknown>, extra: Record<string, unknown> = {}): CaptureItem => ({
     id,
@@ -1134,9 +1147,9 @@ function demoBankAdjustCaptures(w: DemoWorld): CaptureItem[] {
     location: null,
   });
   return [
-    item('demo-captura-banco-em-2x', totalCents, first.description, {
-      installments: 2, installmentAmountCents: totalCents - half, adjust: { transactionId: first.id, kind: 'INSTALLMENTS', installments: 2, prumo: prumoOf(first) },
-    }, { installments: 2, installmentAmount: (totalCents - half) / 100 }),
+    item('demo-captura-banco-em-2x', bankTotal, first.description, {
+      installments: count, installmentAmountCents: bankInstallment, adjust: { transactionId: first.id, kind: 'INSTALLMENTS', installments: count, ...bankInstallmentOf, prumo: prumoOf(first) },
+    }, { installments: count, installmentAmount: bankInstallment / 100 }),
     item('demo-captura-banco-outro-valor', otherCents, second.description, {
       adjust: { transactionId: second.id, kind: 'AMOUNT', bankAmountCents: otherCents, prumo: prumoOf(second) },
     }),

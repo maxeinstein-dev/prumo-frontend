@@ -148,3 +148,25 @@ export function checkActionLabel(action: CheckActionId, vars: { installments?: n
     case 'merge': return importTx('impCheckActionMerge');
   }
 }
+
+type SplitFix = NonNullable<CardOfxCheckMissing['fix']>;
+
+/** P50 14: "Parcelar em Nx" asks the plan with the bank installment when the fix carries it (the total takes the cents). */
+export function splitPlanRequest(fix: SplitFix): { transactionId: string; installments: number; installmentAmountCents?: number } {
+  return {
+    transactionId: fix.transactionId,
+    installments: fix.installments,
+    ...(typeof fix.installmentAmountCents === 'number' && fix.installmentAmountCents > 0 ? { installmentAmountCents: fix.installmentAmountCents } : {}),
+  };
+}
+
+/**
+ * P50 14: what the split does to the purchase of `rowAmount` (reais) with the bank installment: the installment, the new
+ * total and the difference, in reais. Null when the fix divides the total as it is.
+ */
+export function splitBankTotals(rowAmount: number, fix: SplitFix): { installment: number; total: number; difference: number } | null {
+  const cents = fix.installmentAmountCents;
+  if (typeof cents !== 'number' || cents <= 0) return null;
+  const totalCents = cents * fix.installments;
+  return { installment: cents / 100, total: totalCents / 100, difference: Math.abs(totalCents - Math.round(rowAmount * 100)) / 100 };
+}

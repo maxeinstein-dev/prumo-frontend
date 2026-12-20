@@ -161,6 +161,7 @@ export const ERROR_TEXTS_PT = {
   err_INSTALLMENT_PLAN_SPLIT_NOT_PROPORTIONAL: 'A divisão desta compra foi feita em valores exatos. Desfaça a divisão antes de parcelar.',
   err_INSTALLMENT_PLAN_PAID_INVOICE: 'A fatura {month} já foi paga e mudaria de valor. Confira o aviso das parcelas e confirme para salvar.',
   err_INSTALLMENT_PLAN_REF_TAKEN: 'Uma parcela desta compra já veio do banco. Concilie a parcela em vez de parcelar de novo.',
+  err_INSTALLMENT_PLAN_TOTAL_CHANGE: 'As parcelas do banco mudam o total da compra mais que alguns centavos. Confira a prévia e confirme para salvar.',
   // P48 05: a purchase in installments that cannot be redone (which installment and why)
   err_INSTALLMENT_PLAN_SERIES_INCOMPLETE: 'Falta a parcela {missing}/{total} desta compra (a história começa no meio). Não dá para refazer as parcelas.',
   err_INSTALLMENT_PLAN_SERIES_MIXED: 'A parcela {number} está em outra conta, categoria ou divisão. Iguale as parcelas antes de mudar o número.',

@@ -69,7 +69,15 @@ export function registerBankAdjustScenarios({ B, w, fake, scenario, flush, click
   async function openDialog(capture, { paid = false } = {}) {
     fake.calls = [];
     fake.people = async (method, url, payload) => {
-      if (method === 'PUT' && url === PLAN_URL && payload.preview) return { status: 200, body: { success: true, data: planOf(paid) } };
+      if (method === 'PUT' && url === PLAN_URL && payload.preview) {
+        const plan = planOf(paid);
+        // P50 14: the bank installment makes every row that amount and the total N x it
+        const each = payload.installmentAmountCents;
+        const data = each
+          ? { ...plan, total: (each * 2) / 100, totalBefore: 240, totalAdjustment: (each * 2 - 24000) / 100, totalAdjustLimit: 0.1, rows: plan.rows.map((r) => ({ ...r, amount: each / 100 })) }
+          : plan;
+        return { status: 200, body: { success: true, data } };
+      }
       return { status: 200, body: { success: true, data: [] } };
     };
     fake.applyAdjust = async (url, payload) => ({ data: { capture: { id: 'cap-ajuste', status: payload.action === 'keep' ? 'DISMISSED' : 'CONFIRMED', transactionId: 'compra-06' }, transaction: null } });
@@ -154,4 +162,19 @@ export function registerBankAdjustScenarios({ B, w, fake, scenario, flush, click
       });
     });
   }
+
+  if (B.BankAdjustDialog) as('P50-14d the bank charges 2x of 120,01: "No banco 2x de R$ 120,01", the preview asks with it and says the adjusted total; apply sends apply', async () => {
+    const done = await openDialog(inTwo({ installmentAmountCents: 12001 }));
+    assert.match(text(), /2x de R\$\s?120[.,]01/);
+    assert.deepEqual(previews(), [{ installments: 2, preview: true, installmentAmountCents: 12001 }]);
+    assert.match(text(), /2\/2 · R\$\s?120[.,]01 em 08\/01/);
+    const total = document.querySelector('[data-testid="bank-adjust-total"]');
+    assert.ok(total, 'no total notice');
+    assert.match(total.textContent, /240[.,]00 → R\$\s?240[.,]02, ajuste de R\$\s?0[.,]02 para bater com o banco/);
+    await click(button(/^Virar parcelada em 2x$/));
+    await flush(40);
+    assert.deepEqual(sent().map((c) => c.payload), [{ action: 'apply' }], 'the server reads the bank installment from the item');
+    assert.equal(done.count, 1, 'the dialog closes');
+  });
+
 }

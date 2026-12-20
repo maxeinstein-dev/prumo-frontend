@@ -14,6 +14,8 @@ export interface CaptureAdjust {
   kind: 'INSTALLMENTS' | 'AMOUNT';
   /** INSTALLMENTS: how many installments the bank shows. */
   installments: number | null;
+  /** INSTALLMENTS, P50 14: each installment as the bank charges it, when Prumo's total is a few cents off N x it. */
+  installmentAmountCents?: number;
   /** AMOUNT: the value the bank shows, in cents. */
   bankAmountCents: number | null;
   /** AMOUNT: the purchase cannot take the bank value (split with people, occurrence of a recurrence): only "keep". */
@@ -33,7 +35,8 @@ export function captureAdjustOf(parsed: unknown): CaptureAdjust | null {
   const p = a.prumo && typeof a.prumo === 'object' ? (a.prumo as Record<string, unknown>) : null;
   const prumo = p && isCents(p.amountCents) ? { amountCents: p.amountCents, date: typeof p.date === 'string' ? p.date : '', description: typeof p.description === 'string' ? p.description : '' } : null;
   if (a.kind === 'INSTALLMENTS' && typeof a.installments === 'number' && Number.isInteger(a.installments) && a.installments > 1) {
-    return { transactionId: a.transactionId, kind: 'INSTALLMENTS', installments: a.installments, bankAmountCents: null, blocked: null, prumo };
+    const bank = isCents(a.installmentAmountCents) ? { installmentAmountCents: a.installmentAmountCents } : {};
+    return { transactionId: a.transactionId, kind: 'INSTALLMENTS', installments: a.installments, ...bank, bankAmountCents: null, blocked: null, prumo };
   }
   if (a.kind === 'AMOUNT' && isCents(a.bankAmountCents)) {
     const blocked = a.blocked === 'split' || a.blocked === 'recurrence' ? a.blocked : null;
@@ -62,4 +65,17 @@ export function adjustAction(adjust: CaptureAdjust): { key: AppTextKey; vars: Re
   if (adjust.kind === 'INSTALLMENTS') return { key: 'appBadApplyInstallments', vars: { n: adjust.installments ?? 0 } };
   if (adjust.blocked) return null;
   return { key: 'appBadApplyAmount', vars: {} };
+}
+
+/**
+ * P50 14: what the preview of P48 04 is asked with for an item in installments: the bank installment when the item carries
+ * it (the total takes the few cents); null for an item of value.
+ */
+export function adjustPlanRequest(adjust: CaptureAdjust): { transactionId: string; installments: number; installmentAmountCents?: number } | null {
+  if (adjust.kind !== 'INSTALLMENTS' || !adjust.installments) return null;
+  return {
+    transactionId: adjust.transactionId,
+    installments: adjust.installments,
+    ...(adjust.installmentAmountCents ? { installmentAmountCents: adjust.installmentAmountCents } : {}),
+  };
 }

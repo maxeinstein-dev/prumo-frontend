@@ -151,11 +151,13 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
     };
     const PLAN_URL = '/transactions/compra-04/installment-plan';
     // P48 06: `firstState` is the state of the invoice of installment 1 (January); a paid one comes in paidInvoices
-    const planOf = (installments, preview) => ({
-      transactionId: 'compra-04', preview, installments, installmentId: preview ? null : 'inst:exemplo', total: 300,
+    // P50 14: with the bank installment every row is that amount and the total is N x it (limit 5 cents per installment)
+    const planOf = (installments, preview, each) => ({
+      ...(each ? { totalBefore: 300, totalAdjustment: (each * installments - 30000) / 100, totalAdjustLimit: (5 * installments) / 100 } : {}),
+      transactionId: 'compra-04', preview, installments, installmentId: preview ? null : 'inst:exemplo', total: each ? (each * installments) / 100 : 300,
       paidInvoices: firstState === 'paid' ? [{ month: '2027-01', before: 300, after: 300 / installments, difference: 300 / installments - 300 }] : [],
       rows: Array.from({ length: installments }, (_, i) => ({
-        number: i + 1, amount: 300 / installments, date: `${i === 0 ? '2026-12' : `2027-${String(i).padStart(2, '0')}`}-07`,
+        number: i + 1, amount: each ? each / 100 : 300 / installments, date: `${i === 0 ? '2026-12' : `2027-${String(i).padStart(2, '0')}`}-07`,
         invoiceMonth: `2027-${String(i + 1).padStart(2, '0')}`, invoiceState: i === 0 ? firstState : 'open',
       })),
       transactionIds: preview ? [] : Array.from({ length: installments }, (_, i) => (i === 0 ? 'compra-04' : `parcela-${i + 1}`)),
@@ -185,7 +187,7 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
           if (oldServer) throw B.ApiErrorLogic.toApiError(404, { success: false, error: { code: 'NOT_FOUND', message: 'SERVER_SENTENCE_NEVER_SHOWN' } });
           if (previewError) throw previewError;
           if (!payload.preview && saveError) throw saveError;
-          return { status: 200, body: { success: true, data: planOf(payload.installments, payload.preview === true) } };
+          return { status: 200, body: { success: true, data: planOf(payload.installments, payload.preview === true, payload.installmentAmountCents) } };
         }
         if (method === 'GET' && url === `/transactions/${transaction.id}`) return { status: 200, body: { success: true, data: { ...transaction, householdId: 'h1' } } };
         return { status: 200, body: { success: true, data: [] } };
@@ -371,6 +373,57 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       assert.doesNotMatch(document.querySelector('[data-testid="installment-plan-preview"]').textContent, /já foi paga|já fechou/);
       await save();
       assert.deepEqual(planCalls().at(-1), { installments: 3 });
+    });
+
+    // ---- P50 14: "Valor de cada parcela", the installments as the bank charges them ------------------------------------
+    // eslint-disable-next-line no-inner-declarations -- helpers of the P48-04 scenarios share the mounted modal
+    async function typeEach(digits) {
+      const el = document.getElementById('installment-plan-amount');
+      assert.ok(el, 'no field "Valor de cada parcela"');
+      await B.act(async () => { el.blur(); el.focus(); });
+      for (const key of digits) {
+        await B.act(async () => {
+          el.setRangeText(key, el.selectionStart, el.selectionEnd, 'end');
+          el.dispatchEvent(new w.Event('input', { bubbles: true }));
+        });
+      }
+      await flush(40);
+    }
+
+    asEdit('P50-14a "Valor de cada parcela": the preview asks with the bank installment and says the total before and after; "Salvar" sends it, one tap', async () => {
+      await mountEdit();
+      await typeInstallments(3);
+      assert.ok(document.getElementById('installment-plan-amount'), 'no field with 3 installments');
+      assert.match(planBlock().textContent, /Valor de cada parcela/);
+      await typeEach('10001');
+      assert.deepEqual(planCalls().at(-1), { installments: 3, preview: true, installmentAmountCents: 10001 });
+      const total = document.querySelector('[data-testid="installment-plan-total"]');
+      assert.ok(total, 'no total notice');
+      assert.match(total.textContent, /300[.,]00 → R\$ 300[.,]03, ajuste de R\$ 0[.,]03 para bater com o banco\./);
+      const lines = [...document.querySelectorAll('[data-testid="installment-plan-preview"] li')].map((li) => li.textContent);
+      assert.match(lines[2], /^3\/3 · R\$ 100[.,]01 /);
+      await save();
+      assert.deepEqual(planCalls().at(-1), { installments: 3, installmentAmountCents: 10001 }, 'within the limit: saved at once, no confirmation');
+    });
+
+    asEdit('P50-14b a change of the total over 5 cents per installment asks a second time; the second tap sends acknowledgeTotalChange', async () => {
+      await mountEdit();
+      await typeInstallments(3);
+      await typeEach('11000');
+      const before = planCalls().length;
+      await save();
+      assert.equal(planCalls().length, before, 'the first tap saved');
+      assert.match(document.body.textContent, /O total da compra muda mais que alguns centavos/);
+      await save();
+      assert.deepEqual(planCalls().at(-1), { installments: 3, installmentAmountCents: 11000, acknowledgeTotalChange: true });
+    });
+
+    asEdit('P50-14c an empty field divides the total as before (no bank installment in the body)', async () => {
+      await mountEdit();
+      await typeInstallments(2);
+      assert.equal(document.getElementById('installment-plan-amount').value, '');
+      assert.deepEqual(planCalls().at(-1), { installments: 2, preview: true });
+      assert.equal(document.querySelector('[data-testid="installment-plan-total"]'), null);
     });
   }
 }
