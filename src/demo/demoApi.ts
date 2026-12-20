@@ -43,6 +43,7 @@ import type { CashFlowEvent } from '../utils/cashFlow';
 import type { CaptureItem } from '../utils/captureInbox';
 import type { ForecastLine, MonthForecast, MonthForecastResponse } from '../utils/monthForecast';
 import type { MonthCloseResponse } from '../utils/monthClose';
+import type { LinksItem } from '../utils/openFinanceLinks';
 import { CategoryName, RecurrenceFrequency } from '../lib/enums';
 import {
   DEMO_PORTFOLIO_VALUE,
@@ -900,11 +901,12 @@ export const DEMO_ROUTES: DemoRoute[] = [
   },
   { pattern: '/payroll/events', sample: '/payroll/events', answer: (w, q) => ok(q.personId && q.personId !== DEMO_ME_ID ? { ...demoPayrollEvents(w, q.from, q.to), employments: [] } : demoPayrollEvents(w, q.from, q.to)) },
   { pattern: '/category-groups', sample: '/category-groups', answer: () => ok(demoCategoryGroups()) },
-  // P47 #09: no phone and no bank in the demo: the panels of Ajustes show their empty state, not a load error
+  // P47 #09: no phone in the demo: the panels of Ajustes show their empty state, not a load error. P50 08: one invented
+  // bank connection, so Ajustes > Open Finance shows the time of the bank data (on the tap of the sync line).
   { pattern: '/devices', sample: '/devices', answer: () => ok([]) },
   { pattern: '/captures/account-rules', sample: '/captures/account-rules', answer: () => ok([]) },
   { pattern: '/captures/card-rules', sample: '/captures/card-rules', answer: () => ok([]) },
-  { pattern: '/open-finance/links', sample: '/open-finance/links', answer: () => ok({ items: [] }) },
+  { pattern: '/open-finance/links', sample: '/open-finance/links', answer: (w) => ok({ items: demoOpenFinanceLinks(w) }) },
   { pattern: '/open-finance/savings', sample: '/open-finance/savings', answer: () => ok({ savings: [] }) },
   { pattern: '/dashboard/month-close', sample: '/dashboard/month-close', answer: (w, q) => ok(monthCloseScreen(w, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month ?? '') ? q.month : w.month)) },
   {
@@ -991,6 +993,36 @@ function compileRoute(pattern: string): RegExp {
 const COMPILED = DEMO_ROUTES.map((route) => ({ route, regex: compileRoute(route.pattern) }));
 
 /** Answers one request of the demo at `now`. */
+/** P50 08: the invented bank connection of the demo, read by the import today a little after the bank updated. */
+function demoOpenFinanceLinks(w: DemoWorld): LinksItem[] {
+  const itemId = 'dddddddd-0000-4000-8000-0000000000e8';
+  return [
+    {
+      itemId,
+      error: null,
+      accounts: [
+        {
+          id: 'demo-pluggy-conta',
+          itemId,
+          type: 'BANK',
+          subtype: 'CHECKING_ACCOUNT',
+          name: 'Conta corrente',
+          marketingName: 'Banco Exemplo',
+          number: '00000-1',
+          balance: null,
+          currencyCode: 'BRL',
+          accountId: DEMO_CHECKING_ID,
+        },
+      ],
+      orphanLinks: [],
+      lastSyncAt: `${w.today}T12:04:00.000Z`,
+      lastError: null,
+      lastErrorCode: null,
+      bankUpdatedAt: `${w.today}T11:12:00.000Z`,
+    },
+  ];
+}
+
 export function handleDemoRequest(req: DemoRequest, now: Date, locale: AppLocale = currentLocale()): DemoResponse {
   const { status, body } = answerDemoRequest(req, now, locale);
   return { status, body: localizeDemo(body, locale) };

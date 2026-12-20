@@ -204,7 +204,8 @@ check('P47-9e os painéis de aparelho e de banco mostram vazio, não erro: a dem
   assert.deepEqual(body('/devices').data, []);
   assert.deepEqual(body('/captures/account-rules').data, []);
   assert.deepEqual(body('/captures/card-rules').data, []);
-  assert.deepEqual(body('/open-finance/links').data, { items: [] });
+  // P50 08: one invented bank connection, read without error (t222)
+  assert.deepEqual(body('/open-finance/links').data.items.map((i: { error: unknown; lastError: unknown }) => [i.error, i.lastError]), [[null, null]]);
   assert.deepEqual(body('/open-finance/savings').data, { savings: [] });
 });
 
