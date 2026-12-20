@@ -226,6 +226,7 @@ await import('./t222_hora_do_dado_do_banco.mts');
 await import('./t224_acabamento_p48_p50.mts');
 await import('./t223_parcelas_com_valor_do_banco.mts');
 await import('./t225_aviso_caixa_no_celular.mts');
+await import('./t226_estorno_da_conferencia.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

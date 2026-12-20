@@ -1051,6 +1051,8 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   const installmentPlan = useInstallmentPlan();
   // P50 09: the correction (or the closing of the check) that is running: one at a time.
   const [checkRunning, setCheckRunning] = useState<string | null>(null);
+  /** P50 12: the refusal of the last correction of each item of the check, shown on that item only. */
+  const [checkErrors, setCheckErrors] = useState<Record<string, string>>({});
   const checkBusyRef = useRef(false);
   const [checkWarningsOpen, setCheckWarningsOpen] = useState(false);
   const isPreviewing = previewMutation.isPending;
@@ -1562,16 +1564,20 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   // ---- P50 09: the check ------------------------------------------------------------------------------------
 
   /** Runs one request of the check (a correction, the payment, the closing), one at a time; false when it failed. */
-  const runCheckStep = async (key: string, step: () => Promise<unknown>, done: string): Promise<boolean> => {
+  const runCheckStep = async (key: string, step: () => Promise<unknown>, done: string, onItem = false): Promise<boolean> => {
     if (checkBusyRef.current || confirmingRef.current || applyingRef.current) return false;
     checkBusyRef.current = true;
     setCheckRunning(key);
+    if (onItem) setCheckErrors(({ [key]: _gone, ...rest }) => rest);
     try {
       await step();
       success(done);
       return true;
     } catch (err: unknown) {
-      showToast(getErrorMessage(err, tx('impCouldNotConfirm')), 'error', ERROR_TOAST_MS);
+      const message = getErrorMessage(err, tx('impCouldNotConfirm'));
+      // P50 12: a correction refused by the server (the refund over what is left of the purchase, say) shows on its item only
+      if (onItem && mountedRef.current) setCheckErrors((errors) => ({ ...errors, [key]: message }));
+      else showToast(message, 'error', ERROR_TOAST_MS);
       return false;
     } finally {
       checkBusyRef.current = false;
@@ -1580,7 +1586,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
   };
 
   /** One correction, alone, with the user's ok (the button); then the check comes back updated. */
-  const handleCheckAction = async (item: CheckItemView, action: CheckActionId) => {
+  const handleCheckAction = async (item: CheckItemView, action: CheckActionId, options?: { refundOfTransactionId: string | null }) => {
     if (!preview) return;
     const ok = await runCheckStep(item.key, async () => {
       if (action === 'split') {
@@ -1589,9 +1595,9 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
         await installmentPlan.mutateAsync({ ...splitPlanRequest(item.fix), preview: false });
         return;
       }
-      const body = checkCorrectionRequest(preview, item, action, effectiveChoices, customIdsByType);
+      const body = checkCorrectionRequest(preview, item, action, effectiveChoices, customIdsByType, options);
       if (body) await confirmMutation.mutateAsync(body);
-    }, tx('impCheckApplied'));
+    }, tx('impCheckApplied'), true);
     if (ok && mountedRef.current && file) await runPreview(file, monthOverride ? { monthOverride } : undefined);
   };
 
@@ -1710,7 +1716,7 @@ const ImportCardOfxDialog = ({ open, onClose, accountId, householdId: householdI
                 onApplyMonth={() => void handleApplyMonth()} hideTotals />
               <div className={`min-w-0 transition-opacity ${isRefreshing ? 'opacity-60' : ''}`} aria-busy={isRefreshing}>
                 <CardOfxCheckPanel view={checkView} currency={baseCurrency} busy={busy || checkRunning !== null} runningKey={checkRunning}
-                  onAction={(item, action) => void handleCheckAction(item, action)}
+                  onAction={(item, action, options) => void handleCheckAction(item, action, options)} errors={checkErrors}
                   payment={preview.payment && (
                     <div className="space-y-2">
                       <PaymentBlock payment={preview.payment} choice={paymentChoice} accounts={accounts} problem={built.paymentProblem}

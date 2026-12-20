@@ -241,6 +241,21 @@ export interface CardOfxCheckMissing {
   /** 'installments': Prumo holds the purchase in cash on `transactionId` and the bank charges it in `installments`. */
   /** P50 14: `installmentAmountCents` (the bank installment) when the purchase total is a few cents off N x it. */
   fix: null | { kind: 'installments' | string; transactionId: string; installments: number; installmentAmountCents?: number };
+  /**
+   * P50 12: on the item of a refund the confirm would create: the purchase it probably gives back (`origin`, only with one
+   * candidate) and the purchases the user may pick (`candidates`). Absent on a server before P50 12.
+   */
+  refund?: { origin: CardOfxRefundPurchase | null; candidates: CardOfxRefundPurchase[] };
+}
+
+/** P50 12: a purchase a refund item may give back (installment 1 and the whole total, for a series). */
+export interface CardOfxRefundPurchase {
+  transactionId: string;
+  description: string;
+  /** YYYY-MM-DD */
+  date: string;
+  amountCents: number;
+  categoryName: string | null;
 }
 
 export interface CardOfxCheck {
@@ -290,6 +305,8 @@ export interface CardOfxConfirmRequest {
   otherPeople?: Array<{ group: string; personId: string }>;
   /** P50 09: closing the check: only the refs of the lines that match are recorded (selectedGroups empty, payment null). */
   refsOnly?: boolean;
+  /** P50 12: the purchase each refund item gives back; the credit is recorded linked to it (P48 01). */
+  refundOf?: Array<{ group: string; transactionId: string }>;
 }
 
 export interface CardOfxConfirmResponse {
