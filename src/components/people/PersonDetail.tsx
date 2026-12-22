@@ -9,7 +9,8 @@ import { describeInstallment } from '../../utils/installmentScreens';
 import SettlementUndoPanel from './SettlementUndoPanel';
 import { usePeopleTx } from '../../utils/peopleTexts';
 import { payerLedgerLink } from '../../utils/payerExpense';
-import { balanceSentence, balanceStatus, ledgerKindLabel, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
+import { monthLabel } from '../../utils/mobileShell';
+import { balanceFigures, balanceSentence, balanceSentenceUntil, balanceStatus, ledgerKindLabel, moneyText, personMeFailureMessage, reaisToCents, signedMoneyText } from '../../utils/people';
 import { BOX_CLS, BTN_DANGER, BTN_PRIMARY, BTN_SECONDARY, BTN_SECONDARY_SM, Chip, ERROR_CLS, H4_CLS, LINK_CLS, MUTED_CLS, fmtDate, getErrorMessage } from './ui';
 
 interface PersonDetailProps {
@@ -17,6 +18,8 @@ interface PersonDetailProps {
   person: Person;
   /** Null for a person the balances endpoint leaves out (inactive with a zero balance). */
   balance: PersonBalance | null;
+  /** False while the balances did not load: then nothing is said about hers. */
+  balanceKnown?: boolean;
   canEdit: boolean;
   onEdit: (person: Person) => void;
   onSettle: (person: Person) => void;
@@ -27,7 +30,7 @@ interface PersonDetailProps {
 const BALANCE_TONE = { 'owes-me': 'text-green-600 dark:text-green-400', 'i-owe': 'text-red-600 dark:text-red-400', settled: 'text-gray-600 dark:text-gray-400' } as const;
 
 /** The person's detail: balance, actions and the ledger (cursor pages, running balance). */
-const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle, onDeleted }: PersonDetailProps) => {
+const PersonDetail = ({ householdId, person, balance, balanceKnown = true, canEdit, onEdit, onSettle, onDeleted }: PersonDetailProps) => {
   const tx = usePeopleTx();
   const { success, error: showError } = useToastContext();
   const { baseCurrency } = useCurrency();
@@ -44,6 +47,8 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   // P47 #10: the four values of the balance with her, behind the balance line
   const [figuresOpen, setFiguresOpen] = useState(false);
   const figuresId = useId();
+  const [futureOpen, setFutureOpen] = useState(false);
+  const futureId = useId();
   // When the undo confirmation opened: the settlements list (and the origin it carries) must be read after that
   const [undoOpenedAt, setUndoOpenedAt] = useState(0);
   const openUndo = (id: string) => {
@@ -60,8 +65,11 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
   const entries = useMemo<LedgerEntry[]>(() => ledger.data?.pages.flatMap((page) => page.data) ?? [], [ledger.data]);
   const undoEntry = canEdit && undoId ? entries.find((entry) => entry.kind === 'settlement' && entry.id === undoId) : undefined;
   const total = ledger.data?.pages[ledger.data.pages.length - 1]?.pagination.total;
-  const balanceValue = balance?.balance ?? 0;
-  const status = balanceStatus(balanceValue);
+  // The number is what is owed up to the month; what comes after is one line, explained with a tap
+  const figures = balance ? balanceFigures(balance) : null;
+  const status = balanceStatus(figures?.balance ?? 0);
+  const monthText = figures?.month ? monthLabel(figures.month) : null;
+  const futureCents = reaisToCents(figures?.future ?? 0);
 
   // "Este sou eu": links this person to the logged user. She leaves the list (she is "you" now), so the page stops showing her.
   const handleThisIsMe = async () => {
@@ -127,13 +135,26 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
             {person.aliases.map((alias) => <Chip key={alias} tone="blue" title={tx('pplDetNickname')}>{alias}</Chip>)}
           </div>
           {/* P47 #10: the balance with her in one line; the four values behind it open with a tap */}
-          {balance ? (
+          {balance && figures ? (
             <button type="button" onClick={() => setFiguresOpen((v) => !v)} aria-expanded={figuresOpen} aria-controls={figuresOpen ? figuresId : undefined} data-testid="person-balance-toggle"
               className={`mt-2 min-h-[44px] text-left text-base ${BALANCE_TONE[status.kind]}`}>
-              {balanceSentence(person.name, balanceValue)}
+              {balanceSentenceUntil(person.name, figures.balance, monthText)}
             </button>
-          ) : (
-            <p className={`mt-2 text-base ${BALANCE_TONE[status.kind]}`}>{balanceSentence(person.name, balanceValue)}</p>
+          ) : balanceKnown ? (
+            <p className={`mt-2 text-base ${BALANCE_TONE[status.kind]}`}>{balanceSentence(person.name, 0)}</p>
+          ) : null}
+          {balance && monthText !== null && futureCents !== 0 && (
+            <>
+              <button type="button" onClick={() => setFutureOpen((v) => !v)} aria-expanded={futureOpen} aria-controls={futureOpen ? futureId : undefined} data-testid="person-future-toggle"
+                className={`block min-h-[44px] text-left text-sm ${MUTED_CLS}`}>
+                {tx('pplDetFuture', { amount: futureCents < 0 ? signedMoneyText(futureCents) : moneyText(futureCents) })}
+              </button>
+              {futureOpen && (
+                <p id={futureId} className={`max-w-prose text-sm ${MUTED_CLS}`}>
+                  {tx('pplDetFutureHint', { month: monthText, sentence: balanceSentence(person.name, balance.balance) })}
+                </p>
+              )}
+            </>
           )}
         </div>
         {canEdit && (
@@ -169,13 +190,13 @@ const PersonDetail = ({ householdId, person, balance, canEdit, onEdit, onSettle,
         </div>
       )}
 
-      {balance && figuresOpen && (
+      {figures && figuresOpen && (
         <dl id={figuresId} className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           {([
-            [tx('pplDetTheirShares'), balance.owedToMe],
-            [tx('pplDetYourShares'), balance.iOwe],
-            [tx('pplDetTheyPaidYou'), balance.received],
-            [tx('pplDetYouPaid'), balance.paid],
+            [tx('pplDetTheirShares'), figures.owedToMe],
+            [tx('pplDetYourShares'), figures.iOwe],
+            [tx('pplDetTheyPaidYou'), figures.received],
+            [tx('pplDetYouPaid'), figures.paid],
           ] as const).map(([label, value]) => (
             <div key={label}>
               <dt className={`text-xs ${MUTED_CLS}`}>{label}</dt>

@@ -452,6 +452,31 @@ export function balanceSentence(name: string, balance: number): string {
   return peopleTx('pplBalSentenceSettled', { name });
 }
 
+/** "Zelinda te deve R$ 10,00 até novembro de 2026"; without a month (a server that predates the split), just the balance. */
+export function balanceSentenceUntil(name: string, balance: number, monthText: string | null): string {
+  if (monthText === null) return balanceSentence(name, balance);
+  if (balanceStatus(balance).kind === 'settled') return peopleTx('pplBalSettledUntil', { name, month: monthText });
+  return peopleTx('pplBalSentenceUntil', { sentence: balanceSentence(name, balance), month: monthText });
+}
+
+export interface BalanceFigures {
+  /** The month (YYYY-MM) the figures go up to; null when the server did not split: then they are the whole balance. */
+  month: string | null;
+  owedToMe: number;
+  iOwe: number;
+  received: number;
+  paid: number;
+  balance: number;
+  /** What comes after the month (0 without a split). */
+  future: number;
+}
+
+/** The figures the screen shows for a person: up to the month, with what comes after apart. */
+export function balanceFigures(b: PersonBalance): BalanceFigures {
+  if (b.upToMonth) return { ...b.upToMonth, future: b.futureBalance ?? 0 };
+  return { month: null, owedToMe: b.owedToMe, iOwe: b.iOwe, received: b.received, paid: b.paid, balance: b.balance, future: 0 };
+}
+
 export interface BalancesSummary {
   /** Sum of the positive balances. */
   owedToMeCents: number;
@@ -475,6 +500,7 @@ export function summarizeBalances(items: ReadonlyArray<Pick<PersonBalance, 'bala
 export interface PersonRow {
   person: Person;
   balance: PersonBalance | null;
+  /** What the row shows: the balance up to the month. */
   balanceCents: number;
 }
 
@@ -485,14 +511,14 @@ export interface PersonRow {
 export function mergePeopleRows(balances: readonly PersonBalance[], people: readonly Person[], showInactive: boolean): PersonRow[] {
   const rows = new Map<string, PersonRow>();
   // "You" is not someone to split with: she has no row (the server already leaves her out of the balances)
-  for (const b of balances) if (!b.person.isMe) rows.set(b.person.id, { person: b.person, balance: b, balanceCents: reaisToCents(b.balance) });
+  for (const b of balances) if (!b.person.isMe) rows.set(b.person.id, { person: b.person, balance: b, balanceCents: reaisToCents(balanceFigures(b).balance) });
   for (const p of people) {
     if (p.isMe || rows.has(p.id)) continue;
     if (!p.isActive && !showInactive) continue;
     rows.set(p.id, { person: p, balance: null, balanceCents: 0 });
   }
   return [...rows.values()]
-    .filter((row) => row.person.isActive || showInactive || row.balanceCents !== 0)
+    .filter((row) => row.person.isActive || showInactive || row.balanceCents !== 0 || reaisToCents(row.balance?.balance ?? 0) !== 0)
     .sort((a, b) => Number(b.person.isActive) - Number(a.person.isActive) || a.person.name.localeCompare(b.person.name, 'pt-BR'));
 }
 

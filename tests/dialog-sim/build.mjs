@@ -73,10 +73,11 @@ import OrganizeDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components
 import PeoplePage from ${JSON.stringify(posix(path.join(srcRoot, 'pages/People.tsx')))};
 import PersonDetail from ${JSON.stringify(posix(path.join(srcRoot, 'components/people/PersonDetail.tsx')))};
 import PersonFormDialog from ${JSON.stringify(posix(path.join(srcRoot, 'components/people/PersonFormDialog.tsx')))};
+import { SelectedMonthProvider as PeopleMonthProvider, useSelectedMonth as usePeopleMonth } from ${JSON.stringify(posix(path.join(srcRoot, 'context/SelectedMonthContext.tsx')))};
 import * as PeopleHook from ${JSON.stringify(posix(path.join(srcRoot, 'hooks/api/usePeople.ts')))};
 import * as PeopleLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/people.ts')))};
 import * as OrganizeLogic from ${JSON.stringify(posix(path.join(srcRoot, 'utils/organizeShares.ts')))};
-export { createElement, StrictMode, createRoot, act, QueryClient, QueryClientProvider, Dialog, Hook, Payload, CardDialog, StatementDialog, CardLogic, DivideDialog, SettlementDialog, OrganizeDialog, PeoplePage, PersonDetail, PersonFormDialog, PeopleHook, PeopleLogic, OrganizeLogic };
+export { createElement, StrictMode, createRoot, act, QueryClient, QueryClientProvider, Dialog, Hook, Payload, CardDialog, StatementDialog, CardLogic, DivideDialog, SettlementDialog, OrganizeDialog, PeoplePage, PeopleMonthProvider, usePeopleMonth, PersonDetail, PersonFormDialog, PeopleHook, PeopleLogic, OrganizeLogic };
 `));
 
 // Unified import (hub, queues, onboarding step): appended as its own block.

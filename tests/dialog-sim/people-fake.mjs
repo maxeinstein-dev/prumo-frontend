@@ -66,6 +66,20 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
     };
   }
 
+  function splitOf(person, month) {
+    const facts = [
+      ...state.shares.filter((s) => s.personId === person.id).map((s) => ({ d: s.direction, c: s.amount, m: state.dueMonths?.[s.transactionId] ?? txById(s.transactionId).date.slice(0, 7) })),
+      ...state.settlements.filter((s) => s.personId === person.id).map((s) => ({ d: s.direction, c: s.amount, m: s.date.slice(0, 7) })),
+    ];
+    const total = (list, d) => list.filter((f) => f.d === d).reduce((a, f) => a + f.c, 0);
+    const net = (list) => total(list, 'THEY_OWE_ME') - total(list, 'I_OWE_THEM') - total(list, 'RECEIVED') + total(list, 'PAID');
+    const until = facts.filter((f) => f.m <= month);
+    return {
+      upToMonth: { month, owedToMe: reais(total(until, 'THEY_OWE_ME')), iOwe: reais(total(until, 'I_OWE_THEM')), received: reais(total(until, 'RECEIVED')), paid: reais(total(until, 'PAID')), balance: reais(net(until)) },
+      futureBalance: reais(net(facts.filter((f) => f.m > month))),
+    };
+  }
+
   function ledgerOf(person) {
     const rows = [];
     for (const s of state.shares.filter((x) => x.personId === person.id)) {
@@ -130,7 +144,10 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
       return { status: 200, body: { success: true, data: clone(state.people.filter((p) => includeInactive || p.isActive)) } };
     }
     if (method === 'GET' && url === '/people/balances') {
-      const rows = state.people.map(balanceOf).filter((b) => b.person.isActive || b.balance !== 0);
+      // Off by default: a server that predates the split by month. With it, `state.dueMonths[txId]` says the month of a card purchase
+      const split = state.splitByMonth && payload?.month ? payload.month : null;
+      const rows = state.people.map((p) => (split ? { ...balanceOf(p), ...splitOf(p, split) } : balanceOf(p)))
+        .filter((b) => b.person.isActive || b.balance !== 0 || (b.upToMonth && b.upToMonth.balance !== 0));
       return { status: 200, body: { success: true, data: rows } };
     }
     if (method === 'POST' && url === '/people') {

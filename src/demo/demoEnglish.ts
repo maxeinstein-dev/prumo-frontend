@@ -24,6 +24,7 @@ const EN: Record<string, string> = {
   'Conta de luz': 'Electricity bill',
   'Energia da casa': 'Household electricity',
   'Energia da casa (Júlia pagou)': 'Household electricity (Julia paid)',
+  'Mala de viagem (metade)': 'Suitcase (half)',
   'Supermercado': 'Supermarket',
   'Feira': 'Farmers market',
   'Posto de combustível': 'Gas station',
