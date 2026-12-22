@@ -198,9 +198,9 @@ check('QP-r o demo tem uma despesa paga por pessoa (sem conta, com o nome) e a l
     assert.equal(t.paid, true);
     assert.ok(t.paidByPerson.name && t.paidByPerson.id);
   }
-  const ledger = A.DEMO_ROUTES.find((r: { pattern: string }) => r.pattern === '/people/:p/ledger');
+  const ledger = A.DEMO_ROUTES.find((r: { pattern: string }) => r.pattern === '/people/:p/months');
   const answer = ledger.answer(world, {}, [paidBy[0].paidByPerson.id], 'pt-BR');
-  assert.ok(answer.body.data.some((e: { source: string; transactionId: string }) => e.source === 'payer' && paidBy.some((t: { id: string }) => t.id === e.transactionId)), 'o razão da pessoa traz a linha "payer"');
+  assert.ok(answer.body.data.flatMap((m: { entries: unknown[] }) => m.entries).some((e: { source: string; transactionId: string }) => e.source === 'payer' && paidBy.some((t: { id: string }) => t.id === e.transactionId)), 'o razão da pessoa traz a linha "payer"');
 });
 
 check('QP-s a despesa paga por pessoa não mexe no saldo das contas do demo (ela não tem conta)', () => {

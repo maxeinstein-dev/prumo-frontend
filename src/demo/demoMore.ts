@@ -5,7 +5,7 @@
  * Pure: no React, no storage, no network.
  */
 import type { SavingsGoal, SavingsGoalsSummary } from '../hooks/api/useSavingsGoals';
-import type { LedgerEntry, Person, PersonBalance } from '../hooks/api/usePeople';
+import type { LedgerEntry, Person, PersonBalance, PersonMonth } from '../hooks/api/usePeople';
 import type { AccountPositions, Movement, Position, PositionDetail } from '../utils/investments';
 import type { AssetClass, BenchmarksData, EvolutionData, Figures, PortfolioClass, PortfolioData, PortfolioPosition } from '../utils/portfolio';
 import { DEMO_BROKER_ID, DEMO_BROKER_NAME, DEMO_CARD_ID, DEMO_HOUSEHOLD_ID, DEMO_PAYER, DEMO_SAVINGS_ID, DEMO_USER_ID, addMonths, invoiceMonthOf, round2, type DemoWorld } from './demoData';
@@ -227,8 +227,8 @@ export function demoPeople(): Person[] {
   return [ME, JULIA, TIAGO];
 }
 
-/** `month`: the month it counts in (the due month of the invoice for a card purchase), as the server decides. */
-type Move = Omit<LedgerEntry, 'signed' | 'balanceAfter'> & { month: string };
+/** `month`: the month it counts in (the due month of the invoice for a card purchase, the one a settlement is about), as the server decides. */
+type Move = Omit<LedgerEntry, 'signed'> & { month: string };
 const SIGN: Record<LedgerEntry['direction'], number> = { THEY_OWE_ME: 1, PAID: 1, I_OWE_THEM: -1, RECEIVED: -1 };
 
 /** Oldest first; split from real demo transactions of the previous month (they always exist). */
@@ -243,12 +243,16 @@ function movesOf(w: DemoWorld, personId: string): Move[] {
     return { kind: 'share', id, month: t?.accountId === DEMO_CARD_ID ? dueMonth(date) : date.slice(0, 7), date, description, direction, amount, transactionId: t?.id ?? null, transactionAmount: t ? t.amount : null, note: null, source: 'manual' };
   };
   if (personId === JULIA.id) {
+    const before = addMonths(prev, -1);
     const moves: Move[] = [
+      // A settled month: the fair of two months ago, paid at the beginning of the next month
+      { kind: 'share', id: 'demo-div-feira', month: before, date: `${before}-12`, description: 'Feira da semana (metade)', direction: 'THEY_OWE_ME', amount: 48, transactionId: null, transactionAmount: null, note: null, source: 'manual' },
+      { kind: 'settlement', id: 'demo-acerto-julia-antes', month: before, competenceMonth: before, date: `${prev}-03`, description: 'Pix recebido', direction: 'RECEIVED', amount: 48, transactionId: null, transactionAmount: null, note: null, source: null },
       share('demo-div-pizza', 'restaurante2', 'Pizzaria (metade)', 'THEY_OWE_ME', 71.25),
       share('demo-div-cinema', 'cinema', 'Cinema (metade)', 'THEY_OWE_ME', 36),
       // P44: the electricity bill Júlia paid for the household: the share "I owe" is kept by the server (source 'payer')
       { kind: 'share', id: 'demo-div-energia', month: prev, date: tx('energia')?.date ?? `${prev}-01`, description: 'Energia da casa (Júlia pagou)', direction: 'I_OWE_THEM', amount: tx('energia')?.amount ?? 94.5, transactionId: tx('energia')?.id ?? null, transactionAmount: tx('energia')?.amount ?? null, note: null, source: 'payer' },
-      { kind: 'settlement', id: 'demo-acerto-julia', month: prev, date: `${prev}-25`, description: 'Pix recebido', direction: 'RECEIVED', amount: 21.85, transactionId: null, transactionAmount: null, note: null, source: null },
+      { kind: 'settlement', id: 'demo-acerto-julia', month: prev, date: `${prev}-25`, description: 'Pix enviado', direction: 'PAID', amount: 21.85, transactionId: null, transactionAmount: null, note: null, source: null },
       // A purchase in 3 installments on the card, split in half: the first one is due this month, the others later
       ...[0, 1, 2].map((i): Move => {
         const date = `${addMonths(prev, i)}-06`;
@@ -263,31 +267,34 @@ function movesOf(w: DemoWorld, personId: string): Move[] {
   return [];
 }
 
-/** Newest first, as the screen shows it; `balanceAfter` of the first entry is the person's balance. */
-export function demoLedger(w: DemoWorld, personId: string): LedgerEntry[] {
-  let balance = 0;
-  const entries = movesOf(w, personId).map(({ month: _month, ...m }) => {
-    const signed = round2(SIGN[m.direction] * m.amount);
-    balance = round2(balance + signed);
-    return { ...m, signed, balanceAfter: balance };
+const monthTotals = (moves: readonly Move[]) => {
+  const total = (d: LedgerEntry['direction']) => round2(moves.filter((m) => m.direction === d).reduce((s, m) => s + m.amount, 0));
+  const f = { owedToMe: total('THEY_OWE_ME'), iOwe: total('I_OWE_THEM'), received: total('RECEIVED'), paid: total('PAID') };
+  return { ...f, balance: round2(f.owedToMe - f.iOwe - f.received + f.paid) };
+};
+
+/** The months with something in them, newest first, each with the entries that add up to it (newest first). */
+export function demoMonths(w: DemoWorld, personId: string): PersonMonth[] {
+  const moves = movesOf(w, personId);
+  return [...new Set(moves.map((m) => m.month))].sort().reverse().map((month) => {
+    const own = moves.filter((m) => m.month === month);
+    const entries = own.map(({ month: _month, ...m }) => ({ ...m, competenceMonth: m.competenceMonth ?? null, signed: round2(SIGN[m.direction] * m.amount) }));
+    return { month, ...monthTotals(own), entries: entries.reverse() };
   });
-  return entries.reverse();
 }
 
-/** With `month`, also what is owed up to it and what comes after, as the server splits it. */
-export function demoPeopleBalances(w: DemoWorld, month?: string): PersonBalance[] {
-  const figuresOf = (moves: readonly Move[]) => {
-    const total = (d: LedgerEntry['direction']) => round2(moves.filter((m) => m.direction === d).reduce((s, m) => s + m.amount, 0));
-    const f = { owedToMe: total('THEY_OWE_ME'), iOwe: total('I_OWE_THEM'), received: total('RECEIVED'), paid: total('PAID') };
-    return { ...f, balance: round2(f.owedToMe - f.iOwe - f.received + f.paid) };
-  };
-  return [JULIA, TIAGO].map((person) => {
+/** With `month`, also what was left before it, what is owed of it and what comes after, as the server splits it. */
+export function demoPeopleBalances(w: DemoWorld, month?: string) {
+  return [JULIA, TIAGO].map((person): PersonBalance & { upToMonth?: PersonBalance['inMonth'] } => {
     const moves = movesOf(w, person.id);
+    const of = (keep: (m: string) => boolean) => monthTotals(moves.filter((m) => keep(m.month)));
     return {
-      person, ...figuresOf(moves), openShares: moves.filter((m) => m.kind === 'share').length,
+      person, ...monthTotals(moves), openShares: moves.filter((m) => m.kind === 'share').length,
       ...(month && {
-        upToMonth: { month, ...figuresOf(moves.filter((m) => m.month <= month)) },
-        futureBalance: figuresOf(moves.filter((m) => m.month > month)).balance,
+        upToMonth: { month, ...of((m) => m <= month) },
+        inMonth: { month, ...of((m) => m === month) },
+        previousBalance: of((m) => m < month).balance,
+        futureBalance: of((m) => m > month).balance,
       }),
     };
   });

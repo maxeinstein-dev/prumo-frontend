@@ -113,38 +113,46 @@ check('pessoas: "você" está na lista, fora dos saldos; cada saldo fecha com os
   }
 });
 
-check('pessoas: com o mês, o devido até ele e o que vem depois somam o saldo; a compra em 3x deixa parcelas para depois', () => {
+check('pessoas: com o mês, o que sobrou de antes, o do mês e o que vem depois somam o saldo; a compra em 3x deixa parcelas para depois', () => {
   const at = (month: string) => body('/people/balances', { ...H, month }).data;
   for (const month of ['2026-10', '2026-12', '2027-01', '2027-06']) {
     for (const b of at(month)) {
-      const m = b.upToMonth;
+      const m = b.inMonth;
       assert.equal(m.month, month);
       assert.equal(m.balance, round2(m.owedToMe - m.iOwe - m.received + m.paid), b.person.name);
-      assert.equal(round2(m.balance + b.futureBalance), b.balance, `${b.person.name} em ${month}`);
+      assert.equal(round2(b.previousBalance + m.balance), b.upToMonth.balance);
+      assert.equal(round2(b.previousBalance + m.balance + b.futureBalance), b.balance, `${b.person.name} em ${month}`);
     }
   }
   const future = at('2026-12').map((b: { futureBalance: number }) => b.futureBalance);
   assert.ok(future.some((v: number) => v > 0), 'ninguém tem parcela futura na demonstração');
   assert.ok(at('2027-06').every((b: { futureBalance: number }) => b.futureBalance === 0));
-  assert.ok(!('upToMonth' in body('/people/balances').data[0]), 'sem mês, a resposta de antes');
+  assert.ok(!('inMonth' in body('/people/balances').data[0]), 'sem mês, a resposta de antes');
 });
 
-check('o extrato de cada pessoa termina no saldo dela e cita transações que existem', () => {
+check('os meses de cada pessoa somam o saldo dela, cada um com as linhas dele, e citam transações que existem', () => {
   const tx = body('/transactions', { ...H, limit: 500 }).data;
+  let quite = 0;
   for (const b of body('/people/balances').data) {
-    const ledger = body(`/people/${b.person.id}/ledger`, { ...H, limit: 25 });
-    assert.ok(ledger.data.length > 0, `${b.person.name} sem extrato`);
-    assert.ok(ledger.pagination && 'hasMore' in ledger.pagination);
-    const newest = ledger.data[0];
-    assert.equal(newest.balanceAfter, b.balance, `extrato de ${b.person.name} não fecha`);
-    for (const e of ledger.data) {
-      if (e.transactionId) assert.ok(tx.some((t: { id: string }) => t.id === e.transactionId), `transação ${e.transactionId} não existe`);
+    const months = body(`/people/${b.person.id}/months`, H).data;
+    assert.ok(months.length > 0, `${b.person.name} sem meses`);
+    assert.deepEqual(months.map((m: { month: string }) => m.month), months.map((m: { month: string }) => m.month).sort().reverse(), 'do mais novo ao mais antigo');
+    assert.equal(round2(months.reduce((s: number, m: { balance: number }) => s + m.balance, 0)), b.balance);
+    for (const m of months) {
+      assert.equal(round2(m.entries.reduce((s: number, e: { signed: number }) => s + e.signed, 0)), m.balance, `${b.person.name} em ${m.month}`);
+      if (m.balance === 0) quite += 1;
+      for (const e of m.entries) if (e.transactionId) assert.ok(tx.some((t: { id: string }) => t.id === e.transactionId), `transação ${e.transactionId} não existe`);
     }
   }
+  assert.ok(quite >= 1, 'nenhum mês quite na demonstração');
+  const julia = body('/people/demo-pessoa-julia/months', H).data;
+  assert.ok(julia.length >= 3, 'menos de três meses');
+  const paidLater = julia.flatMap((m: { month: string; entries: Array<{ kind: string; date: string }> }) => m.entries.filter((e) => e.kind === 'settlement' && e.date.slice(0, 7) > m.month));
+  assert.ok(paidLater.length >= 1, 'falta o acerto pago no mês seguinte');
 });
 
 check('as rotas novas saíram da lista de fora da demonstração', () => {
-  for (const route of ['/savings-goals/summary', '/investments/portfolio', '/investments/portfolio/evolution', '/investments/portfolio/benchmarks', '/investments/accounts/:p/positions', '/investments/positions/:p', '/people/balances', '/people/:p/ledger']) {
+  for (const route of ['/savings-goals/summary', '/investments/portfolio', '/investments/portfolio/evolution', '/investments/portfolio/benchmarks', '/investments/accounts/:p/positions', '/investments/positions/:p', '/people/balances', '/people/:p/months']) {
     assert.ok(!(route in A.OUTSIDE_DEMO), `${route} ainda em OUTSIDE_DEMO`);
     assert.ok(A.DEMO_ROUTES.some((r: { pattern: string }) => r.pattern === route), `${route} fora de DEMO_ROUTES`);
   }

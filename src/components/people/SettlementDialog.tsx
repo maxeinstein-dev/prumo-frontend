@@ -5,14 +5,15 @@ import { HandCoins } from 'lucide-react';
 import { useAccounts } from '../../hooks/api/useAccounts';
 import { useTransactions } from '../../hooks/api/useTransactions';
 import { CategoryType } from '../../lib/enums';
-import { loadSettlementAccount, saveSettlementAccount, useCreateSettlement } from '../../hooks/api/usePeople';
+import { loadSettlementAccount, saveSettlementAccount, useCreateSettlement, usePersonMonths } from '../../hooks/api/usePeople';
 import type { Person, SettlementDirection } from '../../hooks/api/usePeople';
 import { useToastContext } from '../../context/ToastContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatCurrency } from '../../utils/format';
+import { monthLabel } from '../../utils/mobileShell';
 import {
-  SETTLEMENT_DIRECTION_LABEL, balanceAfterSettlement, balanceSentence, buildSettlementInput, defaultSettlementDescription, defaultSettlementDraft,
-  formatCentsInput, reaisToCents, settlementAccounts, validateSettlement,
+  SETTLEMENT_DIRECTION_LABEL, balanceAfterSettlement, balanceSentence, balanceSentenceIn, buildSettlementInput, defaultSettlementDescription, defaultSettlementDraft,
+  formatCentsInput, reaisToCents, settlementAccounts, settlementMonths, suggestSettlement, validateSettlement,
 } from '../../utils/people';
 import type { SettlementDraft, SettlementMode } from '../../utils/people';
 import { shareFailureMessage } from '../../utils/people';
@@ -33,14 +34,14 @@ interface SettlementDialogProps {
   onClose: () => void;
   householdId: string | undefined;
   person: Person | null;
-  /** The person's current balance in reais (> 0: she owes me); the suggested amount. */
+  /** The person's balance in `month`, in reais (> 0: she owes me); the suggested amount. */
   balance: number;
-  /** The month the balance goes up to ("dezembro de 2026"); null when it is the whole balance. */
-  balanceMonth?: string | null;
+  /** The month on the screen (YYYY-MM), where the question "which month" starts; null when the balance is the whole one. */
+  month?: string | null;
 }
 
-/** "Registrar acerto": the amount defaults to the balance; creates the real transaction, links one, or just records it. */
-const SettlementDialog = ({ open, onClose, householdId, person, balance, balanceMonth = null }: SettlementDialogProps) => {
+/** "Registrar acerto": which month it is about, with the balance of that month as the amount; creates the real transaction, links one, or just records it. */
+const SettlementDialog = ({ open, onClose, householdId, person, balance: startBalance, month = null }: SettlementDialogProps) => {
   const tx = usePeopleTx();
   const { success, error: showError } = useToastContext();
   const { baseCurrency } = useCurrency();
@@ -49,6 +50,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
   const { data: accountsData } = useAccounts({ householdId: householdId ?? '' });
   const accounts = useMemo(() => settlementAccounts(accountsData?.accounts ?? []), [accountsData]);
   const createMutation = useCreateSettlement();
+  const { data: months } = usePersonMonths(householdId, person?.id, open && month !== null);
 
   const [draft, setDraft] = useState<SettlementDraft | null>(null);
   const [searchText, setSearchText] = useState('');
@@ -59,11 +61,19 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
   const mountedRef = useRef(true);
   // The description follows the direction until the user types their own.
   const descriptionEditedRef = useRef(false);
+  // The amount and the direction follow the month until the user touches either.
+  const amountEditedRef = useRef(false);
   const accountPickedRef = useRef(false);
   const personRef = useRef(person);
   personRef.current = person;
-  const balanceRef = useRef(balance);
-  balanceRef.current = balance;
+  // What is owed of the month chosen: the list of months has it; until it arrives, the one of the month on the screen
+  const balanceOf = (key: string | undefined): number => {
+    if (!key || (!months && key === month)) return startBalance;
+    return months?.find((m) => m.month === key)?.balance ?? 0;
+  };
+  const balance = balanceOf(draft?.month);
+  const startRef = useRef({ balance: startBalance, month });
+  startRef.current = { balance: startBalance, month };
 
   useEffect(() => {
     mountedRef.current = true;
@@ -77,10 +87,12 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
     const current = personRef.current;
     if (!open || !current) return;
     descriptionEditedRef.current = false;
+    amountEditedRef.current = false;
     accountPickedRef.current = false;
     // Creating the real transaction is the default mode, but on NO account until the user picks one (or the one used
     // last time in this household comes back): money is never booked on a guess.
-    setDraft({ ...defaultSettlementDraft(current, balanceRef.current, todayIso(), ''), mode: 'create' });
+    const start = startRef.current;
+    setDraft({ ...defaultSettlementDraft(current, start.balance, todayIso(), ''), mode: 'create', ...(start.month && { month: start.month }) });
     setSearchText(current.name);
     setDebouncedSearch(current.name);
     setFormError(null);
@@ -125,8 +137,25 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
 
   const patch = (fields: Partial<SettlementDraft>) => setDraft((d) => (d ? { ...d, ...fields } : d));
 
+  const handleMonth = (key: string) => {
+    if (!person) return;
+    if (amountEditedRef.current) {
+      patch({ month: key });
+      return;
+    }
+    const { direction, amountCents: suggested } = suggestSettlement(balanceOf(key));
+    patch({
+      month: key,
+      direction,
+      amountText: suggested > 0 ? formatCentsInput(suggested) : '',
+      ...(direction !== draft?.direction ? { transactionId: '' } : {}),
+      ...(descriptionEditedRef.current ? {} : { description: defaultSettlementDescription(person.name, direction) }),
+    });
+  };
+
   const handleDirection = (direction: SettlementDirection) => {
     if (!person) return;
+    amountEditedRef.current = true;
     patch({
       direction,
       transactionId: '',
@@ -168,9 +197,19 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
       icon={<HandCoins className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {person && draft && check && (
         <div className="space-y-4 min-w-0">
-          <p className={`text-sm ${MUTED_CLS}`}>{balanceMonth ? tx('pplSetBalanceUntil', { month: balanceMonth }) : tx('pplSetCurrentBalance')} <strong className="font-medium text-gray-900 dark:text-white">{balanceSentence(person.name, balance)}</strong></p>
+          <p className={`text-sm ${MUTED_CLS}`}>{draft.month ? tx('pplSetBalanceIn', { month: monthLabel(draft.month) }) : tx('pplSetCurrentBalance')} <strong className="font-medium text-gray-900 dark:text-white">{balanceSentence(person.name, balance)}</strong></p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {draft.month && (
+              <div className="sm:col-span-2">
+                <label htmlFor="settle-month" className={LABEL_CLS}>{tx('pplSetMonth')}</label>
+                <select id="settle-month" value={draft.month} disabled={saving} className={INPUT_CLS} onChange={(e) => handleMonth(e.target.value)}>
+                  {settlementMonths((months ?? []).map((m) => m.month), [draft.month, todayIso().slice(0, 7), ...(month ? [month] : [])]).map((key) => (
+                    <option key={key} value={key}>{monthLabel(key)}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label htmlFor="settle-direction" className={LABEL_CLS}>{tx('pplSetWhatHappened')}</label>
               <select id="settle-direction" value={draft.direction} disabled={saving} className={INPUT_CLS}
@@ -183,7 +222,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
             <div>
               <label htmlFor="settle-amount" className={LABEL_CLS}>{tx('pplSetAmount')}</label>
               <MoneyInput id="settle-amount" value={draft.amountText} disabled={saving} className={INPUT_CLS} placeholder={moneyPlaceholder()}
-                aria-invalid={check.errors.amount ? true : undefined} onValueChange={(text) => patch({ amountText: text })} />
+                aria-invalid={check.errors.amount ? true : undefined} onValueChange={(text) => { amountEditedRef.current = true; patch({ amountText: text }); }} />
               {check.errors.amount && <p role="alert" className={`mt-1 ${ERROR_CLS}`}>{check.errors.amount}</p>}
             </div>
             <div>
@@ -199,7 +238,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
           </div>
 
           {after !== null && (
-            <p className={`text-xs ${MUTED_CLS}`} aria-live="polite">{tx('pplSetBalanceAfter', { sentence: balanceSentence(person.name, after / 100) })}</p>
+            <p className={`text-xs ${MUTED_CLS}`} aria-live="polite">{tx('pplSetBalanceAfter', { sentence: balanceSentenceIn(person.name, after / 100, draft.month ? monthLabel(draft.month) : null) })}</p>
           )}
 
           <fieldset className="space-y-2" disabled={saving}>
@@ -256,7 +295,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance, balance
               {candidateCents !== null && amountCents !== null && candidateCents !== amountCents && (
                 <p className={`text-xs ${MUTED_CLS}`}>
                   {tx('pplSetTxIsOf', { tx: money(candidateCents), settle: money(amountCents) })}{' '}
-                  <button type="button" className={LINK_CLS} onClick={() => patch({ amountText: formatCentsInput(candidateCents) })}>{tx('pplSetUseTxAmount')}</button>
+                  <button type="button" className={LINK_CLS} onClick={() => { amountEditedRef.current = true; patch({ amountText: formatCentsInput(candidateCents) }); }}>{tx('pplSetUseTxAmount')}</button>
                 </p>
               )}
             </div>

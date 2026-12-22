@@ -53,7 +53,7 @@ import {
   demoIncomeSummary,
   demoGoals,
   demoGoalsSummary,
-  demoLedger,
+  demoMonths,
   demoPeople,
   demoPeopleBalances,
   demoPortfolio,
@@ -922,12 +922,9 @@ export const DEMO_ROUTES: DemoRoute[] = [
   { pattern: '/people', sample: '/people', answer: () => ok(demoPeople()) },
   { pattern: '/people/balances', sample: '/people/balances', answer: (w, q) => ok(demoPeopleBalances(w, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month ?? '') ? q.month : undefined)) },
   {
-    pattern: '/people/:p/ledger',
-    sample: '/people/demo-pessoa-julia/ledger',
-    answer: (w, q, [id]) => {
-      const p = page(demoLedger(w, id), q, 25);
-      return ok(p.data, { pagination: p.pagination });
-    },
+    pattern: '/people/:p/months',
+    sample: '/people/demo-pessoa-julia/months',
+    answer: (w, _q, [id]) => ok(demoMonths(w, id)),
   },
   { pattern: '/notifications/unread/count', sample: '/notifications/unread/count', answer: () => ok({ count: 0 }) },
   { pattern: '/notifications', sample: '/notifications', answer: () => ok([]) },
