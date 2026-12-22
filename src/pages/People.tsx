@@ -2,11 +2,16 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { ListChecks, Plus, Users } from 'lucide-react';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
+import { useSelectedMonth } from '../context/SelectedMonthContext';
+import { useToday } from '../hooks/useToday';
+import { monthOfDayKey } from '../utils/currentDay';
+import { monthLabel } from '../utils/mobileShell';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { usePeople, usePeopleBalances, useUpdatePerson } from '../hooks/api/usePeople';
 import type { Person } from '../hooks/api/usePeople';
 import { formatCurrency } from '../utils/format';
-import { balanceStatus, canWritePeople, mergePeopleRows, moneyText, myPerson, personMeFailureMessage, summarizeBalances } from '../utils/people';
+import { balanceFigures, balanceStatus, canWritePeople, mergePeopleRows, moneyText, myPerson, personMeFailureMessage, summarizeBalances } from '../utils/people';
+import type { PersonRow } from '../utils/people';
 import { useToastContext } from '../context/ToastContext';
 import { usePeopleTx } from '../utils/peopleTexts';
 import { PageHeader } from '../components/PageHeader';
@@ -23,7 +28,7 @@ const TONE = {
   settled: 'text-gray-500 dark:text-gray-400',
 } as const;
 
-/** People page: balances (she owes me / I owe / net), the person's ledger, settlements and the organize wizard. */
+/** People page: balances up to the month of the header (she owes me / I owe / net), the person's ledger, settlements and the organize wizard. */
 const People = () => {
   const { t } = useI18n();
   const tx = usePeopleTx();
@@ -34,7 +39,12 @@ const People = () => {
   const money = (cents: number): string => formatCurrency(cents / 100, baseCurrency);
 
   const [showInactive, setShowInactive] = useState(false);
-  const balancesQuery = usePeopleBalances(householdId);
+  const { monthKey } = useSelectedMonth();
+  const balancesQuery = usePeopleBalances(householdId, monthKey);
+  // A settlement is dated today: it starts from what is owed today even while the page shows a past month (a later
+  // settlement may have paid that one already). Same request as the page's unless the month shown is a past one.
+  const currentMonth = monthOfDayKey(useToday());
+  const settleBalances = usePeopleBalances(householdId, monthKey > currentMonth ? monthKey : currentMonth);
   const peopleQuery = usePeople(householdId, showInactive);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -56,8 +66,13 @@ const People = () => {
   };
 
   const balances = useMemo(() => balancesQuery.data ?? [], [balancesQuery.data]);
+  // Without the balances (still loading, or failed) nobody is "settled": the numbers wait
+  const balancesKnown = balancesQuery.data !== undefined;
   const rows = useMemo(() => mergePeopleRows(balances, peopleQuery.data ?? [], showInactive), [balances, peopleQuery.data, showInactive]);
-  const summary = useMemo(() => summarizeBalances(balances), [balances]);
+  const summary = useMemo(() => summarizeBalances(balances.map(balanceFigures)), [balances]);
+  // The month of the numbers on the screen (the previous one while the new one loads); null from a server with no split
+  const shownMonth = balances[0]?.upToMonth?.month;
+  const shownMonthText = shownMonth ? monthLabel(shownMonth) : null;
   const selected = rows.find((row) => row.person.id === selectedId) ?? null;
 
   // Another household: the person selected there does not exist here.
@@ -75,7 +90,9 @@ const People = () => {
   // P47 #10: the summary is one number (the net); the two sides add something only when both are there
   const [sidesOpen, setSidesOpen] = useState(false);
   const bothSides = summary.owedToMeCents > 0 && summary.iOweCents > 0;
-  const netLabel = netStatus.kind === 'owes-me' ? tx('pplPageToReceive') : netStatus.kind === 'i-owe' ? tx('pplPageToPay') : tx('pplPageSettled');
+  const netLabel = shownMonthText === null
+    ? tx(netStatus.kind === 'owes-me' ? 'pplPageToReceive' : netStatus.kind === 'i-owe' ? 'pplPageToPay' : 'pplPageSettled')
+    : tx(netStatus.kind === 'owes-me' ? 'pplPageToReceiveUntil' : netStatus.kind === 'i-owe' ? 'pplPageToPayUntil' : 'pplPageSettledUntil', { month: shownMonthText });
   const sidesId = useId();
   const netFigure = (
     <>
@@ -84,12 +101,18 @@ const People = () => {
     </>
   );
   // The line of a person: the balance with her, without her name (it is beside it)
-  const rowBalance = (balance: number): string => {
-    const status = balanceStatus(balance);
+  const rowBalance = (row: PersonRow): string => {
+    const status = balanceStatus(row.balanceCents / 100);
     if (status.kind === 'owes-me') return tx('pplRowOwesMe', { amount: moneyText(status.cents) });
     if (status.kind === 'i-owe') return tx('pplRowIOwe', { amount: moneyText(status.cents) });
+    // Owes nothing yet, but has installments to come: not "settled"
+    if (shownMonthText !== null && row.balance && balanceFigures(row.balance).future !== 0) return tx('pplRowNothingUntil', { month: shownMonthText });
     return status.label;
   };
+  const settleFigures = (() => {
+    const found = settling ? settleBalances.data?.find((b) => b.person.id === settling.id) : undefined;
+    return found ? balanceFigures(found) : null;
+  })();
 
   return (
     <div className="pb-8">
@@ -117,7 +140,7 @@ const People = () => {
         </p>
       )}
 
-      <section aria-label={tx('pplPageSummary')} id="people-net" data-testid="people-net" className="mb-6 rounded-md border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+      {balancesKnown && <section aria-label={tx('pplPageSummary')} id="people-net" data-testid="people-net" className="mb-6 rounded-md border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
         {bothSides ? (
           <button type="button" onClick={() => setSidesOpen((v) => !v)} aria-expanded={sidesOpen} aria-controls={sidesOpen ? sidesId : undefined} id="people-net-toggle" data-testid="people-net-toggle" className="block min-h-[44px] w-full text-left">
             {netFigure}
@@ -137,7 +160,7 @@ const People = () => {
             </div>
           </dl>
         )}
-      </section>
+      </section>}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] gap-6">
         <section aria-label={tx('pplPagePeopleLabel')} className="space-y-3 min-w-0">
@@ -156,7 +179,7 @@ const People = () => {
           )}
           <ul className="space-y-2">
             {rows.map((row) => {
-              const status = balanceStatus(row.balance?.balance ?? 0);
+              const status = balanceStatus(row.balanceCents / 100);
               const active = row.person.id === selectedId;
               return (
                 <li key={row.person.id}>
@@ -166,7 +189,7 @@ const People = () => {
                       <span className="text-base font-light text-gray-900 dark:text-white truncate">{row.person.name}</span>
                       {!row.person.isActive && <Chip tone="gray">{tx('pplPageInactive')}</Chip>}
                     </span>
-                    <span className={`block text-sm ${TONE[status.kind]}`}>{rowBalance(row.balance?.balance ?? 0)}</span>
+                    {balancesKnown && <span className={`block text-sm ${TONE[status.kind]}`}>{rowBalance(row)}</span>}
                   </button>
                 </li>
               );
@@ -176,7 +199,7 @@ const People = () => {
 
         <div className="min-w-0">
           {selected ? (
-            <PersonDetail key={selected.person.id} householdId={householdId} person={selected.person} balance={selected.balance} canEdit={canEdit}
+            <PersonDetail key={selected.person.id} householdId={householdId} person={selected.person} balance={selected.balance} balanceKnown={balancesKnown} canEdit={canEdit}
               onEdit={(person) => { setEditing(person); setFormOpen(true); }} onSettle={setSettling} onDeleted={() => setSelectedId(null)} />
           ) : null}
         </div>
@@ -188,7 +211,7 @@ const People = () => {
       )}
       {settling && (
         <SettlementDialog open onClose={() => setSettling(null)} householdId={householdId} person={settling}
-          balance={rows.find((row) => row.person.id === settling.id)?.balance?.balance ?? 0} />
+          balance={settleFigures?.balance ?? 0} balanceMonth={settleFigures?.month ? monthLabel(settleFigures.month) : null} />
       )}
       {organizeOpen && <OrganizeSharesDialog open onClose={() => setOrganizeOpen(false)} householdId={householdId} />}
     </div>

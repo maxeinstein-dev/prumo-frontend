@@ -97,7 +97,9 @@ check('the month selector is declared by the Extrato (lote R1) and by the Cartõ
   assert.equal(S.usesMonthSelector('creditCards'), true);
   assert.equal(S.usesMonthSelector('home'), true);
   assert.equal(S.usesMonthSelector('spending'), true);
-  for (const s of ['people', 'cashFlow', 'accounts', 'goals', 'monthClose']) {
+  // Pessoas: what each person owes up to the month
+  assert.equal(S.usesMonthSelector('people'), true);
+  for (const s of ['cashFlow', 'accounts', 'goals', 'monthClose']) {
     assert.equal(S.usesMonthSelector(s), false, s);
   }
   assert.equal(S.usesMonthSelector(null), false);

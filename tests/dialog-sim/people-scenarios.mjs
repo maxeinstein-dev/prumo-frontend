@@ -1212,7 +1212,11 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
   // =====================================================================================================================
 
   const mountPage = (server, role = 'OWNER') =>
-    mountWith(server, () => B.createElement(B.PeoplePage), { household: { id: 'h1', name: 'Casa', role } });
+    mountWith(server, () => B.createElement(B.PeopleMonthProvider, null, B.createElement(B.PeoplePage), B.createElement(MonthProbe)), { household: { id: 'h1', name: 'Casa', role } });
+  // The month control of the header (the shell draws it, not the page)
+  let setPageMonth = null;
+  const MonthProbe = () => { setPageMonth = B.usePeopleMonth().setMonthKey; return null; };
+  const pickMonth = async (key) => { await B.act(async () => { setPageMonth(key); }); await flush(20); };
   const personCards = () => all('section[aria-label="Pessoas"] li button');
 
   ps('P-G1 the page: summary (she owes me / I owe / net), a card per person, inactive ones on demand, detail on click', async () => {
@@ -1255,6 +1259,66 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.match(byId('people-net').textContent, /quite/);
     assert.match(personCards()[0].textContent, /^Anaquite$/);
     assert.equal(all('li[data-entry]').length, 2, 'the ledger of the open person refetched');
+  });
+
+  ps('P-G6 the balances are what is owed up to the month of the header; the future installments are one line, explained with a tap', async () => {
+    const server = newServer();
+    server.state.splitByMonth = true;
+    // Two purchases on the card: one due in October, the other in February; Bia only owes later
+    server.state.dueMonths = { 't-super': '2026-10', 't-pizza': '2027-02' };
+    server.addShare('t-super', 'p-ana', 30);
+    server.addShare('t-pizza', 'p-ana', 12);
+    server.addShare('t-pizza', 'p-bia', 10);
+    await mountPage(server);
+    await pickMonth('2026-10');
+    assert.match(byId('people-net').textContent, /^a receber até outubro de 2026R\$ 30\.00$/);
+    assert.deepEqual(personCards().map((b) => b.textContent), ['Anate deve R$ 30,00', 'Bianada até outubro de 2026', 'Caioquite']);
+
+    await click(personCards()[0]);
+    await flush(20);
+    assert.match(bodyText(), /Ana te deve R\$ 30,00 até outubro de 2026/);
+    const future = () => document.querySelector('[data-testid="person-future-toggle"]');
+    assert.equal(future().textContent, 'Parcelas futuras: R$ 12,00');
+    assert.equal(future().getAttribute('aria-expanded'), 'false');
+    assert.doesNotMatch(bodyText(), /Somando tudo/, 'the explanation is on the front');
+    await click(future());
+    assert.match(bodyText(), /depois de outubro de 2026.*Somando tudo: Ana te deve R\$ 42,00/);
+    // the four values behind the balance are the ones that make it
+    await click(document.querySelector('[data-testid="person-balance-toggle"]'));
+    assert.equal(dd('Partes dela'), 'R$ 30.00');
+
+    // The month of the header changes the number, and nothing is left for later
+    await pickMonth('2027-02');
+    assert.match(byId('people-net').textContent, /a receber até fevereiro de 2027R\$ 52\.00/);
+    assert.match(bodyText(), /Ana te deve R\$ 42,00 até fevereiro de 2027/);
+    assert.equal(future(), null);
+    assert.equal(calls('GET', /^\/people\/balances$/).at(-1).payload.month, '2027-02');
+  });
+
+  ps('P-G7 a settlement starts from what is owed today, even while the page shows a past month', async () => {
+    const server = newServer();
+    server.state.splitByMonth = true;
+    server.state.dueMonths = { 't-super': '2025-10', 't-pizza': '2099-02' };
+    server.addShare('t-super', 'p-ana', 30);
+    server.addShare('t-pizza', 'p-ana', 12);
+    server.addSettlement('p-ana', 25, '2025-11-10', 'RECEIVED');
+    await mountPage(server);
+    await pickMonth('2025-10');
+    assert.match(personCards()[0].textContent, /te deve R\$ 30,00/);
+    await click(personCards()[0]);
+    await flush(20);
+    await click(btn(/^Registrar acerto$/));
+    await flush(20);
+    assert.equal(byId('settle-amount').value, '5,00', 'not the 30 of October (25 were settled) nor the 17 with the future installment');
+  });
+
+  ps('P-G8 while the balances did not load, nobody is shown as settled', async () => {
+    const server = newServer();
+    server.addShare('t-super', 'p-ana', 30);
+    server.failNext((m, u) => m === 'GET' && u === '/people/balances', Object.assign(new Error('Falha de rede'), { status: 500 }), 9);
+    await mountPage(server);
+    assert.match(bodyText(), /Falha de rede/);
+    assert.doesNotMatch(bodyText(), /quite/i);
   });
 
   ps('P-G3 a new person from the page is selected at once; editing opens the form with her data', async () => {

@@ -920,7 +920,7 @@ export const DEMO_ROUTES: DemoRoute[] = [
     answer: (w, q) => ok(monthForecast(w, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.from ?? '') ? q.from : w.month, Math.min(12, Math.max(1, Number(q.months) || 12)))),
   },
   { pattern: '/people', sample: '/people', answer: () => ok(demoPeople()) },
-  { pattern: '/people/balances', sample: '/people/balances', answer: (w) => ok(demoPeopleBalances(w)) },
+  { pattern: '/people/balances', sample: '/people/balances', answer: (w, q) => ok(demoPeopleBalances(w, /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month ?? '') ? q.month : undefined)) },
   {
     pattern: '/people/:p/ledger',
     sample: '/people/demo-pessoa-julia/ledger',

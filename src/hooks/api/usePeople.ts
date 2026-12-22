@@ -37,6 +37,13 @@ export interface PersonBalance {
   /** owedToMe - iOwe - received + paid; > 0 means she owes me. */
   balance: number;
   openShares: number;
+  /**
+   * The same figures counting only what falls up to `month` (a card purchase in the month its invoice is due); with
+   * `futureBalance`, adds up to `balance`. Absent on a server that predates the split.
+   */
+  upToMonth?: { month: string; owedToMe: number; iOwe: number; received: number; paid: number; balance: number };
+  /** What falls after `upToMonth.month`: the installments of the next invoices, minus later settlements. */
+  futureBalance?: number;
 }
 
 export interface LedgerEntry {
@@ -236,7 +243,7 @@ export interface OrganizeApplyResult {
 export const peopleKeys = {
   all: ['people'] as const,
   list: (householdId: string | undefined, includeInactive: boolean) => ['people', 'list', householdId, includeInactive] as const,
-  balances: (householdId: string | undefined) => ['people', 'balances', householdId] as const,
+  balances: (householdId: string | undefined, month: string) => ['people', 'balances', householdId, month] as const,
   ledger: (householdId: string | undefined, personId: string | undefined) => ['people', 'ledger', householdId, personId] as const,
   settlements: (householdId: string | undefined, personId: string | undefined) => ['people', 'settlements', householdId, personId] as const,
   shares: (transactionId: string | undefined) => ['transactions', 'shares', transactionId] as const,
@@ -272,14 +279,17 @@ export function usePeople(householdId: string | undefined, includeInactive = fal
   });
 }
 
-export function usePeopleBalances(householdId: string | undefined) {
+/** The balances split at the end of `month` (YYYY-MM): what is owed up to it and what comes after. */
+export function usePeopleBalances(householdId: string | undefined, month: string) {
   return useQuery({
-    queryKey: peopleKeys.balances(householdId),
+    queryKey: peopleKeys.balances(householdId, month),
     queryFn: async () => {
-      const response = await apiClient.get<PersonBalance[]>('/people/balances', { householdId });
+      const response = await apiClient.get<PersonBalance[]>('/people/balances', { householdId, month });
       return response.data ?? [];
     },
     enabled: !!householdId,
+    // Changing the month keeps the previous one on the screen (its numbers say their own month) until the new one arrives
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === householdId ? previous : undefined),
     refetchOnWindowFocus: false,
     staleTime: 0,
   });

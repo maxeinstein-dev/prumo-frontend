@@ -136,8 +136,9 @@ export function moreItemForPath(pathname: string): MoreItem | null {
 
 /**
  * Screens whose header shows the month selector. The Extrato declares it from lote R1, the Cartões from R3 and the Início from R5; the other lotes add theirs.
+ * Pessoas reads it too: what each person owes up to the month.
  */
-export const MONTH_SELECTOR_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['home', 'transactions', 'creditCards', 'spending']);
+export const MONTH_SELECTOR_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['home', 'transactions', 'creditCards', 'spending', 'people']);
 
 export function usesMonthSelector(screen: ScreenId | null): boolean {
   return screen !== null && MONTH_SELECTOR_SCREENS.has(screen);

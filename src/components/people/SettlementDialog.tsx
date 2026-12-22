@@ -35,10 +35,12 @@ interface SettlementDialogProps {
   person: Person | null;
   /** The person's current balance in reais (> 0: she owes me); the suggested amount. */
   balance: number;
+  /** The month the balance goes up to ("dezembro de 2026"); null when it is the whole balance. */
+  balanceMonth?: string | null;
 }
 
 /** "Registrar acerto": the amount defaults to the balance; creates the real transaction, links one, or just records it. */
-const SettlementDialog = ({ open, onClose, householdId, person, balance }: SettlementDialogProps) => {
+const SettlementDialog = ({ open, onClose, householdId, person, balance, balanceMonth = null }: SettlementDialogProps) => {
   const tx = usePeopleTx();
   const { success, error: showError } = useToastContext();
   const { baseCurrency } = useCurrency();
@@ -166,7 +168,7 @@ const SettlementDialog = ({ open, onClose, householdId, person, balance }: Settl
       icon={<HandCoins className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-3 flex-shrink-0" aria-hidden="true" />}>
       {person && draft && check && (
         <div className="space-y-4 min-w-0">
-          <p className={`text-sm ${MUTED_CLS}`}>{tx('pplSetCurrentBalance')} <strong className="font-medium text-gray-900 dark:text-white">{balanceSentence(person.name, balance)}</strong></p>
+          <p className={`text-sm ${MUTED_CLS}`}>{balanceMonth ? tx('pplSetBalanceUntil', { month: balanceMonth }) : tx('pplSetCurrentBalance')} <strong className="font-medium text-gray-900 dark:text-white">{balanceSentence(person.name, balance)}</strong></p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

@@ -349,6 +349,31 @@ check('summarizeBalances: she owes me / I owe / net, in exact cents', () => {
   assert.deepEqual(P.summarizeBalances([]), { owedToMeCents: 0, iOweCents: 0, netCents: 0 });
 });
 
+check('balanceFigures: with the split of the server, the figures up to the month and what comes after; without it, the whole balance', () => {
+  const whole = { person: { id: 'a' }, owedToMe: 170, iOwe: 12, received: 30, paid: 0, balance: 128, openShares: 5 };
+  const upToMonth = { month: '2026-11', owedToMe: 70, iOwe: 12, received: 30, paid: 0, balance: 28 };
+  const split = P.balanceFigures({ ...whole, upToMonth, futureBalance: 100 });
+  assert.deepEqual(split, { ...upToMonth, future: 100 });
+  assert.equal(P.reaisToCents(split.balance) + P.reaisToCents(split.future), P.reaisToCents(whole.balance));
+  // A server that predates the split
+  assert.deepEqual(P.balanceFigures(whole), { month: null, owedToMe: 170, iOwe: 12, received: 30, paid: 0, balance: 128, future: 0 });
+});
+
+check('the balance with a person says the month; owing nothing yet is not "quite" while installments are to come', () => {
+  assert.equal(P.balanceSentenceUntil('Bia', 28, 'novembro de 2026'), 'Bia te deve R$ 28,00 até novembro de 2026');
+  assert.equal(P.balanceSentenceUntil('Bia', -5, 'novembro de 2026'), 'Você deve R$ 5,00 a Bia até novembro de 2026');
+  assert.equal(P.balanceSentenceUntil('Bia', 0, 'novembro de 2026'), 'Nada a acertar com Bia até novembro de 2026');
+  assert.equal(P.balanceSentenceUntil('Bia', 28, null), 'Bia te deve R$ 28,00');
+});
+
+check('mergePeopleRows: an inactive person that owes only up to the month stays, and one that owes only later too', () => {
+  const caio = { id: 'c', name: 'Caio', isActive: false, aliases: [] };
+  const at = (balance: number, future: number): Any => ({ person: caio, balance: balance + future, owedToMe: 0, iOwe: 0, received: 0, paid: 0, openShares: 0, upToMonth: { month: '2026-10', owedToMe: 0, iOwe: 0, received: 0, paid: 0, balance }, futureBalance: future });
+  assert.equal(P.mergePeopleRows([at(40, -40)], [], false)[0].balanceCents, 4000);
+  assert.equal(P.mergePeopleRows([at(0, 40)], [], false).length, 1);
+  assert.equal(P.mergePeopleRows([at(0, 0)], [], false).length, 0);
+});
+
 check('mergePeopleRows: balances first, inactive people only on demand, active before inactive, by name', () => {
   const person = (id: string, name: string, isActive = true) => ({ id, householdId: 'h', name, aliases: [], userId: null, isActive });
   const bal = (p: Any, balance: number) => ({ person: p, owedToMe: 0, iOwe: 0, received: 0, paid: 0, balance, openShares: 1 });

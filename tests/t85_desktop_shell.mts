@@ -110,7 +110,8 @@ check('desktop month selector: only screens of the phone rule, and none outside 
   assert.equal(D.desktopUsesMonthSelector('creditCards'), true);
   // P47 #24: the Extrato too
   assert.equal(D.desktopUsesMonthSelector('transactions'), true);
-  for (const screen of ['cashFlow', 'savings', 'reports', 'settings', 'monthClose', 'people', 'budgets', 'review', null]) {
+  assert.equal(D.desktopUsesMonthSelector('people'), true);
+  for (const screen of ['cashFlow', 'savings', 'reports', 'settings', 'monthClose', 'budgets', 'review', null]) {
     assert.equal(D.desktopUsesMonthSelector(screen), false, String(screen));
   }
 });

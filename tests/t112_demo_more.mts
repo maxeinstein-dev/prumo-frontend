@@ -113,6 +113,22 @@ check('pessoas: "você" está na lista, fora dos saldos; cada saldo fecha com os
   }
 });
 
+check('pessoas: com o mês, o devido até ele e o que vem depois somam o saldo; a compra em 3x deixa parcelas para depois', () => {
+  const at = (month: string) => body('/people/balances', { ...H, month }).data;
+  for (const month of ['2026-10', '2026-12', '2027-01', '2027-06']) {
+    for (const b of at(month)) {
+      const m = b.upToMonth;
+      assert.equal(m.month, month);
+      assert.equal(m.balance, round2(m.owedToMe - m.iOwe - m.received + m.paid), b.person.name);
+      assert.equal(round2(m.balance + b.futureBalance), b.balance, `${b.person.name} em ${month}`);
+    }
+  }
+  const future = at('2026-12').map((b: { futureBalance: number }) => b.futureBalance);
+  assert.ok(future.some((v: number) => v > 0), 'ninguém tem parcela futura na demonstração');
+  assert.ok(at('2027-06').every((b: { futureBalance: number }) => b.futureBalance === 0));
+  assert.ok(!('upToMonth' in body('/people/balances').data[0]), 'sem mês, a resposta de antes');
+});
+
 check('o extrato de cada pessoa termina no saldo dela e cita transações que existem', () => {
   const tx = body('/transactions', { ...H, limit: 500 }).data;
   for (const b of body('/people/balances').data) {
