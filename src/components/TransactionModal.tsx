@@ -190,10 +190,10 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   const [isSplit, setIsSplit] = useState(false);
   // P47 #19: "Mais opções" opens with a tap, and by itself when the lançamento already uses one of its fields
   const [moreOpen, setMoreOpen] = useState(false);
-  // A validation error in a field behind "Mais opções" (the installments) opens it, then the form scrolls to the error
+  // A validation error in a field behind "Mais opções" (the installments of a new purchase) opens it, then the form scrolls to the error
   const onInvalid = (errs: Record<string, unknown>) => {
     // opened at once (flushSync), so the error is visible before the form scrolls to it
-    if (errs.installments) flushSync(() => setMoreOpen(true));
+    if (errs.installments && !transaction?.id) flushSync(() => setMoreOpen(true));
     scrollToFirstError(formRef.current);
   };
   const [splits, setSplits] = useState<Array<{ userId: string; amount: number; accountId?: string }>>([]);
@@ -328,7 +328,7 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
   }, [eventMonth, transactionDate]);
   const transactionAmount = watch('amount') || 0;
   // A lançamento that uses a field of "Mais opções" opens it once; after that it obeys the tap (it never closes under the finger)
-  const moreInUse = refEnabled || isRefund || isSplit || isRecurring || quickSplit !== 'mine' || Number(watch('installments')) > 1;
+  const moreInUse = refEnabled || isRefund || isSplit || isRecurring || quickSplit !== 'mine' || (!transaction?.id && Number(watch('installments')) > 1);
   useEffect(() => {
     if (moreInUse) setMoreOpen(true);
   }, [moreInUse]);
@@ -1004,7 +1004,6 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
           const planAcknowledged = planPaid && wantsInstallmentPlan(data.installments, planCurrent, planAmountCents);
           const planTotalAcknowledged = planTotalOver && wantsInstallmentPlan(data.installments, planCurrent, planAmountCents);
           if (planOffered && !planUnsupported && planAmountInvalid && Number(data.installments) >= 2) {
-            flushSync(() => setMoreOpen(true));
             setError('installments', { type: 'validate', message: st('statementPlanInstallmentAmountInvalid') });
             return;
           }
@@ -1035,7 +1034,6 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               });
               success(plan.installments === 1 ? st('statementPlanSavedInCash') : st('statementPlanSaved', { count: plan.installments }));
             } catch (err) {
-              flushSync(() => setMoreOpen(true));
               setError('installments', { type: 'server', message: getErrorMessage(err, st('statementPlanFailed')) });
               return;
             }
@@ -1367,6 +1365,50 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
               />
             )}
 
+            {/* The installments of a stored card purchase stay in sight (0.57.1): nothing said they were behind the more options */}
+            {planOffered && (
+              <div data-testid="installment-plan">
+                <InstallmentsField register={register} errors={errors} disabled={readOnly || planUnsupported} />
+                {planInstallments === 1 && planCurrent > 1 && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanInCashOption')}</p>}
+                {planInstallments >= 2 && !planUnsupported && (
+                  <div className="mt-3">
+                    <label htmlFor="installment-plan-amount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">{st('statementPlanInstallmentAmount')}</label>
+                    <MoneyInput
+                      id="installment-plan-amount"
+                      data-testid="installment-plan-amount"
+                      value={planAmountText}
+                      onValueChange={setPlanAmountText}
+                      disabled={readOnly || isSubmitting}
+                      aria-describedby="installment-plan-amount-hint"
+                      aria-invalid={planAmountInvalid || undefined}
+                      className="mt-1 block w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-right text-sm text-gray-900 dark:text-white"
+                    />
+                    <p id="installment-plan-amount-hint" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanInstallmentAmountHint')}</p>
+                    {planAmountInvalid && <p role="alert" data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{st('statementPlanInstallmentAmountInvalid')}</p>}
+                  </div>
+                )}
+                {planPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanLoading')}</p>}
+                {planPreview?.status === 'ready' && planPreview.plan && (
+                  <div role="status" aria-live="polite" data-testid="installment-plan-preview" className="mt-2 text-sm text-gray-700 dark:text-gray-300">
+                    {planSwap && <p className="mb-1 font-medium">{planSwap}</p>}
+                    <p>{st('statementPlanTitle')}</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {installmentPlanLines(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st).map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                    {planTotalNotice && <p data-testid="installment-plan-total" className="mt-2 font-medium tabular-nums">{planTotalNotice}</p>}
+                    {[...planPaidNotices, ...planClosedNotices].map((notice) => (
+                      <p key={notice} data-testid="installment-plan-invoice-notice" className="mt-2 rounded-md bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-amber-800 dark:text-amber-200">{notice}</p>
+                    ))}
+                    {planPaid && planPaidArmed && <p role="alert" className="mt-2 font-medium">{st('statementPlanConfirmHint')}</p>}
+                    {planTotalOver && !planPaid && planPaidArmed && <p role="alert" className="mt-2 font-medium">{st('statementPlanTotalConfirmHint')}</p>}
+                  </div>
+                )}
+                {planPreview?.status === 'failed' && <p role="alert" data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{planPreview.message}</p>}
+              </div>
+            )}
+
             {/* P47 #19: the essentials in sight; the rest (refund, reference month, split, installments, repeat) behind
                 the more options. The fields stay mounted (hidden), so the form and the body it sends do not change. */}
             <div className="border-t border-gray-100 pt-3 dark:border-gray-800">
@@ -1455,49 +1497,6 @@ const TransactionModal = ({ transaction, onClose, defaultAccountId, defaultPaid,
                   }`
                 }
               />
-            )}
-
-            {planOffered && (
-              <div data-testid="installment-plan">
-                <InstallmentsField register={register} errors={errors} disabled={readOnly || planUnsupported} />
-                {planInstallments === 1 && planCurrent > 1 && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanInCashOption')}</p>}
-                {planInstallments >= 2 && !planUnsupported && (
-                  <div className="mt-3">
-                    <label htmlFor="installment-plan-amount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">{st('statementPlanInstallmentAmount')}</label>
-                    <MoneyInput
-                      id="installment-plan-amount"
-                      data-testid="installment-plan-amount"
-                      value={planAmountText}
-                      onValueChange={setPlanAmountText}
-                      disabled={readOnly || isSubmitting}
-                      aria-describedby="installment-plan-amount-hint"
-                      aria-invalid={planAmountInvalid || undefined}
-                      className="mt-1 block w-full min-h-[44px] rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 text-right text-sm text-gray-900 dark:text-white"
-                    />
-                    <p id="installment-plan-amount-hint" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanInstallmentAmountHint')}</p>
-                    {planAmountInvalid && <p role="alert" data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{st('statementPlanInstallmentAmountInvalid')}</p>}
-                  </div>
-                )}
-                {planPreview?.status === 'loading' && <p role="status" className="mt-1 text-xs text-gray-500 dark:text-gray-400">{st('statementPlanLoading')}</p>}
-                {planPreview?.status === 'ready' && planPreview.plan && (
-                  <div role="status" aria-live="polite" data-testid="installment-plan-preview" className="mt-2 text-sm text-gray-700 dark:text-gray-300">
-                    {planSwap && <p className="mb-1 font-medium">{planSwap}</p>}
-                    <p>{st('statementPlanTitle')}</p>
-                    <ul className="mt-1 space-y-0.5">
-                      {installmentPlanLines(planPreview.plan, (value) => formatCurrency(value, baseCurrency), st).map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                    </ul>
-                    {planTotalNotice && <p data-testid="installment-plan-total" className="mt-2 font-medium tabular-nums">{planTotalNotice}</p>}
-                    {[...planPaidNotices, ...planClosedNotices].map((notice) => (
-                      <p key={notice} data-testid="installment-plan-invoice-notice" className="mt-2 rounded-md bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-amber-800 dark:text-amber-200">{notice}</p>
-                    ))}
-                    {planPaid && planPaidArmed && <p role="alert" className="mt-2 font-medium">{st('statementPlanConfirmHint')}</p>}
-                    {planTotalOver && !planPaid && planPaidArmed && <p role="alert" className="mt-2 font-medium">{st('statementPlanTotalConfirmHint')}</p>}
-                  </div>
-                )}
-                {planPreview?.status === 'failed' && <p role="alert" data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{planPreview.message}</p>}
-              </div>
             )}
 
             {!transaction && transactionType !== TransactionType.TRANSFER && offers.recurring && (

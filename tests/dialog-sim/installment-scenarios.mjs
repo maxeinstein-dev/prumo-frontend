@@ -251,7 +251,27 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       assert.ok(globalThis.__toasts.some((t) => /Compra dividida em 3 parcelas/.test(t.join(' '))), 'no notice of the split');
     });
 
-    asEdit('P48-04b the server refuses the save: the reason shows in the field, "Mais opções" stays open and the form stays', async () => {
+    // 0.57.1: the field sat behind "Mais opções", with nothing on the screen saying so; now it is in sight in the edit
+    const moreOptions = () => document.querySelector('[data-testid="more-options"]');
+    const inSight = (el) => !!el && !el.closest('[hidden]');
+    asEdit('P48-04d the installments field of a card purchase is in sight in the edit, with "Mais opções" closed', async () => {
+      await mountEdit();
+      assert.equal(moreOptions().hidden, true, '"Mais opções" opened by itself');
+      assert.ok(inSight(field()), 'the installments field is hidden');
+      await typeInstallments(2);
+      assert.ok(inSight(document.getElementById('installment-plan-amount')), '"Valor de cada parcela" is hidden');
+      assert.ok(inSight(document.querySelector('[data-testid="installment-plan-preview"]')), 'the preview is hidden');
+      assert.equal(moreOptions().hidden, true, 'choosing the installments opened "Mais opções"');
+    });
+
+    asEdit('P48-04e a purchase already in installments shows the field too, without opening "Mais opções"', async () => {
+      await mountEdit(PARCEL, { current: CURRENT_3X });
+      assert.ok(inSight(field()), 'the installments field is hidden');
+      assert.equal(field().value, '3');
+      assert.equal(moreOptions().hidden, true, '"Mais opções" opened by itself');
+    });
+
+    asEdit('P48-04b the server refuses the save: the reason shows in the field, in sight, and the form stays', async () => {
       const refused = B.ApiErrorLogic.toApiError(409, { success: false, error: { code: 'INSTALLMENT_PLAN_PAID_INVOICE', message: 'SERVER_SENTENCE_NEVER_SHOWN', params: { month: '2026-11', count: 1 } } });
       await mountEdit(PURCHASE, { saveError: refused });
       await typeInstallments(2);
@@ -260,7 +280,7 @@ export function registerInstallmentScenarios({ B, w, fake, scenario, flush, all,
       assert.ok(error, 'no error in the field');
       assert.match(error.textContent, /A fatura 2026-11 já foi paga/);
       assert.doesNotMatch(document.body.textContent, /SERVER_SENTENCE_NEVER_SHOWN/);
-      assert.equal(document.querySelector('[data-testid="more-options"]').hidden, false, '"Mais opções" closed');
+      assert.ok(inSight(error), 'the reason is hidden');
       assert.equal(p04.closed, 0, 'the form closed');
     });
 
