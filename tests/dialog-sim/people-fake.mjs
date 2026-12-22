@@ -66,16 +66,22 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
     };
   }
 
+  /** The month a settlement is about, or the month of its date (ticket 18). */
+  const settlementMonth = (s) => s.competenceMonth ?? s.date.slice(0, 7);
+  const shareMonth = (txId) => state.dueMonths?.[txId] ?? txById(txId).date.slice(0, 7);
+
   function splitOf(person, month) {
     const facts = [
-      ...state.shares.filter((s) => s.personId === person.id).map((s) => ({ d: s.direction, c: s.amount, m: state.dueMonths?.[s.transactionId] ?? txById(s.transactionId).date.slice(0, 7) })),
-      ...state.settlements.filter((s) => s.personId === person.id).map((s) => ({ d: s.direction, c: s.amount, m: s.date.slice(0, 7) })),
+      ...state.shares.filter((s) => s.personId === person.id).map((s) => ({ d: s.direction, c: s.amount, m: shareMonth(s.transactionId) })),
+      ...state.settlements.filter((s) => s.personId === person.id).map((s) => ({ d: s.direction, c: s.amount, m: settlementMonth(s) })),
     ];
     const total = (list, d) => list.filter((f) => f.d === d).reduce((a, f) => a + f.c, 0);
     const net = (list) => total(list, 'THEY_OWE_ME') - total(list, 'I_OWE_THEM') - total(list, 'RECEIVED') + total(list, 'PAID');
-    const until = facts.filter((f) => f.m <= month);
+    const figures = (list) => ({ month, owedToMe: reais(total(list, 'THEY_OWE_ME')), iOwe: reais(total(list, 'I_OWE_THEM')), received: reais(total(list, 'RECEIVED')), paid: reais(total(list, 'PAID')), balance: reais(net(list)) });
     return {
-      upToMonth: { month, owedToMe: reais(total(until, 'THEY_OWE_ME')), iOwe: reais(total(until, 'I_OWE_THEM')), received: reais(total(until, 'RECEIVED')), paid: reais(total(until, 'PAID')), balance: reais(net(until)) },
+      upToMonth: figures(facts.filter((f) => f.m <= month)),
+      inMonth: figures(facts.filter((f) => f.m === month)),
+      previousBalance: reais(net(facts.filter((f) => f.m < month))),
       futureBalance: reais(net(facts.filter((f) => f.m > month))),
     };
   }
@@ -108,6 +114,18 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
         ...(r.installmentNumber ? { installmentNumber: r.installmentNumber, totalInstallments: r.totalInstallments } : {}),
       };
     });
+  }
+
+  /** The months with something in them, newest first, each with the entries that add up to its balance (newest first). */
+  function monthsOf(person) {
+    const months = new Map();
+    for (const { balanceAfter: _after, ...entry } of [...ledgerOf(person)].reverse()) {
+      const settlement = entry.kind === 'settlement' ? state.settlements.find((s) => s.id === entry.id) : null;
+      const month = settlement ? settlementMonth(settlement) : shareMonth(entry.transactionId);
+      const list = months.get(month) ?? [];
+      months.set(month, [...list, { ...entry, competenceMonth: settlement?.competenceMonth ?? null }]);
+    }
+    return [...months.entries()].sort(([a], [b]) => (a < b ? 1 : -1)).map(([month, entries]) => ({ ...splitOf(person, month).inMonth, entries }));
   }
 
   function sharesResponse(tx) {
@@ -174,17 +192,16 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
       person.isActive = false;
       return { status: 200, body: { success: true, data: clone(person) } };
     }
-    if ((m = /^\/people\/([^/]+)\/ledger$/.exec(url)) && method === 'GET') {
+    if ((m = /^\/people\/([^/]+)\/months$/.exec(url)) && method === 'GET') {
       const person = personById(m[1]);
       if (!person) throw new HttpError(404, 'Pessoa não encontrada');
-      // Like the server: newest first unless order=asc; the running balance is chronological either way.
-      const chronological = ledgerOf(person);
-      const all = payload?.order === 'asc' ? chronological : [...chronological].reverse();
-      const offset = payload?.cursor ? Number(String(payload.cursor).slice(1)) : 0;
-      const limit = payload?.limit ?? 25;
-      const slice = all.slice(offset, offset + limit);
-      const hasMore = offset + limit < all.length;
-      return { status: 200, body: { success: true, data: slice, pagination: { nextCursor: hasMore ? `c${offset + limit}` : null, hasMore, total: all.length } } };
+      return { status: 200, body: { success: true, data: clone(monthsOf(person)) } };
+    }
+    if ((m = /^\/settlements\/([^/?]+)$/.exec(url)) && method === 'PATCH') {
+      const found = state.settlements.find((s) => s.id === m[1]);
+      if (!found) throw new HttpError(404, 'Acerto não encontrado');
+      found.competenceMonth = payload.competenceMonth;
+      return { status: 200, body: { success: true, data: { ...clone(found), amount: reais(found.amount) } } };
     }
     if ((m = /^\/people\/([^/]+)\/settlements$/.exec(url)) && method === 'GET') {
       // Like the server (P37 L2): each settlement says where its entry came from: 'settlement', 'bank' or null (no entry)
@@ -208,7 +225,7 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
         state.transactions.push(tx);
         transactionId = tx.id;
       }
-      const settlement = { id: nextId('st-'), seq: state.seq, personId: person.id, direction: payload.direction, amount: cents(payload.amount), date: payload.date, transactionId, note: payload.note ?? null };
+      const settlement = { id: nextId('st-'), seq: state.seq, personId: person.id, direction: payload.direction, amount: cents(payload.amount), date: payload.date, competenceMonth: payload.competenceMonth ?? null, transactionId, note: payload.note ?? null };
       state.settlements.push(settlement);
       return { status: 201, body: { success: true, data: { ...settlement, amount: payload.amount } } };
     }
@@ -292,8 +309,8 @@ export function createPeopleServer({ people = [], transactions = [] } = {}) {
     addShare(txId, personId, amountReais, direction = 'THEY_OWE_ME', o = {}) {
       state.shares.push({ id: nextId('sh-'), seq: state.seq, transactionId: txId, personId, direction, amount: cents(amountReais), note: o.note ?? null, source: o.source ?? 'manual' });
     },
-    addSettlement(personId, amountReais, date, direction = 'RECEIVED') {
-      state.settlements.push({ id: nextId('st-'), seq: state.seq, personId, direction, amount: cents(amountReais), date, transactionId: null, note: null });
+    addSettlement(personId, amountReais, date, direction = 'RECEIVED', competenceMonth = null) {
+      state.settlements.push({ id: nextId('st-'), seq: state.seq, personId, direction, amount: cents(amountReais), date, competenceMonth, transactionId: null, note: null });
     },
     /** A settlement with its entry on an account; `origin` is 'settlement' (made by the settlement) or 'bank' (came from outside). */
     addSettlementWithEntry(personId, amountReais, date, origin, accountId = 'acc-main', direction = 'RECEIVED') {

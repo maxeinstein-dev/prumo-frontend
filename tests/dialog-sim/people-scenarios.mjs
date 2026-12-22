@@ -816,34 +816,39 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
       householdId: 'h1', person, balance: server.balanceOf(person.id), canEdit, onEdit: cb.onEdit, onSettle: cb.onSettle, onDeleted: cb.onDeleted,
     }));
   const ledgerRows = () => all('li[data-entry]');
-  // P47 #10: the running balance is the small line under the amount of each entry
-  const runningBalance = (row) => row.querySelector('[data-balance]')?.textContent ?? null;
-  const ledgerCalls = () => calls('GET', /\/ledger$/);
-  const day = (i) => `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`;
+  const monthButtons = () => all('button[data-month]');
+  const monthButton = (key) => document.querySelector(`button[data-month="${key}"]`);
 
-  ps('P-L1 ledger: 25 per page with "Carregar mais", the running balance comes from the server, the button goes away at the end', async () => {
-    const server = newServer();
-    for (let i = 0; i < 60; i += 1) server.addSettlement('p-ana', 1, day(i), 'RECEIVED');
+  ps('P-L1 the statement is by month, newest first: value and "quite" or "em aberto"; a tap opens the entries of the month, which add up to it', async () => {
+    const server = newServer({ transactions: [...TXS, { id: 't-nov', description: 'Loja Teste', amount: 80, type: 'EXPENSE', date: '2026-11-04' }] });
+    server.addShare('t-super', 'p-ana', 30);
+    server.addShare('t-nov', 'p-ana', 40);
+    server.addSettlement('p-ana', 30, '2026-11-05', 'RECEIVED', '2026-10');
     await mountDetail(server);
-    assert.equal(ledgerRows().length, 25);
-    assert.match(bodyText(), /Mostrando 25 de 60 lançamentos/);
-    assert.deepEqual(ledgerCalls().map((c) => [c.payload.limit, c.payload.cursor]), [[25, undefined]]);
-    assert.equal(runningBalance(ledgerRows()[0]), '-R$ 60,00', 'newest first (the server default): the current balance on top');
-    assert.equal(runningBalance(ledgerRows()[24]), '-R$ 36,00', 'the running balance is chronological: the 25th newest is the 36th oldest');
-    const gate = server.gate((m, u) => m === 'GET' && /ledger$/.test(u));
-    await click(btn(/^Carregar mais$/));
-    await flush(5);
-    assert.ok(btn(/^Carregando…$/).disabled, 'one page at a time');
-    gate.ok();
+    assert.deepEqual(monthButtons().map((b) => b.textContent), ['novembro de 2026em abertoR$ 40,00', 'outubro de 2026quiteR$ 0,00']);
+    assert.equal(monthButton('2026-11').getAttribute('aria-expanded'), 'true', 'without a month in the header, the newest is open');
+    assert.equal(ledgerRows().length, 1);
+    await click(monthButton('2026-10'));
+    assert.equal(monthButton('2026-11').getAttribute('aria-expanded'), 'false', 'one month at a time');
+    assert.deepEqual(ledgerRows().map((r) => /[+-]R\$ [\d,]+/.exec(r.textContent)[0]), ['-R$ 30,00', '+R$ 30,00'], 'paid in November, counted in October');
+    await click(monthButton('2026-10'));
+    assert.equal(ledgerRows().length, 0, 'the same tap closes it');
+  });
+
+  ps('P-L10 the month of a settlement can be corrected: the debt moves to the other month, the date stays', async () => {
+    const server = newServer();
+    server.addShare('t-super', 'p-ana', 30);
+    server.addSettlement('p-ana', 30, '2026-11-05', 'RECEIVED');
+    await mountDetail(server);
+    assert.deepEqual(monthButtons().map((b) => b.textContent), ['novembro de 2026você deveR$ 30,00', 'outubro de 2026em abertoR$ 30,00']);
+    await click(labelled(/^Mudar o mês do acerto de 05\/11\/2026$/));
+    const select = all('select').find((x) => /^settle-month-/.test(x.id));
+    assert.equal(select.value, '2026-11');
+    await changeSelect(select, '2026-10');
     await flush(30);
-    assert.equal(ledgerRows().length, 50);
-    await click(btn(/^Carregar mais$/));
-    await flush(20);
-    assert.equal(ledgerRows().length, 60);
-    assert.deepEqual(ledgerCalls().map((c) => c.payload.cursor), [undefined, 'c25', 'c50']);
-    assert.ok(!btn(/^Carregar mais$/), 'no more pages');
-    assert.match(bodyText(), /Mostrando 60 de 60 lançamentos/);
-    assert.equal(runningBalance(ledgerRows()[59]), '-R$ 1,00', 'the oldest entry ends the list');
+    assert.deepEqual(calls('PATCH', /^\/settlements\//).map((c) => c.payload), [{ competenceMonth: '2026-10' }]);
+    assert.deepEqual(monthButtons().map((b) => b.textContent), ['outubro de 2026quiteR$ 0,00']);
+    assert.deepEqual(toasts().at(-1), ['success', 'Mês do acerto corrigido.']);
   });
 
   ps('P-L2 the ledger shows shares and settlements with their labels, amounts and the balance sentence', async () => {
@@ -853,9 +858,9 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     await mountDetail(server);
     const rows = ledgerRows();
     assert.equal(rows.length, 2);
-    // P47 #10: one line per entry: the name, then the date and the kind; the amount and, small, the balance after it
-    assert.match(rows[1].textContent, /Mercado Central.*03\/10\/2026.*Parte dela.*\+R\$ 30,00.*\+R\$ 30,00/);
-    assert.match(rows[0].textContent, /Acerto.*10\/10\/2026.*Ela te pagou.*-R\$ 10,00.*\+R\$ 20,00/);
+    // P47 #10: one line per entry: the name, then the date and the kind; the amount
+    assert.match(rows[1].textContent, /Mercado Central.*03\/10\/2026.*Parte dela.*\+R\$ 30,00$/);
+    assert.match(rows[0].textContent, /Acerto.*10\/10\/2026.*Ela te pagou.*-R\$ 10,00$/);
     assert.match(bodyText(), /Ana te deve R\$ 20,00/);
     // the four values of the person open with a tap on the balance
     assert.equal(dd('Partes dela'), null, 'the four values are on the front');
@@ -1121,12 +1126,12 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     server.addSettlement('p-ana', 10, '2026-10-10', 'RECEIVED');
     await mountDetail(server, { canEdit: false });
     assert.equal(ledgerRows().length, 1);
-    for (const label of [/^Registrar acerto$/, /^Editar$/, /^Excluir$/, /^Desfazer acerto$/]) assert.ok(!btn(label), String(label));
+    for (const label of [/^Registrar acerto$/, /^Editar$/, /^Excluir$/, /^Desfazer acerto$/, /^Mudar o mês$/]) assert.ok(!btn(label), String(label));
   });
 
   ps('P-L6 a ledger error has a retry; an empty ledger says what to do; the actions call back', async () => {
     const server = newServer();
-    server.failNext((m, u) => m === 'GET' && /ledger$/.test(u), Object.assign(new Error('Falha ao carregar'), { status: 500 }));
+    server.failNext((m, u) => m === 'GET' && /months$/.test(u), Object.assign(new Error('Falha ao carregar'), { status: 500 }));
     await mountDetail(server);
     assert.match(bodyText(), /Falha ao carregar/);
     await click(btn(/^Tentar de novo$/));
@@ -1258,58 +1263,83 @@ export function registerPeopleScenarios({ B, w, fake, scenario, flush, all, btn,
     assert.ok(!byId('settle-amount'), 'dialog closed');
     assert.match(byId('people-net').textContent, /quite/);
     assert.match(personCards()[0].textContent, /^Anaquite$/);
-    assert.equal(all('li[data-entry]').length, 2, 'the ledger of the open person refetched');
+    assert.equal(monthButtons().length, 2, 'the months of the open person refetched: the purchase and, today, the settlement');
   });
 
-  ps('P-G6 the balances are what is owed up to the month of the header; the future installments are one line, explained with a tap', async () => {
-    const server = newServer();
+  ps('P-G6 the number is what is owed of the month of the header; the months before and the future installments are one line each, explained with a tap', async () => {
+    const server = newServer({ transactions: [...TXS, { id: 't-sep', description: 'Loja Teste', amount: 14, type: 'EXPENSE', date: '2026-09-04' }] });
     server.state.splitByMonth = true;
-    // Two purchases on the card: one due in October, the other in February; Bia only owes later
+    // Two purchases on the card: one due in October, the other in February; Bia only owes later, Caio only from before
     server.state.dueMonths = { 't-super': '2026-10', 't-pizza': '2027-02' };
     server.addShare('t-super', 'p-ana', 30);
     server.addShare('t-pizza', 'p-ana', 12);
+    server.addShare('t-sep', 'p-ana', 7);
     server.addShare('t-pizza', 'p-bia', 10);
+    server.addShare('t-sep', 'p-caio', 5);
     await mountPage(server);
     await pickMonth('2026-10');
-    assert.match(byId('people-net').textContent, /^a receber até outubro de 2026R\$ 30\.00$/);
-    assert.deepEqual(personCards().map((b) => b.textContent), ['Anate deve R$ 30,00', 'Bianada até outubro de 2026', 'Caioquite']);
+    assert.match(byId('people-net').textContent, /^a receber em outubro de 2026R\$ 30\.00$/);
+    assert.deepEqual(personCards().map((b) => b.textContent), ['Anate deve R$ 30,00meses anteriores em aberto', 'Bianada em outubro de 2026', 'Caionada em outubro de 2026meses anteriores em aberto']);
 
     await click(personCards()[0]);
     await flush(20);
-    assert.match(bodyText(), /Ana te deve R\$ 30,00 até outubro de 2026/);
+    assert.match(bodyText(), /Ana te deve R\$ 30,00 em outubro de 2026/);
+    const previous = () => document.querySelector('[data-testid="person-previous-toggle"]');
     const future = () => document.querySelector('[data-testid="person-future-toggle"]');
+    assert.equal(previous().textContent, 'Meses anteriores em aberto: R$ 7,00');
     assert.equal(future().textContent, 'Parcelas futuras: R$ 12,00');
-    assert.equal(future().getAttribute('aria-expanded'), 'false');
-    assert.doesNotMatch(bodyText(), /Somando tudo/, 'the explanation is on the front');
+    assert.doesNotMatch(bodyText(), /Somando tudo|sem acertar antes/, 'the explanations are on the front');
+    await click(previous());
+    assert.match(bodyText(), /sem acertar antes de outubro de 2026: Ana te deve R\$ 7,00/);
     await click(future());
-    assert.match(bodyText(), /depois de outubro de 2026.*Somando tudo: Ana te deve R\$ 42,00/);
-    // the four values behind the balance are the ones that make it
+    assert.match(bodyText(), /depois de outubro de 2026.*Somando tudo: Ana te deve R\$ 49,00/);
     await click(document.querySelector('[data-testid="person-balance-toggle"]'));
     assert.equal(dd('Partes dela'), 'R$ 30.00');
 
+    // The list starts with the month of the header open; the later ones wait behind a button
+    assert.deepEqual(monthButtons().map((b) => b.dataset.month), ['2026-10', '2026-09']);
+    assert.equal(monthButton('2026-10').getAttribute('aria-expanded'), 'true');
+    await click(btn(/^Ver meses seguintes \(1\)$/));
+    assert.deepEqual(monthButtons().map((b) => b.dataset.month), ['2027-02', '2026-10', '2026-09']);
+
     // The month of the header changes the number, and nothing is left for later
     await pickMonth('2027-02');
-    assert.match(byId('people-net').textContent, /a receber até fevereiro de 2027R\$ 52\.00/);
-    assert.match(bodyText(), /Ana te deve R\$ 42,00 até fevereiro de 2027/);
+    assert.match(byId('people-net').textContent, /a receber em fevereiro de 2027R\$ 22\.00/);
+    assert.match(bodyText(), /Ana te deve R\$ 12,00 em fevereiro de 2027/);
+    assert.equal(previous().textContent, 'Meses anteriores em aberto: R$ 37,00');
     assert.equal(future(), null);
+    assert.equal(monthButton('2027-02').getAttribute('aria-expanded'), 'true');
     assert.equal(calls('GET', /^\/people\/balances$/).at(-1).payload.month, '2027-02');
   });
 
-  ps('P-G7 a settlement starts from what is owed today, even while the page shows a past month', async () => {
-    const server = newServer();
+  ps('P-G7 a settlement asks which month it is about: starts in the one on the screen, suggests its value, and paying later clears it', async () => {
+    const server = newServer({ transactions: [...TXS, { id: 't-sep', description: 'Loja Teste', amount: 14, type: 'EXPENSE', date: '2025-09-04' }] });
     server.state.splitByMonth = true;
-    server.state.dueMonths = { 't-super': '2025-10', 't-pizza': '2099-02' };
+    server.state.dueMonths = { 't-super': '2025-10' };
     server.addShare('t-super', 'p-ana', 30);
-    server.addShare('t-pizza', 'p-ana', 12);
-    server.addSettlement('p-ana', 25, '2025-11-10', 'RECEIVED');
+    server.addShare('t-sep', 'p-ana', 7);
     await mountPage(server);
     await pickMonth('2025-10');
-    assert.match(personCards()[0].textContent, /te deve R\$ 30,00/);
     await click(personCards()[0]);
     await flush(20);
     await click(btn(/^Registrar acerto$/));
     await flush(20);
-    assert.equal(byId('settle-amount').value, '5,00', 'not the 30 of October (25 were settled) nor the 17 with the future installment');
+    assert.equal(byId('settle-month').value, '2025-10');
+    assert.equal(byId('settle-amount').value, '30,00');
+    assert.equal(byId('settle-date').value, todayIso(), 'the day of the payment is another question');
+    await changeSelect(byId('settle-month'), '2025-09');
+    assert.equal(byId('settle-amount').value, '7,00', 'the value of the month chosen');
+    assert.match(bodyText(), /Em setembro de 2025: Ana te deve R\$ 7,00/);
+    await typeInto(byId('settle-amount'), '5,00');
+    await changeSelect(byId('settle-month'), '2025-10');
+    assert.equal(byId('settle-amount').value, '5,00', 'what was typed is not replaced');
+    await typeInto(byId('settle-amount'), '30,00');
+    await click(mode('none'));
+    await click(all('button').filter((b) => /^Registrar acerto$/.test(b.textContent.trim())).at(-1));
+    await flush(40);
+    assert.deepEqual(settlePosts()[0].payload, { householdId: 'h1', direction: 'RECEIVED', amount: 30, date: todayIso(), competenceMonth: '2025-10' });
+    assert.match(byId('people-net').textContent, /nada a acertar em outubro de 2025/);
+    assert.match(monthButton('2025-10').textContent, /quite/);
   });
 
   ps('P-G8 while the balances did not load, nobody is shown as settled', async () => {

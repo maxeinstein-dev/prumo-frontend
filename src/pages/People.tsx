@@ -3,8 +3,6 @@ import { ListChecks, Plus, Users } from 'lucide-react';
 import { useCurrency } from '../context/CurrencyContext';
 import { useI18n } from '../context/I18nContext';
 import { useSelectedMonth } from '../context/SelectedMonthContext';
-import { useToday } from '../hooks/useToday';
-import { monthOfDayKey } from '../utils/currentDay';
 import { monthLabel } from '../utils/mobileShell';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { usePeople, usePeopleBalances, useUpdatePerson } from '../hooks/api/usePeople';
@@ -28,7 +26,7 @@ const TONE = {
   settled: 'text-gray-500 dark:text-gray-400',
 } as const;
 
-/** People page: balances up to the month of the header (she owes me / I owe / net), the person's ledger, settlements and the organize wizard. */
+/** People page: what is owed of the month of the header (she owes me / I owe / net), the person's months, settlements and the organize wizard. */
 const People = () => {
   const { t } = useI18n();
   const tx = usePeopleTx();
@@ -41,10 +39,6 @@ const People = () => {
   const [showInactive, setShowInactive] = useState(false);
   const { monthKey } = useSelectedMonth();
   const balancesQuery = usePeopleBalances(householdId, monthKey);
-  // A settlement is dated today: it starts from what is owed today even while the page shows a past month (a later
-  // settlement may have paid that one already). Same request as the page's unless the month shown is a past one.
-  const currentMonth = monthOfDayKey(useToday());
-  const settleBalances = usePeopleBalances(householdId, monthKey > currentMonth ? monthKey : currentMonth);
   const peopleQuery = usePeople(householdId, showInactive);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -71,7 +65,7 @@ const People = () => {
   const rows = useMemo(() => mergePeopleRows(balances, peopleQuery.data ?? [], showInactive), [balances, peopleQuery.data, showInactive]);
   const summary = useMemo(() => summarizeBalances(balances.map(balanceFigures)), [balances]);
   // The month of the numbers on the screen (the previous one while the new one loads); null from a server with no split
-  const shownMonth = balances[0]?.upToMonth?.month;
+  const shownMonth = balances[0]?.inMonth?.month;
   const shownMonthText = shownMonth ? monthLabel(shownMonth) : null;
   const selected = rows.find((row) => row.person.id === selectedId) ?? null;
 
@@ -92,7 +86,7 @@ const People = () => {
   const bothSides = summary.owedToMeCents > 0 && summary.iOweCents > 0;
   const netLabel = shownMonthText === null
     ? tx(netStatus.kind === 'owes-me' ? 'pplPageToReceive' : netStatus.kind === 'i-owe' ? 'pplPageToPay' : 'pplPageSettled')
-    : tx(netStatus.kind === 'owes-me' ? 'pplPageToReceiveUntil' : netStatus.kind === 'i-owe' ? 'pplPageToPayUntil' : 'pplPageSettledUntil', { month: shownMonthText });
+    : tx(netStatus.kind === 'owes-me' ? 'pplPageToReceiveIn' : netStatus.kind === 'i-owe' ? 'pplPageToPayIn' : 'pplPageSettledIn', { month: shownMonthText });
   const sidesId = useId();
   const netFigure = (
     <>
@@ -105,12 +99,13 @@ const People = () => {
     const status = balanceStatus(row.balanceCents / 100);
     if (status.kind === 'owes-me') return tx('pplRowOwesMe', { amount: moneyText(status.cents) });
     if (status.kind === 'i-owe') return tx('pplRowIOwe', { amount: moneyText(status.cents) });
-    // Owes nothing yet, but has installments to come: not "settled"
-    if (shownMonthText !== null && row.balance && balanceFigures(row.balance).future !== 0) return tx('pplRowNothingUntil', { month: shownMonthText });
+    // Nothing of this month, but something from before or still to come: not "settled"
+    const figures = row.balance ? balanceFigures(row.balance) : null;
+    if (shownMonthText !== null && figures && (figures.previous !== 0 || figures.future !== 0)) return tx('pplRowNothingIn', { month: shownMonthText });
     return status.label;
   };
   const settleFigures = (() => {
-    const found = settling ? settleBalances.data?.find((b) => b.person.id === settling.id) : undefined;
+    const found = settling ? balances.find((b) => b.person.id === settling.id) : undefined;
     return found ? balanceFigures(found) : null;
   })();
 
@@ -190,6 +185,7 @@ const People = () => {
                       {!row.person.isActive && <Chip tone="gray">{tx('pplPageInactive')}</Chip>}
                     </span>
                     {balancesKnown && <span className={`block text-sm ${TONE[status.kind]}`}>{rowBalance(row)}</span>}
+                    {row.balance && balanceFigures(row.balance).previous !== 0 && <span className={`block text-xs ${MUTED_CLS}`}>{tx('pplRowPrevious')}</span>}
                   </button>
                 </li>
               );
@@ -211,7 +207,7 @@ const People = () => {
       )}
       {settling && (
         <SettlementDialog open onClose={() => setSettling(null)} householdId={householdId} person={settling}
-          balance={settleFigures?.balance ?? 0} balanceMonth={settleFigures?.month ? monthLabel(settleFigures.month) : null} />
+          balance={settleFigures?.balance ?? 0} month={settleFigures?.month ?? shownMonth ?? null} />
       )}
       {organizeOpen && <OrganizeSharesDialog open onClose={() => setOrganizeOpen(false)} householdId={householdId} />}
     </div>

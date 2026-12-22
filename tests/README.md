@@ -37,7 +37,7 @@ cents, the split strategies mirrored for the live preview, the PUT body, balance
 `PEOPLE_MODULE` to a mutated copy) and `t10_organize.mts` covers `src/utils/organizeShares.ts` (options, default and
 reconciled choices, people registry with merges and aliases, review lines, the apply payload, blocker; `ORGANIZE_MODULE`).
 `dialog-sim/people-scenarios.mjs` + `organize-scenarios.mjs` (registered by `scenarios.mjs`, names `P-*`) drive the real
-`DivideTransactionDialog`, `SettlementDialog`, `PersonFormDialog`, `PersonDetail` (ledger pagination), `OrganizeSharesDialog`
+`DivideTransactionDialog`, `SettlementDialog`, `PersonFormDialog`, `PersonDetail` (statement by month), `OrganizeSharesDialog`
 and the `People` page against `people-fake.mjs`, a small stateful fake of the phase 4 endpoints (written independently of the
 client: it computes the strategies, balances and ledger itself) that `stubs/api.ts` routes `get/put/patch/delete/post` to
 (`fake.people(method, url, payload)`; `server.gate(...)` holds a request, `failNext`/`override` change an answer).

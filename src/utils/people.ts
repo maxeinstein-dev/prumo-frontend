@@ -452,29 +452,42 @@ export function balanceSentence(name: string, balance: number): string {
   return peopleTx('pplBalSentenceSettled', { name });
 }
 
-/** "Zelinda te deve R$ 10,00 até novembro de 2026"; without a month (a server that predates the split), just the balance. */
-export function balanceSentenceUntil(name: string, balance: number, monthText: string | null): string {
+/** "Zelinda te deve R$ 10,00 em novembro de 2026"; without a month (a server that predates the split), just the balance. */
+export function balanceSentenceIn(name: string, balance: number, monthText: string | null): string {
   if (monthText === null) return balanceSentence(name, balance);
-  if (balanceStatus(balance).kind === 'settled') return peopleTx('pplBalSettledUntil', { name, month: monthText });
-  return peopleTx('pplBalSentenceUntil', { sentence: balanceSentence(name, balance), month: monthText });
+  if (balanceStatus(balance).kind === 'settled') return peopleTx('pplBalSettledIn', { name, month: monthText });
+  return peopleTx('pplBalSentenceIn', { sentence: balanceSentence(name, balance), month: monthText });
 }
 
 export interface BalanceFigures {
-  /** The month (YYYY-MM) the figures go up to; null when the server did not split: then they are the whole balance. */
+  /** The month (YYYY-MM) of the figures; null when the server did not split: then they are the whole balance. */
   month: string | null;
   owedToMe: number;
   iOwe: number;
   received: number;
   paid: number;
   balance: number;
+  /** What the months before left open (0 without a split). */
+  previous: number;
   /** What comes after the month (0 without a split). */
   future: number;
 }
 
-/** The figures the screen shows for a person: up to the month, with what comes after apart. */
+/** The figures the screen shows for a person: of the month alone, with what was left before and what comes after apart. */
 export function balanceFigures(b: PersonBalance): BalanceFigures {
-  if (b.upToMonth) return { ...b.upToMonth, future: b.futureBalance ?? 0 };
-  return { month: null, owedToMe: b.owedToMe, iOwe: b.iOwe, received: b.received, paid: b.paid, balance: b.balance, future: 0 };
+  if (b.inMonth) return { ...b.inMonth, previous: b.previousBalance ?? 0, future: b.futureBalance ?? 0 };
+  return { month: null, owedToMe: b.owedToMe, iOwe: b.iOwe, received: b.received, paid: b.paid, balance: b.balance, previous: 0, future: 0 };
+}
+
+/** What a month of the list says beside its value: "quite", "em aberto" or, when the debt is mine, "você deve". */
+export function monthStatus(balance: number): string {
+  const { kind } = balanceStatus(balance);
+  return peopleTx(kind === 'settled' ? 'pplMonthSettled' : kind === 'owes-me' ? 'pplMonthOpen' : 'pplMonthIOwe');
+}
+
+/** The months (YYYY-MM) a settlement can be about: the ones with something in them and `extra`, newest first. */
+export function settlementMonths(months: readonly string[], extra: readonly string[]): string[] {
+  return [...new Set([...months, ...extra])].sort().reverse();
 }
 
 export interface BalancesSummary {
@@ -500,7 +513,7 @@ export function summarizeBalances(items: ReadonlyArray<Pick<PersonBalance, 'bala
 export interface PersonRow {
   person: Person;
   balance: PersonBalance | null;
-  /** What the row shows: the balance up to the month. */
+  /** What the row shows: the balance of the month. */
   balanceCents: number;
 }
 
@@ -518,15 +531,17 @@ export function mergePeopleRows(balances: readonly PersonBalance[], people: read
     rows.set(p.id, { person: p, balance: null, balanceCents: 0 });
   }
   return [...rows.values()]
-    .filter((row) => row.person.isActive || showInactive || row.balanceCents !== 0 || reaisToCents(row.balance?.balance ?? 0) !== 0)
+    .filter((row) => row.person.isActive || showInactive || row.balanceCents !== 0 || reaisToCents(row.balance?.previousBalance ?? 0) !== 0 || reaisToCents(row.balance?.balance ?? 0) !== 0)
     .sort((a, b) => Number(b.person.isActive) - Number(a.person.isActive) || a.person.name.localeCompare(b.person.name, 'pt-BR'));
 }
 
 // ---- Ledger ---------------------------------------------------------------------------------------------------
 
-export function ledgerKindLabel(entry: Pick<LedgerEntry, 'kind' | 'direction'> & { source?: string | null }): string {
+export function ledgerKindLabel(entry: Pick<LedgerEntry, 'kind' | 'direction'> & { source?: string | null; signed?: number }): string {
   // P44: the line of an expense this person paid for the user (kept by the server)
   if (entry.kind === 'share' && entry.source === 'payer') return peopleTx('pplPayLedger');
+  // Their part of a refund gives money back to them: it lowers the debt
+  if (entry.kind === 'share' && entry.direction === 'THEY_OWE_ME' && (entry.signed ?? 0) < 0) return peopleTx('pplLedgerHerRefund');
   if (entry.kind === 'share') return entry.direction === 'THEY_OWE_ME' ? peopleTx('pplLedgerHerShare') : peopleTx('pplLedgerYourShare');
   return entry.direction === 'RECEIVED' ? peopleTx('pplLedgerSheYouPaid') : peopleTx('pplLedgerYouPaidHer');
 }
@@ -566,6 +581,8 @@ export interface SettlementDraft {
   amountText: string;
   /** YYYY-MM-DD */
   date: string;
+  /** The month the settlement is about (YYYY-MM); absent when the server does not split by month. */
+  month?: string;
   note: string;
   mode: SettlementMode;
   accountId: string;
@@ -625,6 +642,7 @@ export function buildSettlementInput(draft: SettlementDraft, householdId: string
     amount: centsToReais(check.amountCents),
     date: draft.date,
   };
+  if (draft.month) input.competenceMonth = draft.month;
   const note = draft.note.trim();
   if (note) input.note = note;
   if (draft.mode === 'link') input.transactionId = draft.transactionId;

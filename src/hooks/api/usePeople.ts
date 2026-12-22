@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { apiClient, axiosInstance } from '../../utils/api';
 import type { ApiResponse } from '../../utils/api';
@@ -38,12 +38,29 @@ export interface PersonBalance {
   balance: number;
   openShares: number;
   /**
-   * The same figures counting only what falls up to `month` (a card purchase in the month its invoice is due); with
-   * `futureBalance`, adds up to `balance`. Absent on a server that predates the split.
+   * The figures of the month asked alone (a card purchase counts in the month its invoice is due, a settlement in the month
+   * it is about). `previousBalance + inMonth.balance + futureBalance = balance`. Absent on a server that predates it.
    */
-  upToMonth?: { month: string; owedToMe: number; iOwe: number; received: number; paid: number; balance: number };
-  /** What falls after `upToMonth.month`: the installments of the next invoices, minus later settlements. */
+  inMonth?: MonthFigures;
+  /** What the months before `inMonth.month` left open. */
+  previousBalance?: number;
+  /** What falls after it: the installments of the next invoices, minus the settlements of those months. */
   futureBalance?: number;
+}
+
+export interface MonthFigures {
+  /** YYYY-MM */
+  month: string;
+  owedToMe: number;
+  iOwe: number;
+  received: number;
+  paid: number;
+  balance: number;
+}
+
+/** A month with something in it: its figures, and the entries (newest first) whose `signed` add up to its balance. */
+export interface PersonMonth extends MonthFigures {
+  entries: LedgerEntry[];
 }
 
 export interface LedgerEntry {
@@ -56,7 +73,6 @@ export interface LedgerEntry {
   amount: number;
   /** > 0 increases what she owes me. */
   signed: number;
-  balanceAfter: number;
   transactionId: string | null;
   transactionAmount: number | null;
   note: string | null;
@@ -65,11 +81,8 @@ export interface LedgerEntry {
   /** The installment of the transaction behind the entry, when it is one (P31 L4). */
   installmentNumber?: number | null;
   totalInstallments?: number | null;
-}
-
-export interface LedgerPage {
-  data: LedgerEntry[];
-  pagination: { nextCursor: string | null; hasMore: boolean; total?: number };
+  /** Settlements: the month it is about, when it was told; null = the month of its date. */
+  competenceMonth?: string | null;
 }
 
 export interface ShareEntryInput {
@@ -122,6 +135,8 @@ export interface Settlement {
   direction: SettlementDirection;
   amount: number;
   date: string;
+  /** The month it is about (YYYY-MM); null = the month of `date`. */
+  competenceMonth?: string | null;
   transactionId: string | null;
   /**
    * Where the entry came from (P37 L2): 'settlement' = made by the settlement itself, 'bank' = it came from outside (import,
@@ -136,6 +151,8 @@ export interface CreateSettlementInput {
   direction: SettlementDirection;
   amount: number;
   date: string;
+  /** The month it is about (YYYY-MM): December paid in January. */
+  competenceMonth?: string;
   note?: string;
   /** Links an existing transaction (RECEIVED = INCOME, PAID = EXPENSE). */
   transactionId?: string;
@@ -244,7 +261,7 @@ export const peopleKeys = {
   all: ['people'] as const,
   list: (householdId: string | undefined, includeInactive: boolean) => ['people', 'list', householdId, includeInactive] as const,
   balances: (householdId: string | undefined, month: string) => ['people', 'balances', householdId, month] as const,
-  ledger: (householdId: string | undefined, personId: string | undefined) => ['people', 'ledger', householdId, personId] as const,
+  months: (householdId: string | undefined, personId: string | undefined) => ['people', 'months', householdId, personId] as const,
   settlements: (householdId: string | undefined, personId: string | undefined) => ['people', 'settlements', householdId, personId] as const,
   shares: (transactionId: string | undefined) => ['transactions', 'shares', transactionId] as const,
 };
@@ -279,7 +296,7 @@ export function usePeople(householdId: string | undefined, includeInactive = fal
   });
 }
 
-/** The balances split at the end of `month` (YYYY-MM): what is owed up to it and what comes after. */
+/** The balances split by `month` (YYYY-MM): what was left before it, what is owed of it and what comes after. */
 export function usePeopleBalances(householdId: string | undefined, month: string) {
   return useQuery({
     queryKey: peopleKeys.balances(householdId, month),
@@ -356,33 +373,18 @@ export function useDeletePerson() {
 }
 
 // ============================================================================
-// Ledger (cursor)
+// Months
 // ============================================================================
 
-/** The page shape of the list endpoints is `{ data, pagination }` at the top level; a nested one is tolerated. */
-function toLedgerPage(response: ApiResponse<unknown> & { pagination?: LedgerPage['pagination'] }): LedgerPage {
-  const inner = response.data as unknown;
-  const rows = Array.isArray(inner) ? (inner as LedgerEntry[]) : ((inner as Partial<LedgerPage> | undefined)?.data ?? []);
-  const nested = Array.isArray(inner) ? undefined : (inner as Partial<LedgerPage> | undefined)?.pagination;
-  return { data: rows, pagination: response.pagination ?? nested ?? { nextCursor: null, hasMore: false } };
-}
-
-export const LEDGER_PAGE_SIZE = 25;
-
-export function usePersonLedger(householdId: string | undefined, personId: string | undefined) {
-  return useInfiniteQuery({
-    queryKey: peopleKeys.ledger(householdId, personId),
-    initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) => {
-      const response = await apiClient.get<LedgerEntry[]>(`/people/${personId}/ledger`, {
-        householdId,
-        limit: LEDGER_PAGE_SIZE,
-        cursor: pageParam,
-      });
-      return toLedgerPage(response as ApiResponse<unknown> & { pagination?: LedgerPage['pagination'] });
+/** The months of a person with something in them, newest first (the next invoices included), each with its entries. */
+export function usePersonMonths(householdId: string | undefined, personId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: peopleKeys.months(householdId, personId),
+    queryFn: async () => {
+      const response = await apiClient.get<PersonMonth[]>(`/people/${personId}/months`, { householdId });
+      return response.data ?? [];
     },
-    getNextPageParam: (last) => (last.pagination.hasMore && last.pagination.nextCursor ? last.pagination.nextCursor : undefined),
-    enabled: !!householdId && !!personId,
+    enabled: enabled && !!householdId && !!personId,
     refetchOnWindowFocus: false,
     staleTime: 0,
   });
@@ -494,6 +496,20 @@ export function useCreateSettlement() {
     // On error too: a failed request may have created the transaction before failing.
     onSettled: () => {
       invalidatePeopleData(queryClient, { money: true });
+    },
+  });
+}
+
+/** Corrects the month a settlement is about; the amount, the date and the entry on the account stay. */
+export function useUpdateSettlementMonth() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ settlementId, competenceMonth }: { settlementId: string; competenceMonth: string }): Promise<Settlement> => {
+      const response = await apiClient.patch<Settlement>(`/settlements/${settlementId}`, { competenceMonth });
+      return response.data!;
+    },
+    onSettled: () => {
+      invalidatePeopleData(queryClient, { money: false });
     },
   });
 }
