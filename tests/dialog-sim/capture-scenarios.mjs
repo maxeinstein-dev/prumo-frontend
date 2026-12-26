@@ -585,6 +585,83 @@ export function registerCaptureScenarios({ B, w, fake, scenario, flush, all, btn
     } finally { await view.cleanup(); }
   });
 
+  // ---- A settlement has no category of its own: it pays back purchases that already have theirs, and it stays out of the
+  // spending, the income and the caps. The form neither shows nor asks for it; the body takes the generic one ----------
+  const PERSON = { id: 'p1', name: 'Pessoa Teste', isActive: true };
+  const settleBox = () => document.querySelector('[data-testid="capture-settlement"]');
+  const categoryLabel = () => all('form span').find((el) => (el.textContent ?? '').trim() === 'Categoria');
+  // A Pix without a category suggested (`type` as the reader found it).
+  const pix = (type, categoryName = null) => {
+    const base = capture({ read: null, accountId: 'acc-main' });
+    return {
+      ...base,
+      parsed: { kind: type === 'INCOME' ? 'PIX_IN' : 'PIX_OUT', type, amountCents: 30000 },
+      suggestion: { ...base.suggestion, type, categoryName, cardLast4: null },
+    };
+  };
+
+  for (const [type, generic] of [['EXPENSE', 'OTHER_EXPENSES'], ['INCOME', 'OTHER_INCOME']]) {
+    scenario(`ACERTO-1 ${type}: "É um acerto" hides the category and confirms without one chosen, as ${generic}`, async () => {
+      nextPeople = [PERSON];
+      const view = await open(pix(type));
+      try {
+        assert.ok(categoryLabel(), 'precondition: a plain capture shows the category');
+        await click(settleBox());
+        assert.ok(!categoryLabel(), 'the settlement still shows the category');
+        await click(confirmBtn());
+        await flush(20);
+        assert.equal(confirmedBodies().length, 1, 'the settlement was not confirmed');
+        const [body] = confirmedBodies();
+        assert.equal(body.categoryName, generic);
+        assert.deepEqual(body.settlement, { personId: 'p1' });
+      } finally { await view.cleanup(); }
+    });
+  }
+
+  scenario('ACERTO-2 a suggested category is not sent with a settlement; unticking brings the category back as it was', async () => {
+    nextPeople = [PERSON];
+    const view = await open(pix('EXPENSE', 'SHOPPING'));
+    try {
+      await click(settleBox());
+      await click(settleBox());
+      assert.ok(categoryLabel(), 'the category did not come back');
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies()[0]?.categoryName, 'SHOPPING');
+    } finally { await view.cleanup(); }
+    nextPeople = [PERSON];
+    const second = await open(pix('EXPENSE', 'SHOPPING'));
+    try {
+      await click(settleBox());
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies()[0]?.categoryName, 'OTHER_EXPENSES');
+    } finally { await second.cleanup(); }
+  });
+
+  scenario('ACERTO-3 without the settlement the category is still asked for', async () => {
+    nextPeople = [PERSON];
+    const view = await open(pix('EXPENSE'));
+    try {
+      await click(confirmBtn());
+      await flush(20);
+      assert.equal(confirmedBodies().length, 0, 'confirmed without a category');
+      assert.match(bodyText(), /Categoria\./);
+    } finally { await view.cleanup(); }
+  });
+
+  scenario('ACERTO-4 a possible match: a settlement does not say the category would be lost', async () => {
+    withMatch([{ ...PIZZA, categoryName: 'FOOD', date: '2026-12-06' }]);
+    nextPeople = [PERSON];
+    const view = await open(capture({ read: null }));
+    await settled();
+    try {
+      await click(settleBox());
+      assert.match(loseNote()?.textContent ?? '', /o acerto/);
+      assert.doesNotMatch(loseNote().textContent ?? '', /a categoria/);
+    } finally { await view.cleanup(); }
+  });
+
   // ---- P49 ticket 05: the refusals come with their own code; the dialog shows the app's text (never the server's) ----
   const refusal = (status, code, params) =>
     B.ApiErrorLogic.toApiError(status, { success: false, error: { code, message: 'SERVER_SENTENCE_NEVER_SHOWN', ...(params ? { params } : {}) } });
