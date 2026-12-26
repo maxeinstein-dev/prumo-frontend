@@ -22,7 +22,7 @@ import {
   type CaptureItem,
 } from '../../utils/captureInbox';
 import { captureText, type CaptureTextKey } from '../../utils/captureTexts';
-import { bankMergeOf, captureOrigin, readingOf, warningText } from '../../utils/captureReading';
+import { bankMergeOf, captureOrigin, fallbackCategory, readingOf, warningText } from '../../utils/captureReading';
 import { cardToRemember, linkLoses, matchQueryOfDraft, matchSearchKey, matchTitle, type MatchQuery, type PossibleMatch } from '../../utils/captureMatches';
 import { dayMonth } from '../../utils/locale';
 import SelectCombobox from '../SelectCombobox';
@@ -184,9 +184,13 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
   const possible = usePossibleMatches(householdId, asBills || item.status !== 'PENDING' ? null : matchQuery);
   const matches: PossibleMatch[] = matchSearchKey(matchQuery) === dismissedKey || matchSearchKey(matchQuery) !== rawMatchKey ? [] : (possible.data ?? []);
   const wants = confirmExtras({ settlement: isSettlement, split, person: splitPerson, type: draft.type ?? '', installments: 1 });
+  // A settlement pays back purchases that already have their categories, and stays out of the spending, the income and the
+  // caps: the form neither shows nor asks for its category, and sends the generic one (as the settlement of Pessoas does).
+  const settling = !!confirmExtras({ settlement: isSettlement, split, person: splitPerson, type: draft.type ?? '', installments: installmentCount }).settlement;
+  const settlementCategory = settling && draft.type ? fallbackCategory(draft.type) : null;
   const LOSE_KEY = { split: 'appCcmMatchLoseSplit', settlement: 'appCcmMatchLoseSettlement', category: 'appCcmMatchLoseCategory', month: 'appCcmMatchLoseMonth' } as const;
   const loseText = (match: PossibleMatch): string => {
-    const lost = linkLoses({ hasSplit: !!wants.shares, hasSettlement: !!wants.settlement, categoryName: draft.categoryName, date: draft.date }, match);
+    const lost = linkLoses({ hasSplit: !!wants.shares, hasSettlement: !!wants.settlement, categoryName: settling ? '' : draft.categoryName, date: draft.date }, match);
     return lost.length ? ax('appCcmMatchLoses', { things: lost.map((key) => ax(LOSE_KEY[key])).join(', ') }) : '';
   };
   const toRemember = asBills ? null : cardToRemember(item, draft);
@@ -249,7 +253,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
       await submitBillPayment();
       return;
     }
-    const result = buildConfirmBody({ ...draft, amount: amountValue, description: draft.description.slice(0, DESCRIPTION_MAX) });
+    const result = buildConfirmBody({ ...draft, categoryName: settlementCategory ?? draft.categoryName, amount: amountValue, description: draft.description.slice(0, DESCRIPTION_MAX) });
     if (!result.ok) {
       const labels = result.missing.map((field) => tx(MISSING_TEXT[field]));
       if (result.missing.includes('amount') && result.missing.length === 1) setProblem(tx('captureFormAmountInvalid'));
@@ -460,7 +464,7 @@ const CaptureConfirmModal = ({ item, householdId, onDone, onClose }: CaptureConf
           </div>
         )}
 
-        {!asBills && <div>
+        {!asBills && !settling && <div>
           <span className={LABEL_CLS}>{tx('captureFormCategory')}</span>
           <CategoryCombobox
             value={draft.categoryName}
