@@ -70,6 +70,15 @@ export function useSavingsGoal(goalId: string) {
 }
 
 /**
+ * What changes with a goal (created, edited, deleted or contributed to): the goals and their summary (same key prefix),
+ * and everything under ['dashboard']: the Economias screen, the cash flow and the bills.
+ */
+function invalidateAfterGoalChange(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
+  queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+}
+
+/**
  * Create savings goal mutation
  */
 export function useCreateSavingsGoal() {
@@ -95,7 +104,7 @@ export function useCreateSavingsGoal() {
       return response.data!;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
+      invalidateAfterGoalChange(queryClient);
       // Invalidate auth/me to refresh household list
       queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
@@ -113,10 +122,7 @@ export function useUpdateSavingsGoal() {
       const response = await apiClient.patch<SavingsGoal>(`/savings-goals/${id}`, data);
       return response.data!;
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
-      queryClient.invalidateQueries({ queryKey: ['savings-goals', variables.id] });
-    },
+    onSuccess: () => invalidateAfterGoalChange(queryClient),
   });
 }
 
@@ -131,9 +137,8 @@ export function useAddToSavingsGoal() {
       const response = await apiClient.post<SavingsGoal>(`/savings-goals/${goalId}/add`, data);
       return response.data!;
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
-      queryClient.invalidateQueries({ queryKey: ['savings-goals', data.id] });
+    onSuccess: () => {
+      invalidateAfterGoalChange(queryClient);
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
     },
@@ -151,9 +156,7 @@ export function useDeleteSavingsGoal() {
       const response = await apiClient.delete<{ id: string }>(`/savings-goals/${goalId}`);
       return response.data!;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
-    },
+    onSuccess: () => invalidateAfterGoalChange(queryClient),
   });
 }
 
@@ -186,12 +189,6 @@ export interface GoalContribution {
   createdAt: string;
 }
 
-/** What changes after a contribution: the goals, the summary (same key) and the cash flow / bills (['dashboard']). */
-function invalidateAfterContribution(queryClient: ReturnType<typeof useQueryClient>) {
-  queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
-  queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-}
-
 /**
  * "Guardar agora": POST /savings-goals/:id/contributions. No amount = the month's planned one; no date = today. The 409
  * (the month already has one) is left to the caller, which asks and sends again with confirmDuplicate.
@@ -206,7 +203,7 @@ export function useContributeToGoal() {
       );
       return response.data!;
     },
-    onSuccess: () => invalidateAfterContribution(queryClient),
+    onSuccess: () => invalidateAfterGoalChange(queryClient),
   });
 }
 
@@ -224,6 +221,6 @@ export function useUndoLastContribution() {
       await apiClient.delete(`/savings-goals/${p.goalId}/contributions/${latest.id}`);
       return true;
     },
-    onSuccess: () => invalidateAfterContribution(queryClient),
+    onSuccess: () => invalidateAfterGoalChange(queryClient),
   });
 }
