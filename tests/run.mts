@@ -230,6 +230,7 @@ await import('./t226_estorno_da_conferencia.mts');
 await import('./t227_metas_atualizam_economias.mts');
 await import('./t228_aposentadoria.mts');
 await import('./t229_ramo_e_tipo.mts');
+await import('./t230_vacancia.mts');
 // Last: it installs a jsdom window for the real DialogShell (and removes it after).
 await import('./t92_dialog_back.mts');
 summary();

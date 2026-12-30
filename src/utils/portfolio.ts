@@ -1106,7 +1106,8 @@ export type RuleIndicator =
   | 'PE_AVG_5Y'
   | 'PRICE_TO_GRAHAM'
   | 'STOCK_PRICE_TO_BOOK'
-  | 'DY_MINUS_IPCA';
+  | 'DY_MINUS_IPCA'
+  | 'VACANCY';
 export type RuleOp = '>=' | '<=' | '>' | '<';
 export interface QuestionRule {
   indicator: RuleIndicator;
@@ -1118,14 +1119,14 @@ export interface AutoAnswer {
   value: number | null;
   /** 'YYYY-MM' of the informe (or of the B3 file), or the end of the quarter 'YYYY-MM-DD'. */
   ref: string | null;
-  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | 'split' | 'missing_years' | 'not_applicable' | 'not_for_type' | 'no_source' | 'no_rate' | null;
+  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | 'split' | 'missing_years' | 'not_applicable' | 'not_for_type' | 'no_source' | 'no_rate' | 'old_report' | 'partial_list' | 'incoherent' | null;
   /** CONCENTRATION_BY_TYPE (L19b): which measure answered; loss: PE_12M_WITH_PROFIT of a company with a loss (L21). */
   basis?: 'property_revenue' | 'asset_share' | 'loss';
 }
 
 /**
  * What a question of FIIs can be linked to: only what the public data answers exactly (specs fase 2, section 8d).
- * Rates, a stable income and the vacancy of a fund of properties are not here: they stay manual.
+ * Rates and a stable income are not here: they stay manual. The vacancy answers only when the report holds together.
  */
 export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: string; short: string }> = [
   { value: 'NET_WORTH', get label() { return investTx('invRiNETWORTHL'); }, get short() { return investTx('invRiNETWORTHS'); } },
@@ -1146,6 +1147,7 @@ export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: strin
   // L20: o DY da CVM é sobre o valor patrimonial; este é sobre o preço (rendimento por cota dos informes ÷ cotação).
   { value: 'DY_12M_ON_PRICE', get label() { return investTx('invRiDYPL'); }, get short() { return investTx('invRiDYPS'); } },
   { value: 'DY_MINUS_IPCA', get label() { return investTx('invRiDMIL'); }, get short() { return investTx('invRiDMIS'); } },
+  { value: 'VACANCY', get label() { return investTx('invRiVACL'); }, get short() { return investTx('invRiVACS'); } },
 ];
 /** L21: what a question of stocks can be linked to (DFP and FCA of the CVM, COTAHIST of the B3). */
 export const STOCK_RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: string; short: string }> = [
@@ -1214,7 +1216,7 @@ export function sourceOf(indicator: RuleIndicator, ref: string | null): string |
   if (STOCK_DFP.includes(indicator)) return investTx('invDfpOf', { year: ref.slice(0, 4) });
   if (STOCK_12M.includes(indicator)) return investTx('invUntilMonth', { month: monthLabel(ref) });
   if (indicator === 'NOVO_MERCADO' || indicator === 'LISTED_YEARS') return investTx('invFcaOf', { year: ref.slice(0, 4) });
-  if (indicator === 'TOP_PROPERTY_REVENUE' || indicator === 'CONCENTRATION_BY_TYPE') return investTx('invQuarterlyReportOf', { month: monthLabel(ref) });
+  if (indicator === 'TOP_PROPERTY_REVENUE' || indicator === 'CONCENTRATION_BY_TYPE' || indicator === 'VACANCY') return investTx('invQuarterlyReportOf', { month: monthLabel(ref) });
   return investTx('invReportOf', { month: monthLabel(ref) });
 }
 
@@ -1272,6 +1274,8 @@ export function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer[
       return investTx('invPriceBook', { mult: br(v, 2, 2) });
     case 'DY_MINUS_IPCA':
       return investTx(v < 0 ? 'invDyBelowIpca' : 'invDyAboveIpca', { points: br(Math.abs(v), 2, 2) });
+    case 'VACANCY':
+      return investTx('invVacOf', { pct: br(v, 1, 1) });
   }
 }
 
@@ -1291,11 +1295,18 @@ export function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string
       return investTx('invNotForType');
     case 'no_rate':
       return investTx('invNoTreasuryRate');
+    case 'partial_list':
+      return investTx('invVacPartial', { where: where ?? '' });
+    case 'incoherent':
+      return investTx('invVacIncoherent', { where: where ?? '' });
+    case 'old_report':
+      return investTx('invVacOld', { where: where ?? '' });
     case 'no_quote':
       return investTx('invNoAssetQuote');
     case 'split':
       return investTx(isStockIndicator(indicator) ? 'invSplitShares' : 'invSplitQuotas');
     default:
+      if (indicator === 'VACANCY') return investTx('invVacNone');
       return isStockIndicator(indicator) ? investTx('invNoPublicCompany') : investTx('invNoPublicFund');
   }
 }

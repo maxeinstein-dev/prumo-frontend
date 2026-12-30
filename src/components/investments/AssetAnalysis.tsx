@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useInvestTx } from '../../utils/investTexts';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -6,7 +6,7 @@ import { useToastContext } from '../../context/ToastContext';
 import { formatCurrency } from '../../utils/format';
 import { decimalText } from '../../utils/locale';
 import { investmentErrorText } from '../../utils/investments';
-import { analysisView, glossary, gordonView, premisesBody, repeatText, type AnalysisData } from '../../utils/analysis';
+import { analysisView, glossary, gordonView, premisesBody, repeatText, vacancyView, type AnalysisData } from '../../utils/analysis';
 import { usePositionAnalysis, useSavePremises } from '../../hooks/api/usePortfolio';
 import { useUpdatePosition } from '../../hooks/api/useInvestments';
 import { usePanelInfo } from '../PanelInfo';
@@ -80,6 +80,7 @@ function Analysis({ d, onSetIndustry }: { d: AnalysisData; onSetIndustry: () => 
           {v.cautions.map((c) => <p key={c} className="text-xs text-rc-ink2">{c}</p>)}
         </div>
       )}
+      <VacancyLine d={d} />
       <GordonLine d={d} />
       <div className="border-t border-rc-line pt-2">
         {v.type && !changing ? (
@@ -112,13 +113,42 @@ function Analysis({ d, onSetIndustry }: { d: AnalysisData; onSetIndustry: () => 
   );
 }
 
+/** A line closed by default: a tap opens what it holds. */
+function ClosedLine({ title, testId, children }: { title: string; testId: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border-t border-rc-line" data-testid={testId}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-rc-ink">
+        {title}
+        <ChevronDown className={`h-4 w-4 flex-none text-rc-ink3 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && children}
+    </div>
+  );
+}
+
+/** Graham e Gordon 07: the vacancy of a FII of properties. Only informs; the user may link a question of the rating to it. */
+function VacancyLine({ d }: { d: AnalysisData }) {
+  const tx = useInvestTx();
+  const v = vacancyView(d);
+  if (!v) return null;
+  return (
+    <ClosedLine title={tx('invVacTitle')} testId="vacancy">
+      <div className="space-y-1">
+        <p className="text-sm font-semibold tabular-nums text-rc-ink">{v.result}</p>
+        {[v.empty, v.zero].filter(Boolean).map((s) => <p key={s} className="text-xs text-rc-ink2">{s}</p>)}
+        <p className="text-xs text-rc-ink3">{v.criterion}</p>
+      </div>
+    </ClosedLine>
+  );
+}
+
 /** Graham e Gordon 06: closed by default; always a range, with the premises of the user next to it. Never in the rating. */
 function GordonLine({ d }: { d: AnalysisData }) {
   const tx = useInvestTx();
   const { baseCurrency } = useCurrency();
   const { success } = useToastContext();
   const save = useSavePremises(d.ownerUserId);
-  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [risk, setRisk] = useState(d.premises ? decimalText(d.premises.riskPoints) : '');
   const [growth, setGrowth] = useState(d.premises ? decimalText(d.premises.growthPct) : '');
@@ -146,12 +176,8 @@ function GordonLine({ d }: { d: AnalysisData }) {
   };
 
   return (
-    <div className="border-t border-rc-line" data-testid="gordon">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-medium text-rc-ink">
-        {tx('invGoTitle')}
-        <ChevronDown className={`h-4 w-4 flex-none text-rc-ink3 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
-      </button>
-      {open && (v.state === 'ask' || editing ? (
+    <ClosedLine title={tx('invGoTitle')} testId="gordon">
+      {v.state === 'ask' || editing ? (
         <form onSubmit={submit} noValidate className="space-y-2">
           <p className="text-xs text-rc-ink2">{tx('invGoAsk')}</p>
           <label htmlFor="gordon-risk" className={LABEL_CLS}>{tx('invGoRisk')}</label>
@@ -169,8 +195,8 @@ function GordonLine({ d }: { d: AnalysisData }) {
           <p className="text-xs text-rc-ink3">{tx('invGoNote')}</p>
           <button type="button" className={LINK} onClick={() => setEditing(true)}>{tx('invGoChange')}</button>
         </div>
-      ))}
-    </div>
+      )}
+    </ClosedLine>
   );
 }
 

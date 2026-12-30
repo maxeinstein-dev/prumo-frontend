@@ -30,6 +30,8 @@ export interface AnalysisData {
   profitFalling: { year: number; periodEnd: string; changePct: number } | null;
   gordon: (Premises & { requiredPct: number; realRatePct: number; ipcaPct: number | null; lowCents: number; highCents: number }) | null;
   premises: Premises | null;
+  /** Of a FII of properties (ticket 07): null for the others, missing from an older server. */
+  vacancy?: { pct: number | null; ref: string | null; missing: AutoAnswer['missing']; emptyCount: number; emptyPoints: number } | null;
   /** Whose asset it is: the premises are of this person. */
   ownerUserId: string | null;
 }
@@ -37,12 +39,17 @@ export interface AnalysisData {
 const upperFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const ofType = (prefix: 'Type' | 'Focus' | 'Why' | 'Careful', type: AnalysisType): string => investTx(`invAn${prefix}${type}` as InvestTextKey);
 
+/** "10,1% da área vaga · informe trimestral de set/2026", or why there is no number. */
+function resultOf(indicator: RuleIndicator, r: { value: number | null; ref: string | null; missing: AutoAnswer['missing'] }): string {
+  if (r.value === null) return investTx('invAnNoData', { why: autoMissingText(indicator, { yes: null, value: null, ref: r.ref, missing: r.missing }) });
+  const where = sourceOf(indicator, r.ref);
+  return `${valueOf(indicator, r.value)}${where ? ` · ${where}` : ''}`;
+}
+
 function focusResult(f: AnalysisData['focus'][number]): string {
   if (f.indicator === 'GORDON') return investTx('invAnNoData', { why: investTx('invAnNoSourceIncome') });
   if (f.indicator === 'HOLDING_DISCOUNT') return investTx('invAnNoData', { why: investTx('invAnNoSourceHolding') });
-  const where = sourceOf(f.indicator, f.ref);
-  if (f.value === null) return investTx('invAnNoData', { why: autoMissingText(f.indicator, { yes: null, value: null, ref: f.ref, missing: f.missing }) });
-  return `${valueOf(f.indicator, f.value)}${where ? ` · ${where}` : ''}`;
+  return resultOf(f.indicator, f);
 }
 
 export function repeatText(d: Pick<AnalysisData, 'industry' | 'sameIndustry'>): string | null {
@@ -81,6 +88,18 @@ export function glossary(assetClass: string): Array<{ term: string; text: string
     ['Gordon', 'invAnTermGordon', 'both'],
   ];
   return terms.filter(([, , use]) => use === 'both' || use === (fund ? 'fund' : 'stock')).map(([term, key]) => ({ term, text: investTx(key) }));
+}
+
+/** The closed line of the vacancy: the number with its quarter, the almost empty properties and how it is measured. */
+export function vacancyView(d: Pick<AnalysisData, 'vacancy'>): { result: string; empty: string | null; zero: string | null; criterion: string } | null {
+  const v = d.vacancy;
+  if (!v) return null;
+  return {
+    result: resultOf('VACANCY', { value: v.pct, ref: v.ref, missing: v.missing }),
+    empty: v.emptyCount > 0 ? investTx(v.emptyCount === 1 ? 'invVacEmptyOne' : 'invVacEmptyMany', { count: v.emptyCount, points: br(v.emptyPoints, 1, 1) }) : null,
+    zero: v.pct === 0 ? investTx('invVacZero') : null,
+    criterion: investTx('invVacCriterion'),
+  };
 }
 
 /** The closed line of the detail of a FII; null when the model does not serve the class or the type is not known. */
