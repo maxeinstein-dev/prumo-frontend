@@ -9,7 +9,7 @@ import { useI18n } from '../context/I18nContext';
 import { useToastContext } from '../context/ToastContext';
 import { useCommandMenu } from '../context/CommandMenuContext';
 import { useCurrencyMask } from '../hooks/useCurrencyMask';
-import { formatCurrency, formatDate } from '../utils/format';
+import { formatCurrency, formatDate, parseDateFromAPI } from '../utils/format';
 import { parseCurrencyValue } from '../utils/currency';
 import { Plus, Target, X, Link2, PiggyBank, Undo2, Loader2, CheckCircle2, Clock } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
@@ -26,14 +26,16 @@ import { AccountType } from '../lib/enums';
 import { useDefaultHousehold } from '../hooks/useDefaultHousehold';
 import { useSavingsGoalsSummary, useUndoLastContribution } from '../hooks/api/useSavingsGoals';
 import { AccountSplitPanel, useKeepNow } from '../components/goals/KeepNow';
+import { GoalPriorityNote, RetirementDetail, RetirementFields, RetirementHeadline } from '../components/goals/RetirementGoal';
+import { emptyRetirementDraft, rateOf, retirementDraftOf, retirementErrors, retirementPayload, retirementTargetCents, type RetirementDraft } from '../utils/retirement';
 import {
   amountError,
   canContribute,
   hasPlan,
-
   planDraftOf,
   planErrors,
   planPayload,
+  GOAL_KINDS,
   provisionMonthlyCents,
   splitsByAccount,
   thisMonthView,
@@ -59,6 +61,13 @@ const PLAN_ERROR_KEY: Record<PlanError, GoalsTextKey> = {
   dueMonth: 'goalsErrDueMonth',
 };
 
+const KIND_TEXT: Record<GoalKind, { label: GoalsTextKey; hint: GoalsTextKey }> = {
+  RESERVE: { label: 'goalsKindReserve', hint: 'goalsKindReserveHint' },
+  EMERGENCY: { label: 'goalsKindEmergency', hint: 'goalsKindEmergencyHint' },
+  RETIREMENT: { label: 'goalsKindRetirement', hint: 'goalsKindRetirementHint' },
+  PROVISION: { label: 'goalsKindProvision', hint: 'goalsKindProvisionHint' },
+};
+
 /** Today as local 'YYYY-MM-DD' (the contribution day is a calendar day of the user). */
 function localToday(): string {
   const d = new Date();
@@ -80,7 +89,8 @@ const INPUT_CLS =
 function resolveGoalCurrentAmount(goal: SavingsGoal, accounts: Account[]): number {
   // A goal fed by investment positions already carries the value (the sum of the positions)
   if (isFromPositions(goal)) return goal.currentAmount;
-  if (goal.accountId && !hasPlan(planDraftOf(goal))) {
+  // The numbers of a retirement come from the server with its own kept amount, never with the balance of the account
+  if (goal.accountId && goal.kind !== 'RETIREMENT' && !hasPlan(planDraftOf(goal))) {
     const linkedAccount = accounts.find((a) => a.id === goal.accountId);
     if (linkedAccount && linkedAccount.type === AccountType.INVESTMENT) {
       return Math.max(0, Number(linkedAccount.totalBalance ?? linkedAccount.balance ?? 0));
@@ -90,7 +100,7 @@ function resolveGoalCurrentAmount(goal: SavingsGoal, accounts: Account[]): numbe
 }
 
 function isGoalSyncedWithInvestment(goal: SavingsGoal, accounts: Account[]): boolean {
-  if (isFromPositions(goal) || !goal.accountId || hasPlan(planDraftOf(goal))) return false;
+  if (isFromPositions(goal) || !goal.accountId || goal.kind === 'RETIREMENT' || hasPlan(planDraftOf(goal))) return false;
   const linkedAccount = accounts.find((a) => a.id === goal.accountId);
   return !!linkedAccount && linkedAccount.type === AccountType.INVESTMENT;
 }
@@ -129,6 +139,7 @@ const SavingsGoals = () => {
   // Plan fields of the form (kept apart from the form library: the rules depend on the account too)
   const [plan, setPlan] = useState<Omit<PlanDraft, 'accountId'>>({ kind: 'RESERVE', monthlyContribution: null, contributionDay: null, dueMonth: null });
   const [planTouched, setPlanTouched] = useState(false);
+  const [retirement, setRetirement] = useState<RetirementDraft>(emptyRetirementDraft);
   // Goal whose amount is being asked for a contribution, and the typed text
   const [askingId, setAskingId] = useState<string | null>(null);
   // P47 #12: the goals opened with a tap (saved, target, percent, deadline, account)
@@ -211,6 +222,7 @@ const SavingsGoals = () => {
       currentAmountMask.setValue(editingGoal.currentAmount || 0);
       const draft = planDraftOf(editingGoal);
       setPlan({ kind: draft.kind, monthlyContribution: draft.monthlyContribution, contributionDay: draft.contributionDay, dueMonth: draft.dueMonth });
+      setRetirement(retirementDraftOf(editingGoal));
       monthlyMask.setValue(draft.monthlyContribution || '');
       setPlanTouched(false);
       setValue('targetAmount', editingGoal.targetAmount || 0);
@@ -228,15 +240,34 @@ const SavingsGoals = () => {
       setValue('targetAmount', 0);
       setValue('currentAmount', 0);
       setPlan({ kind: 'RESERVE', monthlyContribution: null, contributionDay: null, dueMonth: null });
+      setRetirement(emptyRetirementDraft());
       monthlyMask.setValue('');
       setPlanTouched(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingGoal?.id, reset, setValue]);
 
+  // The target of a retirement comes from its income and rate; back to another kind it is the one typed
+  const isRetirement = plan.kind === 'RETIREMENT';
+  const retirementRate = rateOf(retirement);
+  useEffect(() => {
+    const targetCents = isRetirement
+      ? retirement.income && retirementRate ? retirementTargetCents(toCents(retirement.income), retirementRate) : 0
+      : toCents(targetAmountMask.numericValue || 0);
+    setValue('targetAmount', targetCents / 100);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRetirement, retirement.income, retirementRate, setValue]);
+
+  /** The first day of the month chosen; the day the goal already has while its month stays the same. */
+  const retirementDate = (): Date | undefined => {
+    if (!retirement.month) return undefined;
+    const kept = editingGoal?.targetDate;
+    return kept && retirementDraftOf(editingGoal).month === retirement.month ? kept : parseDateFromAPI(`${retirement.month}-01`);
+  };
+
   const onSubmit = async (data: SavingsGoalFormData) => {
     const draft: PlanDraft = { ...plan, accountId: data.accountId || '' };
-    if (planErrors(draft).length > 0) {
+    if (planErrors(draft).length > 0 || (isRetirement && retirementErrors(retirement, today.slice(0, 7)).length > 0)) {
       setPlanTouched(true);
       return;
     }
@@ -254,9 +285,10 @@ const SavingsGoals = () => {
         name: data.name,
         targetAmount: data.targetAmount,
         currentAmount: resolvedCurrentAmount,
-        targetDate: data.targetDate,
+        targetDate: isRetirement ? retirementDate() : data.targetDate,
         accountId: data.accountId || undefined,
         ...(planPayload(draft, editingGoal?.id ? 'update' : 'create') as Partial<SavingsGoal>),
+        ...(isRetirement ? retirementPayload(retirement, editingGoal?.id ? 'update' : 'create') : {}),
       };
 
       if (editingGoal?.id) {
@@ -306,7 +338,7 @@ const SavingsGoals = () => {
   // A goal with a plan is moved by its contributions; only a goal without one follows the investment balance
   const editingFromPositions = isFromPositions(editingGoal);
   const isLinkedToInvestment =
-    !!linkedAccount && linkedAccount.type === AccountType.INVESTMENT && !formHasPlan && !editingFromPositions;
+    !!linkedAccount && linkedAccount.type === AccountType.INVESTMENT && !formHasPlan && !isRetirement && !editingFromPositions;
   const provisionPreviewCents =
     plan.kind === 'PROVISION'
       ? provisionMonthlyCents({
@@ -334,7 +366,8 @@ const SavingsGoals = () => {
   const confirmAskedAmount = async (goal: SavingsGoal) => {
     if (!goal.id) return;
     const cents = toCents(amountMask.numericValue || 0);
-    const remaining = toCents(goal.targetAmount) - toCents(goal.currentAmount);
+    // A retirement takes more than what is missing: its target is a projection
+    const remaining = goal.kind === 'RETIREMENT' ? Infinity : toCents(goal.targetAmount) - toCents(goal.currentAmount);
     const err = amountError(cents, remaining);
     if (err) {
       setAmountErr(gx(err, { amount: formatCurrency(Math.max(0, remaining) / 100, baseCurrency) }));
@@ -369,7 +402,7 @@ const SavingsGoals = () => {
     const currentAmount = watchedCurrentAmount || 0;
     const targetDate = watchedTargetDate;
     
-    if (!targetDate || targetAmount <= 0) {
+    if (isRetirement || !targetDate || targetAmount <= 0) {
       return null;
     }
 
@@ -402,7 +435,7 @@ const SavingsGoals = () => {
     // Converte dias para meses (aproximadamente 30 dias por mês)
     const monthlyRate = (remainingAmount / daysRemaining) * 30;
     return monthlyRate;
-  }, [watchedTargetAmount, watchedCurrentAmount, watchedTargetDate]);
+  }, [isRetirement, watchedTargetAmount, watchedCurrentAmount, watchedTargetDate]);
 
   if (loading) {
     return <SavingsGoalsSkeleton />;
@@ -543,6 +576,8 @@ const SavingsGoals = () => {
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />{gx('goalsReached')}
                     </span>
+                  ) : goal.retirement ? (
+                    <RetirementHeadline goal={goal} view={goal.retirement} />
                   ) : (
                     <span className="block text-base font-light text-gray-900 dark:text-white">
                       {gx('goalsRemaining', { amount: formatCurrency(remaining, baseCurrency) })}
@@ -554,13 +589,17 @@ const SavingsGoals = () => {
                   )}
                   {dueLine && <span className={`block text-xs ${daysRemaining !== null && daysRemaining < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`}>{dueLine}</span>}
                 </button>
+                <GoalPriorityNote goal={goal} reached={remaining <= 0} />
                 {goalOpen && (
                 <div id={`goal-detail-${goal.id}`} className="mt-3 space-y-3 text-sm" data-testid="goal-detail">
+                {goal.retirement && <RetirementDetail goal={goal} view={goal.retirement} />}
                 <div>
+                  {!goal.retirement && (
                   <div className="flex justify-between text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
                     <span>{formatCurrency(displayCurrentAmount, baseCurrency)}</span>
                     <span>{formatCurrency(goal.targetAmount, baseCurrency)}</span>
                   </div>
+                  )}
                   <div className="mt-2 text-sm font-light text-gray-500 dark:text-gray-400">
                     {percentLabel(progress)} {t.completed}
                   </div>
@@ -614,7 +653,7 @@ const SavingsGoals = () => {
                     </div>
                   )}
                 </div>
-                {monthlySavings !== null && monthlySavings > 0 && !hasPlan(planDraftOf(goal)) && (
+                {monthlySavings !== null && monthlySavings > 0 && !goal.retirement && !hasPlan(planDraftOf(goal)) && (
                   <div>
                     <div className="border border-blue-200 dark:border-blue-800 rounded-lg p-3">
                       <p className="text-sm font-light text-gray-600 dark:text-gray-400">
@@ -768,7 +807,7 @@ const SavingsGoals = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 min-w-0">
+            <form onSubmit={handleSubmit(onSubmit, () => setPlanTouched(true))} className="space-y-4 min-w-0">
               <div>
                 <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
                   {t.goalName}
@@ -788,7 +827,7 @@ const SavingsGoals = () => {
               <fieldset>
                 <legend className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">{gx('goalsKindLabel')}</legend>
                 <div role="radiogroup" aria-label={gx('goalsKindLabel')} className="grid grid-cols-2 gap-2">
-                  {(['RESERVE', 'PROVISION'] as GoalKind[]).map((kind) => (
+                  {GOAL_KINDS.map((kind) => (
                     <button
                       key={kind}
                       type="button"
@@ -801,15 +840,22 @@ const SavingsGoals = () => {
                           : 'border-gray-200 text-gray-700 dark:border-gray-800 dark:text-gray-300'
                       }`}
                     >
-                      {kind === 'RESERVE' ? gx('goalsKindReserve') : gx('goalsKindProvision')}
+                      {gx(KIND_TEXT[kind].label)}
                     </button>
                   ))}
                 </div>
                 <p className="mt-1 text-xs font-light text-gray-400 dark:text-gray-500">
-                  {plan.kind === 'RESERVE' ? gx('goalsKindReserveHint') : gx('goalsKindProvisionHint')}
+                  {gx(KIND_TEXT[plan.kind].hint)}
                 </p>
               </fieldset>
 
+              {isRetirement ? (
+                <RetirementFields
+                  draft={retirement}
+                  onChange={(patch) => setRetirement((prev) => ({ ...prev, ...patch }))}
+                  errors={planTouched ? retirementErrors(retirement, today.slice(0, 7)) : []}
+                />
+              ) : (
               <div>
                 <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
                   {t.targetAmount}
@@ -837,6 +883,7 @@ const SavingsGoals = () => {
                   <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.targetAmount.message}</p>
                 )}
               </div>
+              )}
 
               <div>
                 <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
@@ -891,6 +938,7 @@ const SavingsGoals = () => {
                 )}
               </div>
 
+              {!isRetirement && (
               <div className="min-w-0">
                 <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
                   {t.targetDate}
@@ -908,6 +956,7 @@ const SavingsGoals = () => {
                   {...register('targetDate')}
                 />
               </div>
+              )}
 
               <div>
                 <label className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
@@ -935,6 +984,7 @@ const SavingsGoals = () => {
                 {planErrorText('account')}
               </div>
 
+              {!isRetirement && (
               <div className="grid grid-cols-2 gap-3">
                 <div className="min-w-0">
                   <label htmlFor="goal-monthly" className="block text-sm font-light text-gray-500 dark:text-gray-400 mb-2">
@@ -974,6 +1024,7 @@ const SavingsGoals = () => {
                   />
                 </div>
               </div>
+              )}
               {plan.kind === 'PROVISION' && (
                 <p className="-mt-2 text-xs font-light text-gray-400 dark:text-gray-500">{gx('goalsMonthlyOptionalProvision')}</p>
               )}

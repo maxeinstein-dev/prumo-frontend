@@ -8,6 +8,7 @@ import type { SavingsGoal, SavingsGoalsSummary } from '../hooks/api/useSavingsGo
 import type { LedgerEntry, Person, PersonBalance, PersonMonth } from '../hooks/api/usePeople';
 import type { AccountPositions, Movement, Position, PositionDetail } from '../utils/investments';
 import type { AssetClass, BenchmarksData, EvolutionData, Figures, PortfolioClass, PortfolioData, PortfolioPosition } from '../utils/portfolio';
+import { retirementNumbers, retirementTargetCents, simulateMonthly } from '../utils/retirement';
 import { DEMO_BROKER_ID, DEMO_BROKER_NAME, DEMO_CARD_ID, DEMO_HOUSEHOLD_ID, DEMO_PAYER, DEMO_SAVINGS_ID, DEMO_USER_ID, addMonths, invoiceMonthOf, round2, type DemoWorld } from './demoData';
 
 const stampOf = (w: DemoWorld) => `${w.today}T12:00:00.000Z`;
@@ -15,15 +16,47 @@ const stampOf = (w: DemoWorld) => `${w.today}T12:00:00.000Z`;
 /* ---------- Metas ---------- */
 
 export const DEMO_GOAL_ID = 'demo-meta-viagem';
+const DEMO_EMERGENCY_ID = 'demo-meta-reserva';
+
+const NO_PLAN = (w: DemoWorld): SavingsGoal['thisMonth'] => ({ month: w.month, status: 'none', date: null, plannedAmount: 0, contributedAmount: 0 });
+
+/** Invented premises; the numbers come from the same math the app previews with. R$ 400,00 were kept last month. */
+function demoRetirement(w: DemoWorld): SavingsGoal {
+  const incomeCents = 300000;
+  const realRatePct = 5;
+  const balanceCents = 1450000;
+  const keptCents = 40000;
+  const months = 264;
+  const now = retirementNumbers({ incomeCents, realRatePct, months, balanceCents }).requiredCents ?? 0;
+  const before = retirementNumbers({ incomeCents, realRatePct, months: months + 1, balanceCents: balanceCents - keptCents }).requiredCents ?? 0;
+  const view = { incomeToday: incomeCents / 100, realRatePct, monthsLeft: months };
+  return {
+    id: 'demo-meta-aposentadoria', householdId: DEMO_HOUSEHOLD_ID, name: 'Aposentadoria', targetAmount: retirementTargetCents(incomeCents, realRatePct) / 100,
+    currentAmount: balanceCents / 100, targetDate: `${addMonths(w.month, months)}-01`, kind: 'RETIREMENT', thisMonth: NO_PLAN(w),
+    retirement: {
+      ...view, monthlyIncome: incomeCents / 100, incomeMonth: w.month, targetAge: 60, status: 'contribute', requiredMonthly: now / 100,
+      previous: {
+        month: addMonths(w.month, -1), requiredMonthly: before / 100, change: Math.abs(now - before) / 100, contributed: keptCents / 100,
+        direction: now < before ? 'down' : 'up', reason: now < before ? 'kept' : 'kept_less',
+      },
+      pace: { months: 6, average: keptCents / 100, incomeAtDate: (simulateMonthly({ view, balanceCents, monthlyCents: keptCents }) ?? 0) / 100 },
+      priorityGoal: { id: DEMO_EMERGENCY_ID, name: 'Seis meses de despesas' },
+    },
+    createdAt: stampOf(w), updatedAt: stampOf(w),
+  };
+}
 
 export function demoGoals(w: DemoWorld): SavingsGoal[] {
   return [{
+    id: DEMO_EMERGENCY_ID, householdId: DEMO_HOUSEHOLD_ID, name: 'Seis meses de despesas', targetAmount: 12000, currentAmount: 7800,
+    kind: 'EMERGENCY', thisMonth: NO_PLAN(w), createdAt: stampOf(w), updatedAt: stampOf(w),
+  }, {
     id: DEMO_GOAL_ID, householdId: DEMO_HOUSEHOLD_ID, name: 'Viagem de férias', targetAmount: 8000, currentAmount: 3200,
     targetDate: `${addMonths(w.month, 7)}-01`, accountId: DEMO_SAVINGS_ID, kind: 'RESERVE', monthlyContribution: 500,
     contributionDay: 10,
     thisMonth: { month: w.month, status: 'pending', date: null, plannedAmount: 500, contributedAmount: 0 },
     createdAt: stampOf(w), updatedAt: stampOf(w),
-  }];
+  }, demoRetirement(w)];
 }
 
 export function demoGoalsSummary(w: DemoWorld): SavingsGoalsSummary {

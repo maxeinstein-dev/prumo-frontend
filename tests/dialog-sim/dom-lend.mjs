@@ -2,7 +2,7 @@
 // but the scenarios run on a jsdom window. `lendDom(w)` puts them on globalThis and returns the function that gives back
 // what was there before (Node has its own EventTarget and CustomEvent: they must come back, not vanish).
 const NAMES = ['HTMLElement', 'Element', 'Node', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement', 'SVGElement',
-  'MutationObserver', 'KeyboardEvent', 'MouseEvent', 'CustomEvent', 'EventTarget', 'getComputedStyle'];
+  'MutationObserver', 'KeyboardEvent', 'MouseEvent', 'CustomEvent', 'EventTarget', 'NodeFilter', 'getComputedStyle'];
 
 export function lendDom(w) {
   const before = new Map(NAMES.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));

@@ -47,6 +47,7 @@ export function registerGoalsScenarios({ B, w, fake, scenario, flush, click }) {
     delete globalThis.__savingsGoalsPayload;
     delete globalThis.__savingsGoalsSummary;
     delete globalThis.__contributeError;
+    delete globalThis.__goalWrites;
     delete globalThis.__translations;
     restore?.();
     restore = null;
@@ -145,6 +146,118 @@ export function registerGoalsScenarios({ B, w, fake, scenario, flush, click }) {
         await flush(20);
         assert.match(text(), new RegExp(ptBR.goalsDuplicateTitle), 'the question did not open');
         assert.deepEqual(globalThis.__toasts.filter(([kind]) => kind === 'error'), []);
+      });
+    });
+
+    // Retirement by income (specs/tickets/aposentadoria-aporte-necessario). The numbers come from the server; the typed
+    // simulation is computed here and nothing of it is sent.
+    const VIEW = (over = {}) => ({
+      monthlyIncome: 1000, incomeMonth: '2030-01', incomeToday: 1000, realRatePct: 5, targetAge: 60, monthsLeft: 240, status: 'contribute',
+      requiredMonthly: 591.42, previous: { month: '2030-01', requiredMonthly: 580, change: 11.42, direction: 'up', reason: 'nothing_kept', contributed: 0 },
+      pace: { months: 6, average: 100, incomeAtDate: 169.09 }, priorityGoal: { id: 'g9', name: 'Reserva inventada' }, ...over,
+    });
+    const RETIREMENT = (over = {}, view = {}) => GOAL({
+      kind: 'RETIREMENT', name: 'Aposentadoria', targetAmount: 240000, currentAmount: 0, accountId: undefined, targetDate: '2050-01-01T00:00:00.000Z',
+      monthlyContribution: null, contributionDay: null, thisMonth: { month, status: 'none', date: null, plannedAmount: 0, contributedAmount: 0 },
+      retirement: VIEW(view), ...over,
+    });
+    const setter = () => Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    const typeInto = async (id, value) => {
+      const el = document.getElementById(id);
+      assert.ok(el, `no field ${id}`);
+      await B.act(async () => { setter().call(el, value); el.dispatchEvent(new w.Event('input', { bubbles: true })); });
+      await flush(5);
+    };
+    const button = (re) => [...document.querySelectorAll('button')].find((b) => re.test(b.textContent.trim()));
+
+    as(`RET-a the card says the contribution in one sentence and what comes first; the rest opens with a tap${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([RETIREMENT()]);
+        assert.match(card().textContent, /Para se aposentar aos 60 com R\$ 1000\.00 por mês, aporte R\$ 591\.42 por mês/);
+        assert.match(card().textContent, /Prioridade agora: Reserva inventada/);
+        assert.doesNotMatch(card().textContent, /Faltam|Subiu|Simular|240000/);
+        assert.ok(countMoney(card().textContent) <= 2);
+        await click(card().querySelector('[data-testid="goal-toggle"]'));
+        await flush(10);
+        for (const shown of [/Patrimônio necessário/, /240000\.00/, /580\.00/, /Subiu R\$ 11\.42: nada aportado desde 01\/2030/, /169\.09/, /5%/, /inflação/, /Simular/]) assert.match(card().textContent, shown);
+        assert.doesNotMatch(card().textContent, new RegExp(ptBR.monthlySavingsNeeded), 'the old estimate, which ignores the rate, shows too');
+      });
+    });
+
+    as(`RET-b the simulation answers while typing and sends nothing${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([RETIREMENT()]);
+        globalThis.__goalWrites = [];
+        await click(card().querySelector('[data-testid="goal-toggle"]'));
+        await flush(10);
+        await typeInto('ret-extra-g1', '10.000,00');
+        assert.match(card().textContent, /O aporte cai para R\$ 526\.03 por mês \(R\$ 65\.39 a menos\)/);
+        await typeInto('ret-extra-g1', '');
+        assert.doesNotMatch(card().textContent, /O aporte cai/);
+        await typeInto('ret-monthly-g1', '591,42');
+        assert.match(card().textContent, /Renda de R\$ (1000\.00|999\.99) por mês na data/);
+        assert.deepEqual(globalThis.__goalWrites, []);
+      });
+    });
+
+    as(`RET-c the emergency reserve says it comes first while it is not complete${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([GOAL({ kind: 'EMERGENCY' })]);
+        assert.match(card().textContent, /Prioridade: vem antes das outras metas/);
+        await unmount();
+        await mount([GOAL({ kind: 'EMERGENCY', currentAmount: 8000 })]);
+        assert.doesNotMatch(card().textContent, /Prioridade/);
+      });
+    });
+
+    as(`RET-d the form asks income, month, age and rate; it refuses what is missing and sends no target${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([GOAL()]);
+        globalThis.__goalWrites = [];
+        await click(button(new RegExp(ptBR.newGoal)));
+        await flush(20);
+        await click(button(/^Aposentadoria$/));
+        await flush(10);
+        for (const gone of ['goal-monthly', 'goal-day', 'goal-due-month']) assert.equal(document.getElementById(gone), null, gone);
+        const name = document.querySelector('form input[name="name"]');
+        await B.act(async () => { setter().call(name, 'Aposentadoria'); name.dispatchEvent(new w.Event('input', { bubbles: true })); });
+        const save = document.querySelector('form button[type="submit"]');
+        await B.act(async () => { save.click(); });
+        await flush(30);
+        assert.match(text(), /Informe a renda por mês/);
+        assert.match(text(), /Escolha um mês à frente/);
+        assert.deepEqual(globalThis.__goalWrites, []);
+        await typeInto('goal-ret-income', '1.000,00');
+        await typeInto('goal-ret-month', '2050-01');
+        await typeInto('goal-ret-age', '60');
+        assert.match(text(), /Patrimônio necessário: R\$ 240000\.00/);
+        await B.act(async () => { save.click(); });
+        await flush(30);
+        assert.equal(globalThis.__goalWrites.length, 1, text().slice(-400));
+        const [kind, body] = globalThis.__goalWrites[0];
+        assert.equal(kind, 'create');
+        assert.deepEqual({ kind: body.kind, monthlyIncome: body.monthlyIncome, realRatePct: body.realRatePct, targetAge: body.targetAge, targetDate: body.targetDate },
+          { kind: 'RETIREMENT', monthlyIncome: 1000, realRatePct: 5, targetAge: 60, targetDate: '2050-01-01' });
+        assert.ok(!('targetAmount' in body), 'the target is computed by the server');
+      });
+    });
+
+    as(`RET-e editing keeps the kind, the premises and the date${suffix}`, async () => {
+      await atWidth(w, wide, async () => {
+        await mount([RETIREMENT({}, { realRatePct: 4.5 })]);
+        globalThis.__goalWrites = [];
+        await click(card().querySelector(`button[aria-label="${ptBR.moreOptions}"]`));
+        await flush(20);
+        await click(button(new RegExp(`^${ptBR.edit}$`)));
+        await flush(20);
+        assert.equal(document.getElementById('goal-ret-month').value, '2050-01');
+        assert.equal(document.getElementById('goal-ret-rate').value, '4,5');
+        await B.act(async () => { document.querySelector('form button[type="submit"]').click(); });
+        await flush(30);
+        assert.equal(globalThis.__goalWrites.length, 1);
+        const body = globalThis.__goalWrites[0][1];
+        assert.deepEqual([body.kind, body.monthlyIncome, body.realRatePct, body.targetAge, body.targetDate], ['RETIREMENT', 1000, 4.5, 60, '2050-01-01']);
+        assert.ok(!('targetAmount' in body));
       });
     });
   }

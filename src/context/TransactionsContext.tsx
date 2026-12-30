@@ -64,6 +64,7 @@ import { useCategories } from '../hooks/api/useCategories';
 import { installmentPurchaseBody } from '../utils/installmentPurchase';
 // Import parseDateFromAPI and formatDateForAPI from utils
 import { parseDateFromAPI, formatDateForAPI } from '../utils/format';
+import { goalKindOf } from '../utils/savingsGoalsPlan';
 import { conflictMessage, isConflict } from '../utils/transactionConflict';
 import { limitFromApi } from '../utils/spendingScreen';
 import { normalizeStrategy } from '../utils/forecastStrategy';
@@ -354,9 +355,10 @@ const convertSavingsGoalFromBackend = (g: BackendSavingsGoal): SavingsGoal => {
     name: g.name,
     targetAmount: Number(g.targetAmount),
     currentAmount: Number(g.currentAmount),
-    targetDate: g.targetDate ? new Date(g.targetDate) : undefined,
+    // A calendar day: read as local, or saving the form again would move it to the day before
+    targetDate: g.targetDate ? parseDateFromAPI(g.targetDate) : undefined,
     accountId: g.accountId,
-    kind: g.kind === 'PROVISION' ? 'PROVISION' : 'RESERVE',
+    kind: goalKindOf(g.kind),
     monthlyContribution: g.monthlyContribution === null || g.monthlyContribution === undefined ? null : Number(g.monthlyContribution),
     contributionDay: g.contributionDay ?? null,
     dueMonth: g.dueMonth ?? null,
@@ -366,6 +368,7 @@ const convertSavingsGoalFromBackend = (g: BackendSavingsGoal): SavingsGoal => {
     valueDate: g.valueDate ?? null,
     estimated: g.estimated === true,
     noQuote: g.noQuote === true,
+    retirement: g.retirement ?? null,
   };
 };
 
@@ -979,7 +982,9 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     await createSavingsGoal.mutateAsync({
       ...(householdId && { householdId }), // Only include if exists
       name: goal.name,
-      targetAmount: goal.targetAmount,
+      ...(goal.kind === 'RETIREMENT'
+        ? { monthlyIncome: goal.monthlyIncome, realRatePct: goal.realRatePct, ...(goal.targetAge ? { targetAge: goal.targetAge } : {}) }
+        : { targetAmount: goal.targetAmount }),
       currentAmount: goal.currentAmount ?? 0,
       targetDate: goal.targetDate ? formatDateForAPI(goal.targetDate) : undefined,
       accountId: goal.accountId,
@@ -1010,6 +1015,13 @@ export const TransactionsProvider = ({ children }: TransactionsProviderProps) =>
     if (goal.monthlyContribution !== undefined) updateData.monthlyContribution = goal.monthlyContribution;
     if (goal.contributionDay !== undefined) updateData.contributionDay = goal.contributionDay;
     if (goal.dueMonth !== undefined) updateData.dueMonth = goal.dueMonth;
+    if (goal.kind === 'RETIREMENT') {
+      // The target comes from these on the server
+      delete updateData.targetAmount;
+      if (goal.monthlyIncome !== undefined) updateData.monthlyIncome = goal.monthlyIncome;
+      if (goal.realRatePct !== undefined) updateData.realRatePct = goal.realRatePct;
+      if (goal.targetAge !== undefined) updateData.targetAge = goal.targetAge;
+    }
 
     await updateSavingsGoal.mutateAsync({ id, ...updateData });
     analyticsHelpers.logSavingsGoalUpdated();

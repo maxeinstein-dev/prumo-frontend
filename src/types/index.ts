@@ -197,10 +197,16 @@ export interface SavingsGoal {
   valueDate?: string | null;
   estimated?: boolean;
   noQuote?: boolean;
+  /** RETIREMENT: the numbers of the server (read only) and the premises the form sends. */
+  retirement?: GoalRetirement | null;
+  monthlyIncome?: number;
+  realRatePct?: number;
+  targetAge?: number | null;
 }
 
 import { User } from 'firebase/auth';
 import type { GoalKind, GoalThisMonth } from '../utils/savingsGoalsPlan';
+import type { GoalRetirement } from '../utils/retirement';
 
 export interface AuthContextType {
   currentUser: User | null;

@@ -48,6 +48,8 @@ const EN: Record<string, string> = {
   'Casa de exemplo': 'Sample household',
   'Visitante': 'Visitor',
   'Viagem de férias': 'Vacation trip',
+  'Seis meses de despesas': 'Six months of expenses',
+  'Aposentadoria': 'Retirement',
   'Tesouro Selic': 'Brazilian Treasury (Selic)',
   'CDB 110% do CDI (exemplo)': 'Bank CD at 110% of CDI (sample)',
   'Fundo imobiliário de exemplo': 'Sample real estate fund',

@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import { contributionBody, type GoalKind, type GoalThisMonth } from '../../utils/savingsGoalsPlan';
+import type { GoalRetirement } from '../../utils/retirement';
 
 export interface SavingsGoal {
   id: string;
@@ -25,6 +26,8 @@ export interface SavingsGoal {
   valueDate?: string | null;
   estimated?: boolean;
   noQuote?: boolean;
+  /** RETIREMENT only. */
+  retirement?: GoalRetirement | null;
   remaining?: number;
   createdAt: string;
   updatedAt: string;
@@ -88,7 +91,8 @@ export function useCreateSavingsGoal() {
     mutationFn: async (data: {
       householdId?: string; // Optional - backend will create personal household if not provided
       name: string;
-      targetAmount: number;
+      /** Left out on a retirement: it comes from the income and the rate. */
+      targetAmount?: number;
       currentAmount?: number;
       targetDate?: string;
       accountId?: string;
@@ -96,6 +100,9 @@ export function useCreateSavingsGoal() {
       monthlyContribution?: number;
       contributionDay?: number;
       dueMonth?: string;
+      monthlyIncome?: number;
+      realRatePct?: number;
+      targetAge?: number;
     }) => {
       const response = await apiClient.post<SavingsGoal>('/savings-goals', {
         ...data,
