@@ -1,6 +1,6 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import CategoryCombobox from '../CategoryCombobox';
 import MoneyInput from '../MoneyInput';
 import { moneyPlaceholder } from '../../utils/moneyField';
@@ -19,10 +19,15 @@ import {
   INSTALLMENT_SHORTCUTS,
   MAX_INSTALLMENTS,
   SIMULATOR_ERRORS,
+  ceilingRows,
+  comparisonView,
+  installmentsTotal,
   simulationRequest,
   simulationRows,
   simulationSummary,
+  type CeilingCell,
   type PurchaseSimulation,
+  type SimulatorError,
 } from '../../utils/purchaseSimulation';
 
 interface PurchaseSimulatorProps {
@@ -34,16 +39,51 @@ interface PurchaseSimulatorProps {
 const FIELD = 'min-h-[44px] w-full rounded-xl border border-rc-line bg-rc-card2 px-3 text-base text-rc-ink placeholder:text-rc-ink2';
 const LABEL = 'mb-1 block text-sm font-medium text-rc-ink';
 
+/** The errors about a field behind "Mais opções": it opens so the field can be seen. */
+const MORE_ERRORS: readonly SimulatorError[] = ['ownShare', 'downPayment', 'cashback', 'yieldCdi'];
+
+/** A row that opens what is under it. The content stays mounted, so a typed field is never lost. */
+function Disclosure({ label, open, onToggle, testId, children }: { label: string; open: boolean; onToggle: () => void; testId: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div>
+      <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} className="flex min-h-[44px] w-full items-center justify-between gap-2 text-sm font-semibold text-rc-ink" data-testid={testId}>
+        {label}
+        <ChevronDown className={`h-4 w-4 flex-none transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      <div id={id} hidden={!open}>{children}</div>
+    </div>
+  );
+}
+
+function CeilingValue({ cell }: { cell: CeilingCell | null }) {
+  if (!cell) return <>—</>;
+  return (
+    <>
+      <span className={`block font-semibold ${cell.over ? 'text-rc-red' : 'text-rc-ink'}`}>{cell.text}</span>
+      <span className="block text-xs text-rc-ink2">{cell.month}</span>
+    </>
+  );
+}
+
 /**
- * "Simular compra" (P20): how the coming months look if a purchase were made in N installments. Nothing is saved; every
- * number comes from POST /dashboard/purchase-simulation. Full screen on the phone, a side panel from 768 px up.
+ * "Simular compra" (P20): is it better to pay at once or in installments, does it fit, and how the coming months look.
+ * Nothing is saved; every number comes from POST /dashboard/purchase-simulation. Full screen on the phone, a centered
+ * window from 768 px up.
  */
 export default function PurchaseSimulator({ open, onClose, currency }: PurchaseSimulatorProps) {
   const { householdId } = useDefaultHousehold();
   const accountsQuery = useAccounts({ householdId: householdId ?? '' });
   const simulation = usePurchaseSimulation();
   const titleId = useId();
-  const [amount, setAmount] = useState('');
+  const [cashPrice, setCashPrice] = useState('');
+  const [installmentAmount, setInstallmentAmount] = useState('');
+  const [downPayment, setDownPayment] = useState('');
+  const [cashback, setCashback] = useState('');
+  const [yieldCdi, setYieldCdi] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [mathOpen, setMathOpen] = useState(false);
+  const [monthsOpen, setMonthsOpen] = useState(false);
   const [installments, setInstallments] = useState('12');
   const [accountId, setAccountId] = useState('');
   const [categoryName, setCategoryName] = useState('');
@@ -72,19 +112,69 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
   const categoryLabel = (name: string): string => getCategoryDisplayName(name, t as unknown as Record<string, string>, customCategories as CustomCategoryInfo[] | undefined);
   const summary = useMemo(() => (result ? simulationSummary(result, money, categoryLabel) : null), [result, currency, customCategories]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const comparison = useMemo(() => (result ? comparisonView(result, money) : null), [result, currency, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ceilings = useMemo(() => (result ? ceilingRows(result, money, categoryLabel) : []), [result, currency, customCategories, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = installmentsTotal({ installments, installmentAmount, downPayment });
+
+  // The answer is below the form: bring it into view when it arrives
+  const resultRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ block: 'start' });
+  }, [result]);
+
   if (!open) return null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!householdId) return;
-    const request = simulationRequest({ amount, installments, accountId, categoryName, firstMonth, ownShare }, householdId);
+    const request = simulationRequest({ cashPrice, installments, installmentAmount, downPayment, cashback, yieldCdi, accountId, categoryName, firstMonth, ownShare }, householdId);
     if (!request.ok) {
       setFormError(SIMULATOR_ERRORS[request.error]);
+      if (MORE_ERRORS.includes(request.error)) setMoreOpen(true);
       return;
     }
     setFormError(null);
     simulation.mutate(request.body);
   };
+
+  const months = result && summary && (
+    <>
+      {summary.tightest && <p className="text-base font-semibold" data-testid="sim-tightest">{summary.tightest}</p>}
+      {summary.share && <p className="text-sm text-rc-ink2" data-testid="sim-share">{summary.share}</p>}
+      {summary.average && <p className="text-sm text-rc-ink2">{summary.average}</p>}
+      {summary.overruns.length > 0 && (
+        <ul className="space-y-1 rounded-xl bg-rc-red-soft p-3 text-sm text-rc-red" data-testid="sim-overruns">
+          {summary.overruns.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      )}
+
+      <div className="overflow-hidden rounded-xl border border-rc-line bg-rc-card">
+        <table className="w-full table-fixed text-xs tabular-nums sm:text-sm">
+          <thead>
+            <tr className="text-left text-xs text-rc-ink2">
+              <th scope="col" className="w-[17%] px-2 py-2 font-medium">{tx('statementSimColMonth')}</th>
+              <th scope="col" className="px-1 py-2 text-right font-medium">{tx('statementSimColCommitted')}</th>
+              <th scope="col" className="px-1 py-2 text-right font-medium">{tx('statementSimColInstallment')}</th>
+              <th scope="col" className="px-1 py-2 text-right font-medium">{tx('statementSimColTotal')}</th>
+              <th scope="col" className="px-2 py-2 text-right font-medium">{tx('statementSimColLeftover')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.month} data-testid={`sim-row-${row.month}`} data-over-budget={row.overBudget} className={`border-t border-rc-line ${row.overBudget ? 'bg-rc-red-soft text-rc-red' : ''}`}>
+                <th scope="row" className="px-2 py-2 text-left font-medium">{row.label}</th>
+                <td className="px-1 py-2 text-right">{plain(row.committed)}</td>
+                <td className="px-1 py-2 text-right">{row.hasInstallment ? plain(row.newInstallment) : '—'}</td>
+                <td className="px-1 py-2 text-right font-semibold">{plain(row.total)}</td>
+                <td className={`px-2 py-2 text-right font-semibold ${row.leftoverNegative ? 'text-rc-red' : ''}`}>{plain(row.leftover)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-rc-ink2">{tx('statementSimAmountsInReais')} {summary.incomeNote}{result.comparison && ` ${tx('statementSimLeftoverNote')}`}</p>
+    </>
+  );
 
   return (
     // Full screen on the phone; from 768 px up a centered window (P47 #21), like the other windows of the app
@@ -109,13 +199,25 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
           <p className="text-sm text-rc-ink2">{tx('statementSimIntro')}</p>
 
           <div>
-            <label htmlFor="sim-amount" className={LABEL}>{tx('statementSimAmountLabel')}</label>
-            <MoneyInput id="sim-amount" autoComplete="off" placeholder={moneyPlaceholder()} value={amount} onValueChange={setAmount} className={`${FIELD} tabular-nums`} />
+            <label htmlFor="sim-cash" className={LABEL}>{tx('statementSimCashLabel')}</label>
+            <MoneyInput id="sim-cash" placeholder={moneyPlaceholder()} value={cashPrice} onValueChange={setCashPrice} className={`${FIELD} tabular-nums`} />
           </div>
 
           <div>
-            <label htmlFor="sim-installments" className={LABEL}>{tx('statementSimInstallments')}</label>
-            <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={tx('statementSimInstallmentShortcuts')}>
+            <div className="grid grid-cols-[2fr_3fr] gap-3">
+              <div>
+                <label htmlFor="sim-installments" className={LABEL}>{tx('statementSimInstallments')}</label>
+                <input id="sim-installments" type="number" inputMode="numeric" min={1} max={MAX_INSTALLMENTS} value={installments} onChange={(e) => setInstallments(e.target.value)} className={FIELD} />
+              </div>
+              <div>
+                <label htmlFor="sim-installment-amount" className={LABEL}>{tx('statementSimInstallmentAmountLabel')}</label>
+                <MoneyInput id="sim-installment-amount" placeholder={moneyPlaceholder()} value={installmentAmount} onValueChange={setInstallmentAmount} aria-describedby="sim-installments-total" className={`${FIELD} tabular-nums`} />
+              </div>
+            </div>
+            <p id="sim-installments-total" className="mt-1 text-xs text-rc-ink2" data-testid="sim-installments-total">
+              {total === null ? tx('statementSimInstallmentAmountHint') : tx('statementSimInstallmentsTotal', { amount: money(total) })}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={tx('statementSimInstallmentShortcuts')}>
               {INSTALLMENT_SHORTCUTS.map((n) => (
                 <button
                   key={n}
@@ -128,7 +230,6 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
                 </button>
               ))}
             </div>
-            <input id="sim-installments" type="number" inputMode="numeric" min={1} max={MAX_INSTALLMENTS} value={installments} onChange={(e) => setInstallments(e.target.value)} className={FIELD} />
           </div>
 
           <div>
@@ -147,29 +248,49 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
             <CategoryCombobox value={categoryName} onValueChange={setCategoryName} type={TransactionType.EXPENSE} showAllOption allOptionLabel={tx('statementSimNoCategory')} householdId={householdId} />
           </div>
 
-          <div>
-            <label htmlFor="sim-own-share" className={LABEL}>{tx('statementSimOwnShareLabel')}</label>
-            <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={tx('statementSimOwnShareShortcuts')}>
-              {['50', '100'].map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={(ownShare || '100') === p}
-                  onClick={() => setOwnShare(p === '100' ? '' : p)}
-                  className={`min-h-[44px] min-w-[44px] rounded-xl border px-3 text-sm font-semibold ${(ownShare || '100') === p ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink'}`}
-                >
-                  {p === '100' ? tx('statementSimJustMe') : tx('statementSimHalfHalf')}
-                </button>
-              ))}
-            </div>
-            <input id="sim-own-share" inputMode="decimal" autoComplete="off" placeholder="100" value={ownShare} onChange={(e) => setOwnShare(e.target.value)} aria-describedby="sim-own-share-hint" className={`${FIELD} tabular-nums`} />
-            <p id="sim-own-share-hint" className="mt-1 text-xs text-rc-ink2">{tx('statementSimOwnShareHint')}</p>
-          </div>
+          <Disclosure label={tx('statementSimMore')} open={moreOpen} onToggle={() => setMoreOpen((v) => !v)} testId="sim-more">
+            <div className="space-y-4 pt-2">
+              <div>
+                <label htmlFor="sim-own-share" className={LABEL}>{tx('statementSimOwnShareLabel')}</label>
+                <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={tx('statementSimOwnShareShortcuts')}>
+                  {['50', '100'].map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      aria-pressed={(ownShare || '100') === p}
+                      onClick={() => setOwnShare(p === '100' ? '' : p)}
+                      className={`min-h-[44px] min-w-[44px] rounded-xl border px-3 text-sm font-semibold ${(ownShare || '100') === p ? 'border-rc-ink bg-rc-ink text-rc-bg' : 'border-rc-line bg-rc-card text-rc-ink'}`}
+                    >
+                      {p === '100' ? tx('statementSimJustMe') : tx('statementSimHalfHalf')}
+                    </button>
+                  ))}
+                </div>
+                <input id="sim-own-share" inputMode="decimal" autoComplete="off" placeholder="100" value={ownShare} onChange={(e) => setOwnShare(e.target.value)} aria-describedby="sim-own-share-hint" className={`${FIELD} tabular-nums`} />
+                <p id="sim-own-share-hint" className="mt-1 text-xs text-rc-ink2">{tx('statementSimOwnShareHint')}</p>
+              </div>
 
-          <div>
-            <label htmlFor="sim-first-month" className={LABEL}>{tx('statementSimFirstMonthLabel')}</label>
-            <input id="sim-first-month" type="month" value={firstMonth} onChange={(e) => setFirstMonth(e.target.value)} className={FIELD} />
-          </div>
+              <div>
+                <label htmlFor="sim-first-month" className={LABEL}>{tx('statementSimFirstMonthLabel')}</label>
+                <input id="sim-first-month" type="month" value={firstMonth} onChange={(e) => setFirstMonth(e.target.value)} className={FIELD} />
+              </div>
+
+              <div>
+                <label htmlFor="sim-down-payment" className={LABEL}>{tx('statementSimDownPaymentLabel')}</label>
+                <MoneyInput id="sim-down-payment" placeholder={moneyPlaceholder()} value={downPayment} onValueChange={setDownPayment} className={`${FIELD} tabular-nums`} />
+              </div>
+
+              <div>
+                <label htmlFor="sim-cashback" className={LABEL}>{tx('statementSimCashbackLabel')}</label>
+                <input id="sim-cashback" inputMode="decimal" autoComplete="off" placeholder="0" value={cashback} onChange={(e) => setCashback(e.target.value)} className={`${FIELD} tabular-nums`} />
+              </div>
+
+              <div>
+                <label htmlFor="sim-yield" className={LABEL}>{tx('statementSimYieldLabel')}</label>
+                <input id="sim-yield" inputMode="decimal" autoComplete="off" placeholder="100" value={yieldCdi} onChange={(e) => setYieldCdi(e.target.value)} aria-describedby="sim-yield-hint" className={`${FIELD} tabular-nums`} />
+                <p id="sim-yield-hint" className="mt-1 text-xs text-rc-ink2">{tx('statementSimYieldHint')}</p>
+              </div>
+            </div>
+          </Disclosure>
 
           {formError && <p role="alert" className="text-sm text-rc-red" data-testid="sim-form-error">{formError}</p>}
           {simulation.isError && <p role="alert" className="text-sm text-rc-red" data-testid="sim-server-error">{getErrorMessage(simulation.error, tx('statementSimServerError'))}</p>}
@@ -180,41 +301,55 @@ export default function PurchaseSimulator({ open, onClose, currency }: PurchaseS
         </form>
 
         {result && summary && (
-          <section className="space-y-3 border-t border-rc-line px-4 py-4" aria-label={tx('statementSimResultLabel')} data-testid="sim-result">
-            {summary.tightest && <p className="text-base font-semibold" data-testid="sim-tightest">{summary.tightest}</p>}
-            {summary.share && <p className="text-sm text-rc-ink2" data-testid="sim-share">{summary.share}</p>}
-            {summary.average && <p className="text-sm text-rc-ink2">{summary.average}</p>}
-            {summary.overruns.length > 0 && (
-              <ul className="space-y-1 rounded-xl bg-rc-red-soft p-3 text-sm text-rc-red" data-testid="sim-overruns">
-                {summary.overruns.map((line) => <li key={line}>{line}</li>)}
-              </ul>
+          <section ref={resultRef} className="space-y-3 border-t border-rc-line px-4 py-4" aria-label={tx('statementSimResultLabel')} data-testid="sim-result">
+            {comparison && (
+              <div className="rounded-2xl border border-rc-line bg-rc-card p-4" data-testid="sim-comparison">
+                <p className="text-lg font-bold" data-testid="sim-headline">{comparison.headline}</p>
+                <p className="mt-1 text-sm text-rc-ink2" data-testid="sim-reason">{comparison.reason}</p>
+                <p className="mt-3 rounded-xl bg-rc-card2 p-3 text-sm text-rc-ink" data-testid="sim-everyday">{comparison.everyday}</p>
+                <Disclosure label={tx('statementSimShowMath')} open={mathOpen} onToggle={() => setMathOpen((v) => !v)} testId="sim-math">
+                  <dl className="divide-y divide-rc-line text-sm tabular-nums">
+                    {comparison.lines.map(([label, value]) => (
+                      <div key={label} className="flex items-baseline justify-between gap-3 py-2">
+                        <dt className="min-w-0 text-rc-ink2">{label}</dt>
+                        <dd className="flex-none font-semibold">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {comparison.notes.map((note) => <p key={note} className="mt-1 text-xs text-rc-ink2">{note}</p>)}
+                </Disclosure>
+              </div>
             )}
 
-            <div className="overflow-hidden rounded-xl border border-rc-line bg-rc-card">
-              <table className="w-full table-fixed text-xs tabular-nums sm:text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-rc-ink2">
-                    <th scope="col" className="w-[17%] px-2 py-2 font-medium">{tx('statementSimColMonth')}</th>
-                    <th scope="col" className="px-1 py-2 text-right font-medium">{tx('statementSimColCommitted')}</th>
-                    <th scope="col" className="px-1 py-2 text-right font-medium">{tx('statementSimColInstallment')}</th>
-                    <th scope="col" className="px-1 py-2 text-right font-medium">{tx('statementSimColTotal')}</th>
-                    <th scope="col" className="px-2 py-2 text-right font-medium">{tx('statementSimColLeftover')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.month} data-testid={`sim-row-${row.month}`} data-over-budget={row.overBudget} className={`border-t border-rc-line ${row.overBudget ? 'bg-rc-red-soft text-rc-red' : ''}`}>
-                      <th scope="row" className="px-2 py-2 text-left font-medium">{row.label}</th>
-                      <td className="px-1 py-2 text-right">{plain(row.committed)}</td>
-                      <td className="px-1 py-2 text-right">{row.hasInstallment ? plain(row.newInstallment) : '—'}</td>
-                      <td className="px-1 py-2 text-right font-semibold">{plain(row.total)}</td>
-                      <td className={`px-2 py-2 text-right font-semibold ${row.leftoverNegative ? 'text-rc-red' : ''}`}>{plain(row.leftover)}</td>
+            {comparison && ceilings.length > 0 && (
+              <div className="rounded-2xl border border-rc-line bg-rc-card p-4" data-testid="sim-ceilings">
+                <table className="w-full table-fixed text-sm tabular-nums">
+                  <caption className="pb-2 text-left text-sm font-semibold text-rc-ink">{tx('statementSimCeilingsTitle')}</caption>
+                  <thead>
+                    <tr className="text-left text-xs text-rc-ink2">
+                      <th scope="col" className="w-[28%] py-1 font-medium"><span className="sr-only">{tx('statementSimColCeiling')}</span></th>
+                      <th scope="col" className="py-1 text-right font-medium">{tx('statementSimColCash')}</th>
+                      <th scope="col" className="py-1 text-right font-medium">{tx('statementSimColInstallments')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs text-rc-ink2">{tx('statementSimAmountsInReais')} {summary.incomeNote}</p>
+                  </thead>
+                  <tbody>
+                    {ceilings.map((row) => (
+                      <tr key={row.key} className="border-t border-rc-line align-top">
+                        <th scope="row" className="break-words py-2 pr-2 text-left font-medium">{row.label}</th>
+                        <td className="py-2 text-right"><CeilingValue cell={row.cash} /></td>
+                        <td className="py-2 pl-2 text-right"><CeilingValue cell={row.installments} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {comparison ? (
+              <Disclosure label={tx('statementSimShowMonths')} open={monthsOpen} onToggle={() => setMonthsOpen((v) => !v)} testId="sim-months">
+                <div className="space-y-3">{months}</div>
+              </Disclosure>
+            ) : months}
           </section>
         )}
       </div>
