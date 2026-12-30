@@ -4,6 +4,7 @@
  * of the reserve account, and each person's ledger ends at that person's balance (tests/t112_demo_more.mts).
  * Pure: no React, no storage, no network.
  */
+import type { AnalysisData } from '../utils/analysis';
 import type { SavingsGoal, SavingsGoalsSummary } from '../hooks/api/useSavingsGoals';
 import type { LedgerEntry, Person, PersonBalance, PersonMonth } from '../hooks/api/usePeople';
 import type { AccountPositions, Movement, Position, PositionDetail } from '../utils/investments';
@@ -184,6 +185,30 @@ const GROUP_OF: Record<AssetClass, PortfolioData['groups'][number]['group']> = {
   ETF: 'VARIABLE_INCOME', BDR: 'VARIABLE_INCOME', CRYPTO: 'VARIABLE_INCOME',
 };
 
+const industryOf = (h: Holding) => (h.assetClass === 'REAL_ESTATE_FUND' && h.sector ? { name: h.sector, source: 'USER' as const } : null);
+
+/** Graham e Gordon: what the invented fund is and what to look at first, with invented numbers and premises. */
+export function demoPositionAnalysis(w: DemoWorld, id: string): AnalysisData | null {
+  const h = HOLDINGS.find((x) => x.id === id);
+  if (!h) return null;
+  const fund = h.assetClass === 'REAL_ESTATE_FUND';
+  const none = { positionId: h.id, assetClass: h.assetClass, industry: industryOf(h), sameIndustry: { held: 0, studied: 0 }, profitFalling: null, ownerUserId: DEMO_USER_ID };
+  if (!fund || !h.quantity) return { ...none, type: null, types: [], focus: [], gordon: null, premises: null };
+  // R$ 7.92 a year on a quota, 8.2% on the price, against an invented rate of 6% over the inflation.
+  const incomePerQuota = 7.92;
+  const [realRatePct, riskPoints, growthPct] = [6, 2, 1];
+  const valueAt = (required: number) => Math.round(((incomePerQuota * (1 + growthPct / 100)) / ((required - growthPct) / 100)) * 100);
+  const required = realRatePct + riskPoints;
+  return {
+    ...none,
+    type: { type: 'FII_PROPERTY', source: 'SUGGESTED' },
+    types: ['FII_PROPERTY', 'FII_CREDIT'],
+    focus: [{ indicator: 'DY_MINUS_IPCA', value: round2((incomePerQuota / (h.value / h.quantity)) * 100 - realRatePct), ref: addMonths(w.month, -1), missing: null }],
+    premises: { riskPoints, growthPct },
+    gordon: { requiredPct: required, riskPoints, growthPct, realRatePct, ipcaPct: null, lowCents: valueAt(required + 1), highCents: valueAt(required - 1) },
+  };
+}
+
 export function demoPortfolio(w: DemoWorld): PortfolioData {
   const totalCents = cents(DEMO_PORTFOLIO_VALUE);
   const share = (c: number) => pct1((c / totalCents) * 100);
@@ -196,7 +221,7 @@ export function demoPortfolio(w: DemoWorld): PortfolioData {
       maturityDate: h.maturityYears ? `${Number(w.today.slice(0, 4)) + h.maturityYears}-01-01` : null, quantity: h.quantity,
       avgPrice: h.avgPrice, lastQuote: lastQuoteOf(h, w), valueMark: h.quantity ? 'MARKET' : 'ESTIMATED', valueDate: w.today,
       estimated: !h.quantity, noQuote: false, sharePct: share(cents(h.value)), shareInClassPct: pct1((cents(h.value) / classCents) * 100),
-      sector: h.sector,
+      sector: h.sector, industry: industryOf(h),
     }));
     return {
       ...sumFigures(positions), assetClass, plannedPct: null, status: null, missingCents: 0, positionsCount: positions.length,
