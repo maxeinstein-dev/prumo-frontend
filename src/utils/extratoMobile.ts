@@ -141,6 +141,8 @@ export interface RowFacts {
   canSplit: boolean;
   /** P48 ticket 01: a paid purchase with something left to refund (canRefund in utils/refundLink). */
   canRefund?: boolean;
+  /** Money moved to or from a savings of the bank: its amount and account come from the bank, so it is seen or deleted. */
+  oneSided?: boolean;
 }
 
 /**
@@ -150,6 +152,7 @@ export interface RowFacts {
 export function rowActions(f: RowFacts): RowAction[] {
   const actions: RowAction[] = ['view'];
   if (f.readOnly) return actions;
+  if (f.oneSided) return [...actions, 'delete'];
   const isPaid = f.paid !== false;
   if (f.canConfirm && !isPaid) actions.push('confirm');
   if (!isPaid && !f.canConfirm) actions.push('markAsPaid');

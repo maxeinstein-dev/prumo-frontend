@@ -3,6 +3,39 @@
 // goal cannot take "guardar" or a manual amount (the API answers 400), the bar never passes 100% (the text may), and the
 // value may be an estimate. Contract: specs/planos/P21-contrato-api.md, section L4.
 import { reaisToCents } from './adjustBalance';
+import { decimalText } from './locale';
+import type { GoalsTextKey } from './savingsGoalsTexts';
+
+/** A savings of the bank linked to the goal; its balance is always an estimate. */
+export interface GoalSavings {
+  id: string;
+  name: string;
+  /** Reais. */
+  balance: number;
+  /** 'YYYY-MM-DD' of the reading. */
+  date: string | null;
+}
+
+/** EMERGENCY goals: how many months of spending the kept amount and the target are. */
+export interface GoalCoverage {
+  months: number;
+  targetMonths: number;
+  /** Reais. */
+  monthlySpending: number;
+  averageMonths: number;
+}
+
+/** The sentence of the card; null when there is no spending yet (or the server is older): the card says what is missing. */
+export function coverageHeadline(goal: { coverage?: GoalCoverage | null }): [GoalsTextKey, { months: string; target: string }] | null {
+  const c = goal.coverage;
+  return c ? ['goalsCoverage', { months: decimalText(c.months), target: decimalText(c.targetMonths) }] : null;
+}
+
+/** Where the months come from, with the tap. */
+export function coverageHow(goal: { coverage?: GoalCoverage | null }, money: (reais: number) => string): [GoalsTextKey, { monthly: string; count: number }] | null {
+  const c = goal.coverage;
+  return c ? [c.averageMonths === 1 ? 'goalsCoverageHowOne' : 'goalsCoverageHow', { monthly: money(c.monthlySpending), count: c.averageMonths }] : null;
+}
 
 /** What of a goal these rules read. */
 export interface GoalValueFields {

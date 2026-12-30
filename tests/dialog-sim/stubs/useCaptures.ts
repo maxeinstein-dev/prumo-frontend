@@ -133,3 +133,8 @@ export function useSaveCaptureAccountRules(householdId: string | undefined) {
     onSuccess: (rules) => { queryClient.setQueryData(['captures', 'account-rules', householdId ?? null], rules); },
   });
 }
+// Money moved to or from a savings of a goal (SavingsDismissDialog): the request as the real hooks send it.
+const useSavingsRequest = (path: string) =>
+  useMutation({ mutationFn: (input: { id: string; balanceSettled?: boolean }) => apiClient.post(`/captures/${input.id}/${path}`, input.balanceSettled ? { balanceSettled: true } : undefined) });
+export const useConfirmSavingsMove = () => useSavingsRequest('confirm-savings');
+export const useDismissCapture = () => useSavingsRequest('dismiss');

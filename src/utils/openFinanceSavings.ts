@@ -7,7 +7,7 @@
  * (aliases), whether it is Prumo money, and an approximate balance with its day (both or neither). The balance keeps
  * itself up to date with the named moves; it only splits the daily yield of the savings.
  */
-import { parseMoneyInput } from './locale';
+import { decimalText, parseMoneyInput, parseTypedNumber } from './locale';
 import { investTx } from './investTexts';
 import { formatCaptureDateTime } from './captureInbox';
 
@@ -17,7 +17,19 @@ export interface SavingsServer {
   inPrumo: boolean;
   approxCents: number | null;
   asOf: string | null;
+  /** Percent of the CDI; null = not said. An older server sends none of the fields below. */
+  ratePercent?: number | null;
+  /** The goal it is part of. */
+  goalId?: string | null;
+  /** Set while it is a reserve outside the account, also after its goal was deleted. */
+  goalSince?: string | null;
+  /** The last estimate read from the bank and when. */
+  estimatedCents?: number | null;
+  estimatedAt?: string | null;
 }
+
+/** `goalId` of a row whose goal was deleted: the money is still outside the account until the user says otherwise. */
+export const GOAL_GONE = 'gone';
 
 export interface SavingsRow {
   name: string;
@@ -28,6 +40,15 @@ export interface SavingsRow {
   balance: string;
   /** 'YYYY-MM-DD'; '' = unknown. */
   asOf: string;
+  /** Percent of the CDI as typed; '' = not said. */
+  rate?: string;
+  /** '' = none; GOAL_GONE = its goal was deleted. */
+  goalId?: string;
+}
+
+/** Linking to a goal takes the savings out of the account balance (the server refuses both). */
+export function withGoal(row: SavingsRow, goalId: string): SavingsRow {
+  return { ...row, goalId, inPrumo: goalId ? false : row.inPrumo };
 }
 
 const fold = (text: string): string => text.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -44,6 +65,8 @@ function parseReais(text: string): number | null {
   return value === null ? null : Math.round(value * 100) / 100;
 }
 
+const parseRate = (text: string | undefined): number | null => parseTypedNumber(text, { maxDecimals: 2 });
+
 const splitAliases = (text: string): string[] => [...new Set(text.split(',').map((a) => a.trim()).filter(Boolean))];
 
 export function draftFromSavings(savings: readonly SavingsServer[]): SavingsRow[] {
@@ -53,6 +76,10 @@ export function draftFromSavings(savings: readonly SavingsServer[]): SavingsRow[
     inPrumo: s.inPrumo,
     balance: s.approxCents === null ? '' : centsToText(s.approxCents),
     asOf: s.asOf ?? '',
+    ...(s.goalId !== undefined && {
+      rate: s.ratePercent === null || s.ratePercent === undefined ? '' : decimalText(s.ratePercent),
+      goalId: s.goalId ?? (s.goalSince ? GOAL_GONE : ''),
+    }),
   }));
 }
 
@@ -70,6 +97,8 @@ export function savingsError(rows: readonly SavingsRow[]): string | null {
     if (hasBalance && !hasDay) return investTx('invEnterBalanceDate', { name: row.name.trim() });
     if (hasDay && !hasBalance) return investTx('invEnterBalanceOfDate', { name: row.name.trim() });
     if (hasBalance && parseReais(row.balance) === null) return investTx('invBalanceInvalid', { name: row.name.trim() });
+    if (row.goalId && !hasBalance) return investTx('invSavGoalNeedsBalance', { name: row.name.trim() });
+    if (row.rate?.trim() && !(parseRate(row.rate)! > 0 && parseRate(row.rate)! <= 1000)) return investTx('invSavRateInvalid', { name: row.name.trim() });
     for (const name of [row.name, ...splitAliases(row.aliases)]) {
       const key = fold(name);
       if (seen.has(key)) return investTx('invNameRepeated', { name: name.trim() });
@@ -90,6 +119,9 @@ export function buildSavingsBody(rows: readonly SavingsRow[]) {
         inPrumo: row.inPrumo,
         approxBalance: balance !== null && asOf ? balance : null,
         balanceAsOf: balance !== null && asOf ? asOf : null,
+        ...(row.rate !== undefined && { ratePercent: row.rate.trim() ? parseRate(row.rate) : null }),
+        // A deleted goal: without the key the server keeps the savings outside the account
+        ...(row.goalId !== undefined && row.goalId !== GOAL_GONE && { savingsGoalId: row.goalId || null }),
       };
     }),
   };

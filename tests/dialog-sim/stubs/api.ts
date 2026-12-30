@@ -85,6 +85,11 @@ export const apiClient = {
       if (g.__fake.linkFails) throw Object.assign(new Error('conflict'), { status: g.__fake.linkFails });
       return { data: { created: false, capture: { id: url.split('/')[2], status: 'CONFIRMED', transactionId: (payload as { transactionId: string }).transactionId }, transaction: { id: (payload as { transactionId: string }).transactionId } } };
     }
+    // Money moved to or from a savings of a goal: confirmed, or dismissed with the account balance already right
+    if (/^\/captures\/[^/?]+\/(confirm-savings|dismiss)/.test(url)) {
+      g.__fake.calls.push({ kind: 'savings-move', url, payload });
+      return { data: {} };
+    }
     // P50 06: "O banco mostra diferente" (apply or keep)
     if (/^\/captures\/[^/?]+\/apply-adjust/.test(url)) {
       g.__fake.calls.push({ kind: 'apply-adjust', url, payload });

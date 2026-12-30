@@ -47,11 +47,11 @@ import {
 import { goalsText, type GoalsTextKey } from '../utils/savingsGoalsTexts';
 import { LoadFailureNotice } from '../components/LoadFailureNotice';
 import { Link } from 'react-router-dom';
-import { goalProgress, goalUpdateData, goalValueNotes, isFromPositions, takesManualMoney } from '../utils/goalPositions';
+import { coverageHeadline, coverageHow, goalProgress, goalUpdateData, goalValueNotes, isFromPositions, takesManualMoney } from '../utils/goalPositions';
 import { shortDate, investmentsPath } from '../utils/investments';
 import { invText } from '../utils/investmentsTexts';
 import { homeText } from '../utils/homeTexts';
-import { percentLabel } from '../utils/locale';
+import { dayMonthYear, percentLabel } from '../utils/locale';
 import { getErrorMessage } from '../utils/apiError';
 
 const PLAN_ERROR_KEY: Record<PlanError, GoalsTextKey> = {
@@ -490,6 +490,8 @@ const SavingsGoals = () => {
             const remaining = Math.max(0, goal.targetAmount - displayCurrentAmount);
             const fromPositions = isFromPositions(goal);
             const valueNotes = goalValueNotes(goal);
+            const covers = coverageHeadline(goal);
+            const how = coverageHow(goal, (amount) => formatCurrency(amount, baseCurrency));
             const daysRemaining = goal.targetDate 
               ? Math.ceil((goal.targetDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
               : null;
@@ -580,7 +582,7 @@ const SavingsGoals = () => {
                     <RetirementHeadline goal={goal} view={goal.retirement} />
                   ) : (
                     <span className="block text-base font-light text-gray-900 dark:text-white">
-                      {gx('goalsRemaining', { amount: formatCurrency(remaining, baseCurrency) })}
+                      {covers ? gx(...covers) : gx('goalsRemaining', { amount: formatCurrency(remaining, baseCurrency) })}
                       {/* a goal fed by positions with an estimated value says so on the front */}
                       {fromPositions && (valueNotes.estimated || valueNotes.noQuote) && (
                         <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{gx('goalsEstimatedShort')}</span>
@@ -592,6 +594,13 @@ const SavingsGoals = () => {
                 <GoalPriorityNote goal={goal} reached={remaining <= 0} />
                 {goalOpen && (
                 <div id={`goal-detail-${goal.id}`} className="mt-3 space-y-3 text-sm" data-testid="goal-detail">
+                {how && (
+                  <div className="space-y-1 font-light text-gray-600 dark:text-gray-300" data-testid="goal-coverage">
+                    {remaining > 0 && <p>{gx('goalsRemaining', { amount: formatCurrency(remaining, baseCurrency) })}</p>}
+                    {remaining <= 0 && covers && <p>{gx(...covers)}</p>}
+                    <p className="text-xs">{gx(...how)}</p>
+                  </div>
+                )}
                 {goal.retirement && <RetirementDetail goal={goal} view={goal.retirement} />}
                 <div>
                   {!goal.retirement && (
@@ -605,7 +614,10 @@ const SavingsGoals = () => {
                   </div>
                   {fromPositions && (
                     <div className="mt-3 space-y-2 rounded-md bg-gray-50 p-3 text-xs font-light text-gray-600 dark:bg-gray-800/60 dark:text-gray-300" data-testid="goal-from-positions">
-                      <p className="font-medium text-gray-700 dark:text-gray-200">{invText(t, 'invGoalFromPositionsN', { count: goal.positionsCount ?? 0 })}</p>
+                      {!!goal.positionsCount && <p className="font-medium text-gray-700 dark:text-gray-200">{invText(t, 'invGoalFromPositionsN', { count: goal.positionsCount })}</p>}
+                      {goal.savings?.map((s) => (
+                        <p key={s.id} className="break-words">{gx('goalsSavingsLine', { name: s.name, amount: formatCurrency(s.balance, baseCurrency), date: dayMonthYear(s.date) })}</p>
+                      ))}
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {valueNotes.estimated && (
                           <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{invText(t, 'invGoalEstimated')}</span>
@@ -616,7 +628,7 @@ const SavingsGoals = () => {
                         {valueNotes.valueDate && <span>{invText(t, 'invGoalValueDate', { date: shortDate(valueNotes.valueDate) })}</span>}
                       </div>
                       <p>{invText(t, 'invGoalFromPositionsHint')}</p>
-                      <Link to={investmentsPath()} className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">{invText(t, 'invGoalSeePositions')}</Link>
+                      {!!goal.positionsCount && <Link to={investmentsPath()} className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">{invText(t, 'invGoalSeePositions')}</Link>}
                     </div>
                   )}
                 </div>

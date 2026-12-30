@@ -14,6 +14,7 @@ import { investmentOf, investmentTitle } from '../../utils/captureInvestment';
 import { captureAmountSign, captureLineMeta } from '../../utils/extratoMobile';
 import { statementText, type StatementTextKey } from '../../utils/statementTexts';
 import { adjustAction, captureAdjustOf } from '../../utils/captureAdjust';
+import { savingsMoveOf } from '../../utils/captureSavings';
 import { dayMonthYear } from '../../utils/locale';
 
 /** Long texts start folded: three lines, with a button that opens the rest. */
@@ -41,13 +42,15 @@ interface CaptureCardProps {
   /** P50 06: "O banco mostra diferente" opens the dialog of the fix, or keeps the purchase as it is. */
   onAdjust?: () => void;
   onKeep?: () => void;
+  /** Money put into, or taken out of, a savings of a goal: confirmed as it is, no form. */
+  onConfirmSavings?: () => void;
 }
 
 /**
  * One capture in the inbox. The primary action sits full width at the top of the actions, so it is in thumb reach on a
  * phone: one tap when the suggestion is complete, otherwise it opens the form filled with what there is.
  */
-const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfirm, onEdit, onDismiss, onRestore, transfer, onInvest, onAdjust, onKeep }: CaptureCardProps) => {
+const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfirm, onEdit, onDismiss, onRestore, transfer, onInvest, onAdjust, onKeep, onConfirmSavings }: CaptureCardProps) => {
   const { t } = useI18n();
   const tx = (key: CaptureTextKey) => captureText(t, key);
   const ax = useAppTx();
@@ -85,7 +88,8 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
   // P50 06: a purchase already in the books that the bank shows otherwise: its own label and actions, never a confirm
   const adjust = captureAdjustOf(item.parsed);
   const fix = adjust ? adjustAction(adjust) : null;
-  const typeLabel = adjust ? ax('appBadLabel') : investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) || (merge && reading.installments && reading.installments > 1) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.refund && reading.type === 'INCOME' ? ax('appCcdRefund') : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
+  const savings = savingsMoveOf(item.parsed);
+  const typeLabel = savings ? ax(savings.labelKey) : adjust ? ax('appBadLabel') : investment ? st('statementCaptureInvestment') : isBankCardPurchase(item) || (merge && reading.installments && reading.installments > 1) ? (reading.installments && reading.installments > 1 ? ax('appCcdBankCardPurchaseIn', { n: reading.installments }) : ax('appCcdBankCardPurchase')) : reading.refund && reading.type === 'INCOME' ? ax('appCcdRefund') : reading.type === 'INCOME' ? tx('captureFormIncome') : reading.type === 'EXPENSE' ? tx('captureFormExpense') : '';
   const accountLine = reading.cardLast4 ? st('statementCaptureCardEnding', { account: account ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : account;
   // A capture the reader did not understand has only its text: it shows right away
   const unread = !investment && !hasAnySuggestion;
@@ -149,7 +153,9 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
 
       {open && (
       <div id={detailId} className="space-y-3">
-      {adjust ? (
+      {savings ? (
+      <p className={`text-sm font-light ${MUTED_CLS}`} data-testid="capture-savings">{ax(savings.putAway ? 'appSavPutAwayHint' : 'appSavTakenBackHint')}</p>
+      ) : adjust ? (
       <div className="rounded-md bg-gray-50 dark:bg-gray-800/50 p-3 min-w-0" data-testid="capture-adjust">
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm font-light">
           {adjust.prumo && (
@@ -256,7 +262,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
         )}
       </div>
       )}
-      {canEdit && !dismissed && !transfer && !investment && !adjust && (
+      {canEdit && !dismissed && !transfer && !investment && !adjust && !savings && (
         <button type="button" onClick={onEdit} disabled={busy !== null} className={`${BTN_SECONDARY} ${TOUCH} w-full`}>
           {tx('captureEdit')}
         </button>
@@ -277,6 +283,17 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
         </div>
       )}
 
+      {canEdit && !dismissed && savings && (
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onDismiss} disabled={busy !== null} aria-label={st('statementCaptureDismissAria', { desc })} className={`${BTN_SECONDARY} ${TOUCH}`}>
+            {busy === 'dismiss' ? tx('captureDismissing') : st('statementCaptureDismiss')}
+          </button>
+          <button type="button" onClick={onConfirmSavings} disabled={busy !== null || !onConfirmSavings} aria-label={st('statementCaptureActionAria', { action: ax('appSavConfirm'), desc })} className={`${BTN_PRIMARY} ${TOUCH}`}>
+            {busy === 'confirm' ? tx('captureConfirming') : ax('appSavConfirm')}
+          </button>
+        </div>
+      )}
+
       {canEdit && !dismissed && adjust && (
         <div className={fix ? 'grid grid-cols-2 gap-2' : ''}>
           <button type="button" onClick={onKeep} disabled={busy !== null || !onKeep} className={`${BTN_SECONDARY} ${TOUCH} ${fix ? '' : 'w-full'}`}>
@@ -290,7 +307,7 @@ const CaptureCard = ({ item, accountName, categoryLabel, canEdit, busy, onConfir
         </div>
       )}
 
-      {canEdit && !dismissed && !transfer && !investment && !adjust && (
+      {canEdit && !dismissed && !transfer && !investment && !adjust && !savings && (
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onDismiss} disabled={busy !== null} aria-label={st('statementCaptureDismissAria', { desc })} className={`${BTN_SECONDARY} ${TOUCH}`}>
             {busy === 'dismiss' ? tx('captureDismissing') : st('statementCaptureDismiss')}

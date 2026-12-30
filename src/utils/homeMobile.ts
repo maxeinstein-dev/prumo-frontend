@@ -6,6 +6,7 @@
  * checklist, accounts); nothing here pays, recalculates a balance or decides what the user should do.
  * Money: sums are done in whole cents, so a float never drifts.
  */
+import { savingsMoveOf } from './captureSavings';
 import { addDays, isDayKey, monthLabel, shortDate, toCents, type CashFlowEvent } from './cashFlow';
 import type { Bill } from './billsChecklist';
 import { reserveText } from './savingsGoalsPlan';
@@ -488,11 +489,11 @@ export function billsHeadline(progress: { paid: number; total: number }, tx: Hom
  * The line of the leftover block about captures still waiting: they are not in the balances nor in the leftover yet
  * (the balance check of P25 keeps them apart too). The sum of the expenses shows only when every capture was read and
  * has an amount; otherwise only the count, never a smaller number. Nothing when the Caixa is over the limit (`backlog`):
- * the line on top (captureBacklogStrip) then says the count once.
+ * the line on top (captureBacklogStrip) then says the count once. Money put into a savings of a goal is not an expense.
  */
 export function capturesLine(
   count: number,
-  items: ReadonlyArray<{ type: string | null; amount: number | null }>,
+  items: ReadonlyArray<{ type: string | null; amount: number | null; parsed?: unknown }>,
   money: CentsFormatter,
   tx: HomeTx = homeTextPt,
   backlog: CaptureBacklog | null = null,
@@ -503,7 +504,7 @@ export function capturesLine(
   if (captureBacklogStrip(backlog, tx)) return null;
   const head = homeCount(tx, 'homeCaptures', n);
   if (items.length !== n || items.some((i) => i.amount === null || !Number.isFinite(i.amount))) return head;
-  const out = items.filter((i) => i.type === 'EXPENSE').reduce((sum, i) => sum + toCents(i.amount as number), 0);
+  const out = items.filter((i) => i.type === 'EXPENSE' && !savingsMoveOf(i.parsed)).reduce((sum, i) => sum + toCents(i.amount as number), 0);
   return out > 0 ? tx('homeCapturesOut', { head, amount: money(out) }) : head;
 }
 

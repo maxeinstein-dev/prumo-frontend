@@ -106,6 +106,8 @@ check('a meta guarda parte da reserva: o painel de saldo livre bate com a conta 
 check('a aposentadoria da demonstração fecha com a conta do app, e a reserva de emergência vem primeiro', () => {
   const goals = body('/savings-goals').data;
   assert.equal(goals[0].kind, 'EMERGENCY');
+  assert.equal(goals[0].coverage.months, round2(goals[0].currentAmount / goals[0].coverage.monthlySpending));
+  assert.equal(goals[0].coverage.targetMonths, round2(goals[0].targetAmount / goals[0].coverage.monthlySpending));
   const goal = goals.find((g: { kind?: string }) => g.kind === 'RETIREMENT');
   const r = goal.retirement;
   const now = R.retirementNumbers({ incomeCents: r.incomeToday * 100, realRatePct: r.realRatePct, months: r.monthsLeft, balanceCents: Math.round(goal.currentAmount * 100) });

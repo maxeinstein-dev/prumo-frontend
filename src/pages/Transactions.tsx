@@ -1,3 +1,4 @@
+import { oneSidedTitle } from '../utils/captureSavings';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { consumeNewFlag } from '../utils/firstUse';
 import type React from 'react';
@@ -511,7 +512,8 @@ const Transactions = () => {
 
   const handleEdit = (transaction: Transaction): void => {
     // Prevent editing shared transactions when in personal household
-    if (isTransactionSharedAndUserParticipated(transaction)) {
+    // A transfer with only one side has no form: the one of transfers asks for both accounts
+    if (oneSidedTitle(transaction) || isTransactionSharedAndUserParticipated(transaction)) {
       // Show view mode instead
       setViewingTransaction(transaction);
       setEditingTransaction(null);
@@ -629,6 +631,8 @@ const Transactions = () => {
 
   // Helper function to format transaction description
   const formatTransactionDescription = useCallback((transaction: Transaction): string => {
+    const oneSided = oneSidedTitle(transaction);
+    if (oneSided) return oneSided;
     // For transfers, ALWAYS format as "Movimentação Financeira: Origem → Destino"
     if (transaction.type === TransactionType.TRANSFER) {
       const transferLabel = t.transfer;
@@ -970,6 +974,7 @@ const Transactions = () => {
     canConfirm: canSplitShares && isConfirmable({ id: tx.id, type: tx.type, paid: tx.paid }),
     canSplit: canSplitShares && tx.type === TransactionType.EXPENSE && !tx.paidByPersonId && !tx.attachmentUrl?.startsWith('invoice_pay:') && !!tx.id,
     canRefund: canSplitShares && canRefund(tx),
+    oneSided: !!oneSidedTitle(tx),
   });
   // P47 #24: from 768 px up the same screen sits in a centered column, like the other main screens
   return (

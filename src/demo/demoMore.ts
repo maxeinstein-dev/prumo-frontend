@@ -50,7 +50,7 @@ function demoRetirement(w: DemoWorld): SavingsGoal {
 export function demoGoals(w: DemoWorld): SavingsGoal[] {
   return [{
     id: DEMO_EMERGENCY_ID, householdId: DEMO_HOUSEHOLD_ID, name: 'Seis meses de despesas', targetAmount: 12000, currentAmount: 7800,
-    kind: 'EMERGENCY', thisMonth: NO_PLAN(w), createdAt: stampOf(w), updatedAt: stampOf(w),
+    kind: 'EMERGENCY', thisMonth: NO_PLAN(w), coverage: { months: 3.9, targetMonths: 6, monthlySpending: 2000, averageMonths: 6 }, createdAt: stampOf(w), updatedAt: stampOf(w),
   }, {
     id: DEMO_GOAL_ID, householdId: DEMO_HOUSEHOLD_ID, name: 'Viagem de férias', targetAmount: 8000, currentAmount: 3200,
     targetDate: `${addMonths(w.month, 7)}-01`, accountId: DEMO_SAVINGS_ID, kind: 'RESERVE', monthlyContribution: 500,

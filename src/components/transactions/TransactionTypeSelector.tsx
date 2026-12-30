@@ -20,7 +20,8 @@ export const TransactionTypeSelector = ({ control, errors, accounts, disabled }:
     { value: TransactionType.EXPENSE, label: t.expense },
   ];
 
-  if (accounts.filter(a => a.type !== AccountType.CREDIT).length >= 2) {
+  // Only seen, not chosen (disabled): the type of the entry shows even with one account
+  if (disabled || accounts.filter(a => a.type !== AccountType.CREDIT).length >= 2) {
     typeOptions.push({ value: TransactionType.TRANSFER, label: t.transfer });
   }
 

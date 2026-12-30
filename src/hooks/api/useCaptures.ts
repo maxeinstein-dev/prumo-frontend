@@ -1,4 +1,5 @@
 import { applyAdjustBody, applyAdjustPath } from '../../utils/captureAdjust';
+import { confirmSavingsPath } from '../../utils/captureSavings';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConfirmInvestmentBody } from '../../utils/captureInvestment';
 import type { TransferBody } from '../../utils/captureTransfer';
@@ -191,12 +192,25 @@ export function useApplyCaptureAdjust() {
   });
 }
 
+/** POST /captures/:id/confirm-savings: money put into, or taken out of, a savings of a goal (repeating it is no error). */
+export function useConfirmSavingsMove() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; householdId?: string }) => apiClient.post(withHousehold(confirmSavingsPath(input.id), input.householdId)),
+    onSettled: () => {
+      invalidateCaptureChange(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
+    },
+  });
+}
+
 /** POST /captures/:id/dismiss (idempotent on DISMISSED). */
 export function useDismissCapture() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; householdId?: string }) =>
-      apiClient.post(withHousehold(`/captures/${input.id}/dismiss`, input.householdId)),
+    // `balanceSettled`: only for money moved to or from a savings of a goal (SavingsDismissDialog)
+    mutationFn: async (input: { id: string; householdId?: string; balanceSettled?: boolean }) =>
+      apiClient.post(withHousehold(`/captures/${input.id}/dismiss`, input.householdId), input.balanceSettled ? { balanceSettled: true } : undefined),
     onSettled: () => invalidateCaptureChange(queryClient),
   });
 }

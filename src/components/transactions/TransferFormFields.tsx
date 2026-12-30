@@ -36,6 +36,8 @@ export const TransferFormFields = ({
   const fromAccountId = watch('fromAccountId');
   const toAccountId = watch('toAccountId');
   const category = watch('category');
+  // Details of money moved to or from a savings of the bank: the other side is not an account of the app
+  const oneSided = !!disabled && !!fromAccountId !== !!toAccountId;
   const availableDestAccounts = accounts.filter(
     a => a.type !== AccountType.CREDIT && a.id !== fromAccountId
   );
@@ -64,7 +66,7 @@ export const TransferFormFields = ({
 
   return (
     <>
-      <div>
+      {!(oneSided && !fromAccountId) && <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
           {t.fromAccount}
         </label>
@@ -96,9 +98,9 @@ export const TransferFormFields = ({
         {errors.fromAccountId && (
           <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.fromAccountId.message}</p>
         )}
-      </div>
+      </div>}
 
-      <div>
+      {!(oneSided && !toAccountId) && <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
           {t.toAccount}
         </label>
@@ -130,7 +132,7 @@ export const TransferFormFields = ({
         {errors.toAccountId && (
           <p data-field-error className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.toAccountId.message}</p>
         )}
-      </div>
+      </div>}
 
       {isAporte && (
         <div data-testid="transfer-aporte-category">
