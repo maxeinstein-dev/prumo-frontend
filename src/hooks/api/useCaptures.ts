@@ -1,4 +1,5 @@
 import { applyAdjustBody, applyAdjustPath } from '../../utils/captureAdjust';
+import { confirmSavingsPath } from '../../utils/captureSavings';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ConfirmInvestmentBody } from '../../utils/captureInvestment';
 import type { TransferBody } from '../../utils/captureTransfer';
@@ -188,6 +189,18 @@ export function useApplyCaptureAdjust() {
     mutationFn: async (input: { id: string; householdId?: string; body: ReturnType<typeof applyAdjustBody> }) =>
       apiClient.post(withHousehold(applyAdjustPath(input.id), input.householdId), input.body),
     onSettled: () => invalidateCaptureChange(queryClient),
+  });
+}
+
+/** POST /captures/:id/confirm-savings: money put into, or taken out of, a savings of a goal (repeating it is no error). */
+export function useConfirmSavingsMove() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; householdId?: string }) => apiClient.post(withHousehold(confirmSavingsPath(input.id), input.householdId)),
+    onSettled: () => {
+      invalidateCaptureChange(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
+    },
   });
 }
 

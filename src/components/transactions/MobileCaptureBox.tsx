@@ -1,3 +1,4 @@
+import { savingsMoveOf } from '../../utils/captureSavings';
 import { useRef, useState } from 'react';
 import CaptureConfirmModal from '../captures/CaptureConfirmModal';
 import InvestmentCaptureDialog from '../captures/InvestmentCaptureDialog';
@@ -10,7 +11,7 @@ import { hiddenPairSides, transferPairOf, type TransferBody } from '../../utils/
 import { useI18n } from '../../context/I18nContext';
 import { useToastContext } from '../../context/ToastContext';
 import { useAvailableAccounts } from '../../hooks/api/useAccounts';
-import { fetchPossibleMatches, useApplyCaptureAdjust, useCaptures, useCapturesCount, useConfirmCapture, useConfirmTransferPair, useDismissCapture } from '../../hooks/api/useCaptures';
+import { fetchPossibleMatches, useApplyCaptureAdjust, useConfirmSavingsMove, useCaptures, useCapturesCount, useConfirmCapture, useConfirmTransferPair, useDismissCapture } from '../../hooks/api/useCaptures';
 import { hasPossibleMatch, matchQueryOfBody } from '../../utils/captureMatches';
 import { appLabel, formatCaptureDateTime, localDayKey, type CaptureItem } from '../../utils/captureInbox';
 import { oneTapConfirmBody, readingOf, warningText } from '../../utils/captureReading';
@@ -52,6 +53,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
   const dismiss = useDismissCapture();
   const confirmTransfer = useConfirmTransferPair();
   const applyAdjust = useApplyCaptureAdjust();
+  const confirmSavings = useConfirmSavingsMove();
   const ax = useAppTx();
   // P50 06: the item "O banco mostra diferente" whose fix is open
   const [adjusting, setAdjusting] = useState<CaptureItem | null>(null);
@@ -170,7 +172,19 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
     await guarded([item.id], async () => {
       try {
         await dismiss.mutateAsync({ id: item.id, householdId });
-        success(tx('captureDismissedToast'));
+        success(savingsMoveOf(item.parsed) ? ax('appSavDismissed') : tx('captureDismissedToast'));
+      } catch (error) {
+        reportFailure(error);
+      }
+    });
+  };
+
+  const handleConfirmSavings = async (item: CaptureItem) => {
+    if (!householdId) return;
+    await guarded([item.id], async () => {
+      try {
+        await confirmSavings.mutateAsync({ id: item.id, householdId });
+        success(ax('appSavConfirmed'));
       } catch (error) {
         reportFailure(error);
       }
@@ -242,7 +256,10 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           const sign = captureAmountSign(item.suggestion.type);
           const adjust = captureAdjustOf(item.parsed);
           const fix = adjust ? adjustAction(adjust) : null;
-          const typeLabel = adjust
+          const savings = savingsMoveOf(item.parsed);
+          const typeLabel = savings
+            ? ax(savings.labelKey)
+            : adjust
             ? ax('appBadLabel')
             : investment
             ? st('statementCaptureInvestment')
@@ -256,7 +273,7 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
           const accountName = reading.cardLast4 ? st('statementCaptureCardEnding', { account: accountBase ?? st('statementCaptureNoAccount'), last4: reading.cardLast4 }) : accountBase;
           // P22: the one tap posts the purchase as paid in full; a card purchase can open the form to split it instead.
           const canSplit = oneTap && installmentsAllowed(item.suggestion.type, accounts.find((a) => a.id === suggested)?.type);
-          const busy = (confirm.isPending && confirm.variables?.id === item.id) || (dismiss.isPending && dismiss.variables?.id === item.id) || (applyAdjust.isPending && applyAdjust.variables?.id === item.id);
+          const busy = (confirm.isPending && confirm.variables?.id === item.id) || (dismiss.isPending && dismiss.variables?.id === item.id) || (confirmSavings.isPending && confirmSavings.variables?.id === item.id) || (applyAdjust.isPending && applyAdjust.variables?.id === item.id);
           return (
             <li key={item.id} className="border-t border-rc-line py-2.5 first:border-t-0 last:pb-0">
               <div className="flex min-w-0 items-baseline gap-2">
@@ -290,6 +307,27 @@ const MobileCaptureBox = ({ householdId, accounts, canEdit }: MobileCaptureBoxPr
                     {ax(fix.key, fix.vars)}
                   </button>
                 )}
+              </div>
+              ) : savings ? (
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  disabled={!canEdit || busy}
+                  onClick={() => void handleDismiss(item)}
+                  aria-label={st('statementCaptureDismissAria', { desc })}
+                  className={`${TOUCH} flex-1 rounded-xl border border-rc-line px-3 text-sm font-medium text-rc-ink2 disabled:opacity-50`}
+                >
+                  {st('statementCaptureDismiss')}
+                </button>
+                <button
+                  type="button"
+                  disabled={!canEdit || busy}
+                  onClick={() => void handleConfirmSavings(item)}
+                  aria-label={st('statementCaptureActionAria', { action: ax('appSavConfirm'), desc })}
+                  className={`${TOUCH} flex-1 rounded-xl bg-rc-accent px-3 text-sm font-semibold text-rc-onAccent disabled:opacity-50`}
+                >
+                  {ax('appSavConfirm')}
+                </button>
               </div>
               ) : transferPairOf(item) ? (
                 <div className="mt-2">

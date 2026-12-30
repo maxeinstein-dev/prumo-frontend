@@ -197,7 +197,7 @@ export default function MobileHome({ wide = false }: { wide?: boolean } = {}) {
   const noticeUrgent = notice ? homeNoticeUrgent(notice) : false;
   const waiting = capturesLine(
     captures.data ?? 0,
-    (captureList.data?.pages ?? []).flatMap((p) => p.data).map((c) => ({ type: c.suggestion?.type ?? null, amount: c.suggestion?.amount ?? null })),
+    (captureList.data?.pages ?? []).flatMap((p) => p.data).map((c) => ({ type: c.suggestion?.type ?? null, amount: c.suggestion?.amount ?? null, parsed: c.parsed })),
     money,
     hx,
     captureBacklog.data ?? null,

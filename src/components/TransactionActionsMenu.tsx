@@ -1,3 +1,4 @@
+import { oneSidedTitle } from '../utils/captureSavings';
 import { useAppTx } from '../utils/appTexts';
 import { useState } from 'react';
 import { MoreHorizontal, Edit, Trash2, CheckCircle, Clock, Eye, Users } from 'lucide-react';
@@ -32,6 +33,8 @@ export const TransactionActionsMenu = ({
   const { t } = useI18n();
   const tx = useAppTx();
   const [open, setOpen] = useState(false);
+  // Money moved to or from a savings of the bank: it can be seen or deleted (rowActions has the same rule)
+  const oneSided = !!oneSidedTitle(transaction);
   const actions = paymentMenuActions({ id: transaction.id, type: transaction.type, paid: transaction.paid }, !!onConfirm);
 
   const handleMarkAsPaid = () => {
@@ -108,7 +111,7 @@ export const TransactionActionsMenu = ({
                 <span>{t.viewDetails}</span>
               </button>
             )}
-            {!readOnly && (
+            {!readOnly && !oneSided && (
               <>
                 {actions.confirm && (
                   <button
@@ -152,6 +155,9 @@ export const TransactionActionsMenu = ({
                     <span>{tx('appQspSplit')}</span>
                   </button>
                 )}
+              </>
+            )}
+            {!readOnly && (
                 <button
                   onClick={handleDelete}
                   className="w-full flex items-center px-4 py-2.5 text-sm font-light text-red-500 dark:text-red-500 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-sm focus:outline-none transition-colors"
@@ -159,7 +165,6 @@ export const TransactionActionsMenu = ({
                   <Trash2 className="h-4 w-4 mr-3" aria-hidden="true" />
                   <span>{t.delete}</span>
                 </button>
-              </>
             )}
           </div>
         </Popover.Content>

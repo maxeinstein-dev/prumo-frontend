@@ -614,6 +614,9 @@ export function useDeleteTransaction() {
       queryClient.invalidateQueries({ queryKey: ['transactions', 'heatmap'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] }); // Invalidate all dashboard data
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      // Money moved to or from a savings of a goal: its draft goes back to the capture box
+      queryClient.invalidateQueries({ queryKey: ['captures'] });
+      queryClient.invalidateQueries({ queryKey: ['savings-goals'] });
     },
   });
 }

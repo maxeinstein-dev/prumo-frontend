@@ -1,3 +1,4 @@
+import { savingsMoveOf } from '../utils/captureSavings';
 import { useAppTx } from '../utils/appTexts';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -25,7 +26,7 @@ import {
   useConfirmTransferPair,
   useDismissCapture,
   useRestoreCapture,
-  useApplyCaptureAdjust,
+  useApplyCaptureAdjust, useConfirmSavingsMove,
 } from '../hooks/api/useCaptures';
 import { getCategoryDisplayName } from '../lib/enums';
 import { canWritePeople } from '../utils/people';
@@ -86,6 +87,7 @@ const Captures = () => {
   const restore = useRestoreCapture();
   const confirmTransfer = useConfirmTransferPair();
   const applyAdjust = useApplyCaptureAdjust();
+  const confirmSavings = useConfirmSavingsMove();
   const { data: availableAccounts } = useAvailableAccounts(householdId ?? '', false);
   const { data: categories } = useCategories({ householdId });
 
@@ -132,6 +134,7 @@ const Captures = () => {
 
   const busyFor = (id: string): CaptureBusy => {
     if (confirm.isPending && confirm.variables?.id === id) return 'confirm';
+    if (confirmSavings.isPending && confirmSavings.variables?.id === id) return 'confirm';
     if (dismiss.isPending && dismiss.variables?.id === id) return 'dismiss';
     if (restore.isPending && restore.variables?.id === id) return 'restore';
     if (applyAdjust.isPending && applyAdjust.variables?.id === id) return 'dismiss';
@@ -168,7 +171,17 @@ const Captures = () => {
     if (!householdId) return;
     try {
       await dismiss.mutateAsync({ id: item.id, householdId });
-      success(tx('captureDismissedToast'));
+      success(savingsMoveOf(item.parsed) ? ax('appSavDismissed') : tx('captureDismissedToast'));
+    } catch (error) {
+      reportFailure(error);
+    }
+  };
+
+  const handleConfirmSavings = async (item: CaptureItem) => {
+    if (!householdId) return;
+    try {
+      await confirmSavings.mutateAsync({ id: item.id, householdId });
+      success(ax('appSavConfirmed'));
     } catch (error) {
       reportFailure(error);
     }
@@ -263,6 +276,7 @@ const Captures = () => {
               onInvest={() => setInvesting(item)}
               onAdjust={() => setAdjusting(item)}
               onKeep={() => void handleKeep(item)}
+              onConfirmSavings={() => void handleConfirmSavings(item)}
               transfer={transferPairOf(item) ? (
                 <CaptureTransferBlock
                   item={item}

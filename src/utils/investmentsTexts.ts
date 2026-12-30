@@ -186,7 +186,7 @@ export const INVESTMENTS_TEXTS_PT = {
 
   invGoalFromPositions: 'Vem das posições',
   invGoalFromPositionsN: 'Valor das posições de investimento ligadas ({count})',
-  invGoalFromPositionsHint: 'O valor vem das posições ligadas a esta meta: não há "guardar" nem valor digitado.',
+  invGoalFromPositionsHint: 'O valor vem do que está ligado a esta meta: não há "guardar" nem valor digitado.',
   invGoalSeePositions: 'Ver posições',
   invGoalEstimated: 'Estimado',
   invGoalNoQuote: 'Sem cotação',

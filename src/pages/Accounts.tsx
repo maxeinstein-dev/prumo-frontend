@@ -1,3 +1,4 @@
+import { oneSidedTitle } from '../utils/captureSavings';
 import { appTx } from '../utils/appTexts';
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -305,6 +306,8 @@ const Accounts = () => {
 
   // Format transaction description
   const formatTransactionDescription = useCallback((transaction: Transaction): string => {
+    const oneSided = oneSidedTitle(transaction);
+    if (oneSided) return oneSided;
     if (transaction.type === TransactionType.TRANSFER) {
       const transferLabel = t.categoryTRANSFER;
       let accountNames = '';
@@ -579,6 +582,13 @@ const Accounts = () => {
   };
 
   const handleEditTransaction = (transaction: Transaction) => {
+    // A transfer with only one side has no form: the one of transfers asks for both accounts
+    if (oneSidedTitle(transaction)) {
+      setViewingTransaction(transaction);
+      setEditingTransaction(null);
+      setIsTransactionModalOpen(true);
+      return;
+    }
     setEditingTransaction(transaction);
     setIsTransactionModalOpen(true);
   };

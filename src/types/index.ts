@@ -1,3 +1,4 @@
+import type { GoalCoverage, GoalSavings } from '../utils/goalPositions';
 import { TransactionType, CategoryType } from '../lib/enums';
 import type { ForecastDetail, ForecastStrategy } from '../utils/forecastStrategy';
 
@@ -194,6 +195,10 @@ export interface SavingsGoal {
   /** P21 L4: the value comes from the open investment positions linked to the goal (read only). */
   fromPositions?: boolean;
   positionsCount?: number;
+  /** The savings of the bank linked to the goal. */
+  savings?: GoalSavings[];
+  /** EMERGENCY only; null while there is no spending to compare with. */
+  coverage?: GoalCoverage | null;
   valueDate?: string | null;
   estimated?: boolean;
   noQuote?: boolean;

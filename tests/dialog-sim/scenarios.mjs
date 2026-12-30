@@ -1633,6 +1633,8 @@ if (B.AdjustDialog) {
 {
   const { registerOpenFinanceScenarios } = await import('./open-finance-scenarios.mjs');
   registerOpenFinanceScenarios({ B, w, fake, scenario, flush, all, btn, click });
+  const { registerSavingsOfGoalScenarios } = await import('./savings-of-goal-scenarios.mjs');
+  registerSavingsOfGoalScenarios({ B, w, fake, scenario, flush, click });
 }
 
 // ---- run ---------------------------------------------------------------------------------------------------------

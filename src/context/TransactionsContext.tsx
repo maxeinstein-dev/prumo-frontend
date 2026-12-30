@@ -365,6 +365,8 @@ const convertSavingsGoalFromBackend = (g: BackendSavingsGoal): SavingsGoal => {
     thisMonth: g.thisMonth,
     fromPositions: g.fromPositions === true,
     positionsCount: g.positionsCount ?? 0,
+    savings: g.savings ?? [],
+    coverage: g.coverage ?? null,
     valueDate: g.valueDate ?? null,
     estimated: g.estimated === true,
     noQuote: g.noQuote === true,
