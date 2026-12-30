@@ -66,6 +66,21 @@ export function registerAnalysisScenarios({ B, w, fake, scenario, flush, click }
     assert.match(b.textContent, /Retorno exigido de 8% \(IPCA\+ de 6% mais 2 pontos\)/);
   });
 
+  as('Vacancy: a closed line of the FII; a tap opens the number, its quarter and how it is measured', async () => {
+    await mount(DETAIL);
+    await waitBlock();
+    const line = block().querySelector('[data-testid="vacancy"]');
+    assert.ok(line, `no vacancy: ${block().textContent}`);
+    assert.doesNotMatch(line.textContent, /área vaga/, 'the vacancy is open');
+    const button = line.querySelector('button');
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+    await click(button);
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    assert.match(line.textContent, /% da área vaga · informe trimestral de /);
+    assert.match(line.textContent, /imóvel quase vazio/);
+    assert.match(line.textContent, /prontos para renda/);
+  });
+
   as('Graham/Gordon: changing the type sends it; the premises go with the owner of the asset', async () => {
     await mount(DETAIL);
     await waitBlock();

@@ -187,6 +187,12 @@ const GROUP_OF: Record<AssetClass, PortfolioData['groups'][number]['group']> = {
 
 const industryOf = (h: Holding) => (h.assetClass === 'REAL_ESTATE_FUND' && h.sector ? { name: h.sector, source: 'USER' as const } : null);
 
+/** 'YYYY-MM': the end of the latest quarter whose report is already out (up to 45 days after it). */
+function lastReportedQuarter(month: string): string {
+  const out = addMonths(month, -2);
+  return addMonths(out, -(Number(out.slice(5, 7)) % 3));
+}
+
 /** Graham e Gordon: what the invented fund is and what to look at first, with invented numbers and premises. */
 export function demoPositionAnalysis(w: DemoWorld, id: string): AnalysisData | null {
   const h = HOLDINGS.find((x) => x.id === id);
@@ -204,6 +210,7 @@ export function demoPositionAnalysis(w: DemoWorld, id: string): AnalysisData | n
     type: { type: 'FII_PROPERTY', source: 'SUGGESTED' },
     types: ['FII_PROPERTY', 'FII_CREDIT'],
     focus: [{ indicator: 'DY_MINUS_IPCA', value: round2((incomePerQuota / (h.value / h.quantity)) * 100 - realRatePct), ref: addMonths(w.month, -1), missing: null }],
+    vacancy: { pct: 6.4, ref: `${lastReportedQuarter(w.month)}-30`, missing: null, emptyCount: 1, emptyPoints: 4.2 },
     premises: { riskPoints, growthPct },
     gordon: { requiredPct: required, riskPoints, growthPct, realRatePct, ipcaPct: null, lowCents: valueAt(required + 1), highCents: valueAt(required - 1) },
   };
