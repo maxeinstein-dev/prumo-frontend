@@ -11,7 +11,12 @@
  */
 import { dayMonth } from './locale';
 
-export type GoalKind = 'RESERVE' | 'PROVISION';
+/** EMERGENCY comes before every other goal while incomplete; RETIREMENT is defined by its income (utils/retirement.ts). */
+export const GOAL_KINDS = ['RESERVE', 'EMERGENCY', 'RETIREMENT', 'PROVISION'] as const;
+export type GoalKind = (typeof GOAL_KINDS)[number];
+
+/** A kind this version does not know reads as a plain reserve. */
+export const goalKindOf = (kind: unknown): GoalKind => GOAL_KINDS.find((k) => k === kind) ?? 'RESERVE';
 
 /** What the form holds about the plan. `monthlyContribution` null (or 0) = no fixed monthly value. */
 export interface PlanDraft {
@@ -32,7 +37,9 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const toCents = (amount: number): number => Math.round(amount * 100);
 
-const hasMonthly = (d: Pick<PlanDraft, 'monthlyContribution'>): boolean => typeof d.monthlyContribution === 'number' && d.monthlyContribution > 0;
+// The contribution of a retirement is computed, never typed
+const hasMonthly = (d: Pick<PlanDraft, 'kind' | 'monthlyContribution'>): boolean =>
+  d.kind !== 'RETIREMENT' && typeof d.monthlyContribution === 'number' && d.monthlyContribution > 0;
 
 /** A goal has a plan when it is a provision (it always plans) or has a monthly contribution. */
 export function hasPlan(d: Pick<PlanDraft, 'kind' | 'monthlyContribution'>): boolean {
@@ -44,7 +51,7 @@ const validDay = (day: unknown): boolean => typeof day === 'number' && Number.is
 /** What the form still misses. The backend refuses the same states with a 400. */
 export function planErrors(d: PlanDraft): PlanError[] {
   const errors: PlanError[] = [];
-  if (d.contributionDay !== null && d.contributionDay !== undefined && !validDay(d.contributionDay)) errors.push('dayRange');
+  if (d.kind !== 'RETIREMENT' && d.contributionDay !== null && d.contributionDay !== undefined && !validDay(d.contributionDay)) errors.push('dayRange');
   if (d.kind === 'PROVISION' && !(typeof d.dueMonth === 'string' && MONTH_RE.test(d.dueMonth))) errors.push('dueMonth');
   if (hasPlan(d)) {
     if (!d.accountId) errors.push('account');
@@ -79,7 +86,7 @@ const numOrNull = (v: unknown): number | null => {
 export function planDraftOf(goal: { kind?: unknown; monthlyContribution?: unknown; contributionDay?: unknown; dueMonth?: unknown; accountId?: unknown } | null | undefined): PlanDraft {
   const g = goal ?? {};
   return {
-    kind: g.kind === 'PROVISION' ? 'PROVISION' : 'RESERVE',
+    kind: goalKindOf(g.kind),
     monthlyContribution: numOrNull(g.monthlyContribution),
     contributionDay: numOrNull(g.contributionDay),
     dueMonth: typeof g.dueMonth === 'string' && g.dueMonth ? g.dueMonth : null,
