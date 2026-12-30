@@ -259,6 +259,7 @@ export const ERROR_TEXTS_PT = {
   err_CAPTURE_IS_SAVINGS_MOVE: 'Isto é dinheiro guardado ou retirado do cofrinho de uma meta, não um gasto: use "Confirmar" na caixa de capturas.',
   err_CAPTURE_NOT_SAVINGS_MOVE: 'Esta captura não é de um cofrinho.',
   err_CAPTURE_SAVINGS_GONE: 'O cofrinho desta captura foi removido ou voltou para o saldo da conta. Descarte a captura.',
+  err_CAPTURE_SAVINGS_BALANCE_UNSETTLED: 'Descartar deixaria o patrimônio errado. Confirme, ou acerte antes o saldo da conta. Se não aparecer essa pergunta, atualize o app.',
   err_TRANSACTION_SAVINGS_MOVE_LOCKED: 'O valor e a conta deste lançamento vêm do banco. Para desfazer, exclua: ele volta para a caixa de capturas.',
   err_OPEN_FINANCE_SAVINGS_GOAL_IN_ACCOUNT: 'O cofrinho "{name}" está no saldo da conta, então não pode também fazer parte de uma meta.',
   err_OPEN_FINANCE_SAVINGS_GOAL_NEEDS_BALANCE: 'Informe o saldo de "{name}" e a data dele para ligar à meta.',

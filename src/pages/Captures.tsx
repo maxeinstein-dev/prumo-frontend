@@ -1,3 +1,4 @@
+import SavingsDismissDialog from '../components/captures/SavingsDismissDialog';
 import { savingsMoveOf } from '../utils/captureSavings';
 import { useAppTx } from '../utils/appTexts';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
@@ -79,6 +80,8 @@ const Captures = () => {
   const [investing, setInvesting] = useState<CaptureItem | null>(null);
   // P50 06: the item "O banco mostra diferente" whose fix is open
   const [adjusting, setAdjusting] = useState<CaptureItem | null>(null);
+  // Money moved to or from a savings of a goal, about to be dismissed
+  const [dismissingSavings, setDismissingSavings] = useState<CaptureItem | null>(null);
 
   const list = useCaptures({ householdId, status });
   const pendingCount = useCapturesCount(householdId, 'PENDING');
@@ -169,9 +172,13 @@ const Captures = () => {
 
   const handleDismiss = async (item: CaptureItem) => {
     if (!householdId) return;
+    if (savingsMoveOf(item.parsed)) {
+      setDismissingSavings(item);
+      return;
+    }
     try {
       await dismiss.mutateAsync({ id: item.id, householdId });
-      success(savingsMoveOf(item.parsed) ? ax('appSavDismissed') : tx('captureDismissedToast'));
+      success(tx('captureDismissedToast'));
     } catch (error) {
       reportFailure(error);
     }
@@ -338,6 +345,7 @@ const Captures = () => {
 
       <InvestmentCaptureDialog item={investing} householdId={householdId} onClose={() => setInvesting(null)} />
       <BankAdjustDialog item={adjusting} householdId={householdId} onClose={() => setAdjusting(null)} />
+      <SavingsDismissDialog item={dismissingSavings} householdId={householdId} onClose={() => setDismissingSavings(null)} />
 
       {editing && householdId && (
         <CaptureConfirmModal

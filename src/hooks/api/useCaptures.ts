@@ -208,8 +208,9 @@ export function useConfirmSavingsMove() {
 export function useDismissCapture() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; householdId?: string }) =>
-      apiClient.post(withHousehold(`/captures/${input.id}/dismiss`, input.householdId)),
+    // `balanceSettled`: only for money moved to or from a savings of a goal (SavingsDismissDialog)
+    mutationFn: async (input: { id: string; householdId?: string; balanceSettled?: boolean }) =>
+      apiClient.post(withHousehold(`/captures/${input.id}/dismiss`, input.householdId), input.balanceSettled ? { balanceSettled: true } : undefined),
     onSettled: () => invalidateCaptureChange(queryClient),
   });
 }

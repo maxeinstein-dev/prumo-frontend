@@ -106,3 +106,11 @@ check('excluir o lançamento do cofrinho atualiza a caixa de capturas: o rascunh
   const hook = readFileSync(frontSrc('hooks/api/useTransactions.ts'), 'utf-8').split('export function useDeleteTransaction()')[1].split('export function')[0];
   for (const key of ['captures', 'savings-goals']) assert.ok(hook.includes(`queryKey: ['${key}']`), key);
 });
+
+check('descartar o rascunho do cofrinho sempre passa pela pergunta, na caixa do extrato e na de capturas', () => {
+  for (const page of ['pages/Captures.tsx', 'components/transactions/MobileCaptureBox.tsx']) {
+    const src = readFileSync(frontSrc(page), 'utf-8');
+    assert.match(src, /const handleDismiss = async \(item: CaptureItem\) => \{\s+if \(!householdId\) return;\s+if \(savingsMoveOf\(item\.parsed\)\) \{\s+setDismissingSavings\(item\);\s+return;/, page);
+    assert.match(src, /<SavingsDismissDialog item=\{dismissingSavings\}/, page);
+  }
+});

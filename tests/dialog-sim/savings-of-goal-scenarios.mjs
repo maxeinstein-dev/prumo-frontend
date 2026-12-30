@@ -35,6 +35,7 @@ export function registerSavingsOfGoalScenarios({ B, w, fake, scenario, flush, cl
     await B.act(async () => { root.render(B.createElement(B.QueryClientProvider, { client }, element)); });
     close = async () => {
       await B.act(async () => { root.unmount(); });
+      await flush(30); // on a phone the closed dialog steps the history back; it must not close the next one
       document.body.innerHTML = '';
       for (const key of ['__savingsGoalsPayload', '__savingsGoalsSummary', '__translations', '__accountsPayload']) delete globalThis[key];
       fake.openFinance = undefined;
@@ -111,6 +112,26 @@ export function registerSavingsOfGoalScenarios({ B, w, fake, scenario, flush, cl
       assert.match(text(), /Conta de origem/);
       assert.match(text(), /Conta inventada/);
       assert.doesNotMatch(text(), /Conta de destino|Selecione o tipo/);
+    });
+
+    for (const [putAway, settled] of [[true, true], [true, false], [false, true], [false, false]]) as(`COF-09c dismissing money ${putAway ? 'put away' : 'taken back'} asks first: ${settled ? 'the balance is already right' : 'it is confirmed instead'}`, async () => {
+      let closed = 0;
+      const item = {
+        id: 'cap-1', package: 'open-finance', title: 'Open Finance', text: 'x', postedAt: '2030-03-10T15:00:00.000Z', status: 'PENDING', transactionId: null,
+        parsed: { kind: 'SAVINGS_MOVE', type: putAway ? 'EXPENSE' : 'INCOME', amountCents: 5000, amount: 50, accountId: 'acc-r', source: 'open-finance', savingsId: 's1', savingsName: 'Cofrinho Verde' },
+        suggestion: { type: putAway ? 'EXPENSE' : 'INCOME', accountId: 'acc-r', categoryName: null, amount: 50, description: 'x', date: '2030-03-10T15:00:00.000Z', cardLast4: null, warning: null },
+      };
+      await mount(B.createElement(B.SavingsDismissDialog, { item, householdId: 'h1', onClose: () => { closed += 1; } }));
+      assert.match(text(), /Conta inventada/);
+      assert.match(text(), /R\$ 900\.00/);
+      assert.match(text(), putAway ? /R\$ 50\.00 contaria duas vezes/ : /R\$ 50\.00 sumiria/);
+      assert.equal(fake.calls.length, 0, 'nothing is sent before an answer');
+      await click(button(settled ? /^Sim, já está certo/ : putAway ? /^Não, tirar do saldo/ : /^Não, somar ao saldo/));
+      await flush(10);
+      assert.equal(fake.calls.length, 1);
+      assert.match(fake.calls[0].url, settled ? /\/captures\/cap-1\/dismiss/ : /\/captures\/cap-1\/confirm-savings/);
+      if (settled) assert.deepEqual(fake.calls[0].payload, { balanceSettled: true });
+      assert.equal(closed, 1);
     });
 
     if (B.CaptureCard) as('COF-09 the draft says it was put in the reserve, has no category nor form, and confirms or dismisses', async () => {
