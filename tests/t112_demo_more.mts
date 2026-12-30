@@ -6,6 +6,8 @@ import { check, frontSrc } from './harness.mts';
 // a carteira soma o que Economias diz em "Investimentos", a meta guarda parte da reserva, e o extrato de cada pessoa
 // termina no saldo dela.
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const R: any = await import(pathToFileURL(frontSrc('utils/retirement.ts')).href);
 console.log('\n[demonstração] metas, investimentos e pessoas');
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -99,6 +101,19 @@ check('a meta guarda parte da reserva: o painel de saldo livre bate com a conta 
   const saved = body('/dashboard/savings', { ...H, month: '2026-12' }).data.accumulated.goals;
   assert.equal(saved.count, goals.length);
   assert.equal(saved.cents, Math.round(goals.reduce((s: number, g: { currentAmount: number }) => s + g.currentAmount, 0) * 100));
+});
+
+check('a aposentadoria da demonstração fecha com a conta do app, e a reserva de emergência vem primeiro', () => {
+  const goals = body('/savings-goals').data;
+  assert.equal(goals[0].kind, 'EMERGENCY');
+  const goal = goals.find((g: { kind?: string }) => g.kind === 'RETIREMENT');
+  const r = goal.retirement;
+  const now = R.retirementNumbers({ incomeCents: r.incomeToday * 100, realRatePct: r.realRatePct, months: r.monthsLeft, balanceCents: Math.round(goal.currentAmount * 100) });
+  assert.equal(r.requiredMonthly, now.requiredCents / 100);
+  assert.equal(r.status, now.status);
+  assert.equal(goal.targetAmount, R.retirementTargetCents(r.incomeToday * 100, r.realRatePct) / 100);
+  assert.equal(r.previous.direction, r.requiredMonthly < r.previous.requiredMonthly ? 'down' : 'up');
+  assert.equal(r.priorityGoal.id, goals[0].id);
 });
 
 check('pessoas: "você" está na lista, fora dos saldos; cada saldo fecha com os quatro números', () => {

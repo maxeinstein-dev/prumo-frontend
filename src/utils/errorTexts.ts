@@ -315,6 +315,7 @@ export const ERROR_TEXTS_PT = {
   // err_AMOUNT_TOO_MANY_DECIMALS (ticket 07). params.max is what still fits in the goal, in reais. The two texts that
   // savingsGoalsTexts had for the refusals read by regex (goalsErrNoAccount, goalsErrNothingPlanned) moved here.
   err_GOAL_PROVISION_NEEDS_DUE_MONTH: 'Provisão precisa do mês de vencimento: informe o mês.',
+  err_GOAL_RETIREMENT_INCOMPLETE: 'Informe a renda por mês, o juro e a data da aposentadoria.',
   err_GOAL_NO_ACCOUNT: 'Esta meta precisa de uma conta onde o dinheiro fica: escolha a conta na meta.',
   err_GOAL_NEEDS_CONTRIBUTION_DAY: 'Informe o dia do mês do aporte.',
   err_GOAL_DUE_MONTH_ONLY_PROVISION: 'Só provisão tem mês de vencimento: tire o mês ou troque o tipo para Provisão.',
