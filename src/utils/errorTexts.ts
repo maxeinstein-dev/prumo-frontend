@@ -451,6 +451,8 @@ export const ERROR_TEXTS_PT = {
   err_RATING_RULE_TYPE_UNSUPPORTED: 'Só as perguntas de FIIs e de ações podem ser respondidas pelos dados públicos.',
   err_RATING_RULE_INVALID: 'A resposta automática de uma pergunta não está completa: confira o dado, a comparação e o limite.',
   err_RATING_ASSET_CLASS_UNSUPPORTED: 'ETFs, BDRs e cripto não têm nota: só FIIs e ações recebem nota.',
+  err_GORDON_PREMISES_INVALID: 'Os pontos acima do Tesouro vão de 0 a 30 e o crescimento, de -20 a 20.',
+  err_POSITION_ANALYSIS_TYPE_INVALID: 'Este tipo de análise não serve para este ativo: escolha um da lista.',
   err_RATING_OUT_OF_RANGE: 'A nota vai de 0 a 10, só em números inteiros.',
   err_CONTRIBUTION_AMOUNT_INVALID: 'O aporte precisa ser maior que zero.',
   err_CONTRIBUTION_PURCHASE_AMOUNT_INVALID: 'Cada compra precisa de um valor acima de zero.',

@@ -407,6 +407,7 @@ export default function PortfolioView({
                               {x.estimated && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invEstimatedTag')}</span>}
                               {x.noQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfNoQuote')}</span>}
                               {x.staleQuote && <span className="ml-1.5 rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfStaleQuote')}</span>}
+                              {x.industry && <span className="block text-xs text-rc-ink3">{x.industry}</span>}
                               {x.sub && <span className="block text-xs text-rc-ink3">{x.sub}</span>}
                               {x.tax && <span className="block text-xs text-rc-ink3">{x.tax}</span>}
                               {x.equivalence && <span className="block text-xs tabular-nums text-rc-ink2">{x.equivalence}</span>}
@@ -445,8 +446,9 @@ export default function PortfolioView({
                             {x.noQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfNoQuote')}</span>}
                             {x.staleQuote && <span className="rounded-full bg-rc-amberSoft px-1.5 text-[11px] font-semibold text-rc-amber">{tx('invPfStaleQuote')}</span>}
                           </span>
+                          {x.industry && <span className="block break-words text-xs text-rc-ink3">{x.industry}</span>}
                         </span>
-                        {/* the line of an asset: its name and its value; variation, return, rate and share in its detail */}
+                        {/* the line of an asset: its name, its industry and its value; variation, return, rate and share in its detail */}
                         <span className="flex-none text-sm font-semibold tabular-nums text-rc-ink">{x.value}</span>
                         <ChevronRight className="h-4 w-4 flex-none text-rc-ink3" aria-hidden="true" />
                       </Link>

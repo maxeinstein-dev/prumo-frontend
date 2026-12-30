@@ -5,6 +5,7 @@
  * Every number comes calculated from GET /investments/portfolio and /investments/portfolio/evolution, in whole cents and
  * one-decimal percentages; this file only turns them into text. The planned share is the user's plan, never advice.
  */
+import { industryLabel, type Industry } from './industry';
 import { investDecimalSep, investMonthShort, investTx } from './investTexts';
 import { getErrorMessage } from './apiError';
 import { errorText } from './errorTexts';
@@ -91,6 +92,8 @@ export interface PortfolioPosition extends Figures {
   tax?: PositionTax | null;
   /** L17: the sector the user chose (older answers may lack it). */
   sector?: string | null;
+  /** The industry in full (Graham e Gordon 01); absent on an older server. */
+  industry?: Industry | null;
   /** L18; absent on an older server. */
   rates?: PositionRates | null;
 }
@@ -473,6 +476,7 @@ export function assetsBlock(p: PortfolioData, filter: Filter, money: CentsFormat
         id: x.id,
         title: x.ticker ?? x.name,
         sub: positionSub(x, money),
+        industry: industryLabel(x, x.assetClass),
         figures: figuresLine(x.variationPct, x.returnPct, false),
         variationTone: toneOf(x.variationPct),
         returnTone: toneOf(x.returnPct),
@@ -510,6 +514,7 @@ function tableRow(x: PortfolioPosition, money: CentsFormatter, asOf: string) {
     id: x.id,
     title: x.ticker ?? x.name,
     sub: market ? (x.ticker && x.name !== x.ticker ? x.name : '') : positionSub(x, money),
+    industry: industryLabel(x, x.assetClass),
     quantity,
     avgPrice: market ? priceText(x.avgPrice, money) : DASH,
     price: priceText(x.lastQuote?.price, money),
@@ -975,6 +980,7 @@ export interface ContributionAsset {
   pendingAnswers?: number;
   /** L20: an asset of the user's study list, not held yet; absent from an older server. */
   study?: boolean;
+  industry?: Industry | null;
 }
 
 export interface ContributionClass {
@@ -1026,7 +1032,7 @@ export function contributionView(d: ContributionData, money: CentsFormatter) {
     line: investTx('invBeforeAfterPlanned', { before: pctText(c.beforePct), after: pctText(c.afterPct), planned: planText(c.plannedPct) }),
     amount: c.buyCents > 0 ? money(c.buyCents) : '–',
     detail: c.toChoose ? investTx('invToChoose') : null,
-    assets: c.assets.map((a) => ({ key: a.positionId, title: a.ticker ?? a.name, detail: assetDetail(a), amount: money(a.buyCents) })),
+    assets: c.assets.map((a) => ({ key: a.positionId, title: a.ticker ?? a.name, industry: industryLabel(a, c.assetClass), detail: assetDetail(a), amount: money(a.buyCents) })),
     leftover: c.roundingLeftoverCents > 0 ? investTx('invRoundingLeftover', { amount: money(c.roundingLeftoverCents), label: CLASS_LABEL.FIXED_INCOME }) : null,
   }));
   const incomplete = d.classes.flatMap((c) => c.assets.filter((a) => (a.pendingAnswers ?? 0) > 0).map((a) => a.ticker ?? a.name));
@@ -1095,7 +1101,12 @@ export type RuleIndicator =
   | 'NOVO_MERCADO'
   | 'STOCK_LIQUIDITY'
   | 'LISTED_YEARS'
-  | 'PE_12M_WITH_PROFIT';
+  | 'PE_12M_WITH_PROFIT'
+  // Graham e Gordon
+  | 'PE_AVG_5Y'
+  | 'PRICE_TO_GRAHAM'
+  | 'STOCK_PRICE_TO_BOOK'
+  | 'DY_MINUS_IPCA';
 export type RuleOp = '>=' | '<=' | '>' | '<';
 export interface QuestionRule {
   indicator: RuleIndicator;
@@ -1107,7 +1118,7 @@ export interface AutoAnswer {
   value: number | null;
   /** 'YYYY-MM' of the informe (or of the B3 file), or the end of the quarter 'YYYY-MM-DD'. */
   ref: string | null;
-  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | 'split' | 'missing_years' | 'not_applicable' | null;
+  missing: 'no_data' | 'not_filled' | 'missing_months' | 'no_quote' | 'split' | 'missing_years' | 'not_applicable' | 'not_for_type' | 'no_source' | 'no_rate' | null;
   /** CONCENTRATION_BY_TYPE (L19b): which measure answered; loss: PE_12M_WITH_PROFIT of a company with a loss (L21). */
   basis?: 'property_revenue' | 'asset_share' | 'loss';
 }
@@ -1134,6 +1145,7 @@ export const RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: strin
   },
   // L20: o DY da CVM é sobre o valor patrimonial; este é sobre o preço (rendimento por cota dos informes ÷ cotação).
   { value: 'DY_12M_ON_PRICE', get label() { return investTx('invRiDYPL'); }, get short() { return investTx('invRiDYPS'); } },
+  { value: 'DY_MINUS_IPCA', get label() { return investTx('invRiDMIL'); }, get short() { return investTx('invRiDMIS'); } },
 ];
 /** L21: what a question of stocks can be linked to (DFP and FCA of the CVM, COTAHIST of the B3). */
 export const STOCK_RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label: string; short: string }> = [
@@ -1155,6 +1167,9 @@ export const STOCK_RULE_INDICATORS: ReadonlyArray<{ value: RuleIndicator; label:
     get label() { return investTx('invRiPEL'); },
     get short() { return investTx('invRiPES'); },
   },
+  { value: 'PE_AVG_5Y', get label() { return investTx('invRiPAVL'); }, get short() { return investTx('invRiPAVS'); } },
+  { value: 'PRICE_TO_GRAHAM', get label() { return investTx('invRiGRAL'); }, get short() { return investTx('invRiGRAS'); } },
+  { value: 'STOCK_PRICE_TO_BOOK', get label() { return investTx('invRiSPBL'); }, get short() { return investTx('invRiSPBS'); } },
 ];
 
 /** The indicators a question of this type can use; none for the other types. */
@@ -1162,9 +1177,9 @@ export function ruleIndicatorsFor(assetClass: string): ReadonlyArray<{ value: Ru
   return assetClass === 'REAL_ESTATE_FUND' ? RULE_INDICATORS : assetClass === 'STOCK' ? STOCK_RULE_INDICATORS : [];
 }
 
-const STOCK_DFP: readonly RuleIndicator[] = ['PROFIT_YEARS_5Y', 'DIVIDEND_YEARS_5Y', 'REVENUE_GROWTH_5Y'];
+const STOCK_DFP: readonly RuleIndicator[] = ['PROFIT_YEARS_5Y', 'DIVIDEND_YEARS_5Y', 'REVENUE_GROWTH_5Y', 'PE_AVG_5Y'];
 /** L21b: twelve months up to the latest quarter (ITR) or fiscal year (DFP); the ref is the end of the period. */
-const STOCK_12M: readonly RuleIndicator[] = ['ROE_12M', 'NET_DEBT_TO_EBIT_12M', 'NET_MARGIN_12M', 'PE_12M_WITH_PROFIT'];
+const STOCK_12M: readonly RuleIndicator[] = ['ROE_12M', 'NET_DEBT_TO_EBIT_12M', 'NET_MARGIN_12M', 'PE_12M_WITH_PROFIT', 'PRICE_TO_GRAHAM', 'STOCK_PRICE_TO_BOOK'];
 const isStockIndicator = (i: RuleIndicator): boolean => STOCK_RULE_INDICATORS.some((x) => x.value === i);
 
 export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
@@ -1174,8 +1189,8 @@ export const RULE_OPS: ReadonlyArray<{ value: RuleOp; label: string }> = [
   { value: '<=', label: '≤' },
 ];
 
-const monthLabel = (ref: string): string => `${investMonthShort(Number(ref.slice(5, 7)))}/${ref.slice(0, 4)}`;
-const br = (n: number, digits: number, min = 0): string =>
+export const monthLabel = (ref: string): string => `${investMonthShort(Number(ref.slice(5, 7)))}/${ref.slice(0, 4)}`;
+export const br = (n: number, digits: number, min = 0): string =>
   new Intl.NumberFormat(appLocale(), { maximumFractionDigits: digits, minimumFractionDigits: min }).format(n);
 
 /** R$ in billions, millions or thousands: "R$ 1,3 bi", "R$ 850 mi". */
@@ -1193,7 +1208,7 @@ export function ruleText(rule: QuestionRule): string {
   return `${short} ${op} ${br(rule.limit, 6)}`;
 }
 
-function sourceOf(indicator: RuleIndicator, ref: string | null): string | null {
+export function sourceOf(indicator: RuleIndicator, ref: string | null): string | null {
   if (!ref) return null;
   if (indicator === 'AVG_DAILY_LIQUIDITY' || indicator === 'STOCK_LIQUIDITY') return investTx('invB3Month', { month: monthLabel(ref) });
   if (STOCK_DFP.includes(indicator)) return investTx('invDfpOf', { year: ref.slice(0, 4) });
@@ -1203,7 +1218,7 @@ function sourceOf(indicator: RuleIndicator, ref: string | null): string | null {
   return investTx('invReportOf', { month: monthLabel(ref) });
 }
 
-function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis']): string {
+export function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis']): string {
   switch (indicator) {
     case 'NET_WORTH':
       return investTx('invNetWorthShort', { amount: reaisShort(v) });
@@ -1249,10 +1264,18 @@ function valueOf(indicator: RuleIndicator, v: number, basis?: AutoAnswer['basis'
       return investTx('invListedFor', { count: br(v, 1) });
     case 'PE_12M_WITH_PROFIT':
       return `P/L ${br(v, 1, 1)}`;
+    case 'PE_AVG_5Y':
+      return investTx('invPriceAvgProfit', { mult: br(v, 1, 1) });
+    case 'PRICE_TO_GRAHAM':
+      return investTx('invPriceGraham', { mult: br(v, 2, 2) });
+    case 'STOCK_PRICE_TO_BOOK':
+      return investTx('invPriceBook', { mult: br(v, 2, 2) });
+    case 'DY_MINUS_IPCA':
+      return investTx(v < 0 ? 'invDyBelowIpca' : 'invDyAboveIpca', { points: br(Math.abs(v), 2, 2) });
   }
 }
 
-function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string {
+export function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string {
   const where = sourceOf(indicator, a.ref);
   const who = isStockIndicator(indicator) ? investTx('invTheCompany') : investTx('invTheFund');
   switch (a.missing) {
@@ -1263,11 +1286,15 @@ function autoMissingText(indicator: RuleIndicator, a: AutoAnswer): string {
     case 'missing_years':
       return investTx('invMissingStatements');
     case 'not_applicable':
-      return investTx('invNotApplicable');
+      return investTx(indicator === 'PRICE_TO_GRAHAM' || indicator === 'STOCK_PRICE_TO_BOOK' ? 'invGrahamNotApplicable' : 'invNotApplicable');
+    case 'not_for_type':
+      return investTx('invNotForType');
+    case 'no_rate':
+      return investTx('invNoTreasuryRate');
     case 'no_quote':
       return investTx('invNoAssetQuote');
     case 'split':
-      return investTx('invSplitQuotas');
+      return investTx(isStockIndicator(indicator) ? 'invSplitShares' : 'invSplitQuotas');
     default:
       return isStockIndicator(indicator) ? investTx('invNoPublicCompany') : investTx('invNoPublicFund');
   }
@@ -1282,9 +1309,10 @@ const yesNo = (yes: boolean): string => (yes ? investTx('invYes') : investTx('in
 export function answerNote(q: PositionRatingData['questions'][number]): string | null {
   const a = q.auto;
   if (!q.rule || !a) return null;
+  if (a.missing === 'not_for_type') return investTx('invNotForType');
   const where = sourceOf(q.rule.indicator, a.ref);
   const detail =
-    a.basis === 'loss' && where ? investTx('invLossLast12', { where: where }) : a.value !== null && where ? investTx('invWhereValue', { where: where, value: valueOf(q.rule.indicator, a.value, a.basis) }) : (where ?? '');
+    a.basis === 'loss' && where ? investTx(q.rule.indicator === 'PE_AVG_5Y' ? 'invLossAvg5' : 'invLossLast12', { where: where }) : a.value !== null && where ? investTx('invWhereValue', { where: where, value: valueOf(q.rule.indicator, a.value, a.basis) }) : (where ?? '');
   if (a.yes === null) return `${q.origin === 'MANUAL' ? investTx('invYouAnswered') : investTx('invNoAnswer')} · ${autoMissingText(q.rule.indicator, a)}`;
   if (q.origin === 'MANUAL' && q.yes !== null) return investTx('invUserAnsweredOverride', { user: yesNo(q.yes), data: yesNo(a.yes), detail: detail });
   return investTx('invYesDetail', { yes: yesNo(a.yes), detail: detail });
@@ -1301,7 +1329,9 @@ const RATING_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** The rating block of an asset: the rating used and where it comes from; the questions with their answers. */
 export function ratingView(r: PositionRatingData) {
-  const byAnswers = r.questions.some((q) => q.yes !== null);
+  // A question the analysis type leaves out (Graham e Gordon 02) is not pending and never gives the rating.
+  const applies = (q: PositionRatingData['questions'][number]) => q.auto?.missing !== 'not_for_type';
+  const byAnswers = r.questions.some((q) => applies(q) && q.yes !== null);
   let source: string;
   const autoCount = r.questions.filter((q) => q.origin === 'AUTO').length;
   if (byAnswers) source = investTx('invYesOfQuestions', { yes: r.yesCount, total: r.questionsCount, extra: autoCount > 0 ? investTx('invAutoCount', { count: autoCount }) : '' });
@@ -1324,7 +1354,8 @@ export function ratingView(r: PositionRatingData) {
       id: q.id,
       text: q.text,
       yes: q.yes,
-      missing: q.yes === null,
+      missing: applies(q) && q.yes === null,
+      applies: applies(q),
       answer: q.yes === null ? investTx('invNoAnswer') : q.yes ? investTx('invYes') : investTx('invNo'),
       /** Answered by the public data (L19). */
       auto: q.origin === 'AUTO',
@@ -1495,6 +1526,7 @@ export interface StudyListData {
     quoteDate: string | null;
     /** DY of 12 months on the quote, in %, from the informes of the CVM; null when not exact (absent from an older server). */
     dy12mOnPricePct?: number | null;
+    industry?: Industry | null;
   }>;
 }
 
@@ -1523,6 +1555,8 @@ export function studyListView(d: StudyListData, money: CentsFormatter) {
         key: a.positionId,
         positionId: a.positionId,
         title,
+        assetClass: a.assetClass,
+        industry: industryLabel(a, a.assetClass),
         detail: `${STUDY_KIND[a.assetClass]}${name} · ${studyRating(a.rating, a.pending)}`,
         price: a.priceCents === null ? investTx('invNoQuoteYet') : money(a.priceCents),
         yieldText: a.dy12mOnPricePct == null ? null : investTx('invDyOnQuote', { pct: br(a.dy12mOnPricePct, 2, 2) }),

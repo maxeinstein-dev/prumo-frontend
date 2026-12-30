@@ -35,6 +35,7 @@ import { isLoadFailure } from '../../utils/loadFailure';
 import { AnchorDialog, ConfirmDialog, MovementDialog, QuoteDialog, SectorDialog } from './InvestmentDialogs';
 import PositionMarks from './PositionMarks';
 import PositionInPortfolio from './PositionInPortfolio';
+import AssetAnalysis from './AssetAnalysis';
 import PositionRating from './PositionRating';
 import { TONE_CLS, signedMoney } from './PositionCard';
 
@@ -189,6 +190,8 @@ export default function PositionDetailView({ accountId, positionId, goals }: { a
         {!stock && <p className="text-xs text-rc-ink3">{invText(t, 'invGrossNotice')}</p>}
         {!stock && p.anchor && <p className="text-xs text-rc-ink2">{invText(t, 'invAnchorCurrent', { amount: money(p.anchor.amount), date: fmtDate(p.anchor.date) })}</p>}
       </section>
+
+      {!isClosed && positionHasRating(p) && <AssetAnalysis positionId={p.id} onSetIndustry={() => setDialog('sector')} />}
 
       {!isClosed && (
         <PositionInPortfolio

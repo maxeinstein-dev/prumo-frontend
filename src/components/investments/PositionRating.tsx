@@ -69,7 +69,7 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
                   q.missing && <span className="block text-xs font-semibold text-rc-amber">{tx('invNoAnswer')}</span>
                 )}
               </span>
-              <span className="flex flex-none gap-1" role="group" aria-label={q.text}>
+              {q.applies && <span className="flex flex-none gap-1" role="group" aria-label={q.text}>
                 {([true, false] as const).map((yes) => (
                   <button
                     key={String(yes)}
@@ -82,7 +82,7 @@ export default function PositionRating({ positionId, readOnly }: { positionId: s
                     {yes ? tx('invYes') : tx('invNo')}
                   </button>
                 ))}
-              </span>
+              </span>}
             </li>
           ))}
         </ul>

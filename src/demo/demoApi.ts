@@ -57,6 +57,7 @@ import {
   demoPeople,
   demoPeopleBalances,
   demoPortfolio,
+  demoPositionAnalysis,
   demoPositionDetail,
   DEMO_ME_ID,
 } from './demoMore';
@@ -849,6 +850,14 @@ export const DEMO_ROUTES: DemoRoute[] = [
     answer: (w, _q, [id]) => {
       const detail = demoPositionDetail(w, id);
       return detail ? ok(detail) : fail(404, 'NOT_FOUND', 'Posição não encontrada');
+    },
+  },
+  {
+    pattern: '/investments/positions/:p/analysis',
+    sample: '/investments/positions/demo-pos-fii/analysis',
+    answer: (w, _q, [id]) => {
+      const analysis = demoPositionAnalysis(w, id);
+      return analysis ? ok(analysis) : fail(404, 'NOT_FOUND', 'Posição não encontrada');
     },
   },
   { pattern: '/captures/count', sample: '/captures/count', answer: (w, q) => ok(demoCapturesCount(w, q)) },

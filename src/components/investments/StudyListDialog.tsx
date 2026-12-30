@@ -5,6 +5,8 @@ import { useRef, useState } from 'react';
 import { useAddStudyAsset, useRemoveStudyAsset, useStudyList } from '../../hooks/api/usePortfolio';
 import { studyAddError, studyListView, studyTicker } from '../../utils/portfolio';
 import { BTN_PRIMARY, BTN_SECONDARY, DialogShell, ERROR_CLS, INPUT_CLS, LINK_CLS } from '../people/ui';
+import AssetAnalysis, { RepeatNotice } from './AssetAnalysis';
+import { SectorDialog } from './InvestmentDialogs';
 import PositionRating from './PositionRating';
 
 type StudyClass = 'REAL_ESTATE_FUND' | 'STOCK';
@@ -25,6 +27,8 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
   const add = useAddStudyAsset({ householdId, owner });
   const remove = useRemoveStudyAsset();
   const [open, setOpen] = useState<string | null>(null);
+  const [choosingSector, setChoosingSector] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
   const [ticker, setTicker] = useState('');
   const [kind, setKind] = useState<StudyClass>('REAL_ESTATE_FUND');
   const [name, setName] = useState('');
@@ -44,7 +48,8 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
     sending.current = true;
     setError(null);
     try {
-      await add.mutateAsync({ ticker: t.ticker, assetClass: kind, ...(name.trim() ? { name: name.trim() } : {}), ...(v.chooseAccount ? { accountId } : {}) });
+      const created = await add.mutateAsync({ ticker: t.ticker, assetClass: kind, ...(name.trim() ? { name: name.trim() } : {}), ...(v.chooseAccount ? { accountId } : {}) });
+      setAdded(created?.positionId ?? null);
       setTicker('');
       setName('');
     } catch (e) {
@@ -71,6 +76,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
       ) : opened ? (
         <div className="space-y-3">
           <p className="text-xs text-rc-ink3">{opened.detail} · {tx('invStudyQuote')} {opened.price}{opened.yieldText ? ` · ${opened.yieldText}` : ''}</p>
+          <AssetAnalysis positionId={opened.positionId} onSetIndustry={() => setChoosingSector(true)} />
           <PositionRating positionId={opened.positionId} readOnly={false} />
           {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
           <div className="flex flex-wrap justify-between gap-2">
@@ -90,7 +96,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
                 <li key={r.key}>
                   <button type="button" className="flex min-h-[44px] w-full items-start justify-between gap-3 py-2 text-left" onClick={() => setOpen(r.positionId)}>
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium text-rc-ink">{r.title}</span>
+                      <span className="block text-sm font-medium text-rc-ink">{r.title}{r.industry && <span className="text-xs font-normal text-rc-ink3"> · {r.industry}</span>}</span>
                       <span className="block text-xs text-rc-ink3">{r.detail}</span>
                       {r.yieldText && <span className="block text-xs tabular-nums text-rc-ink2">{r.yieldText}</span>}
                     </span>
@@ -147,6 +153,7 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
                 </>
               )}
               {error && <p role="alert" className={ERROR_CLS}>{error}</p>}
+              {added && <RepeatNotice positionId={added} />}
               <button type="submit" className={`${BTN_PRIMARY} w-full`} disabled={busy || ticker.trim() === ''}>
                 {add.isPending ? tx('invOfAdding') : tx('invStudyAddToList')}
               </button>
@@ -157,6 +164,13 @@ export default function StudyListDialog({ householdId, owner, money, onClose }: 
             <button type="button" className={`${LINK_CLS} min-h-[44px]`} onClick={onClose} disabled={busy}>{tx('invCloseWord')}</button>
           </div>
         </div>
+      )}
+      {opened && choosingSector && (
+        <SectorDialog
+          position={{ id: opened.positionId, ticker: opened.title, name: opened.title, sector: null, assetClass: opened.assetClass }}
+          onClose={() => setChoosingSector(false)}
+          zClass="z-[80]"
+        />
       )}
     </DialogShell>
   );
