@@ -630,6 +630,11 @@
     "params": []
   },
   {
+    "code": "GORDON_PREMISES_INVALID",
+    "status": 400,
+    "params": []
+  },
+  {
     "code": "HOUSEHOLD_ALREADY_MEMBER",
     "status": 409,
     "params": []
@@ -1445,6 +1450,11 @@
   },
   {
     "code": "POSITION_ACCOUNT_NOT_INVESTMENT",
+    "status": 400,
+    "params": []
+  },
+  {
+    "code": "POSITION_ANALYSIS_TYPE_INVALID",
     "status": 400,
     "params": []
   },

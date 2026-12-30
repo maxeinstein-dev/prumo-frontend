@@ -90,7 +90,7 @@ export default function ContributionSection({ householdId, owner, money }: { hou
                     {r.assets.map((a) => (
                       <li key={a.key} className="flex items-start justify-between gap-3">
                         <span className="min-w-0">
-                          <span className="block text-sm text-rc-ink">{a.title}</span>
+                          <span className="block text-sm text-rc-ink">{a.title}{a.industry && <span className="text-xs text-rc-ink3"> · {a.industry}</span>}</span>
                           <span className="block text-xs text-rc-ink3">{a.detail}</span>
                         </span>
                         <span className="flex-none text-sm tabular-nums text-rc-ink">{a.amount}</span>

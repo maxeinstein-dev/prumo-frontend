@@ -1,3 +1,4 @@
+import type { AnalysisData, Premises } from '../../utils/analysis';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { apiClient } from '../../utils/api';
@@ -223,6 +224,35 @@ export function usePositionRating(positionId: string, owner?: string) {
       return response.data;
     },
     refetchOnWindowFocus: false,
+  });
+}
+
+/** Graham e Gordon: what an asset is and what to look at first; an older server answers 404 and the block is not drawn. */
+export function usePositionAnalysis(positionId: string) {
+  const { currentUser } = useAuth();
+  return useQuery({
+    queryKey: ['investments', 'analysis', positionId],
+    enabled: !!currentUser,
+    queryFn: async () => {
+      const response = await apiClient.get<AnalysisData>(`/investments/positions/${positionId}/analysis`);
+      if (!response.data) throw new Error('Empty analysis response');
+      return response.data;
+    },
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+}
+
+/** The premises of Gordon of the person who owns the asset, the same for all their FIIs. */
+export function useSavePremises(owner: string | null) {
+  const { householdId } = useDefaultHousehold();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: Premises) => {
+      const response = await apiClient.put(`/investments/gordon-premises${scopeQs({ householdId: householdId ?? undefined, owner: owner ?? undefined })}`, body);
+      return response.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['investments'] }),
   });
 }
 

@@ -485,7 +485,12 @@ export function QuoteDialog({ position, onClose }: { position: Position; onClose
 /* ---------- setor do ativo (carteira L17) ---------- */
 
 /** Chooses the sector of a bolsa asset from the known list, or "Outro" with free text. Nothing is chosen for the user. */
-export function SectorDialog({ position, onClose }: { position: Position; onClose: () => void }) {
+export function SectorDialog({ position, onClose, zClass }: {
+  position: Pick<Position, 'id' | 'name' | 'ticker' | 'sector' | 'assetClass' | 'effectiveAssetClass'>;
+  onClose: () => void;
+  /** Over another dialog (the study list). */
+  zClass?: string;
+}) {
   const tx = useInvestTx();
   const { success } = useToastContext();
   const update = useUpdatePosition(position.id);
@@ -518,7 +523,7 @@ export function SectorDialog({ position, onClose }: { position: Position; onClos
   };
 
   return (
-    <DialogShell open onClose={onClose} canClose={!update.isPending} titleId="inv-sector-title" title={tx('invSectorOfTitle', { name: position.ticker ?? position.name })} widthClass="max-w-md">
+    <DialogShell open onClose={onClose} canClose={!update.isPending} titleId="inv-sector-title" title={tx('invSectorOfTitle', { name: position.ticker ?? position.name })} widthClass="max-w-md" zClass={zClass}>
       <form onSubmit={submit} noValidate className="space-y-4">
         <p className={`text-sm ${MUTED_CLS}`}>{tx('invSectorNoteDialog')}</p>
         <Field id="inv-sector" label={tx('invSectorWord')}>

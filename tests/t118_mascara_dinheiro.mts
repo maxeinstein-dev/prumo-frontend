@@ -106,6 +106,7 @@ export const DECIMAL_NOT_MONEY: Record<string, string> = {
   'components/people/OrganizeSharesDialog.tsx': 'percentual da linha (os valores em reais do mesmo assistente já são a máscara)',
   'components/spending/CeilingDialog.tsx': 'teto como percentual da renda-base (o teto fixo em reais do mesmo diálogo já é a máscara)',
   'components/transactions/EarlyDiscountField.tsx': 'desconto em percentual (o desconto fixo em reais do mesmo campo já é a máscara)',
+  'components/investments/AssetAnalysis.tsx': 'pontos de risco e crescimento da conta de Gordon (percentuais, não é dinheiro)',
   'components/goals/RetirementGoal.tsx': 'juro real ao ano da aposentadoria (a renda e a simulação do mesmo arquivo já são a máscara)',
 };
 

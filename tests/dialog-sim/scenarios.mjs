@@ -1546,6 +1546,8 @@ if (B.AdjustDialog) {
 {
   const { registerPortfolioScenarios } = await import('./p47-portfolio-scenarios.mjs');
   registerPortfolioScenarios({ B, w, fake, scenario, flush, click });
+  const { registerAnalysisScenarios } = await import('./asset-analysis-scenarios.mjs');
+  registerAnalysisScenarios({ B, w, fake, scenario, flush, click });
 }
 
 // ---- P47 #18: o detalhe do trabalho com uma seção por vez -------------------------------------------------------------

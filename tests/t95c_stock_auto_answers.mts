@@ -17,7 +17,7 @@ const note = (indicator: string, value: number | null, o: Record<string, unknown
 
 check('each type offers its own indicators', () => {
   assert.deepEqual(P.ruleIndicatorsFor('STOCK').map((i: { value: string }) => i.value), [
-    'PROFIT_YEARS_5Y', 'ROE_12M', 'NET_DEBT_TO_EBIT_12M', 'DIVIDEND_YEARS_5Y', 'REVENUE_GROWTH_5Y', 'NET_MARGIN_12M', 'NOVO_MERCADO', 'STOCK_LIQUIDITY', 'LISTED_YEARS', 'PE_12M_WITH_PROFIT',
+    'PROFIT_YEARS_5Y', 'ROE_12M', 'NET_DEBT_TO_EBIT_12M', 'DIVIDEND_YEARS_5Y', 'REVENUE_GROWTH_5Y', 'NET_MARGIN_12M', 'NOVO_MERCADO', 'STOCK_LIQUIDITY', 'LISTED_YEARS', 'PE_12M_WITH_PROFIT', 'PE_AVG_5Y', 'PRICE_TO_GRAHAM', 'STOCK_PRICE_TO_BOOK',
   ]);
   assert.equal(P.ruleIndicatorsFor('REAL_ESTATE_FUND')[0].value, 'NET_WORTH');
   assert.equal(P.ruleIndicatorsFor('REAL_ESTATE_FUND').some((i: { value: string }) => i.value === 'NET_MARGIN_12M'), false);
